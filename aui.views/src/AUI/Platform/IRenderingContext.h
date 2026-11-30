@@ -57,4 +57,18 @@ public:
     virtual void endResize(ASurface& window) = 0;
 
     virtual IRenderer& renderer() = 0;
+
+
+    virtual bool vsyncSupported() {
+        return false;
+    }
+    virtual bool vsyncEnabled() {
+        throw AException("VSync is unsupported for this rendering context");
+    }
+    virtual void setVsyncEnabled(bool state) {
+        throw AException("VSync is unsupported for this rendering context");
+    }
+
+protected:
+    bool mVsyncSupported;
 };
