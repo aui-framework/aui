@@ -25,10 +25,11 @@ public:
     void beginPaint(ASurface& window) override;
     void endPaint(ASurface& window) override;
     void beginResize(ASurface& window) override;
-    bool vsyncEnabled() override;
-    bool vsyncSupported() override;
+    bool isVsyncEnabled() override;
+    bool isVsyncSupported() override;
     void setVsyncEnabled(bool state) override;
 private:
     static GLXContext ourContext;
+    bool mVsyncSupported = false;
     Window mX11Window;
 };

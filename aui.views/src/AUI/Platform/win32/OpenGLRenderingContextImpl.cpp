@@ -27,6 +27,7 @@
 #include <string_view>
 
 HGLRC OpenGLRenderingContext::ourHrc = nullptr;
+bool OpenGLRenderingContext::sVsyncSupported = false;
 
 static constexpr auto LOG_TAG = "OpenGL";
 
@@ -84,7 +85,8 @@ void OpenGLRenderingContext::init(const Init& init) {
         // context initialization
         ourHrc = wglCreateContext(fakeWindow.mDC);
         makeCurrent(fakeWindow.mDC);
-        gladLoadWGL(fakeWindow.mDC);
+        sVsyncSupported = gladLoadWGL(fakeWindow.mDC) != 0 && GLAD_WGL_EXT_swap_control &&
+                          wglSwapIntervalEXT && wglGetSwapIntervalEXT;
 
         ALogger::info(LOG_TAG) << ("Initialized temporary context");
 
@@ -211,8 +213,13 @@ void OpenGLRenderingContext::init(const Init& init) {
 
     mRenderer = ourRenderer();
     makeCurrent(mWindowDC);
+
     // vsync
-    wglSwapIntervalEXT(!(ARenderingContextOptions::get().flags & ARenderContextFlags::NO_VSYNC));
+    if (isVsyncSupported()) {
+        mVsyncEnabled = wglGetSwapIntervalEXT() != 0;
+        setVsyncEnabled(!(ARenderingContextOptions::get().flags & ARenderContextFlags::NO_VSYNC));
+        applyVsyncState();
+    }
 
     GLint stencilBits = 0;
     glGetIntegerv(GL_STENCIL_BITS, &stencilBits);
@@ -223,10 +230,41 @@ void OpenGLRenderingContext::destroyNativeWindow(ASurface& window) {
     makeCurrent(nullptr);
 }
 
+bool OpenGLRenderingContext::isVsyncSupported() {
+    return sVsyncSupported;
+}
+
+bool OpenGLRenderingContext::isVsyncEnabled() {
+    if (!isVsyncSupported()) {
+        throw AException("VSync is unsupported");
+    }
+    return mVsyncEnabled;
+}
+
+void OpenGLRenderingContext::setVsyncEnabled(bool state) {
+    if (!isVsyncSupported()) {
+        throw AException("VSync is unsupported");
+    }
+    mUpdateVsync = state != mVsyncEnabled;
+}
+
+void OpenGLRenderingContext::applyVsyncState() {
+    if (!mUpdateVsync)
+        return;
+    mUpdateVsync = false;
+
+    if (not wglSwapIntervalEXT(mVsyncEnabled ? 0 : 1)) {
+        const auto error = GetLastError();
+        ALogger::warn(LOG_TAG) << "Couldn't change VSync: " << error;
+    }
+    mVsyncEnabled = wglGetSwapIntervalEXT() != 0;
+}
+
 void OpenGLRenderingContext::beginPaint(ASurface& window) {
     CommonRenderingContext::beginPaint(window);
 
     makeCurrent(mSmoothResize ? mPainterDC : mWindowDC);
+    applyVsyncState();
     beginFramebuffer(window.getSize());
     mRenderer->beginPaint(window.getSize());
 }

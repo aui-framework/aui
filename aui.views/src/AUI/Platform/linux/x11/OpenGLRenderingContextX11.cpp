@@ -228,17 +228,17 @@ void OpenGLRenderingContextX11::beginResize(ASurface& window) {
     }
 }
 
-bool OpenGLRenderingContextX11::vsyncSupported() {
+bool OpenGLRenderingContextX11::isVsyncSupported() {
     return mVsyncSupported;
 }
 
-bool OpenGLRenderingContextX11::vsyncEnabled() {
+bool OpenGLRenderingContextX11::isVsyncEnabled() {
     if (not mVsyncSupported)
         throw AException("VSync is unsupported");
 
     unsigned int interval = 0;
     glXQueryDrawable(PlatformAbstractionX11::ourDisplay, mX11Window, GLX_SWAP_INTERVAL_EXT, &interval);
-    return interval > 0;
+    return interval != 0;
 }
 
 void OpenGLRenderingContextX11::setVsyncEnabled(bool state) {

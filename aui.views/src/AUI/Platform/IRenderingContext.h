@@ -59,16 +59,13 @@ public:
     virtual IRenderer& renderer() = 0;
 
 
-    virtual bool vsyncSupported() {
+    virtual bool isVsyncSupported() {
         return false;
     }
-    virtual bool vsyncEnabled() {
+    virtual bool isVsyncEnabled() {
         throw AException("VSync is unsupported for this rendering context");
     }
     virtual void setVsyncEnabled(bool state) {
         throw AException("VSync is unsupported for this rendering context");
     }
-
-protected:
-    bool mVsyncSupported;
 };

@@ -39,6 +39,12 @@ public:
     void beginResize(ASurface& window) override;
     void endResize(ASurface& window) override;
 
+#if AUI_PLATFORM_WIN
+    bool isVsyncSupported() override;
+    bool isVsyncEnabled() override;
+    void setVsyncEnabled(bool state) override;
+#endif
+
     [[nodiscard]]
     uint32_t getDefaultFb() const noexcept;
 
@@ -90,7 +96,12 @@ private:
 
 #if AUI_PLATFORM_WIN
     static HGLRC ourHrc;
+    static bool sVsyncSupported;
     static void makeCurrent(HDC hdc) noexcept;
+
+    void applyVsyncState();
+    bool mUpdateVsync = false;
+    bool mVsyncEnabled = false;
 #endif
 #if AUI_PLATFORM_MACOS
     static void* ourContext;
