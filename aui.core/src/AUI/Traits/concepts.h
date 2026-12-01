@@ -205,7 +205,7 @@ namespace aui {
      *
      * @tparam Types Template arguments used to make the boolean condition dependent on template parameters.
      */
-    template<typename...>
+    template<typename... Types>
     inline constexpr bool always_false = false;
     static_assert(!always_false<>);
     static_assert(!always_false<int>);
