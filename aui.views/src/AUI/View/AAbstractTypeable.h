@@ -18,11 +18,12 @@
 #include "AUI/Common/ATimer.h"
 #include "AUI/Render/IRenderer.h"
 #include "AUI/Font/IFontView.h"
+#include <AUI/Platform/AImeConnection.h>
 
 /**
  * @brief Base class for AAbstractTypeableView which is template class.
  */
-class API_AUI_VIEWS AAbstractTypeable: public ACursorSelectable {
+class API_AUI_VIEWS AAbstractTypeable: public ACursorSelectable, public AImeConnection::IClient {
 public:
     AAbstractTypeable();
     ~AAbstractTypeable() override;
@@ -128,6 +129,17 @@ public:
     virtual void emitTextChanging(const AString& text) = 0;
     virtual void emitActionButtonPressed() = 0;
 
+    void imePreedit(AImeConnection::Preedit preedit) override;
+    bool imeCommit(AString text) override;
+    void imeCancel() override;
+    AOptional<AImeConnection::Surrounding> imeSurrounding() const override;
+    bool imeDeleteSurrounding(int offset, unsigned count) override;
+    bool imeIsEditable() const noexcept override { return true; }
+    bool imeIsPassword() const noexcept override { return isPasswordField(); }
+
+    /** @brief Cancels native and inline preedit before an ordinary editing operation. */
+    void cancelImeComposition();
+
 signals:
     /**
      * @brief The user changed text and focused another view or `AAbstractTextField::updateText` is called.
@@ -153,6 +165,18 @@ protected:
     size_t mMaxTextLength = 0x200;
     bool mIsMultiline = false;
 
+
+    struct Composition {
+        AImeConnection::Preedit preedit;
+        Selection replacement;
+    };
+    const AOptional<Composition>& imeComposition() const noexcept { return mComposition; }
+    std::u32string imeDisplayText(std::u32string text) const;
+    size_t imeDisplayIndex(size_t committedIndex) const;
+    size_t imeCursorIndex() const;
+    virtual ARect<int> imeCursorRect() = 0;
+    virtual void onImeCompositionChanged() = 0;
+    virtual bool typeableReplace(Selection range, const AString& text) = 0;
 protected:
     bool isCursorBlinkVisible() const {
         return mCursorBlinkVisible;
@@ -207,6 +231,7 @@ private:
     bool mCursorBlinkVisible = true;
     bool mTextChangedFlag = false;
     bool mIsCopyable = true;
+    AOptional<Composition> mComposition;
 
 private:
     static _<ATimer> blinkTimer();

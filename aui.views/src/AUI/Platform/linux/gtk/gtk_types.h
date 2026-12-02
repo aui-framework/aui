@@ -294,7 +294,21 @@ using graphene_rect_t = struct _graphene_rect_t {
 
 using GdkGLContext = struct _GdkGLContext;
 using GtkPrinterFunc = void *;
-using PangoAttrList = void *;
+using PangoAttrList = struct _PangoAttrList;
+using PangoAttrIterator = struct _PangoAttrIterator;
+using PangoAttrClass = struct _PangoAttrClass;
+enum PangoAttrType { PANGO_ATTR_BACKGROUND = 10, PANGO_ATTR_UNDERLINE = 11 };
+struct PangoAttribute {
+    const PangoAttrClass* klass;
+    guint start_index;
+    guint end_index;
+};
+struct PangoAttrInt {
+    PangoAttribute attr;
+    int value;
+};
+enum GtkInputPurpose { GTK_INPUT_PURPOSE_FREE_FORM = 0, GTK_INPUT_PURPOSE_PASSWORD = 8 };
+enum GtkInputHints { GTK_INPUT_HINT_NONE = 0, GTK_INPUT_HINT_NO_SPELLCHECK = 1 << 1, GTK_INPUT_HINT_PRIVATE = 1 << 11 };
 using GtkPrintJobCompleteFunc = void *;
 using GdkEventFunc = void (*)(GdkEvent *event, gpointer data);
 

@@ -57,6 +57,10 @@ public:
     ~AAbstractTypeableView() override = default;
 
     void onKeyDown(AInput::Key key) override {
+        if (key == AInput::ESCAPE && this->imeComposition()) {
+            this->cancelImeComposition();
+            return;
+        }
         Super::onKeyDown(key);
         if (key == AInput::ESCAPE) {
             ASurface::current()->setFocusedView(nullptr);
@@ -73,6 +77,11 @@ public:
     }
 
     void onFocusLost() override {
+        if (auto* connection = this->imeConnection()) {
+            connection->finish();
+        } else {
+            this->imeCancel();
+        }
         Super::onFocusLost();
         if (mTextChangedFlag) {
             mTextChangedFlag = false;
@@ -83,12 +92,14 @@ public:
     }
 
     void onPointerPressed(const APointerPressedEvent& event) override {
+        this->cancelImeComposition();
         Super::onPointerPressed(event);
         ACursorSelectable::handleMousePressed(event);
         updateCursorBlinking();
     }
 
     void onPointerDoubleClicked(const APointerPressedEvent& event) override {
+        this->cancelImeComposition();
         Super::onPointerDoubleClicked(event);
         ACursorSelectable::handleMouseDoubleClicked(event);
         updateCursorBlinking();
@@ -118,6 +129,14 @@ public:
     void onFocusAcquired() override {
         Super::onFocusAcquired();
         updateCursorBlinking();
+    }
+
+    ARect<int> imeCaretRect() override {
+        auto rect = this->imeCursorRect();
+        const auto position = this->getPositionInWindow();
+        rect.p1 += position;
+        rect.p2 += position;
+        return rect;
     }
 
     void invalidateAllStyles() override {
@@ -157,6 +176,7 @@ protected:
     }
 
     void onSelectionChanged() override {
+        this->cancelImeComposition();
         onCursorIndexChanged();
         if (selectionChanged) emit selectionChanged(selection());
     }

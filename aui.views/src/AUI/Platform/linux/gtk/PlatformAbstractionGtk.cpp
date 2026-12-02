@@ -40,6 +40,15 @@ extern void* handle;
 }
 
 using namespace aui::gtk4_fake;
+_unique<AImeConnection::IServer> PlatformAbstractionGtk::createImeConnection(
+    AWindow& window, const _<AImeConnection>& connection) {
+    auto context = dynamic_cast<RenderingContextGtk*>(window.getRenderingContext().get());
+    if (!context || !context->auiWidget()) {
+        return nullptr;
+    }
+    return aui_widget_create_ime_connection(context->auiWidget(), connection);
+}
+
 
 
 namespace {
@@ -163,8 +172,8 @@ PlatformAbstractionGtk::PlatformAbstractionGtk() : mMainContext(g_main_context_d
     }
     gtk_init();
 
-    if (auto display = gdk_display_get_default()) {
-        // vulkan? no thanks
+    if (auto display = gdk_display_get_default(); display && g_getenv("GSK_RENDERER") == nullptr) {
+        // Prefer GL by default, while respecting GTK's explicit renderer selection.
         g_object_set_data_full(G_OBJECT(display), "gsk-renderer", g_strdup("ngl"), g_free);
     }
 }

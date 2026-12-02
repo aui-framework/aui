@@ -61,6 +61,9 @@ void AAbstractTypeable::handleKey(AInput::Key key)
 {
     if (AInput::isKeyDown(AInput::LBUTTON))
         return;
+    if (key == AInput::BACKSPACE || key == AInput::DEL || key == AInput::HOME || key == AInput::END) {
+        cancelImeComposition();
+    }
 
     mTextChangedFlag = true;
     switch (key)
@@ -181,6 +184,7 @@ void AAbstractTypeable::eraseSelection() {
 }
 
 void AAbstractTypeable::paste(AString content) {
+    cancelImeComposition();
     // The cursor may sit past the end if the text was replaced from the outside; typeableInsert
     // would then throw out_of_range.
     mCursorIndex = std::min(mCursorIndex, static_cast<unsigned>(length()));
@@ -216,6 +220,7 @@ void AAbstractTypeable::pasteFromClipboard() {
 }
 
 void AAbstractTypeable::cutToClipboard() {
+    cancelImeComposition();
     if (!mIsCopyable)
         return;
 
@@ -237,6 +242,7 @@ void AAbstractTypeable::copyToClipboard() const {
 
 void AAbstractTypeable::enterChar(AChar c)
 {
+    cancelImeComposition();
     if (AInput::isKeyDown(AInput::LBUTTON) ||
         AInput::isKeyDown(AInput::LCONTROL) ||
         AInput::isKeyDown(AInput::RCONTROL) ||
@@ -319,6 +325,7 @@ void AAbstractTypeable::drawCursorImpl(IRenderer& renderer, glm::ivec2 position,
 }
 
 void AAbstractTypeable::moveCursorLeft() {
+    cancelImeComposition();
     fastenSelection();
     if (mCursorIndex) {
         if (AInput::isKeyDown(AInput::LCONTROL) || AInput::isKeyDown(AInput::RCONTROL)) {
@@ -337,6 +344,7 @@ void AAbstractTypeable::moveCursorLeft() {
 }
 
 void AAbstractTypeable::moveCursorRight() {
+    cancelImeComposition();
     fastenSelection();
     if (mCursorIndex < length()) {
         if (AInput::isKeyDown(AInput::LCONTROL) || AInput::isKeyDown(AInput::RCONTROL)) {
@@ -356,6 +364,7 @@ void AAbstractTypeable::moveCursorRight() {
 }
 
 void AAbstractTypeable::moveCursorUp() {
+    cancelImeComposition();
     fastenSelection();
     if (mCursorIndex) {
         auto pos = getPosByIndex(mCursorIndex);
@@ -368,6 +377,7 @@ void AAbstractTypeable::moveCursorUp() {
 }
 
 void AAbstractTypeable::moveCursorDown() {
+    cancelImeComposition();
     fastenSelection();
     if (mCursorIndex) {
         auto pos = getPosByIndex(mCursorIndex);
@@ -376,4 +386,141 @@ void AAbstractTypeable::moveCursorDown() {
     onCursorIndexChanged();
     updateCursorBlinking();
     cursorSelectableRedraw();
+}
+
+void AAbstractTypeable::cancelImeComposition() {
+    if (auto* connection = imeConnection()) {
+        connection->cancel();
+    } else {
+        imeCancel();
+    }
+}
+
+void AAbstractTypeable::imePreedit(AImeConnection::Preedit preedit) {
+    if (!imeIsEditable()) {
+        return;
+    }
+    if (!mComposition) {
+        mComposition.emplace(Composition { {}, selection() });
+    }
+    mComposition->preedit = std::move(preedit);
+    onImeCompositionChanged();
+    updateCursorBlinking();
+}
+
+void AAbstractTypeable::imeCancel() {
+    if (!mComposition) {
+        return;
+    }
+    mComposition.reset();
+    onImeCompositionChanged();
+}
+
+bool AAbstractTypeable::imeCommit(AString text) {
+    if (!imeIsEditable()) {
+        return false;
+    }
+    if (!mIsMultiline) {
+        if (text.find('\n') != AString::npos) {
+            text = text.replacedAll("\n", "");
+        }
+        if (text.find('\r') != AString::npos) {
+            text = text.replacedAll("\r", "");
+        }
+    }
+    if (text.empty()) {
+        imeCancel();
+        return true;
+    }
+    const auto range = mComposition ? mComposition->replacement : selection();
+    const auto count = text.utf8().length();
+    const auto size = length();
+    imeCancel();
+    if (range.begin > range.end || range.end > size ||
+        size - (range.end - range.begin) + count > mMaxTextLength) {
+        return false;
+    }
+    if (!typeableReplace(range, text)) {
+        return false;
+    }
+    mCursorIndex = range.begin + count;
+    mCursorSelection.reset();
+    mTextChangedFlag = true;
+    typeableInvalidateFont();
+    onCursorIndexChanged();
+    updateCursorBlinking();
+    cursorSelectableRedraw();
+    emitTextChanging(getText());
+    return true;
+}
+
+AOptional<AImeConnection::Surrounding> AAbstractTypeable::imeSurrounding() const {
+    if (isPasswordField()) {
+        return std::nullopt;
+    }
+    return AImeConnection::Surrounding { getText(), mCursorIndex, mCursorSelection.valueOr(mCursorIndex) };
+}
+
+bool AAbstractTypeable::imeDeleteSurrounding(int offset, unsigned count) {
+    if (!imeIsEditable() || isPasswordField()) {
+        return false;
+    }
+    const auto begin = int64_t(mCursorIndex) + offset;
+    const auto end = begin + count;
+    if (begin < 0 || end > int64_t(length())) {
+        return false;
+    }
+    if (count == 0) {
+        return true;
+    }
+    imeCancel();
+    if (!typeableReplace({ unsigned(begin), unsigned(end) }, {})) {
+        return false;
+    }
+    const auto adjust = [&](unsigned index) -> unsigned {
+        if (index <= begin) {
+            return index;
+        }
+        return index >= end ? index - count : unsigned(begin);
+    };
+    mCursorIndex = adjust(mCursorIndex);
+    if (mCursorSelection) {
+        mCursorSelection = adjust(*mCursorSelection);
+    }
+    mTextChangedFlag = true;
+    typeableInvalidateFont();
+    onCursorIndexChanged();
+    updateCursorBlinking();
+    cursorSelectableRedraw();
+    emitTextChanging(getText());
+    return true;
+}
+
+std::u32string AAbstractTypeable::imeDisplayText(std::u32string text) const {
+    if (mComposition && !mComposition->preedit.text.empty()) {
+        const auto range = mComposition->replacement;
+        text.replace(range.begin, range.end - range.begin, mComposition->preedit.text);
+    }
+    return text;
+}
+
+size_t AAbstractTypeable::imeDisplayIndex(size_t committedIndex) const {
+    if (!mComposition || mComposition->preedit.text.empty()) {
+        return committedIndex;
+    }
+    const auto range = mComposition->replacement;
+    if (committedIndex <= range.begin) {
+        return committedIndex;
+    }
+    if (committedIndex < range.end) {
+        return range.begin;
+    }
+    return committedIndex - (range.end - range.begin) + mComposition->preedit.text.size();
+}
+
+size_t AAbstractTypeable::imeCursorIndex() const {
+    if (!mComposition || mComposition->preedit.text.empty()) {
+        return mCursorIndex;
+    }
+    return mComposition->replacement.begin + mComposition->preedit.cursor;
 }

@@ -32,6 +32,10 @@
 #include <AUI/Util/ALayoutInflater.h>
 #include <AUI/Util/AViewProfiler.h>
 #include <AUI/UITestState.h>
+#include <AUI/Platform/AImeConnection.h>
+#if AUI_PLATFORM_LINUX
+#include <AUI/Platform/linux/IPlatformAbstraction.h>
+#endif
 
 static constexpr auto LOG_TAG = "ASurface";
 
@@ -40,6 +44,7 @@ ASurface* ASurface::current() { return currentWindowStorage(); }
 ASurface::ASurface() {}
 
 ASurface::~ASurface() {
+    closeImeConnection();
     if (currentWindowStorage() == this) {
         currentWindowStorage() = nullptr;
     }
@@ -86,19 +91,29 @@ void ASurface::setFocusedView(const _<AView>& view) {
     if (mFocusedView.lock() == view) {
         return;
     }
-    if (auto c = mFocusedView.lock()) {
-        c->onFocusLost();
+    const auto revision = ++mFocusRevision;
+    auto previous = mFocusedView.lock();
+    closeImeConnection();
+    if (revision != mFocusRevision) {
+        return;
     }
-
+    if (previous) {
+        previous->onFocusLost();
+    }
+    if (revision != mFocusRevision) {
+        return;
+    }
     mFocusedView = view;
-
     if (!view) {
         return;
     }
-
     if (!view->hasFocus()) {
         view->onFocusAcquired();
     }
+    if (revision != mFocusRevision) {
+        return;
+    }
+    openImeConnection();
 
     if (mKeyboardPolicy == ATouchscreenKeyboardPolicy::SHOWN_IF_NEEDED) {
         if (view->wantsTouchscreenKeyboard()) {
@@ -529,6 +544,9 @@ void ASurface::render(ARenderContext context) {
             mScrolls.end());
 
         AViewContainer::render(context);
+        if (auto connection = mImeConnection) {
+            connection->updateCaret();
+        }
 
         if (auto& p = profiling()) {
             if (auto v = p->highlightView->lock()) {
@@ -583,7 +601,51 @@ ASurface*& ASurface::currentWindowStorage() {
     return global;
 }
 
+void ASurface::openImeConnection() {
+#if AUI_PLATFORM_LINUX
+    if (mImeConnection || !mIsFocused || UITestState::isTesting()) {
+        return;
+    }
+    auto view = mFocusedView.lock();
+    auto* client = view ? dynamic_cast<AImeConnection::IClient*>(view.get()) : nullptr;
+    auto* window = dynamic_cast<AWindow*>(this);
+    if (!client || !client->imeIsEditable() || !window) {
+        return;
+    }
+    auto connection = _new<AImeConnection>(view);
+    auto server = IPlatformAbstraction::current().createImeConnection(*window, connection);
+    if (!server || !connection->active() || mFocusedView.lock() != view || !mIsFocused) {
+        connection->finish();
+        return;
+    }
+    mImeConnection = connection;
+    connection->setServer(std::move(server));
+#endif
+}
+
+void ASurface::closeImeConnection() {
+    if (auto connection = std::exchange(mImeConnection, nullptr)) {
+        connection->finish();
+    }
+}
+
+void ASurface::refreshImeConnection() {
+    if (auto connection = mImeConnection) {
+        connection->cancel();
+    }
+    closeImeConnection();
+    openImeConnection();
+}
+
+void ASurface::onFocusAcquired() {
+    mIsFocused = true;
+    AViewContainer::onFocusAcquired();
+    openImeConnection();
+}
+
 void ASurface::onFocusLost() {
+    mIsFocused = false;
+    closeImeConnection();
     AView::onFocusLost();
     closeOverlappingSurfacesOnClick();
 }

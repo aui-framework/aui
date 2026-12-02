@@ -29,21 +29,27 @@ public:
     void beginResize(ASurface& window) override;
     void endResize(ASurface& window) override;
 
-    auto contextScope() {
+    static auto contextScope(aui::gtk4_fake::GdkGLContext* ctx = ourContext) {
         using namespace aui::gtk4_fake;
         auto prev = gdk_gl_context_get_current();
-        auto ctx = ourContext;
         if (ctx != nullptr && prev == ctx) {
             // already under the context (i.e., a window is realized while processing messages under gtkDoUnderContext);
             // the outer scope restores everything.
             ctx = nullptr;
         }
         if (ctx != nullptr) {
+            if (prev != nullptr) {
+                g_object_ref(prev);
+            }
             gdk_gl_context_make_current(ctx);
         }
         return aui::ptr::manage_unique(ctx, [prev](GdkGLContext*) {
-            gdk_gl_context_clear_current();
-            gdk_gl_context_make_current(prev);
+            if (prev != nullptr) {
+                gdk_gl_context_make_current(prev);
+                g_object_unref(prev);
+            } else {
+                gdk_gl_context_clear_current();
+            }
         });
     }
     void gtkDoUnderContext(const std::function<void()>& callback) override; // this is soo bad
