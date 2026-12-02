@@ -106,3 +106,27 @@ TEST(DiscoveryTest, AttachedApplicationIsStoredWithoutProcessCheck) {
     EXPECT_FALSE(discovery::forget(4321, dir.path()));
     EXPECT_TRUE(discovery::list(dir.path(), [](std::uint32_t) { return true; }).empty());
 }
+
+TEST(DiscoveryTest, ForwarderOfAttachedApplicationIsKept) {
+    test::TempDir dir;
+    AppInfo app;
+    app.pid = 812;   // a pid on an iOS device
+    app.port = 51'234;
+    app.remote = true;
+    app.forwarderPid = 99'999;   // iproxy on this machine
+    app.scheme = "wss";
+    app.certSha256 = AString(64, 'c');
+    app.exe = "/private/var/containers/Bundle/Application/X/App.app/App@00008130";
+    discovery::store(app, dir.path());
+
+    const auto apps = discovery::list(dir.path(), [](std::uint32_t) { return false; });
+    ASSERT_EQ(apps.size(), 1u);
+    EXPECT_EQ(apps[0].forwarderPid, 99'999u);
+    EXPECT_EQ(apps[0].host, "127.0.0.1");
+}
+
+TEST(DiscoveryTest, AddressesOfTheMachineOfTheApplication) {
+    const auto app = AppInfo::fromJson(AJson::fromString(
+        R"({"pid":5265,"port":56963,"scheme":"wss","certSha256":"x","addresses":["192.168.100.7","169.254.1.2"]})"));
+    EXPECT_EQ(app.addresses, (AStringVector { "192.168.100.7", "169.254.1.2" }));
+}

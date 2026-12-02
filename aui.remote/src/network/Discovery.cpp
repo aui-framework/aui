@@ -56,6 +56,9 @@ AppInfo AppInfo::fromJson(const AJson& json) {
     if (auto v = json.containsOpt("remote"); v && v->isBool()) {
         info.remote = v->asBool();
     }
+    if (auto v = json.containsOpt("forwarderPid"); v && v->isInt()) {
+        info.forwarderPid = static_cast<std::uint32_t>(v->asInt());
+    }
     if (auto v = json.containsOpt("exe"); v && v->isString()) {
         info.exe = v->asString();
     }
@@ -76,6 +79,13 @@ AppInfo AppInfo::fromJson(const AJson& json) {
     }
     if (auto v = json.containsOpt("startedAt")) {
         info.startedAt = scalarToString(*v);
+    }
+    if (auto v = json.containsOpt("addresses"); v && v->isArray()) {
+        for (const auto& address : v->asArray()) {
+            if (address.isString()) {
+                info.addresses << address.asString();
+            }
+        }
     }
     if (auto v = json.containsOpt("argv"); v && v->isArray()) {
         for (const auto& arg : v->asArray()) {
@@ -143,6 +153,7 @@ void discovery::store(const AppInfo& app, const APath& directory) {
         { "port", int(app.port) },
         { "host", app.host },
         { "remote", true },
+        { "forwarderPid", int(app.forwarderPid) },
         { "scheme", app.scheme },
         { "certSha256", app.certSha256 },
         { "exe", app.exe },

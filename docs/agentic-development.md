@@ -127,7 +127,8 @@ The complete application is `examples/ui/remote_debug`.
 ## Devices and the network
 
 A client finds an application of its own machine through the discovery file. An application on an Android device (or on
-another computer) writes that file where the client can't read it, so the agent also prints the same JSON to the log:
+another computer) writes that file where the client can't read it, so the agent also prints the same JSON to the log
+(on iOS the file itself is copied from the device, see [iOS over usbmux](#ios-over-usbmux)):
 
 ```
 I ARemoteDebug: discovery {"protocol":1,"pid":12345,"port":41567,"scheme":"wss","certSha256":"3f...","exe":...}
@@ -136,8 +137,8 @@ I ARemoteDebug: discovery {"protocol":1,"pid":12345,"port":41567,"scheme":"wss",
 `aui-remote cli attach` takes the JSON from there and stores it next to the local discovery files, after which `list`,
 `pair` and every other command work with `--pid` of the application on the device. A screenshot of an attached
 application travels in the answer (`inline`) and is saved on the host, so the printed `path` is readable there. On Android
-and iOS the agent keeps its files (the discovery file, the trusted keys) in the data directory of the application, since
-there is no home directory.
+the agent keeps its files (the discovery file, the trusted keys) in the data directory of the application, since there is
+no home directory; on iOS in `Library/Application Support/.aui/remote` of the data container of the application.
 
 ### Android over adb
 
@@ -165,6 +166,44 @@ aui-remote cli screenshot --pid <pid>
 - An Android application has no environment variables, so `Options::fromEnvironment` also reads system properties,
   `adb shell setprop debug.aui.remote.port 40000` (`debug.aui.remote.bind`). They have to be set before the start.
 
+### iOS over usbmux
+
+An iOS device on a cable is reached the same way as Android over adb, with [libimobiledevice](https://libimobiledevice.org)
+in place of adb (`brew install libimobiledevice`; on Linux `libimobiledevice-utils` and `libusbmuxd-tools`). The
+application has to be a development build (signed with `get-task-allow`, as Xcode installs it), started on the device and
+kept in the foreground:
+
+```bash
+aui-remote cli attach --ios --bundle <bundle id> [--udid <udid>]   # reads the discovery file over AFC, starts `iproxy`
+aui-remote cli pair <pid>                                          # the 6-digit code is on the screen of the device
+aui-remote cli pair <pid> --code 123456
+aui-remote cli screenshot --pid <pid>
+aui-remote cli detach <pid>                                        # stops `iproxy`
+```
+
+- **The discovery file instead of the log.** The log of an iOS application is not where a tool on the host can read it,
+  so `attach` copies the discovery files from `Library/Application Support/.aui/remote` of the data container of the
+  application (`afcclient --container <bundle id>`; that is why a development build is needed). iOS kills applications
+  without letting them remove the file, so stale files of dead processes stay there: `attach` tries them from the newest
+  start and takes the first agent that answers.
+- **`iproxy` keeps running.** It carries the port of the agent (the loopback of the device) to a free port of the
+  loopback of the host, and outlives `attach`. Its pid is stored with the attached application: `detach` stops it, and
+  so does `list` when it drops an entry that stopped answering.
+- **A suspended application does not answer.** iOS suspends an application that goes to the background (the screen is
+  locked, another application is opened), its agent included. Keep it in the foreground while you work with it.
+- **Several devices**: pass `--udid` (`idevice_id -l` lists them). The pairing is remembered per device (`@<udid>`
+  after the executable name). `--idevice_id-path`, `--afcclient-path` and `--iproxy-path` point to the tools if they
+  are not in `PATH`.
+- **Over Wi-Fi**: `attach --ios --lan` reads the discovery file over the network (`afcclient -n`; the device has to be
+  paired over a cable once and shown "when on Wi-Fi" in Finder) and connects to the address of the device directly, no
+  `iproxy`. The application has to listen there: launch it with `AUI_REMOTE_BIND=0.0.0.0` (below). An agent that
+  listens beyond the loopback writes its IPv4 addresses to the discovery file (`addresses`), `attach` takes the first one
+  that answers. `iproxy -n` is no way around it: usbmuxd connects to the link-local IPv6 address of the device, where the
+  agent does not listen.
+- An iOS application gets no environment from the home screen. To pass `AUI_REMOTE_PORT` or `AUI_REMOTE_PAIRING`,
+  launch it with them: `xcrun devicectl device process launch --device <udid> --environment-variables
+  '{"AUI_REMOTE_PAIRING":"session"}' <bundle id>`, or set them in the scheme of the Xcode project.
+
 ### Local network
 
 When the device can't be on a cable, or the application runs on another computer, let the agent listen on the network:
@@ -174,10 +213,14 @@ When the device can't be on a cable, or the application runs on another computer
 | Address to listen | `AUI_REMOTE_BIND=0.0.0.0` | `adb shell setprop debug.aui.remote.bind 0.0.0.0` |
 | Port | `AUI_REMOTE_PORT=40000` | `adb shell setprop debug.aui.remote.port 40000` |
 
+On iOS the variables are passed at the launch: `xcrun devicectl device process launch --device <udid>
+--environment-variables '{"AUI_REMOTE_BIND":"0.0.0.0"}' <bundle id>`.
+
 or `ARemoteDebug::Options::bindAddress` and `port` in code. Then:
 
 ```bash
 aui-remote cli attach --adb --lan                    # the address of the device comes from `adb shell ip route`
+aui-remote cli attach --ios --lan --bundle <id>      # the address comes from the discovery file, read over Wi-Fi
 aui-remote cli attach --host 192.168.1.50 --port 40000 --cert <certSha256 from the log> --pid 1
 ```
 
@@ -224,7 +267,7 @@ read by `ARemoteDebug::Options::fromEnvironment()`):
 | `always`   | the code is asked on every connection, even from a client with a known key; `aui-remote cli` opens a connection per command, so only its GUI can work with it |
 
 Where the hashes are kept is `Options::trustedKeysFile`: by default `~/.aui/remote/trusted` on desktop and the
-application data folder on Android and iOS. On Emscripten nothing survives a reload, so it behaves like `session`.
+application data folder on Android, `Library/Application Support/.aui/remote/trusted` of the container on iOS. On Emscripten nothing survives a reload, so it behaves like `session`.
 
 When the client launches the application itself, it passes a key in the environment variable `AUI_REMOTE_KEY`, and no
 pairing is needed. `ARemoteDebug::Options::fromEnvironment()` reads it, as in the example above.
