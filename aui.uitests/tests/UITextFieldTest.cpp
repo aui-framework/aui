@@ -12,11 +12,13 @@
 #include <AUI/UITest.h>
 #include <AUI/Util/UIBuildingHelpers.h>
 #include <AUI/View/ATextField.h>
+#include "InkGaps.h"
 
 using namespace ass;
 using namespace declarative;
 using std::operator""sv;
 
+// [custom_assertion]
 namespace {
     struct SelectionMatchesAssert {
         ACursorSelectable::Selection selection;
@@ -35,6 +37,7 @@ namespace {
 
     using selectionMatches = SelectionMatchesAssert;
 }
+// [custom_assertion]
 
 class UITextField: public testing::UITest {
 public:
@@ -76,18 +79,22 @@ TEST_F(UITextField, CursorAppearsAtTheStart) {
 /**
  * Checks that then clicking at the right border of the text field, cursor jumps to the last symbol.
  */
+// [click_position]
 TEST_F(UITextField, CursorAppearsAtTheEnd) {
     By::type<ATextField>().perform(click({299_dp, 0_dp})) // click at the right border
                           .check(selectionMatches(12));
 }
+// [click_position]
 
 /**
  * Checks that when doubleclicking a whole word is selected
  */
+// [double_click]
 TEST_F(UITextField, DoubleClickWordSelection1) {
     By::type<ATextField>().perform(doubleClick({20_dp, 0_dp})) // click at the first word
                           .check(selectionMatches(0, 5));
 }
+// [double_click]
 
 /**
  * Checks that when doubleclicking a whole word is selected
@@ -116,6 +123,7 @@ TEST_F(UITextField, LeftRight) {
             ;
 }
 
+// [key_press]
 TEST_F(UITextField, HomeEnd) {
     By::type<ATextField>()
             .perform(click({0, 0}))
@@ -126,13 +134,16 @@ TEST_F(UITextField, HomeEnd) {
             .check(selectionMatches(0))
             ;
 }
+// [key_press]
 
+// [ctrl_a]
 TEST_F(UITextField, CtrlA) {
     By::type<ATextField>()
-            .perform(keyDownAndUp(AInput::LCONTROL + AInput::A))
+            .perform(keyDownAndUp(AInput::CMD_CTRL + AInput::A))
             .perform(type("replace"))
             .check(text("replace"));
 }
+// [ctrl_a]
 
 TEST_F(UITextField, CtrlLeftRight) {
     By::type<ATextField>()
@@ -167,7 +178,76 @@ TEST_F(UITextField, CtrlSpace) {
 TEST_F(UITextField, TypeNonAscii) {
     By::type<ATextField>()
             .perform(click({0, 0}))
-            .perform(keyDownAndUp(AInput::LCONTROL + AInput::A))
+            .perform(keyDownAndUp(AInput::CMD_CTRL + AInput::A))
             .perform(type("Привет! こんにちは"))
             .check(text("Привет! こんにちは"));
+}
+
+namespace {
+enum class FieldHeight {
+    /// Exactly AFontStyle::getTextBlockHeight().
+    TIGHT,
+    /// Much taller than the text.
+    TALL,
+};
+
+/**
+ * Shows a text field with "HHHH" and measures empty space above and below dark pixels (text or selection) in it.
+ */
+uitest_util::InkGaps measureTextField(float lineSpacing, VerticalAlign verticalAlign, FieldHeight height, bool selected) {
+    constexpr int TALL_FIELD_HEIGHT = 300;
+    auto field = _new<ATextField>() AUI_OVERRIDE_STYLE {
+        FontSize { 80_pt },
+        TextColor { 0x000000_rgb },
+        BackgroundSolid { 0xffffff_rgb },
+        Border { nullptr },
+        LineHeight { lineSpacing },
+        verticalAlign,
+        Padding { 0 },
+        Margin { 0 },
+    };
+    field->setText("HHHH");
+
+    class TestWindow : public AWindow {
+    public:
+        explicit TestWindow(_<AView> v) {
+            setContents(Vertical { std::move(v) } AUI_OVERRIDE_STYLE { BackgroundSolid { 0xffffff_rgb } });
+            setSize({ 600, 800 });
+        }
+    };
+    _new<TestWindow>(field)->show();
+    uitest::frame();
+
+    auto& fs = field->getFontStyle();
+    field->setFixedSize({ 400, height == FieldHeight::TIGHT ? fs.getTextBlockHeight() : TALL_FIELD_HEIGHT });
+    if (selected) {
+        field->selectAll();
+    }
+    return uitest_util::measureInkGaps(field);
+}
+}   // namespace
+
+/**
+ * Checks that text field places the text in the same way as label does (see AFontStyle::getBaselineY).
+ */
+TEST_F(UITextField, VerticalAlignMiddleCentersText) {
+    // tight field: text is centered thanks to the mirrored descender
+    const auto reference = measureTextField(0.f, VerticalAlign::DEFAULT, FieldHeight::TIGHT, false);
+    for (float lineSpacing : { 0.f, 0.5f, 1.f, 1.2f }) {
+        const auto gaps = measureTextField(lineSpacing, VerticalAlign::MIDDLE, FieldHeight::TALL, false);
+        EXPECT_NEAR(gaps.difference(), reference.difference(), 2)
+            << "lineSpacing=" << lineSpacing << " top=" << gaps.top << " bottom=" << gaps.bottom;
+    }
+}
+
+/**
+ * Selection rectangle covers the same area as text does (capitals, descender and the descender mirrored above), thus
+ * it must be centered in the field as well.
+ */
+TEST_F(UITextField, SelectionIsCenteredWithVerticalAlignMiddle) {
+    for (float lineSpacing : { 0.f, 1.f }) {
+        const auto gaps = measureTextField(lineSpacing, VerticalAlign::MIDDLE, FieldHeight::TALL, true);
+        EXPECT_NEAR(gaps.difference(), 0, 2)
+            << "lineSpacing=" << lineSpacing << " top=" << gaps.top << " bottom=" << gaps.bottom;
+    }
 }

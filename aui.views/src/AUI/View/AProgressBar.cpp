@@ -29,13 +29,13 @@ AProgressBar::~AProgressBar() {
 
 }
 
-void AProgressBar::setSize(glm::ivec2 size) {
-    AViewContainerBase::setSize(size);
+void AProgressBar::onLayout(glm::ivec2 size) {
+    AViewContainerBase::onLayout(size);
     updateInnerWidth();
 }
 
 void AProgressBar::updateInnerWidth() {
-    mInner->setGeometry(mPadding.left,
+    mInner->layout(mPadding.left,
                         mPadding.top,
                         int(mValue * float(getContentWidth())),
                         getContentHeight());
@@ -52,4 +52,10 @@ _<AView> declarative::ProgressBar::operator()() {
         view->setInnerView(std::move(inner));
     }
     return view;
+}
+
+IInspectable::DebugInspectorInfo AProgressBar::debugInspectorInfo() {
+    auto info = AViewContainerBase::debugInspectorInfo();
+    info.push_back({ "value", float(mValue) });
+    return info;
 }

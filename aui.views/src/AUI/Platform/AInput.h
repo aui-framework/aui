@@ -157,19 +157,29 @@ namespace AInput {
         INTERNATIONAL1,          ///< The Ro (JIS) key (Cosmo_USB2ADB.c)
         INTERNATIONAL3,          ///< The Yen (JIS) key (Cosmo_USB2ADB.c)
 
-#if AUI_PLATFORM_APPLE
-        CMD = LSYSTEM,           ///< The CMD key (Apple only)
-#endif
-
         /* key count */
         KEYCOUNT,                ///< Keep last -- the total number of keyboard keys
 
         /* meta keys */
+        /* Aliases live below KEYCOUNT on purpose: an alias assigns an earlier value, so anything
+           declared after it would continue counting from there. KEYCOUNT above must stay the real
+           key count -- it sizes the key state array. */
+#if AUI_PLATFORM_APPLE
+        CMD = LSYSTEM,           ///< The CMD key (Apple only)
+#endif
+
         CMD_CTRL =               ///< Maps to CMD on Apple platforms, CTRL otherwise
 #if AUI_PLATFORM_APPLE
       CMD,
 #else
       LCONTROL,
+#endif
+
+        RCMD_CTRL =              ///< Right-hand counterpart of CMD_CTRL
+#if AUI_PLATFORM_APPLE
+      RSYSTEM,
+#else
+      RCONTROL,
 #endif
     };
     API_AUI_VIEWS Key fromNative(int w);
@@ -181,6 +191,20 @@ namespace AInput {
     API_AUI_VIEWS bool isKeyDown(Key k);
 
     API_AUI_VIEWS void overrideStateForTesting(Key k, bool value);
+
+    /**
+     * @brief Makes isKeyDown(k) report `value` regardless of the hardware state.
+     * @details
+     * Intended for synthetic input outside of UI tests (i.e., events injected by remote control), so views that
+     * check modifiers or buttons with isKeyDown see them. Call resetOverride when the synthetic input is over.
+     * Use from the UI thread.
+     */
+    API_AUI_VIEWS void overrideState(Key k, bool value);
+
+    /**
+     * @brief Reverts overrideState: isKeyDown(k) reports the hardware state again.
+     */
+    API_AUI_VIEWS void resetOverride(Key k);
 
 
     namespace native {

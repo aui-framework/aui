@@ -142,17 +142,24 @@ else()
     set(AUI_COMPILER_MSVC 0 CACHE INTERNAL "Compiler")
 endif()
 
-if (CMAKE_GENERATOR_PLATFORM MATCHES "(arm64)|(ARM64)" OR CMAKE_SYSTEM_PROCESSOR MATCHES "(aarch64|arm64|ARM64)")
+# CMAKE_SYSTEM_PROCESSOR reflects the *host* on Windows, which is wrong when e.g. an x86 toolchain is used on an ARM64
+# machine. MSVC reports the actual target in CMAKE_<LANG>_COMPILER_ARCHITECTURE_ID.
+set(_aui_arch "${CMAKE_SYSTEM_PROCESSOR}")
+if (MSVC AND CMAKE_CXX_COMPILER_ARCHITECTURE_ID)
+    set(_aui_arch "${CMAKE_CXX_COMPILER_ARCHITECTURE_ID}")
+endif()
+
+if (CMAKE_GENERATOR_PLATFORM MATCHES "(arm64)|(ARM64)" OR _aui_arch MATCHES "(aarch64|arm64|ARM64)")
     set(AUI_ARCH_X86_64 0 CACHE INTERNAL "Arch")
     set(AUI_ARCH_X86 0 CACHE INTERNAL "Arch")
     set(AUI_ARCH_ARM_64 1 CACHE INTERNAL "Arch")
     set(AUI_ARCH_ARM_V7 0 CACHE INTERNAL "Arch")
-elseif (CMAKE_SYSTEM_PROCESSOR MATCHES "armv7-a")
+elseif (_aui_arch MATCHES "armv7-a")
     set(AUI_ARCH_X86_64 0 CACHE INTERNAL "Arch")
     set(AUI_ARCH_X86 0 CACHE INTERNAL "Arch")
     set(AUI_ARCH_ARM_64 0 CACHE INTERNAL "Arch")
     set(AUI_ARCH_ARM_V7 1 CACHE INTERNAL "Arch")
-elseif (CMAKE_SYSTEM_PROCESSOR MATCHES "(x86)|(X86)|(amd64)|(AMD64)|(i.86)")
+elseif (_aui_arch MATCHES "(x86)|(X86)|(x64)|(amd64)|(AMD64)|(i.86)")
     if (CMAKE_SIZEOF_VOID_P STREQUAL 8)
         set(AUI_ARCH_X86_64 1 CACHE INTERNAL "Arch")
         set(AUI_ARCH_X86 0 CACHE INTERNAL "Arch")
@@ -267,7 +274,15 @@ macro(aui_enable_tests AUI_MODULE_NAME)
         if (NOT EXISTS ${_source_dir}/tests)
             message(FATAL_ERROR "aui_enable_tests expects ${_source_dir}/tests to exist")
         endif()
-        file(GLOB_RECURSE TESTS_SRCS ${_source_dir}/tests/*.cpp)
+        file(GLOB_RECURSE TESTS_SRCS
+                ${_source_dir}/src/*.test.cpp
+                ${_source_dir}/tests/*.cpp
+        )
+        if (APPLE)
+            # tests of Objective-C++ platform glue
+            file(GLOB_RECURSE _tests_mm_srcs ${_source_dir}/tests/*.mm)
+            list(APPEND TESTS_SRCS ${_tests_mm_srcs})
+        endif()
 
         if (NOT TARGET Tests)
             set(TESTS_MODULE_NAME Tests)
@@ -358,7 +373,7 @@ macro(_aui_import_google_benchmark)
 endmacro()
 
 macro(aui_enable_benchmarks AUI_MODULE_NAME)
-    if (NOT CMAKE_CROSSCOMPILING)
+    if (NOT CMAKE_CROSSCOMPILING AND NOT AUI_DISABLE_BENCHMARKS)
         _aui_import_gtest()
         _aui_import_google_benchmark()
         if (NOT TARGET benchmark::benchmark)
@@ -851,13 +866,24 @@ _aui_check_toolbox()
                   AUIB_FORCE_PRECOMPILED)
         list(APPEND _forwarded_args "-D${_name}=${${_name}}")
     endforeach()
-    execute_process(COMMAND ${CMAKE_COMMAND} .. -G${_generator} -DAUIB_CACHE_DIR=${AUIB_CACHE_DIR} -DAUIB_SKIP_REPOSITORY_WAIT=ON ${_forwarded_args}
-                    WORKING_DIRECTORY ${_workdir}/b
-                    RESULT_VARIABLE _r
-                    OUTPUT_FILE ${_build_log}
-                    ERROR_FILE ${_build_log})
+    set(_command ${CMAKE_COMMAND} .. -G${_generator} -DAUIB_CACHE_DIR=${AUIB_CACHE_DIR} -DAUIB_SKIP_REPOSITORY_WAIT=ON ${_forwarded_args})
+    if (COMMAND _auib_execute_logged)
+        _auib_execute_logged(PREFIX "[aui.toolbox_provider]"
+                             LOG_FILE ${_build_log}
+                             RESULT_VARIABLE _r
+                             WORKING_DIRECTORY ${_workdir}/b
+                             MERGE_STDERR
+                             COMMAND ${_command})
+    else()
+        # older aui.boot.cmake
+        execute_process(COMMAND ${_command}
+                        WORKING_DIRECTORY ${_workdir}/b
+                        RESULT_VARIABLE _r
+                        OUTPUT_FILE ${_build_log}
+                        ERROR_FILE ${_build_log})
 
-    _auib_dump_with_prefix("[aui.toolbox_provider]" ${_build_log})
+        _auib_dump_with_prefix("[aui.toolbox_provider]" ${_build_log})
+    endif()
 
     set(ENV{CC} ${_old_CC})
     set(ENV{CXX} ${_old_CXX})
@@ -1216,7 +1242,10 @@ function(aui_module AUI_MODULE_NAME)
             endif()
         endif()
     endif()
-    if (CMAKE_CXX_COMPILER_ID MATCHES "AppleClang")
+    if (AUI_PLATFORM_EMSCRIPTEN)
+        # llvm-strip --strip-unneeded breaks wasm object files (wasm-opt: "popping from empty stack"); emcc strips the
+        # final .wasm itself
+    elseif (CMAKE_CXX_COMPILER_ID MATCHES "AppleClang")
         add_custom_command(
             TARGET ${AUI_MODULE_NAME}
             POST_BUILD
@@ -1243,9 +1272,10 @@ function(aui_module AUI_MODULE_NAME)
                 TARGET ${AUI_MODULE_NAME}
                 POST_BUILD
                 COMMAND $<$<OR:$<CONFIG:Release>,$<CONFIG:MinSizeRel>>:${CMAKE_STRIP}>
+                # one argument for both library types: a generator expression that evaluates to nothing becomes an
+                # empty argument under VERBATIM, and strip takes it for a file name
                 ARGS    $<$<OR:$<CONFIG:Release>,$<CONFIG:MinSizeRel>>:-g>
-                        $<$<AND:$<OR:$<CONFIG:Release>,$<CONFIG:MinSizeRel>>,$<STREQUAL:$<TARGET_PROPERTY:${AUI_MODULE_NAME},TYPE>,STATIC_LIBRARY>>:--strip-unneeded>
-                        $<$<AND:$<OR:$<CONFIG:Release>,$<CONFIG:MinSizeRel>>,$<NOT:$<STREQUAL:$<TARGET_PROPERTY:${AUI_MODULE_NAME},TYPE>,STATIC_LIBRARY>>>:-x>
+                        $<$<OR:$<CONFIG:Release>,$<CONFIG:MinSizeRel>>:$<IF:$<STREQUAL:$<TARGET_PROPERTY:${AUI_MODULE_NAME},TYPE>,STATIC_LIBRARY>,--strip-unneeded,-x>>
                         $<$<OR:$<CONFIG:Release>,$<CONFIG:MinSizeRel>>:$<TARGET_FILE:${AUI_MODULE_NAME}>>
                 COMMENT "Stripping ${AUI_MODULE_NAME} (only for Release/MinSizeRel)"
                 VERBATIM
@@ -1338,6 +1368,7 @@ macro(aui_app)
             # common
             TARGET
             NAME
+            ID
             COPYRIGHT
             VERSION
             ICON
@@ -1574,6 +1605,7 @@ macro(aui_app)
                 DESTINATION $<TARGET_PROPERTY:${APP_TARGET},AUI_INSTALL_RUNTIME_DIR>)
         get_target_property(_executable ${APP_TARGET} OUTPUT_NAME)
         # Setup icon for x11
+        set(_linux_icon_files "")
         if (APP_ICON)
             set(_ico "${_current_app_build_files}/app")
             if (TARGET aui.toolbox)
@@ -1585,34 +1617,60 @@ macro(aui_app)
                 ARGS svg2png ${_icon_absolute} -r=512 -o=${_ico} -p=icon
             )
             aui_compile_assets_add(${APP_TARGET} "${_ico}/icon_512x512.png" "__aui/icon_512x512.png")
+
+            # freedesktop-compatible icon theme (hicolor): <icons>/hicolor/<size>x<size>/apps/<APP_ID>.png and
+            # <icons>/hicolor/scalable/apps/<APP_ID>.svg. The icon name is APP_ID.
+            set(_hicolor "${_current_app_build_files}/hicolor")
+            set(_hicolor_tmp "${_current_app_build_files}/hicolor-tmp")
+            set(_hicolor_svg "${_hicolor}/scalable/apps/${APP_ID}.svg")
+            configure_file(${_icon_absolute} "${_hicolor_svg}" COPYONLY)
+            set(_linux_icon_files "${_hicolor_svg}")
+            install(FILES "${_hicolor_svg}" DESTINATION share/icons/hicolor/scalable/apps)
+
+            set(_hicolor_sizes 16 32 48 64 128 256 512)
+            list(JOIN _hicolor_sizes , _hicolor_sizes_comma)
+            set(_hicolor_outputs "")
+            set(_hicolor_commands "")
+            foreach (_size ${_hicolor_sizes})
+                set(_png "${_hicolor}/${_size}x${_size}/apps/${APP_ID}.png")
+                list(APPEND _hicolor_outputs "${_png}")
+                list(APPEND _hicolor_commands
+                        COMMAND ${CMAKE_COMMAND} -E make_directory "${_hicolor}/${_size}x${_size}/apps"
+                        COMMAND ${CMAKE_COMMAND} -E copy "${_hicolor_tmp}/icon_${_size}x${_size}.png" "${_png}")
+                list(APPEND _linux_icon_files "${_png}")
+                install(FILES "${_png}" DESTINATION share/icons/hicolor/${_size}x${_size}/apps)
+            endforeach ()
+            add_custom_command(
+                OUTPUT ${_hicolor_outputs}
+                COMMAND ${AUI_TOOLBOX_EXE} svg2png ${_icon_absolute} -r=${_hicolor_sizes_comma} -o=${_hicolor_tmp} -p=icon
+                ${_hicolor_commands}
+                DEPENDS ${_icon_absolute}
+            )
+            target_sources(${APP_TARGET} PRIVATE ${_hicolor_outputs})
         endif()
         if (NOT APP_LINUX_DESKTOP)
             # generate desktop file
             set(_desktop "[Desktop Entry]\nName=${APP_NAME}\nExec=${_executable}\nType=Application\nTerminal=false\nCategories=Utility")
             if (APP_ICON)
-                set(_icon "${_current_app_build_files}/app.icon.svg")
-                configure_file(${APP_ICON} "${_icon}" COPYONLY)
-                set(APP_ICON ${_icon})
-                set(_desktop "${_desktop}\nIcon=app.icon")
+                set(_desktop "${_desktop}\nIcon=${APP_ID}")
             endif()
             file(GENERATE
-                    OUTPUT "${_current_app_build_files}/app.desktop"
+                    OUTPUT "${_current_app_build_files}/${APP_ID}.desktop"
                     CONTENT ${_desktop})
-            set(APP_LINUX_DESKTOP ${_current_app_build_files}/app.desktop)
+            set(APP_LINUX_DESKTOP ${_current_app_build_files}/${APP_ID}.desktop)
         endif()
-#        file(GENERATE
-#                OUTPUT ${_current_app_build_files}/appimage-generate.cmake
-#                INPUT ${AUI_BUILD_AUI_ROOT}/cmake/appimage-generate.cmake.in)
-#
-#        file(GENERATE
-#                OUTPUT ${_current_app_build_files}/appimage-generate-vars.cmake
-#                CONTENT "set(EXECUTABLE $<TARGET_FILE:${APP_TARGET}>)\nset(DESKTOP_FILE ${APP_LINUX_DESKTOP})\nset(ICON_FILE ${APP_ICON})")
-#        set(APP_LINUX_DESKTOP ${_current_app_build_files}/appimage-generate.cmake)
-#
-#        list(APPEND CPACK_GENERATOR External)
-#
-#        set(CPACK_EXTERNAL_PACKAGE_SCRIPT "${_current_app_build_files}/appimage-generate.cmake")
-#        set(CPACK_EXTERNAL_ENABLE_STAGING YES)
+        install(FILES "${APP_LINUX_DESKTOP}" DESTINATION share/applications)
+        if (AUI_APPIMAGE_ENABLED)
+            # AUI_APP_PACKAGING=AUI_APPIMAGE
+            set(_appimage_icons "${_linux_icon_files}")
+            configure_file(${AUI_BUILD_AUI_ROOT}/cmake/appimage-generate.cmake.in
+                    ${_current_app_build_files}/appimage-generate.cmake.in.configured @ONLY)
+            # file(GENERATE) evaluates generator expressions ($<TARGET_FILE:...>)
+            file(GENERATE
+                    OUTPUT ${_current_app_build_files}/appimage-generate.cmake
+                    INPUT ${_current_app_build_files}/appimage-generate.cmake.in.configured)
+            set(CPACK_EXTERNAL_PACKAGE_SCRIPT "${_current_app_build_files}/appimage-generate.cmake")
+        endif ()
     endif()
 
     # IOS AND MACOS ====================================================================================================
@@ -1874,8 +1932,14 @@ macro(aui_app)
                 fi\"
         )
     endif()
-    string(TOLOWER "${_aui_package_file_name}" _aui_package_file_name)
-    string(REPLACE " " "_" _aui_package_file_name "${_aui_package_file_name}")
+    if (AUI_APPIMAGE_ENABLED)
+        # AppImage is launched directly by the user, so (like macOS DragNDrop) it is named after the app's
+        # human-readable name, without version and platform.
+        set(_aui_package_file_name "${APP_NAME}")
+    else()
+        string(TOLOWER "${_aui_package_file_name}" _aui_package_file_name)
+        string(REPLACE " " "_" _aui_package_file_name "${_aui_package_file_name}")
+    endif()
     _auib_weak_set(CPACK_PACKAGE_FILE_NAME "${_aui_package_file_name}")
     if (NOT APP_NO_INCLUDE_CPACK AND NOT CPack_CMake_INCLUDED)
         include(CPack)

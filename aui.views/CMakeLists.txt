@@ -39,6 +39,8 @@ if (OPENGL_FOUND OR ANDROID OR IOS)
         auib_use_system_libs_begin()
         find_package(PkgConfig REQUIRED)
 
+        # libdbus is dual-licensed (AFL-2.1 OR GPL-2.0-or-later). AUI uses it under AFL-2.1 only; do not link it
+        # statically or bundle it in a way that would require the GPL option.
         pkg_check_modules(DBUS REQUIRED IMPORTED_TARGET dbus-1)
         pkg_check_modules(GLIB REQUIRED IMPORTED_TARGET glib-2.0)
         pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-2.0)
@@ -52,6 +54,12 @@ if (OPENGL_FOUND OR ANDROID OR IOS)
                 PkgConfig::GLIB
                 PkgConfig::GIO
         )
+        if (TARGET Tests)
+            # ADBusTest uses libdbus API directly to build messages. Tests target is declared in another directory,
+            # hence properties instead of target_link_libraries.
+            set_property(TARGET Tests APPEND PROPERTY INCLUDE_DIRECTORIES ${DBUS_INCLUDE_DIRS})
+            set_property(TARGET Tests APPEND PROPERTY LINK_LIBRARIES ${DBUS_LINK_LIBRARIES})
+        endif ()
 
         file(GLOB_RECURSE sigs src/ *.sigs)
         _aui_check_toolbox()
@@ -119,6 +127,8 @@ if (OPENGL_FOUND OR ANDROID OR IOS)
         aui_link(aui.views PUBLIC freetype)
     elseif (AUI_PLATFORM_EMSCRIPTEN)
         aui_link(aui.views PUBLIC freetype)
+        # WebGL 2 when available (see OpenGLRenderingContextImpl.cpp), WebGL 1 otherwise
+        target_link_options(aui.views PUBLIC -sMAX_WEBGL_VERSION=2 -sMIN_WEBGL_VERSION=1 -sGL_ENABLE_GET_PROC_ADDRESS=1)
     else ()
         aui_link(aui.views PRIVATE freetype)
         aui_link(aui.views PRIVATE OpenGL::GL)

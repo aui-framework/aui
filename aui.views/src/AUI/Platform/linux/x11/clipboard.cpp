@@ -31,18 +31,18 @@ Time getServerTime(Display* dpy, Window win, Atom prop) {
     return ev.xproperty.time;
 }
 AWindow* getTopLevelWindow() {
-    auto basicWindow = AWindow::current();
+    auto basicWindow = ASurface::current();
     auto auiWindow = dynamic_cast<AWindow*>(basicWindow);
     if (auiWindow) {
-        while (auto p = dynamic_cast<AWindow*>(auiWindow->getParent())) {
-            auiWindow = p;
+        while (auto* parent = auiWindow->parentWindow()) {
+            auiWindow = parent;
         }
-        if (!(auiWindow->windowStyle() & WindowStyle::SYS)) {
+        if (!auiWindow->isPopup()) {
             return auiWindow;
         }
     }
     for (const auto& w : AWindow::getWindowManager().getWindows()) {
-        if (w && !(w->windowStyle() & WindowStyle::SYS)) {
+        if (w && !w->isPopup()) {
             return w.get();
         }
     }
@@ -85,7 +85,7 @@ AString PlatformAbstractionX11::getClipboardText() {
     auto auiWindow = getTopLevelWindow();
     if (!auiWindow)
         return {};
-    auto handle = auiWindow->getNativeHandle();
+    auto handle = nativeHandle(*auiWindow);
     AUI_ASSERT(handle);
     bool isOurWindow = false;
     for (const auto& w : AWindow::getWindowManager().getWindows()) {

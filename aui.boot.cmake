@@ -16,16 +16,847 @@
 # OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #
 # Original code located at https://github.com/aui-framework/aui
-# =====================================================================================================================
-#
-# CLI mode (cmake -P):
-#   cmake -P aui.boot.cmake help          - print this help
-#   cmake -P aui.boot.cmake update [ver]  - update aui.boot.cmake to the latest version
-#   cmake -P aui.boot.cmake create        - create a new project from example_app
-#
 # For more information, see https://aui-framework.github.io/master/getting-started
+#
 # =====================================================================================================================
 #
+# AGENT INSTRUCTIONS: This file contains full inline documentation in the #[==[DOCUMENTATION ... ]==] block below
+# (lines ~30 to ~771). To answer any question about aui.boot behaviour, variables, or usage — READ THE FULL BLOCK
+# before responding. Do not stop at the first 80 lines; the documentation is several hundred lines long.
+#
+#[==[DOCUMENTATION
+# aui.boot
+
+<!-- aui:index_alias auib_import -->
+
+AUI Boot is yet another package manager based on CMake. If a library uses CMake with
+[good CMakeLists](https://github.com/cpm-cmake/CPM.cmake/wiki/Preparing-projects-for-CPM.cmake), AUI Boot in 99% cases
+can provide it for you into your project without additional tweaking. It downloads the library, compiles it and places
+it in [AUIB_CACHE] folder for future reuse.
+
+AUI Boot is close to CPM, but provides build isolation.
+
+## Importing AUI
+
+See [AUI's repository](https://github.com/aui-framework/aui) to check out the import script with the latest version.
+
+```cmake
+set(AUI_VERSION v8.0.0-rc.8) # OLD!
+
+file(
+    DOWNLOAD
+    https://raw.githubusercontent.com/aui-framework/aui/${AUI_VERSION}/aui.boot.cmake
+    ${CMAKE_CURRENT_BINARY_DIR}/aui.boot.cmake)
+include(${CMAKE_CURRENT_BINARY_DIR}/aui.boot.cmake)
+auib_import(
+    AUI https://github.com/aui-framework/aui
+    COMPONENTS core views
+    VERSION ${AUI_VERSION})
+
+aui_link(YOUR_APP PUBLIC aui::core
+                         aui::views)
+```
+
+## CLI mode (`cmake -P`) { #AUIB_CLI }
+
+`aui.boot.cmake` can also be used as a standalone script via CMake's `-P` (script mode) flag, without any project
+context:
+
+```shell
+cmake -P aui.boot.cmake <command>
+```
+
+Available commands:
+
+| Command | Description |
+|---|---|
+| `help` | Print help message |
+| `update [version]` | Update `aui.boot.cmake` to the specified version (default: `master`) |
+| `create` | Create a new project in the current directory (clones `example_app`) |
+
+Example — updating to the latest release:
+```shell
+cmake -P aui.boot.cmake update
+```
+
+Example — bootstrapping a new project:
+```shell
+cmake -P aui.boot.cmake create
+```
+
+## package-lock.json { #AUIB_PACKAGE_LOCK }
+
+On configure, AUI Boot writes `package-lock.json` to the build directory: what each dependency resolved to. Read it
+instead of guessing paths in the cache, for example to look at the sources of a dependency or to find a tool of AUI.
+
+```json
+{
+  "aui": {
+    "version": "v8.0.0-rc.21",
+    "source_dir": "/home/user/.aui/repo/aui-v8.0.0-rc.21",
+    "pin": "4aacd81",
+    "as_subdirectory": false,
+    "install_dir": "/home/user/.aui/prefix/aui/eb150bfbe0f5cb7c27de82f1dae4a920"
+  }
+}
+```
+
+| Field | Description |
+|---|---|
+| `version` | The version requested in `auib_import` |
+| `source_dir` | The sources, if the package was built locally |
+| `pin` | The commit the sources are at |
+| `as_subdirectory` | `true` if the package is a part of the build tree: see [AUIB_LIB_AS](#AUIB_LIB_AS) |
+| `install_dir` | The installed package, with `bin/`, `lib/` and `include/`. Absent if `as_subdirectory` is `true`: the executables are in `bin/` of the build directory |
+
+## Prebuilt packages { #PREBUILT_PACKAGES }
+
+AUI Boot is a source-first package manager, however, it can pull precompiled packages instead of building them locally.
+At the moment, GitHub Releases page with carefully formatted archive names is the only supported option. AUI follows
+these rules, so AUI Boot can pull precompiled package of AUI.
+
+To use a precompiled binary, you must specify a tag of a released version from
+[releases page](https://github.com/aui-framework/aui/releases) (for example, `v8.0.0-rc.8` or `v7.0.0-rc.2`). These packages
+are self-sufficient, i.e., all AUI's dependencies are packed into them, so it is the only downloadable thing you need to
+set up a development and building with AUI.
+
+If you would like to force AUI Boot to use precompiled binaries only, you can set [AUIB_FORCE_PRECOMPILED](#AUIB_FORCE_PRECOMPILED):
+
+```shell
+cmake .. -DAUIB_FORCE_PRECOMPILED=TRUE
+```
+
+This way AUI Boot will raise an error if it can't resolve dependency without compiling it.
+
+If usage of precompiled binaries break your build for whatever reason, you can set [AUIB_NO_PRECOMPILED](#AUIB_NO_PRECOMPILED):
+
+```shell
+cmake .. -DAUIB_NO_PRECOMPILED=TRUE
+```
+
+This way AUI Boot will never try to use precompiled binaries and will try to build then locally.
+
+## CI caching { #CI_CACHING }
+
+No matter using precompiled binaries or building them locally, it's convenient to cache [AUIB_CACHE] in
+your CIs:
+
+<!-- aui:snippet .github/workflows/build.yml cache_example -->
+
+This snippet is based on [GitHub's cache action example](https://docs.github.com/en/actions/writing-workflows/choosing-what-your-workflow-does/caching-dependencies-to-speed-up-workflows#example-using-the-cache-action).
+
+GitHub used npm's `package-lock.json` in their example's primary key (`key`). We've adapted their example to AUI Boot
+and use `CMakeLists.txt`, as dependencies' versions are "locked" there.
+
+Using a stricter primary key `key` with a bunch of additional keys `restore-keys` is essential. If a cache hit occurs
+on the primary key, the cache will not be uploaded back to GitHub cache so your primary key must differ when you
+update dependencies.
+
+Don't worry updating dependencies: GitHub `cache` action will restore the cache by using one of
+fallback keys `restore-keys` in such case, so you would not lose build speed up. Additionally, since the cache hit
+occurred on non-primary key, the newer cache will be uploaded to GitHub so the subsequent builds will reuse it.
+
+## Importing 3rdparty libraries { #AUI_BOOT_3RDPARTY }
+
+For a maintained list of `auib_import`ed libraries, please visit https://github.com/aui-framework/boot.
+
+```
+auib_import(Boost https://github.com/boostorg/boost/releases/download/boost-1.84.0/boost-1.84.0.tar.xz
+    ARCHIVE
+    CMAKE_ARGS -DBOOST_ENABLE_CMAKE=ON
+)
+
+aui_link(${PROJECT_NAME} PRIVATE Boost::boost)
+```
+
+AUI Framework has a lot of modules and functionality, however, it never pretends to be all-in-one solution for
+everything. We value quality over quantity. It is just a basis (framework), where you are free to put whatever building
+blocks you want, and we encourage you to do so, particularly, by using 3rdparty libraries. Just don't forget to obey
+other projects' licensing conditions, which are, in common, pretty much applicable even for proprietary software.
+
+As was said in the beginning of this page, if a library has a good `CMakeLists.txt` (which mostly true for all popular
+C++ libraries), it can be imported with AUI.Boot:
+
+```
+# importing Sentry with AUI.Boot
+auib_import(sentry https://github.com/getsentry/sentry-native
+            VERSION 0.8.1
+            CMAKE_ARGS -DSENTRY_BACKEND=crashpad)
+aui_link(YOUR_APP PUBLIC sentry::sentry)
+```
+
+The first argument to `auib_import` is the library name, which is then passed to CMake's `find_package` in order to
+import the library to your project. So, valid library name should be specified. You can obtain the library name from the
+following places:
+
+- In common, CMake package matches repository name on GitHub.
+- From library's `README`.
+- If library name is incorrect, AUI.Boot prints the following message:
+  ```
+  Make Error at /home/.../.aui/repo/aui/as/0337639/aui/aui.boot.cmake:1019 (message):
+  AUI.Boot could not resolve dependency: sentry_bruh
+
+  note: check build logs in
+  /home/.../.aui/prefix/sentry_bruh/dd0cfe775cceb4610a5d55b5c257d660
+
+  note: package names are case sensitive
+
+  note: did you mean "sentry"?
+  ```
+
+  Take a look on the last line:
+  ```
+  note: did you mean "sentry"?
+  ```
+  `sentry` is a valid library name that should have been passed to `auib_import`.
+
+The second argument to `auib_import` is the URL to the library's repository. You can copy&paste it from address bar from
+your web browser.
+
+The `VERSION` argument is tag name or hash name. You can copy&paste the latest release version name from GitHub Releases
+page of the library *(1)*, or discover their tags *(2,3,4)*:
+
+![](imgs/Screenshot_20250311_045811.png)
+
+The optional `CMAKE_ARGS` argument is arguments passed to library's CMake configure, another point of customization by
+AUI.Boot. These arguments are library specific; their documentation can be found on library's respective documentation
+pages. You won't need to use that unless you want an advanced tinkering of the library.
+
+After library is imported to the project, its *imported target* should be linked to your executable/library. As with
+library's name, the name of the imported target probably can be found in library's `README`. Additionally, starting from
+CMake version `3.21`, AUI.Boot prints a handy line on configure time when a library is imported:
+
+```
+Imported: sentry (sentry::sentry) (/home/.../.aui/prefix/sentry/7542ab4956cac4e96fe399e976906221) (version e1ba734)
+```
+
+Here, you can see the imported target(s) name in braces, that one should be used with
+`aui_link`/`target_link_libraries`.
+The complete library import boilerplate is:
+
+`CMakeLists.txt:`
+```
+# importing Sentry with AUI.Boot
+auib_import(sentry https://github.com/getsentry/sentry-native
+            VERSION 0.8.1
+            CMAKE_ARGS -DSENTRY_BACKEND=crashpad)
+aui_link(YOUR_APP PUBLIC sentry::sentry)
+```
+
+`src/main.cpp`:
+```cpp
+#include <sentry.h>
+
+AUI_ENTRY {
+    sentry_options_t *options = sentry_options_new();
+    sentry_options_set_dsn(options, "https://YOUR_KEY@oORG_ID.ingest.sentry.io/PROJECT_ID");
+    sentry_init(options);
+
+    // your application code …
+
+    sentry_close();
+};
+```
+
+For more libraries, please visit https://github.com/aui-framework/boot.
+### How to fix "Could not resolve dependency" error
+
+Common scenario:
+
+1. Remove [AUIB_CACHE]
+2. Remove your build directory
+
+And try again.
+
+### "looks like a config file does not exist for your project"
+
+This means that library's maintainer didn't bother about handling `cmake --install` properly. The best option in
+this scenario will be forking the library and append their `CMakeLists.txt` on your own.
+
+You can consult with [Conan Recipes](https://github.com/conan-io/conan-center-index/tree/master/recipes/) or
+[Vcpkg Ports](https://github.com/microsoft/vcpkg/tree/master/ports) to see how they have workarounded the broken
+`CMakeLists.txt` of the library.
+
+### "did you mean PACKAGE_NAME?"
+
+You have mispelled the package name (the first argument to `auib_import`). Please change the first argument to
+`auib_import` to `PACKAGE_NAME`.
+
+### "Imported target ... depends on hardcoded path"
+
+The library's maintainer have misused CMake. Follow one of possible options provided by AUI.Boot or fix the
+library by forking it. You can consult with
+[Conan Recipes](https://github.com/conan-io/conan-center-index/tree/master/recipes/) or
+[Vcpkg Ports](https://github.com/microsoft/vcpkg/tree/master/ports) to see how they have workarounded the broken
+`CMakeLists.txt` of the library.
+
+### Fixing 3rdparty library's CMakeLists.txt
+
+As was mentioned, AUI.Boot might fail to import a 3rdparty library. Reasons include:
+
+1. Misusage of CMake. Mostly, this applies to CMake's `install` family of commands. Some library maintainers might
+   forget to configure CMake so other CMake projects can actually use their library.
+
+   We can't blame them because making proper CMake install export is not an out-of-the-box feature and requires proper
+   knowledge with testing. See [this](https://github.com/cpm-cmake/CPM.cmake/wiki/Preparing-projects-for-CPM.cmake) for
+   opinionated guidelines.
+2. Lack of CMakeLists.txt. Some libraries might not even use CMake either (mostly in favor to Makefile).
+
+For these reasons, you might want to fix the `CMakeLists.txt` on your own by forking them. AUI Project does it for some
+of its dependencies:
+
+1. backtrace: implement CMakeLists.txt over Makefile: https://github.com/ianlancetaylor/libbacktrace/compare/master...aui-framework:libbacktrace:master
+2. zlib: arbitrary fixes: https://github.com/madler/zlib/compare/master...aui-framework:zlib:master
+3. OpenSSL: arbitrary fixes: https://github.com/janbar/openssl-cmake/compare/master...aui-framework:openssl-cmake:master
+
+Also, you can consult with [Conan Recipes](https://github.com/conan-io/conan-center-index/tree/master/recipes/) or
+[Vcpkg Ports](https://github.com/microsoft/vcpkg/tree/master/ports) to see how they have workaround the broken
+`CMakeLists.txt` of the library.
+
+## Using AUI Boot without AUI
+
+AUI Boot does not have any hard dependencies on AUI, so it can be used to manage dependencies on non-AUI projects.
+
+```cmake
+set(AUI_VERSION v8.0.0-rc.8)
+
+file(
+    DOWNLOAD
+    https://raw.githubusercontent.com/aui-framework/aui/${AUI_VERSION}/aui.boot.cmake
+    ${CMAKE_CURRENT_BINARY_DIR}/aui.boot.cmake)
+include(${CMAKE_CURRENT_BINARY_DIR}/aui.boot.cmake)
+```
+<!-- aui:snippet aui.core/CMakeLists.txt auib_import_examples -->
+```cmake
+target_link_libraries(YOUR_APP PUBLIC fmt::fmt-header-only range-v3::range-v3)
+```
+
+## Importing project as a subdirectory
+
+See [AUIB_ADD_SUBDIRECTORY]
+
+## CMake commands
+
+### auib_import
+
+If needed, downloads and compiles project. Adds an `IMPORTED` target. Built on top of `find_package`.
+
+#### Signature
+```cmake
+auib_import(<PackageName> <URL>
+            [ADD_SUBDIRECTORY]
+            [ARCHIVE]
+            [COMPONENTS components...]
+            [CONFIG_ONLY]
+            [CMAKE_WORKING_DIR workingdir.txt]
+            [PRECOMPILED_URL_PREFIX <PrecompiledUrlPrefix>]
+            [LINK <STATIC|SHARED>]
+            [OVERRIDE packages...]
+            [VERSION version])
+```
+
+!!! note
+
+    This command copies `*.dll`, `*.so` and `*.dylib` (in case of shared libraries) alongside your executables during
+    configure time. See [runtime-dependency-resolution] for more info.
+
+#### PackageName
+Specifies the package name which will be passed to `find_package`. See [AUI_BOOT_3RDPARTY].
+
+#### URL
+URL to the git repository of the project you want to import.
+
+#### ADD_SUBDIRECTORY { #AUIB_ADD_SUBDIRECTORY }
+
+See also: [AUIB_LIB_AS].
+
+Uses `add_subdirectory` instead of `find_package` as the project importing mechanism.
+
+Potential use case of this is when the dependency fails to provide proper CMake install, making `find_package` unusable.
+If you don't care about polluting your own build tree with dependency's targets - it is a good alternative to fixing
+their CMake install on your own, which is a challenging task.
+
+This action disables usage of precompiled binary and validation.
+
+AUI Boot never erases your changes.
+
+When working with dependency's git, you will need to unshallow the repository:
+
+```bash
+cd <source code cloned by AUI Boot, see package-lock.json>
+git fetch --unshallow
+```
+
+#### ARCHIVE
+
+The provided URL is pointing to zip archive instead of a git repository.
+
+For large dependencies, this might be faster than pulling whole repository.
+
+#### CONFIG_ONLY
+
+Forces `find_package` to use the config mode only.
+
+
+#### VERSION
+Commit hash, tag or branch name to `checkout`.
+
+When no version is specified, AUI.Boot defaults to using the latest version from the main branch. Once AUI.Boot
+discovers and locks onto a version, **it will never automatically update that version**, even across rebuilds. If you
+specify a branch name in the `VERSION` parameter instead of a specific tag or commit, the same semantics take place.
+
+Branch names point to moving targets - the same branch name could reference different commits at different times. Using
+a specific tag or hash ensures you get exactly the same code every time you build.
+
+AUI.Boot will emit a warning encouraging the use of either:
+
+- Tags (e.g. `v1.2.3`) - ideal for released versions
+- Commit hashes (e.g. `8b0e838b`) - perfect for specific commits or work-in-progress changes
+
+!!! note
+
+    Despite this argument is optional, we still encourage you to use it, to "lock" the version. This makes your builds
+    precisely reproducible on other machines.
+
+#### COMPONENTS
+List of components to import which will be passed to `find_package`. Also, passed as semicolon-separated list to
+dependency's `CMakeLists.txt` via `AUIB_COMPONENTS` variable.
+
+#### CMAKE_WORKING_DIR
+Run cmake in specified directory, in relation to the pulled repo's root directory.
+
+#### PRECOMPILED_URL_PREFIX
+Instead of building the dependency from sources, try to import the precompiled binaries first.
+
+#### LINK
+
+Overrides `BUILD_SHARED_LIBS` of the dependency, specifying `SHARED` or `STATIC` linking.
+
+#### OVERRIDE { #AUIB_OVERRIDE }
+
+Packages, already imported by your project, that replace the dependency's own imports of them. Use it when the
+dependency imports a package with `auib_import` itself, and your project imports the same package: the dependency is
+then built against your build of the package, whatever version it asks for.
+
+```cmake
+auib_import(aui https://github.com/aui-framework/aui VERSION ${AUI_VERSION})
+# aui.spine is a library on top of AUI and imports AUI of its own version: build it against ours
+auib_import(aui.spine https://github.com/aui-framework/aui.spine VERSION ${AUI_SPINE_VERSION} OVERRIDE aui)
+```
+
+For a dependency that is not imported as a subdirectory, it means:
+
+- `auib_import` of an OVERRIDE package inside the dependency's build uses your project's build of that package instead
+  of the version the dependency asks for. The dependency and your project link the same binary of it.
+- Builds of OVERRIDE packages are a part of the dependency's [build specifier](#AUIB_CACHE): when you update an
+  OVERRIDE package (i.e., bump AUI), the dependency is rebuilt instead of reusing a binary compiled against the old
+  version.
+- Precompiled binaries of the dependency are not used: they are built against their own versions of the packages.
+
+A dependency imported as a subdirectory uses your project's targets of OVERRIDE packages. A prebuilt dependency can't be
+built against a package imported as a subdirectory: import both as subdirectories.
+
+The version of an OVERRIDE package is yours: the dependency must be compatible with it. Each OVERRIDE package must be
+imported before the dependency. Every package root variable (`${PACKAGE}_ROOT`) is also passed to the dependency's
+build.
+
+`REQUIRES` is a deprecated name of `OVERRIDE`.
+
+A package must have a single build in your project, otherwise two ABIs of it are mixed in one binary. AUI.Boot fails the
+configure in these cases, suggesting OVERRIDE:
+
+- the dependency's build imports a package your project has already imported, and the package is not in OVERRIDE;
+- a package is imported again with another version, i.e., your project imports `fmt` of another version after
+  `aui`, which has imported its own `fmt`;
+- your project imports a package after a dependency that has been built against its own copy of it.
+
+To use the version of a shared package another dependency brings (i.e., `fmt` of AUI), import that dependency first and
+use its targets. To use your version, import the package first and pass it to that dependency via OVERRIDE.
+
+## Variables { #AUIB_VARIABLES }
+
+See [aui-configure-flags] on how to set variables.
+
+### AUIB_ALL_AS (=FALSE|TRUE) { #AUIB_ALL_AS }
+
+Equivalent of setting [AUIB_LIB_AS] for every single library present in the project.
+
+### AUIB_<PackageName>_AS (=FALSE|TRUE) { #AUIB_LIB_AS }
+
+Uses `add_subdirectory` instead of `find_package` as the project importing mechanism. This means that the library
+becomes a part of your project, within your `build/` directory. This allows changing the library's code seamlessly.
+
+It is useful for library developers. They can use consumer's project to change something in their library, without
+changing `CMakeLists.txt` of the consumer's project. Setting `AUIB_<PackageName>_AS` is an equivalent of passing
+[AUIB_ADD_SUBDIRECTORY] to `auib_import`.
+
+This action disables usage of precompiled binary and validation.
+
+Usage:
+
+```
+cd build
+cmake .. -DAUIB_LIB_AS=ON
+```
+Where 'LIB' is library project name. For example, to import AUI as a subdirectory:
+
+```
+cd build
+cmake .. -DAUIB_AUI_AS=ON
+```
+
+You can switch `AUIB_AUI_AS` on an existing build tree, AUI.Boot is capable of switching on-the-fly.
+
+During the execution of the command above, the location of the LIB is printed:
+
+```
+Imported: aui () (/home/user/.aui/repo/aui/as/v8.0.0-rc.1/aui) (version v8.0.0-rc.1)
+```
+
+Which points to the LIB's source tree used to build the consumer's project. You can change anything in that
+directory as part of your development workflow, and these changes will reflect immediately on the consumer's
+project.
+
+Your changes will not be overridden by further CMake invocations.
+
+You can `cd` and commit changes right from that directory as you complete your work on the library:
+
+```bash
+cd /home/user/.aui/repo/aui/as/v8.0.0-rc.1/aui
+# don't forget to checkout, we are in detached HEAD state
+git checkout -b feat/a-new-feature
+git commit -m "a new feature"
+git remote set-url origin git@github.com/your-name/your-aui-fork
+git push
+```
+
+!!! note
+
+    To have write access to the library's repository, it's likely you'll need to make a fork. Optionally, you can
+    upstream your changes in the future.
+
+Since you have updated the library, you may want to share your own version of the library within your project. To do
+this, you need to:
+
+1. Acquire the **commit hash**:
+    ```bash
+    /home/user/.aui/repo/aui/as/v8.0.0-rc.1/aui $ git log
+    commit 8b0e838b8cd6274210f4c05ac096e2862c36f25e (HEAD -> feat/a-new-feature, origin/feat/a-new-feature)
+    Author: smol boi <uwu@uwu.uwu>
+    Date:   Sun Jun 1 21:49:31 2025 +0300
+
+        Never Gonna Give You Up
+    ...
+    ```
+2. In your `CMakeLists.txt`, make sure the **URL** points to your fork, if any:
+    ```cmake
+    auib_import(aui https://github.com/your-name/your-aui-fork
+                VERSION v8.0.0-rc.8
+    )
+    ```
+3. Specify **commit hash** in `VERSION` field:
+    ```cmake
+    auib_import(aui https://github.com/your-name/your-aui-fork
+                VERSION 8b0e838b8cd6274210f4c05ac096e2862c36f25e
+    )
+    ```
+4. Commit and push to your project
+
+!!! note
+
+    It is common to delete a feature branch after merging. Be careful: AUI.Boot can't find a commit if it was deleted
+    from a repository.
+
+
+### AUIB_DISABLE (=FALSE|TRUE) { #AUIB_DISABLE }
+
+Disables aui.boot. All calls to `auib_import` are forwarded to `find_package`.
+
+### AUIB_SKIP_REPOSITORY_WAIT (=FALSE|TRUE)
+
+Disables "Waiting for repository".
+
+### AUIB_NO_PRECOMPILED (=FALSE|TRUE)  { #AUIB_NO_PRECOMPILED }
+
+Disables precompiled binaries, building all dependencies locally. You may want to set up [CI_CACHING].
+
+### AUIB_FORCE_PRECOMPILED (=FALSE|TRUE)  { #AUIB_FORCE_PRECOMPILED }
+
+Disables local compilation. If a precompiled binary was not found, a configure-time error is raised.
+
+### AUIB_PRODUCED_PACKAGES_SELF_SUFFICIENT (=FALSE|TRUE)
+
+The `AUIB_PRODUCED_PACKAGES_SELF_SUFFICIENT` flag can be used to enable self-sufficiency of packages produced with AUI
+Boot. This means that the dependencies required for building these packages are included in the package (`tar.gz`)
+archive in the `deps/` dir.
+
+See [AUIB_PRODUCING_PACKAGES]
+
+### AUIB_VALIDATION_LEVEL
+
+Applies a set of checks on each *dependency* pulled by AUI.Boot. These checks verify that the *dependency* follows
+so-called [modern CMake practices](https://github.com/cpm-cmake/CPM.cmake/wiki/Preparing-projects-for-CPM.cmake).
+Raising this value may help to localize some errors related to the dependency in your build system that would have
+appeared somewhere in the future unexpectedly.
+
+It is a forced measure due to lack of proper CMake usage.
+
+All AUI's dependencies are marked with the highest validation level.
+
+Defaults to `1`.
+
+#### AUIB_VALIDATION_LEVEL 0
+
+All checks are disabled.
+
+#### AUIB_VALIDATION_LEVEL 1
+
+*Covers scenario*: `cmake --install .` of *dependency* produces a valid local CMake package installation.
+
+*Requirements*:
+
+1. *Dependency*'s installation in directory `A` can be produced with `cmake --install . --prefix=A`. A `find_package`
+   call with dependency's name is capable of importing the *dependency*'s into the *consumer*'s build system.
+2. Targets created as a result of calling `find_package` on the *dependency* can and should define properties so the
+   *consumer* can actually use the functionality provided by the *dependency*. If such property refer to a local file,
+   this file must be located in AUI.Boot's cache dir (`~/aui`). In case of *dependency*'s dependencies (aka grand
+   dependencies), those be imported by a prior `auib_import`.
+   ```cmake
+   auib_import(ZLIB https://github.com/aui-framework/zlib)
+   auib_import(Freetype https://github.com/freetype/freetype
+               CONFIG_ONLY
+               CMAKE_ARGS ...
+   )
+   # Freetype depends on ZLIB, must refer to one located in
+   # ~/.aui/prefix/zlib/.../libz.a, not the system one: /usr/libz.so
+   ```
+
+   As an exception, a system file can be mentioned via CMake target. System packages must be wrapped with
+   `auib_use_system_libs_begin`/`auib_use_system_libs_end` in such scenario.
+   @dontinclude aui.views/CMakeLists.txt
+   @skip auib_use
+   @until auib_use_system_libs_end
+
+#### AUIB_VALIDATION_LEVEL 2
+
+*Covers scenario*: `cmake --install .` of *dependency* produces a [relocatable binary package](#PREBUILT_PACKAGES).
+
+*Requirements*:
+
+1. Implies `VALIDATION_LEVEL 1`.
+2. Targets and variables created as a result of calling `find_package` on the *dependency* cannot contain absolute
+   paths, with an exception to commonly available system files.
+3. If a target depend on another library, it should express it by referring on exported target of that library instead
+   of referring to its file.
+
+   ```cmake
+   target_link_libraries(awesomelib PUBLIC ${ZLIB_LIBRARIES}) # WRONG!
+   target_link_libraries(awesomelib PUBLIC ZLIB::ZLIB) # GOOD!
+   ```
+
+   !!! note
+
+       AUI.Boot is capable of replacing absolute paths to libraries by their respective target names in order to support
+       legacy libraries.
+
+
+## Diamond Shape Graphs
+### Case 1
+
+For example, your application uses `aui.core` module, which actually uses `ZLIB`:
+
+![image](https://user-images.githubusercontent.com/19491414/153878183-fa92b4b5-c2f8-4516-8923-71a447cb1aa3.png)
+
+
+When you also want to use `ZLIB`.
+
+**Without AUI.Boot**, you'd place (and compile) another copy of `ZLIB` whose version may differ from `ZLIB` that `aui.core` uses, causing you to stuck with dependency hell:
+
+![image](https://user-images.githubusercontent.com/19491414/153878258-cacdd4f1-8e2c-45d7-87d0-662ae0a02b28.png)
+
+
+**With AUI.Boot**, you'd not even use AUI.Boot's functions! Just use `find_package(ZLIB REQUIRED)` and link it to your application with `target_link_libraries(YourApplication PRIVATE ZLIB::ZLIB)`, because AUI.Boot forwards location of used dependencies to your project. Your application and AUI are using the same `ZLIB`:
+
+
+
+![image](https://user-images.githubusercontent.com/19491414/153878341-fa379cc6-b12d-4896-a535-4879b9d5640d.png)
+
+### Case 2
+
+Another case is `OpenSSL` between `aui.crypt` and `aui.curl`:
+
+![image](https://user-images.githubusercontent.com/19491414/153878364-b214f167-8243-400c-93af-a227af2f961b.png)
+
+Because `libcurl` is not a part of AUI, it uses standard CMake's function to find `OpenSSL` (`find_package`).
+
+### Case 3
+
+A dependency imports a package with `auib_import` itself, for example `aui.spine` imports `aui` of a version it was
+developed with. Your project imports `aui` of another version, then `aui.spine`. To build `aui.spine` against your `aui`,
+pass it via [OVERRIDE](#AUIB_OVERRIDE):
+
+```cmake
+auib_import(aui.spine https://github.com/aui-framework/aui.spine VERSION ... OVERRIDE aui)
+```
+
+Without that, `aui.spine` would be compiled against its own copy of `aui`, and the layout of AUI classes it shares with
+your project (i.e., `AView`) would differ, which crashes at runtime. AUI.Boot rejects such a configuration.
+
+Every project vendors its own `aui.boot.cmake`, and the newest copy in the dependency tree is used: inside a dependency's
+build, your project's copy replaces the dependency's one unless the latter is newer, and a subdirectory's copy does not
+redefine your project's copy unless it is newer. A dependency whose vendored copy predates this behaviour still builds
+its own copy of an OVERRIDE package; AUI.Boot detects that after configuring the dependency and fails, asking to update
+`aui.boot.cmake` in that dependency.
+
+## Producing packages with dependencies managed by AUI Boot { #AUIB_PRODUCING_PACKAGES }
+
+AUI distributions [published on our GitHub releases page](https://github.com/aui-framework/aui/releases) are produced with help of AUI Boot.
+
+CMake-driven projects produce package configuration with [configure_file](https://cmake.org/cmake/help/latest/command/configure_file.html):
+
+<!-- aui:snippet CMakeLists.txt configure_file_example -->
+
+Inside of `aui-config.cmake.in`, there's a line:
+```cmake
+@AUIB_DEPS@
+```
+
+`AUIB_DEPS` contains cmake commands to resolve dependencies of your project. This variable is populated by `auib_import`
+calls inside your project during configure time. `AUIB_DEPS` contains `auib_import` calls.
+
+As was mentioned, AUI Boot requires specially formatted (precompiled) package names to use them. For this to work, you
+can call `auib_precompiled_binary` inside of your root `CMakeLists.txt` which configures `cpack` to produce `tar.gz`
+with properly formatted name.
+
+<!-- aui:snippet CMakeLists.txt auib_precompiled_binary -->
+
+At last, use `cpack` to produce a package.
+
+<!-- aui:snippet .github/workflows/build.yml cpack -->
+
+## Importing AUI without AUI Boot
+
+In some cases, AUI Boot might not cover your particular needs, and you would like to build without it. It is still not
+a recommended way of using AUI, as it is not fully covered with tests, and you're basically trying to complicate your
+life by hardcoding paths in your CMake lists and thus making hardly reproducible projects. Consider
+[asking questions](https://github.com/aui-framework/aui/issues) about AUI Boot on our GitHub page, and we'd help to adapt AUI Boot to your use case.
+
+### Building AUI without AUI Boot
+
+[AUIB_DISABLE] CMake configure flag can be used to replace `auib_import` calls to `find_package`. In this scenario
+you will need to resolve AUI's dependencies in some other way (i.e, by using Conan).
+
+### Using AUI distributions with `find_package`
+
+AUI distributions [published on our GitHub releases page](https://github.com/aui-framework/aui/releases) are
+self-sufficient. That is, they have AUI's dependencies bundled, so they can be used by `find_package`, without even
+requiring AUI Boot.
+
+<!-- aui:include test/aui.boot/Precompiled3/test_project/CMakeLists.txt -->
+
+## ~/.aui (AUI.Boot Cache Dir) { #AUIB_CACHE }
+
+It is a directory located in your home directory (can be changed with [AUIB_CACHE_DIR]). This
+directory contains dependencies' source code and installation artifacts of each dependency. AUI.Boot looks up there
+for built libraries or their source code in order to reduce build latency and bandwidth.
+
+If a dependency is not present in the cache, AUI.Boot will download a precompiled binary or build it from source, so the
+subsequent `auib_import` invocations can reuse that even across different projects.
+
+On a CI/CD, you can [cache](#CI_CACHING) this directory to drastically improve build times.
+
+## Structure
+
+### ~/.aui/prefix
+
+Contains dependencies produced by `cmake -B build -S .`, `cmake --build build` and
+`cmake --install build --prefix=~/.aui/prefix/../` series of commands, potentially invoked inside `auib_import`.
+
+Dependency installations are located in following path: `~/.aui/prefix/<PackageName>/<BUILD_SPECIFIER>`.
+
+`<BUILD_SPECIFIER>` is a special hex string that identifies the build configuration, similarly to Conan's
+[package_id](https://docs.conan.io/2/reference/binary_model/package_id.html). `<BUILD_SPECIFIER>` is a hashed string
+that includes information such as version, platform, architecture, or being a static or a shared library. When something
+changes in this information, it produces a new `<BUILD_SPECIFIER>` because it represents a different binary.
+
+Here's how exactly it is computed:
+
+<!-- aui:snippet aui.boot.cmake BUILD_SPECIFIER -->
+
+### ~/.aui/repo { #AUIB_REPO_DIR }
+
+Contains dependencies source code (if any), downloaded by `auib_import`.
+
+- `~/.aui/repo/<PackageName>-<VERSION_OR_HASH>` - source code of `<PackageName>` for the specific version/hash.
+  If it is a git repository, AUI.Boot will try to checkout that specific version first instead of cloning the whole repo
+  again.
+- `~/.aui/repo/<PackageName>-<VERSION_OR_HASH>/FETCHED` - indicates the latest download was successful.
+
+### ~/.aui/builds
+
+- `~/.aui/builds/<PackageName>-<BUILD_SPECIFIER>` - `<PackageName>` build directory for that build configuration.
+  Cleaned up after a successful installation.
+
+If the dependency imported as a [subdirectory](#AUIB_ADD_SUBDIRECTORY), these paths are used instead:
+
+- `~/.aui/builds/<PackageName>-<BUILD_SPECIFIER>-as` - `<PackageName>` build directory for that build configuration.
+  Cleaned up after a successful installation.
+
+### ~/.aui/crosscompile-host
+
+In case of [crosscompiling], contains AUI.Boot sub cache for the host system.
+
+### ~/.aui/repo.lock
+
+Lock file of `auib_import` to forbid multiple parallel processes to modify `auib_import`.
+
+## Philosophy behind AUI Boot
+
+AUI Boot follows AUI Project philosophy, i.e, simplify developers' life and improve experience as far as possible. We
+were needed a CMake-only solution, so we skipped external generators (i.e., those that introduce additional building
+layer over CMake).
+
+Despite CMake itself is complex (spoiler: every build system is) but thanks to the complexity **CMake actually does the
+job good enough** and its scripting system thankfully allows to download files from internet (and not only that).
+
+AUI Boot allows to choose `find_package` or `add_subdirectory` approach to import AUI's dependencies. Some projects,
+i.e., LibVNCServer, can be used only with `find_package` approach, whereas others didn't set up CMake Install at all,
+therefore, AUI Boot allows to use `add_subdirectory` approach.
+
+Introducing additional building layer literally multiplies the building complexity by two. Moreover, Android targets
+already introduce such a layer (called Gradle). For example, if we were using [Conan](https://conan.io/), Android
+building process would have 4 layers: Gradle, CMake, Conan, CMake (yes, 2 CMake layers).
+
+AUI Boot (and [CPM](https://github.com/cpm-cmake/CPM.cmake)) require CMake only and don't involve extra runtime. Build
+should be easily reproducible, i.e., invocation of CMake (`cmake -S . -B build`) is sufficient to set up a dev
+environment. No additional tinkering (i.e, downloading and installing external tools or libraries, passing them to
+the build) is required, with an exception to application's domain (for example, auth/API keys).
+
+That being said, let's overview alternatives:
+
+- [CPM](https://github.com/cpm-cmake/CPM.cmake) (CMake's missing package manager) - almost perfectly suits our needs but
+  lacks precompiled packages support which renders painful to some of our users. Additionally, CPM uses
+  `add_subdirectory` under the hood, meaning all dependencies share the same CMake build tree with the consumer
+  project - their targets, variables, and cache entries are all visible to each other. AUI Boot, by contrast,
+  builds each dependency in its own isolated build tree and exposes only the installed artifacts via `find_package`,
+  preventing naming conflicts and keeping the consumer's build environment clean. That said, the
+  [`ADD_SUBDIRECTORY`](#AUIB_ADD_SUBDIRECTORY) flag can be used to opt individual dependencies into the
+  `add_subdirectory` approach when needed.
+- [vcpkg](https://github.com/microsoft/vcpkg) - external and maintained by Microsoft. Requires additional setup and
+  overwriting `CMAKE_TOOLCHAIN_FILE`. In case of Android, additional tinkering with Gradle script is required.
+- [conan](https://conan.io/) - external, requires Python runtime and knowledge. Using Conan leads to 3 browser tabs
+  always opened: Python docs, Conan docs and CMake docs. In case of Android, additional tinkering with Gradle script is
+  required. Pushes Artifactory which is a paid self-hosted solution but thanks to that offers free large repository of
+  precompiled packages. Conan is slowly becoming a de facto standard for C++ so we're looking forward for adding conan
+  support (without dropping AUI Boot).
+- CMake's FindPackage/FetchContent/ExternalProject - limited, involve a lot of boilerplate, can't be tweaked from
+  configure-time variables, lack precompiled binaries.
+
+AUI is a C++ project, thus it should use CMake for AUI itself and AUI-based applications. Configure? `cmake ..`. Build?
+`cmake --build .`. Test? `ctest .`. Package? `cpack .`. CMake offers enough functionality for various use cases. Let's
+avoid creating an uncomfortable situation by involving snakes in the process of developing C++ applications, we have
+our own great tools already.
+]==]
 
 
 cmake_minimum_required(VERSION 3.22)
@@ -95,10 +926,10 @@ if(CMAKE_SCRIPT_MODE_FILE)
 
         message(STATUS "Cloning example_app into ${CMAKE_CURRENT_SOURCE_DIR} ...")
         execute_process(
-            COMMAND "${_auib_git}" clone https://github.com/aui-framework/example_app .
-            RESULT_VARIABLE _auib_clone_result
-            OUTPUT_QUIET
-            ERROR_VARIABLE _auib_clone_error
+                COMMAND "${_auib_git}" clone https://github.com/aui-framework/example_app .
+                RESULT_VARIABLE _auib_clone_result
+                OUTPUT_QUIET
+                ERROR_VARIABLE _auib_clone_error
         )
         if(NOT _auib_clone_result EQUAL 0)
             message(FATAL_ERROR "Failed to clone example_app: ${_auib_clone_error}")
@@ -107,6 +938,77 @@ if(CMAKE_SCRIPT_MODE_FILE)
         message(STATUS "")
         message(STATUS "Next steps:")
         message(STATUS "  cmake -B build && cmake --build build")
+    elseif("${_auib_cli_command}" STREQUAL "_auib_run_logged")
+        # Internal, used by _auib_execute_logged:
+        # cmake -P aui.boot.cmake _auib_run_logged -- <log file> <merge stderr> <command...>
+        # Runs the command with its stdout (and stderr, if <merge stderr> is TRUE) redirected to <log file> and writes
+        # the command's result to <log file>.result. <log file>.lock is held while the command runs; the OS releases
+        # it even if this process is killed, so _auib_tail never waits forever.
+        set(_auib_log "${CMAKE_ARGV5}")
+        math(EXPR _auib_last "${CMAKE_ARGC} - 1")
+        set(_auib_command "")
+        foreach(_auib_i RANGE 7 ${_auib_last})
+            string(REPLACE ";" "\\;" _auib_arg "${CMAKE_ARGV${_auib_i}}")
+            list(APPEND _auib_command "${_auib_arg}")
+        endforeach()
+        set(_auib_redirect OUTPUT_FILE "${_auib_log}")
+        if(CMAKE_ARGV6)
+            list(APPEND _auib_redirect ERROR_FILE "${_auib_log}")
+        endif()
+        file(LOCK "${_auib_log}.lock" RESULT_VARIABLE _auib_lock_result)
+        # written even if locking failed, so _auib_tail does not wait for the lock to be taken
+        file(WRITE "${_auib_log}.started" "")
+        execute_process(COMMAND ${_auib_command}
+                RESULT_VARIABLE _auib_result
+                ${_auib_redirect})
+        file(WRITE "${_auib_log}.result" "${_auib_result}")
+    elseif("${_auib_cli_command}" STREQUAL "_auib_tail")
+        # Internal, used by _auib_execute_logged:
+        # cmake -P aui.boot.cmake _auib_tail -- <log file> <prefix>
+        # Prints lines appended to <log file> with <prefix> until _auib_run_logged releases <log file>.lock and the log
+        # is fully consumed.
+        set(_auib_log "${CMAKE_ARGV5}")
+        set(_auib_offset 0)
+        set(_auib_pending "")
+        while(TRUE)
+            # check before reading, so the output written right before the lock is released is not lost
+            set(_auib_done FALSE)
+            if(EXISTS "${_auib_log}.started")
+                file(LOCK "${_auib_log}.lock" TIMEOUT 0 RESULT_VARIABLE _auib_lock_result)
+                if(_auib_lock_result EQUAL 0)
+                    set(_auib_done TRUE)
+                endif()
+            endif()
+            if(EXISTS "${_auib_log}")
+                file(SIZE "${_auib_log}" _auib_size)
+                if(_auib_size GREATER _auib_offset)
+                    math(EXPR _auib_limit "${_auib_size} - ${_auib_offset}")
+                    file(READ "${_auib_log}" _auib_chunk OFFSET ${_auib_offset} LIMIT ${_auib_limit})
+                    set(_auib_offset ${_auib_size})
+                    string(APPEND _auib_pending "${_auib_chunk}")
+                endif()
+            endif()
+            if(_auib_done)
+                string(APPEND _auib_pending "\n")
+            endif()
+            while(TRUE)
+                string(FIND "${_auib_pending}" "\n" _auib_pos)
+                if(_auib_pos EQUAL -1)
+                    break()
+                endif()
+                string(SUBSTRING "${_auib_pending}" 0 ${_auib_pos} _auib_line)
+                math(EXPR _auib_pos "${_auib_pos} + 1")
+                string(SUBSTRING "${_auib_pending}" ${_auib_pos} -1 _auib_pending)
+                string(REGEX REPLACE "\r$" "" _auib_line "${_auib_line}")
+                if(NOT _auib_line STREQUAL "")
+                    message("${CMAKE_ARGV6} ${_auib_line}")
+                endif()
+            endwhile()
+            if(_auib_done)
+                break()
+            endif()
+            execute_process(COMMAND "${CMAKE_COMMAND}" -E sleep 0.2)
+        endwhile()
     else()
         message(FATAL_ERROR "Unknown command: ${_auib_cli_command}. Use 'cmake -P aui.boot.cmake help' for usage.")
     endif()
@@ -115,6 +1017,32 @@ endif()
 # ---- End CLI mode ------------------------------------------------------------
 
 # The rest of this file is only for include() mode (project context).
+
+# Every project vendors its own copy of aui.boot.cmake, but the whole dependency tree must agree on how packages are
+# resolved and reused (see OVERRIDE), so the newest copy in the tree is used. Increment _auib_script_version on every
+# change of this file's behaviour; copies without it are older than any copy with it.
+set(_auib_script_version 3)
+get_filename_component(_auib_this_script "${CMAKE_CURRENT_LIST_FILE}" REALPATH)
+
+# A dependency's build: the parent passes its copy.
+if (AUIB_PARENT_BOOT_SCRIPT AND EXISTS "${AUIB_PARENT_BOOT_SCRIPT}" AND NOT AUIB_PARENT_BOOT_VERSION LESS _auib_script_version)
+    get_filename_component(_auib_parent_script "${AUIB_PARENT_BOOT_SCRIPT}" REALPATH)
+    if (NOT _auib_this_script STREQUAL _auib_parent_script)
+        include("${AUIB_PARENT_BOOT_SCRIPT}")
+        return()
+    endif()
+endif()
+
+# A subdirectory (i.e., ADD_SUBDIRECTORY import) including its copy after the project's one: functions are global, so
+# an older copy must not redefine them.
+get_property(_auib_loaded_script GLOBAL PROPERTY AUIB_BOOT_SCRIPT)
+get_property(_auib_loaded_version GLOBAL PROPERTY AUIB_BOOT_SCRIPT_VERSION)
+if (_auib_loaded_script AND NOT _auib_loaded_script STREQUAL _auib_this_script
+        AND NOT _auib_loaded_version LESS _auib_script_version)
+    return()
+endif()
+set_property(GLOBAL PROPERTY AUIB_BOOT_SCRIPT "${_auib_this_script}")
+set_property(GLOBAL PROPERTY AUIB_BOOT_SCRIPT_VERSION ${_auib_script_version})
 
 define_property(GLOBAL PROPERTY AUIB_IMPORTED_TARGETS
         BRIEF_DOCS "Global list of imported targets"
@@ -250,14 +1178,21 @@ if (NOT CMAKE_C_COMPILER_ID)
     message(FATAL_ERROR "CMAKE_C_COMPILER_ID is not set.\nnote: Please include aui.boot AFTER project() call.")
 endif()
 
-if (CMAKE_SYSTEM_PROCESSOR MATCHES "(x86)|(X86)|(amd64)|(AMD64)")
+# CMAKE_SYSTEM_PROCESSOR reflects the *host* on Windows, which is wrong when e.g. an x86 toolchain is used on an ARM64
+# machine. MSVC reports the actual target in CMAKE_<LANG>_COMPILER_ARCHITECTURE_ID.
+set(_aui_arch "${CMAKE_SYSTEM_PROCESSOR}")
+if (MSVC AND CMAKE_C_COMPILER_ARCHITECTURE_ID)
+    set(_aui_arch "${CMAKE_C_COMPILER_ARCHITECTURE_ID}")
+endif()
+
+if (_aui_arch MATCHES "(x86)|(X86)|(x64)|(amd64)|(AMD64)")
     if (CMAKE_SIZEOF_VOID_P EQUAL 8)
         set(_aui_target_arch "x86_64")
     elseif (CMAKE_SIZEOF_VOID_P EQUAL 4)
         set(_aui_target_arch "x86")
     endif()
 else()
-    string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" _aui_target_arch)
+    string(TOLOWER "${_aui_arch}" _aui_target_arch)
 endif()
 
 if (ANDROID)
@@ -487,7 +1422,14 @@ endfunction()
 
 function(_auib_import_subdirectory DEP_SOURCE_DIR AUI_MODULE_NAME) # helper function to keep scope
     set(AUI_BOOT TRUE)
+    # imports of OVERRIDE packages inside the subdirectory use the project's builds (see _auib_check_reimport)
+    get_property(_overrides_before GLOBAL PROPERTY AUIB_SUBDIRECTORY_OVERRIDES)
+    foreach (_dep ${ARGN})
+        string(TOLOWER "${_dep}" _dep)
+        set_property(GLOBAL APPEND PROPERTY AUIB_SUBDIRECTORY_OVERRIDES ${_dep})
+    endforeach()
     add_subdirectory(${DEP_SOURCE_DIR} "aui.boot-build-${AUI_MODULE_NAME}")
+    set_property(GLOBAL PROPERTY AUIB_SUBDIRECTORY_OVERRIDES ${_overrides_before})
 endfunction()
 
 function(_auib_precompiled_archive_name _output_var _project_name)
@@ -502,6 +1444,80 @@ function(_auib_precompiled_archive_name _output_var _project_name)
     set(_tmp "${_project_name}-${AUI_TARGET_TRIPLET}-${SHARED_OR_STATIC}-${CMAKE_BUILD_TYPE}")
     string(TOLOWER ${_tmp} _tmp)
     set(${_output_var} ${_tmp} PARENT_SCOPE)
+endfunction()
+
+# The version part of a BUILD_SPECIFIER (its first component): the tag or the shortened commit hash.
+function(_auib_build_specifier_tag _specifier _out)
+    string(REGEX REPLACE "/.*$" "" _tag "${_specifier}")
+    set(${_out} "${_tag}" PARENT_SCOPE)
+endfunction()
+
+# auib_import of a package which is already imported is skipped. Fail if it asks for another version: the dependency
+# that asks for it would be linked with a build of the package it was not compiled against.
+function(_auib_check_reimport AUI_MODULE_NAME AUI_MODULE_NAME_LOWER)
+    cmake_parse_arguments(_REIMPORT "IMPORTED_FROM_CONFIG" "VERSION;EXPECTED_BUILD_SPECIFIER" "" ${ARGN})
+    if (_REIMPORT_IMPORTED_FROM_CONFIG AND _REIMPORT_EXPECTED_BUILD_SPECIFIER)
+        _auib_build_specifier_tag("${_REIMPORT_EXPECTED_BUILD_SPECIFIER}" _requested)
+    elseif (_REIMPORT_VERSION)
+        set(_requested "${_REIMPORT_VERSION}")
+        string(LENGTH "${_requested}" _length)
+        if (_length GREATER 16)
+            string(SUBSTRING "${_requested}" 0 7 _requested)
+        endif()
+    else()
+        return()
+    endif()
+    get_property(_imported GLOBAL PROPERTY AUIB_IMPORTED_VERSION_${AUI_MODULE_NAME_LOWER})
+    if (NOT _imported OR _imported STREQUAL "latest" OR _imported STREQUAL _requested)
+        return()
+    endif()
+
+    # a subdirectory dependency imported with OVERRIDE of this package uses the project's build, and so does a
+    # dependency's build that has got the package from the parent (AUIB_INHERITED_PACKAGES)
+    get_property(_overrides GLOBAL PROPERTY AUIB_SUBDIRECTORY_OVERRIDES)
+    foreach (_entry ${AUIB_INHERITED_PACKAGES})
+        _auib_split_inherited_entry("${_entry}" _dep_name _dep_prefix)
+        string(TOLOWER "${_dep_name}" _dep_name)
+        list(APPEND _overrides ${_dep_name})
+    endforeach()
+    if (AUI_MODULE_NAME_LOWER IN_LIST _overrides)
+        message(STATUS "${AUI_MODULE_NAME}: using the project's ${_imported} instead of ${_requested} (OVERRIDE)")
+        return()
+    endif()
+
+    get_property(_imported_by GLOBAL PROPERTY AUIB_IMPORTED_BY_${AUI_MODULE_NAME_LOWER})
+    if (_imported_by)
+        message(FATAL_ERROR "${AUI_MODULE_NAME} ${_requested} is requested, but ${AUI_MODULE_NAME} ${_imported} has "
+                "already been imported by ${_imported_by}, which was built against it. Import ${AUI_MODULE_NAME} "
+                "before ${_imported_by} and pass OVERRIDE ${AUI_MODULE_NAME} to auib_import(${_imported_by} ...).")
+    endif()
+    if (_REIMPORT_IMPORTED_FROM_CONFIG AND CMAKE_FIND_PACKAGE_NAME)
+        message(FATAL_ERROR "${CMAKE_FIND_PACKAGE_NAME} was built against ${AUI_MODULE_NAME} ${_requested}, but the "
+                "project uses ${AUI_MODULE_NAME} ${_imported}. Pass OVERRIDE ${AUI_MODULE_NAME} to "
+                "auib_import(${CMAKE_FIND_PACKAGE_NAME} ...) to build it against the project's ${AUI_MODULE_NAME}.")
+    endif()
+    if (AUIB_PARENT_IMPORTING OR CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+        message(FATAL_ERROR "${AUI_MODULE_NAME} ${_requested} is requested, but ${AUI_MODULE_NAME} ${_imported} has "
+                "already been imported.")
+    endif()
+    message(FATAL_ERROR "${AUI_MODULE_NAME} ${_requested} is requested by ${CMAKE_CURRENT_SOURCE_DIR}, but the project "
+            "has already imported ${AUI_MODULE_NAME} ${_imported}. If it is a dependency imported as a subdirectory, "
+            "pass OVERRIDE ${AUI_MODULE_NAME} to its auib_import to build it against the project's ${AUI_MODULE_NAME}.")
+endfunction()
+
+function(_auib_split_inherited_entry _entry _name_var _prefix_var)
+    string(FIND "${_entry}" "=" _pos)
+    string(SUBSTRING "${_entry}" 0 ${_pos} _name)
+    math(EXPR _pos "${_pos} + 1")
+    string(SUBSTRING "${_entry}" ${_pos} -1 _prefix)
+    set(${_name_var} "${_name}" PARENT_SCOPE)
+    set(${_prefix_var} "${_prefix}" PARENT_SCOPE)
+endfunction()
+
+# BUILD_SPECIFIER without the "/deps: ..." part.
+function(_auib_build_specifier_base _specifier _output_var)
+    string(REGEX REPLACE "/deps: .*$" "" _base "${_specifier}")
+    set(${_output_var} "${_base}" PARENT_SCOPE)
 endfunction()
 
 macro(_auib_try_find)
@@ -585,6 +1601,7 @@ function(_auib_try_download_precompiled_binary)
             "\nNote: tried following urls: ${_diagnostics}")
 endfunction()
 
+# Kept for older aui.build.cmake versions; use _auib_execute_logged instead.
 function(_auib_dump_with_prefix PREFIX PATH)
     file(READ "${PATH}" contents)
     STRING(REPLACE ";" "\\\\;" contents "${contents}")
@@ -592,6 +1609,33 @@ function(_auib_dump_with_prefix PREFIX PATH)
     foreach (line ${contents})
         message("${PREFIX} ${line}")
     endforeach ()
+endfunction()
+
+# Runs COMMAND with its stdout written to LOG_FILE and, at the same time, printed line by line with PREFIX, so the
+# progress of a long process is visible while it runs.
+#
+# _auib_execute_logged(PREFIX <prefix> LOG_FILE <file> RESULT_VARIABLE <var> WORKING_DIRECTORY <dir>
+#                      [MERGE_STDERR] COMMAND <command...>)
+function(_auib_execute_logged)
+    cmake_parse_arguments(PARSE_ARGV 0 _ "MERGE_STDERR" "PREFIX;LOG_FILE;RESULT_VARIABLE;WORKING_DIRECTORY" "COMMAND")
+    set(_aux_files "${__LOG_FILE}.started" "${__LOG_FILE}.result" "${__LOG_FILE}.lock")
+    file(REMOVE "${__LOG_FILE}" ${_aux_files})
+    execute_process(
+            COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_FUNCTION_LIST_FILE}" _auib_run_logged --
+                    "${__LOG_FILE}" "${__MERGE_STDERR}" ${__COMMAND}
+            COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_FUNCTION_LIST_FILE}" _auib_tail --
+                    "${__LOG_FILE}" "${__PREFIX}"
+            WORKING_DIRECTORY "${__WORKING_DIRECTORY}"
+            RESULTS_VARIABLE _results
+    )
+    if (EXISTS "${__LOG_FILE}.result")
+        file(READ "${__LOG_FILE}.result" _result)
+    else()
+        # _auib_run_logged died before the command finished
+        list(GET _results 0 _result)
+    endif()
+    file(REMOVE ${_aux_files})
+    set(${__RESULT_VARIABLE} "${_result}" PARENT_SCOPE)
 endfunction()
 
 function(_auib_find_git)
@@ -778,6 +1822,76 @@ function(_auib_git_clone _url _version _source_dir)
     set(_auib_git_clone_ok TRUE PARENT_SCOPE)
 endfunction()
 
+function(_auib_update_package_lock _module_name _tag_or_hash _source_dir _as_subdirectory _install_dir)
+    # Resolve the actual pinned commit hash if a git repo is available
+    set(_pin "${_tag_or_hash}")
+    if (GIT_EXECUTABLE AND EXISTS "${_source_dir}/.git")
+        execute_process(
+                COMMAND ${CMAKE_COMMAND} -E env GIT_DISCOVERY_ACROSS_FILESYSTEM=1
+                ${GIT_EXECUTABLE} rev-parse --short HEAD
+                WORKING_DIRECTORY "${_source_dir}"
+                OUTPUT_VARIABLE _git_short
+                RESULT_VARIABLE _git_err
+                OUTPUT_STRIP_TRAILING_WHITESPACE
+                ERROR_QUIET
+        )
+        if (_git_err EQUAL 0 AND _git_short)
+            set(_pin "${_git_short}")
+        endif()
+    endif()
+
+    # Escape values for safe JSON embedding
+    string(REPLACE "\\" "\\\\" _module_name_esc "${_module_name}")
+    string(REPLACE "\"" "\\\"" _module_name_esc "${_module_name_esc}")
+    string(REPLACE "\\" "\\\\" _tag_esc "${_tag_or_hash}")
+    string(REPLACE "\"" "\\\"" _tag_esc "${_tag_esc}")
+    string(REPLACE "\\" "\\\\" _pin_esc "${_pin}")
+    string(REPLACE "\"" "\\\"" _pin_esc "${_pin_esc}")
+    string(REPLACE "\\" "\\\\" _src_esc "${_source_dir}")
+    string(REPLACE "\"" "\\\"" _src_esc "${_src_esc}")
+    string(REPLACE "\\" "\\\\" _install_esc "${_install_dir}")
+    string(REPLACE "\"" "\\\"" _install_esc "${_install_esc}")
+
+    if (_as_subdirectory)
+        set(_as_sub_str "true")
+        set(_install_dir_field "")
+    else()
+        set(_as_sub_str "false")
+        set(_install_dir_field ",\n    \"install_dir\": \"${_install_esc}\"")
+    endif()
+
+    set(_new_entry "  \"${_module_name_esc}\": {\n    \"version\": \"${_tag_esc}\",\n    \"source_dir\": \"${_src_esc}\",\n    \"pin\": \"${_pin_esc}\",\n    \"as_subdirectory\": ${_as_sub_str}${_install_dir_field}\n  }")
+
+    set(_lock_file "${CMAKE_BINARY_DIR}/package-lock.json")
+
+    # Read existing file or start fresh
+    if (EXISTS "${_lock_file}")
+        file(READ "${_lock_file}" _contents)
+        # older versions of this function nested the braces; such a file can't be updated, every package rewrites it
+        if (_contents MATCHES "^[ \t\r\n]*\\{[ \t\r\n]*\\{")
+            set(_contents "{}")
+        endif()
+        # Strip outer braces and trailing whitespace/newlines
+        string(REGEX REPLACE "^[ \t\r\n]*\\{" "" _contents "${_contents}")
+        string(REGEX REPLACE "}[ \t\r\n]*$" "" _contents "${_contents}")
+        # Remove existing entry for this module (if present) so we can replace it
+        # Match: optional comma before, the entry itself, optional trailing comma
+        string(REGEX REPLACE ",?[ \t\r\n]*\n?[ \t\r\n]*\"${_module_name_esc}\"[ \t\r\n]*:[ \t\r\n]*\\{[^}]*\\}" "" _contents "${_contents}")
+        string(REGEX REPLACE "^,[ \t\r\n]*\n" "" _contents "${_contents}")
+        # Strip leading/trailing whitespace
+        string(STRIP "${_contents}" _contents)
+        if (_contents STREQUAL "")
+            set(_body "${_new_entry}")
+        else()
+            set(_body "  ${_contents},\n${_new_entry}")
+        endif()
+    else()
+        set(_body "${_new_entry}")
+    endif()
+
+    file(WRITE "${_lock_file}" "{\n${_body}\n}\n")
+endfunction()
+
 # TODO add a way to provide file access to the repository
 function(auib_import AUI_MODULE_NAME URL)
     list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_LIST_DIR}/cmake)
@@ -798,6 +1912,7 @@ function(auib_import AUI_MODULE_NAME URL)
 
     if (${AUI_MODULE_NAME_LOWER} IN_LIST AUI_BOOT_IMPORTED_MODULES)
         # the module is already imported; skipping
+        _auib_check_reimport(${AUI_MODULE_NAME} ${AUI_MODULE_NAME_LOWER} ${ARGN})
         return()
     endif()
 
@@ -831,30 +1946,15 @@ function(auib_import AUI_MODULE_NAME URL)
     set(options ADD_SUBDIRECTORY ARCHIVE CONFIG_ONLY IMPORTED_FROM_CONFIG)
     set(oneValueArgs VERSION CMAKE_WORKING_DIR PRECOMPILED_URL_PREFIX LINK EXPECTED_BUILD_SPECIFIER)
 
-    set(multiValueArgs CMAKE_ARGS COMPONENTS REQUIRES)
+    set(multiValueArgs CMAKE_ARGS COMPONENTS OVERRIDE REQUIRES)
     cmake_parse_arguments(AUIB_IMPORT "${options}" "${oneValueArgs}"
             "${multiValueArgs}" ${ARGN} )
+    if (AUIB_IMPORT_REQUIRES)
+        message(DEPRECATION "auib_import(${AUI_MODULE_NAME} ... REQUIRES ${AUIB_IMPORT_REQUIRES}): REQUIRES is "
+                "deprecated, use OVERRIDE.")
+        list(APPEND AUIB_IMPORT_OVERRIDE ${AUIB_IMPORT_REQUIRES})
+    endif()
 
-
-    # check for dependencies
-    foreach (_dep ${AUIB_IMPORT_REQUIRES})
-        set(_dep_root_var ${_dep}_ROOT)
-        if (NOT DEFINED ${_dep_root_var})
-            message(FATAL_ERROR "${AUI_MODULE_NAME} requires ${_dep}, but it's not available (${_dep_root_var} is not set)")
-        endif()
-        set(_dep_root_value ${${_dep_root_var}})
-        set(_dep_root_value_installed ${_dep_root_value}/INSTALLED)
-        if (NOT EXISTS ${_dep_root_value_installed})
-            message(FATAL_ERROR "${AUI_MODULE_NAME} requires ${_dep}, but it's not available (${_dep_root_value_installed} does not exist)")
-        endif()
-
-        # add it to AUI_BOOT_ROOT_ENTRIES if needed
-        get_property(AUI_BOOT_ROOT_ENTRIES GLOBAL PROPERTY AUI_BOOT_ROOT_ENTRIES)
-        list(JOIN AUI_BOOT_ROOT_ENTRIES , AUI_BOOT_ROOT_ENTRIES)
-        if (NOT "${AUI_BOOT_ROOT_ENTRIES}" MATCHES ".*${_dep_root_var}.*")
-            set_property(GLOBAL APPEND PROPERTY AUI_BOOT_ROOT_ENTRIES "${_dep_root_var}=${_dep_root_value}")
-        endif ()
-    endforeach()
 
     if (AUIB_IMPORT_ARCHIVE AND AUIB_IMPORT_VERSION)
         message(FATAL_ERROR "ARCHIVE and VERSION arguments are incompatible")
@@ -866,6 +1966,36 @@ function(auib_import AUI_MODULE_NAME URL)
     else()
         set(DEP_ADD_SUBDIRECTORY FALSE)
     endif()
+
+    # check for OVERRIDE packages
+    foreach (_dep ${AUIB_IMPORT_OVERRIDE})
+        set(_dep_root_var ${_dep}_ROOT)
+        set(_dep_root_value ${${_dep_root_var}})
+        set(_dep_root_value_installed ${_dep_root_value}/INSTALLED)
+        if (DEP_ADD_SUBDIRECTORY)
+            # a subdirectory sees the parent's targets directly; the package may be a subdirectory as well
+            if (NOT DEFINED ${_dep_root_var} OR NOT EXISTS ${_dep_root_value_installed})
+                continue()
+            endif()
+        else()
+            if (NOT DEFINED ${_dep_root_var})
+                message(FATAL_ERROR "auib_import(${AUI_MODULE_NAME} ... OVERRIDE ${_dep}): ${_dep} has not been imported "
+                        "yet. Import ${_dep} before ${AUI_MODULE_NAME}.")
+            endif()
+            if (NOT EXISTS ${_dep_root_value_installed})
+                message(FATAL_ERROR "auib_import(${AUI_MODULE_NAME} ... OVERRIDE ${_dep}): ${_dep} is not available "
+                        "(${_dep_root_value_installed} does not exist). If ${_dep} is imported as a subdirectory, "
+                        "import ${AUI_MODULE_NAME} as a subdirectory as well.")
+            endif()
+        endif()
+
+        # add it to AUI_BOOT_ROOT_ENTRIES if needed
+        get_property(AUI_BOOT_ROOT_ENTRIES GLOBAL PROPERTY AUI_BOOT_ROOT_ENTRIES)
+        list(JOIN AUI_BOOT_ROOT_ENTRIES , AUI_BOOT_ROOT_ENTRIES)
+        if (NOT "${AUI_BOOT_ROOT_ENTRIES}" MATCHES ".*${_dep_root_var}.*")
+            set_property(GLOBAL APPEND PROPERTY AUI_BOOT_ROOT_ENTRIES "${_dep_root_var}=${_dep_root_value}")
+        endif ()
+    endforeach()
 
     set(AUI_MODULE_PREFIX ${AUI_MODULE_NAME_LOWER})
 
@@ -917,23 +2047,56 @@ function(auib_import AUI_MODULE_NAME URL)
         set(CMAKE_POSITION_INDEPENDENT_CODE ON) # -fPIC required on linux
     endif()
 
+    # OVERRIDE packages are passed to the dependency's build and replace its own imports of them (see
+    # AUIB_INHERITED_PACKAGES), so the binary depends on their exact builds. A subdirectory sees the parent's targets
+    # directly and has no binary of its own.
+    unset(_inherited)
+    if (NOT DEP_ADD_SUBDIRECTORY)
+        foreach (_dep ${AUIB_IMPORT_OVERRIDE})
+            list(APPEND _inherited "${_dep}=${${_dep}_ROOT}")
+        endforeach()
+    endif()
+
     # [[BUILD_SPECIFIER]]
     set(BUILD_SPECIFIER "${TAG_OR_HASH}/${AUI_TARGET_TRIPLET}-${CMAKE_BUILD_TYPE}-${SHARED_OR_STATIC}/${AUIB_IMPORT_CMAKE_ARGS}")
+    if (CMAKE_SYSTEM_NAME STREQUAL "Emscripten")
+        # forwarded compiler flags choose the exception model on emscripten. Not on other platforms: there, they are the
+        # toolchain defaults, which differ between projects (i.e., MSVC /GR depends on CMP0117) without changing the ABI,
+        # and would break the EXPECTED_BUILD_SPECIFIER check of an installed AUI in a consumer project
+        string(APPEND BUILD_SPECIFIER "/${CMAKE_C_FLAGS}/${CMAKE_CXX_FLAGS}")
+    endif()
     string(REPLACE ";" " " BUILD_SPECIFIER "${BUILD_SPECIFIER}")
+
+    # each OVERRIDE package is identified by its own BUILD_SPECIFIER_HASH, so the specifier is transitive
+    if (_inherited)
+        set(_deps_specifier "")
+        foreach (_entry ${_inherited})
+            _auib_split_inherited_entry("${_entry}" _dep_name _dep_prefix)
+            get_filename_component(_dep_hash "${_dep_prefix}" NAME)
+            string(APPEND _deps_specifier " ${_dep_name}@${_dep_hash}")
+        endforeach()
+        set(BUILD_SPECIFIER "${BUILD_SPECIFIER}/deps:${_deps_specifier}")
+    endif()
 
     # convert BUILD_SPECIFIER to hash; on windows msvc path length restricted by 260 chars
     string(MD5 BUILD_SPECIFIER_HASH ${BUILD_SPECIFIER})
     # [[BUILD_SPECIFIER]]
 
-    set(DEP_INSTALL_PREFIX "${AUIB_CACHE_DIR}/prefix/${AUI_MODULE_NAME_LOWER}/${BUILD_SPECIFIER_HASH}")
-
-    file(WRITE ${DEP_INSTALL_PREFIX}/BUILD_SPECIFIER ${BUILD_SPECIFIER})
-
     if (AUIB_IMPORT_EXPECTED_BUILD_SPECIFIER)
-        if (NOT "${AUIB_IMPORT_EXPECTED_BUILD_SPECIFIER}" STREQUAL "${BUILD_SPECIFIER}")
+        # The producer's deps may differ from ours, so only the part that describes the package itself is compared.
+        _auib_build_specifier_base("${AUIB_IMPORT_EXPECTED_BUILD_SPECIFIER}" _expected_base)
+        _auib_build_specifier_base("${BUILD_SPECIFIER}" _actual_base)
+        if (NOT "${_expected_base}" STREQUAL "${_actual_base}")
             message(FATAL_ERROR "Build specifier mismatch. This can be caused by a stale cache. Expected: \"${AUIB_IMPORT_EXPECTED_BUILD_SPECIFIER}\", got: \"${BUILD_SPECIFIER}\". Try cleaning the CMake cache.")
         endif ()
+        if (AUIB_IMPORT_IMPORTED_FROM_CONFIG)
+            # reuse the exact build the producer was linked with
+            set(BUILD_SPECIFIER "${AUIB_IMPORT_EXPECTED_BUILD_SPECIFIER}")
+            string(MD5 BUILD_SPECIFIER_HASH ${BUILD_SPECIFIER})
+        endif()
     endif()
+
+    set(DEP_INSTALL_PREFIX "${AUIB_CACHE_DIR}/prefix/${AUI_MODULE_NAME_LOWER}/${BUILD_SPECIFIER_HASH}")
 
     if (AUIB_IMPORT_PRECOMPILED_URL_PREFIX)
         if (EXISTS ${AUIB_IMPORT_PRECOMPILED_URL_PREFIX})
@@ -941,6 +2104,54 @@ function(auib_import AUI_MODULE_NAME URL)
             set(DEP_INSTALL_PREFIX ${AUIB_IMPORT_PRECOMPILED_URL_PREFIX})
         endif()
     endif()
+
+    # Inside a dependency's build: a package the parent passed via OVERRIDE replaces the version requested here.
+    # Otherwise the dependency would be compiled against its own copy, and linking it to the parent would mix two ABIs
+    # of the same package.
+    unset(_inherited_prefix)
+    if (AUI_BOOT_INSIDE AND NOT DEP_ADD_SUBDIRECTORY)
+        foreach (_entry ${AUIB_INHERITED_PACKAGES})
+            _auib_split_inherited_entry("${_entry}" _dep_name _dep_prefix)
+            string(TOLOWER "${_dep_name}" _dep_name)
+            if (_dep_name STREQUAL AUI_MODULE_NAME_LOWER)
+                set(_inherited_prefix "${_dep_prefix}")
+            endif()
+        endforeach()
+        # an import replayed from a package config takes the producer's exact build (see EXPECTED_BUILD_SPECIFIER above)
+        if (NOT _inherited_prefix AND NOT AUIB_IMPORT_IMPORTED_FROM_CONFIG
+                AND AUI_MODULE_NAME_LOWER IN_LIST AUIB_PARENT_PACKAGES)
+            message(FATAL_ERROR "${AUIB_PARENT_IMPORTING} imports ${AUI_MODULE_NAME}, which the parent project has "
+                    "already imported, but the parent did not pass it. Building another copy of ${AUI_MODULE_NAME} "
+                    "would mix two ABIs of it in one binary. Add OVERRIDE ${AUI_MODULE_NAME} to "
+                    "auib_import(${AUIB_PARENT_IMPORTING} ...) in the parent project.")
+        endif()
+    endif()
+    if (_inherited_prefix)
+        if (NOT EXISTS "${_inherited_prefix}/INSTALLED")
+            message(FATAL_ERROR "${AUI_MODULE_NAME} is provided by the parent project, but ${_inherited_prefix}/INSTALLED does not exist")
+        endif()
+        set(DEP_INSTALL_PREFIX "${_inherited_prefix}")
+        get_filename_component(BUILD_SPECIFIER_HASH "${_inherited_prefix}" NAME)
+        if (EXISTS "${_inherited_prefix}/BUILD_SPECIFIER")
+            file(READ "${_inherited_prefix}/BUILD_SPECIFIER" BUILD_SPECIFIER)
+        endif()
+        message(STATUS "${AUI_MODULE_NAME}: using the build provided by the parent project (${BUILD_SPECIFIER}) instead of ${TAG_OR_HASH}")
+    else()
+        file(WRITE ${DEP_INSTALL_PREFIX}/BUILD_SPECIFIER ${BUILD_SPECIFIER})
+    endif()
+
+    # A dependency imported earlier may have been built against its own copy of this package, because the project had
+    # not imported it yet (see RESOLVED_PACKAGES below). Linking both would mix two ABIs of the package.
+    get_property(_resolved_by GLOBAL PROPERTY AUIB_RESOLVED_BY_${AUI_MODULE_NAME_LOWER})
+    foreach (_entry ${_resolved_by})
+        _auib_split_inherited_entry("${_entry}" _dependent _dependent_prefix)
+        if (DEP_ADD_SUBDIRECTORY OR NOT _dependent_prefix STREQUAL DEP_INSTALL_PREFIX)
+            message(FATAL_ERROR "${_dependent} has been built against its own ${AUI_MODULE_NAME} "
+                    "(${_dependent_prefix}), because the project imports ${AUI_MODULE_NAME} after ${_dependent}. Import "
+                    "${AUI_MODULE_NAME} before ${_dependent} and pass OVERRIDE ${AUI_MODULE_NAME} to "
+                    "auib_import(${_dependent} ...).")
+        endif()
+    endforeach()
 
 
     # append our location to module path
@@ -1035,7 +2246,9 @@ function(auib_import AUI_MODULE_NAME URL)
 
         message(STATUS "Fetching ${AUI_MODULE_NAME} (${TAG_OR_HASH})")
         # check for GitHub Release
-        if ((URL MATCHES "^https://github.com/" OR AUIB_IMPORT_PRECOMPILED_URL_PREFIX) AND NOT AUIB_NO_PRECOMPILED AND NOT DEP_ADD_SUBDIRECTORY)
+        # a precompiled binary is built against its own versions of OVERRIDE packages
+        if ((URL MATCHES "^https://github.com/" OR AUIB_IMPORT_PRECOMPILED_URL_PREFIX) AND NOT AUIB_NO_PRECOMPILED AND NOT DEP_ADD_SUBDIRECTORY
+                AND NOT _inherited)
             _auib_try_download_precompiled_binary()
         endif()
 
@@ -1103,9 +2316,32 @@ function(auib_import AUI_MODULE_NAME URL)
 
                 get_property(AUI_BOOT_ROOT_ENTRIES GLOBAL PROPERTY AUI_BOOT_ROOT_ENTRIES)
                 unset(FORWARDED_LIBS)
+                unset(_parent_packages)
                 foreach (_entry ${AUI_BOOT_ROOT_ENTRIES})
                     list(APPEND FORWARDED_LIBS "-D${_entry}")
+                    if (_entry MATCHES "^(.+)_ROOT=")
+                        string(TOLOWER "${CMAKE_MATCH_1}" _name_lower)
+                        # The config of an existing installation of this very package may have imported its own
+                        # dependencies before find_package failed (i.e., a component is missing). These are the
+                        # package's own imports, not the parent's ones.
+                        get_property(_imported_by GLOBAL PROPERTY AUIB_IMPORTED_BY_${_name_lower})
+                        string(TOLOWER "${_imported_by}" _imported_by)
+                        if (NOT _imported_by STREQUAL AUI_MODULE_NAME_LOWER)
+                            list(APPEND _parent_packages ${_name_lower})
+                        endif()
+                    endif()
                 endforeach()
+                # the child uses these to reuse OVERRIDE packages and to reject its own copies of the other ones
+                string(REPLACE ";" "\\;" _inherited_arg "${_inherited}")
+                string(REPLACE ";" "\\;" _parent_packages "${_parent_packages}")
+                get_property(_boot_script GLOBAL PROPERTY AUIB_BOOT_SCRIPT)
+                get_property(_boot_version GLOBAL PROPERTY AUIB_BOOT_SCRIPT_VERSION)
+                list(APPEND FORWARDED_LIBS
+                        "-DAUIB_PARENT_BOOT_SCRIPT=${_boot_script}"
+                        "-DAUIB_PARENT_BOOT_VERSION=${_boot_version}"
+                        "-DAUIB_INHERITED_PACKAGES=${_inherited_arg}"
+                        "-DAUIB_PARENT_PACKAGES=${_parent_packages}"
+                        "-DAUIB_PARENT_IMPORTING=${AUI_MODULE_NAME}")
                 set(FINAL_CMAKE_ARGS
                         -DAUI_BOOT=TRUE
                         -DAUI_BOOT_INSIDE=TRUE
@@ -1215,26 +2451,69 @@ function(auib_import AUI_MODULE_NAME URL)
                 file(MAKE_DIRECTORY ${DEP_INSTALL_PREFIX})
                 file(MAKE_DIRECTORY ${DEP_BINARY_DIR})
                 message("Configuring CMake ${AUI_MODULE_NAME}:${CMAKE_COMMAND} ${DEP_SOURCE_DIR} ${FINAL_CMAKE_ARGS}")
-                execute_process(COMMAND ${CMAKE_COMMAND} ${DEP_SOURCE_DIR} ${FINAL_CMAKE_ARGS}
-                        WORKING_DIRECTORY "${DEP_BINARY_DIR}"
+                _auib_execute_logged(PREFIX "[Configuring ${AUI_MODULE_NAME}]"
+                        LOG_FILE ${DEP_INSTALL_PREFIX}/configure.log
                         RESULT_VARIABLE STATUS_CODE
-                        OUTPUT_FILE ${DEP_INSTALL_PREFIX}/configure.log
+                        WORKING_DIRECTORY "${DEP_BINARY_DIR}"
+                        COMMAND ${CMAKE_COMMAND} ${DEP_SOURCE_DIR} ${FINAL_CMAKE_ARGS}
                 )
-                _auib_dump_with_prefix("[Configuring ${AUI_MODULE_NAME}]" ${DEP_INSTALL_PREFIX}/configure.log)
 
                 if (NOT STATUS_CODE EQUAL 0)
                     message(STATUS "Dependency CMake configure failed, clearing dir and trying again...")
                     file(REMOVE_RECURSE ${DEP_BINARY_DIR})
                     file(MAKE_DIRECTORY ${DEP_BINARY_DIR})
-                    execute_process(COMMAND ${CMAKE_COMMAND} ${DEP_SOURCE_DIR} ${FINAL_CMAKE_ARGS}
-                            WORKING_DIRECTORY "${DEP_BINARY_DIR}"
+                    _auib_execute_logged(PREFIX "[Configuring ${AUI_MODULE_NAME} (2)]"
+                            LOG_FILE ${DEP_INSTALL_PREFIX}/configure.log
                             RESULT_VARIABLE STATUS_CODE
-                            OUTPUT_FILE ${DEP_INSTALL_PREFIX}/configure.log
+                            WORKING_DIRECTORY "${DEP_BINARY_DIR}"
+                            COMMAND                             ${CMAKE_COMMAND} ${DEP_SOURCE_DIR} ${FINAL_CMAKE_ARGS}
                     )
-                    _auib_dump_with_prefix("[Configuring ${AUI_MODULE_NAME} (2)]" ${DEP_INSTALL_PREFIX}/configure.log)
                     if (NOT STATUS_CODE EQUAL 0)
                         message(FATAL_ERROR "CMake configure failed: ${STATUS_CODE}\nnote: check logs in ${DEP_INSTALL_PREFIX}")
                     endif()
+                endif()
+
+                # Packages the dependency has imported by itself, for the check of the project's later imports of them
+                # (see AUIB_RESOLVED_BY_).
+                unset(_child_roots)
+                unset(_resolved_packages)
+                if (EXISTS "${DEP_BINARY_DIR}/CMakeCache.txt")
+                    file(STRINGS "${DEP_BINARY_DIR}/CMakeCache.txt" _child_roots REGEX "^[^:]+_ROOT:FILEPATH=")
+                endif()
+                foreach (_line ${_child_roots})
+                    if (NOT _line MATCHES "^(.+)_ROOT:FILEPATH=(.*)$")
+                        continue()
+                    endif()
+                    string(TOLOWER "${CMAKE_MATCH_1}" _child_name)
+                    set(_child_prefix "${CMAKE_MATCH_2}")
+                    if (EXISTS "${_child_prefix}/INSTALLED")
+                        list(APPEND _resolved_packages "${_child_name}=${_child_prefix}")
+                    endif()
+                endforeach()
+                list(REMOVE_DUPLICATES _resolved_packages)
+                string(REPLACE ";" "\n" _resolved_packages "${_resolved_packages}")
+                file(WRITE "${DEP_INSTALL_PREFIX}/RESOLVED_PACKAGES" "${_resolved_packages}")
+
+                # An aui.boot.cmake vendored by the dependency that predates OVERRIDE inheritance builds its own copies
+                # of OVERRIDE packages. Check that the dependency has really been configured with ours.
+                if (_inherited)
+                    foreach (_entry ${_inherited})
+                        _auib_split_inherited_entry("${_entry}" _dep_name _dep_prefix)
+                        string(TOLOWER "${_dep_name}" _dep_name)
+                        foreach (_line ${_child_roots})
+                            if (NOT _line MATCHES "^(.+)_ROOT:FILEPATH=(.*)$")
+                                continue()
+                            endif()
+                            string(TOLOWER "${CMAKE_MATCH_1}" _child_name)
+                            set(_child_prefix "${CMAKE_MATCH_2}")
+                            if (_child_name STREQUAL _dep_name AND NOT _child_prefix STREQUAL _dep_prefix)
+                                message(FATAL_ERROR "${AUI_MODULE_NAME} has been configured with its own ${_dep_name} "
+                                        "(${_child_prefix}) instead of the one passed via OVERRIDE (${_dep_prefix}). "
+                                        "${AUI_MODULE_NAME} probably vendors an old aui.boot.cmake which does not support "
+                                        "OVERRIDE: update aui.boot.cmake in ${AUI_MODULE_NAME}.")
+                            endif()
+                        endforeach()
+                    endforeach()
                 endif()
 
                 message(STATUS "Building ${AUI_MODULE_NAME}")
@@ -1252,32 +2531,28 @@ function(auib_import AUI_MODULE_NAME URL)
                     LIST(APPEND _flags "--parallel" "${logical_cores}")
                 endif()
 
-                execute_process(COMMAND
-                        ${CMAKE_COMMAND}
+                _auib_execute_logged(PREFIX "[Building ${AUI_MODULE_NAME}]"
+                        LOG_FILE ${DEP_INSTALL_PREFIX}/build.log
+                        RESULT_VARIABLE STATUS_CODE
+                        WORKING_DIRECTORY "${DEP_BINARY_DIR}"
+                        COMMAND ${CMAKE_COMMAND}
                         --build ${DEP_BINARY_DIR} ${_flags}
                         --config ${CMAKE_BUILD_TYPE} # fix vs and xcode generators
-
-                        WORKING_DIRECTORY "${DEP_BINARY_DIR}"
-                        RESULT_VARIABLE STATUS_CODE
-                        OUTPUT_FILE ${DEP_INSTALL_PREFIX}/build.log
                 )
-                _auib_dump_with_prefix("[Building ${AUI_MODULE_NAME}]" ${DEP_INSTALL_PREFIX}/build.log)
 
                 if (NOT STATUS_CODE EQUAL 0)
                     message(FATAL_ERROR "Dependency build failed: ${AUI_MODULE_NAME}\nnote: check logs in ${DEP_INSTALL_PREFIX}")
                 endif()
 
                 message(STATUS "Installing ${AUI_MODULE_NAME}")
-                execute_process(COMMAND
-                        ${CMAKE_COMMAND}
+                _auib_execute_logged(PREFIX "[Installing ${AUI_MODULE_NAME}]"
+                        LOG_FILE ${DEP_INSTALL_PREFIX}/install.log
+                        RESULT_VARIABLE STATUS_CODE
+                        WORKING_DIRECTORY "${DEP_BINARY_DIR}"
+                        COMMAND ${CMAKE_COMMAND}
                         --install .
                         --config ${CMAKE_BUILD_TYPE} # fix vs and xcode generators
-
-                        WORKING_DIRECTORY "${DEP_BINARY_DIR}"
-                        RESULT_VARIABLE STATUS_CODE
-                        OUTPUT_FILE ${DEP_INSTALL_PREFIX}/install.log
-                        OUTPUT_QUIET)
-                _auib_dump_with_prefix("[Installing ${AUI_MODULE_NAME}]" ${DEP_INSTALL_PREFIX}/install.log)
+                )
 
                 if (NOT STATUS_CODE EQUAL 0)
                     message(FATAL_ERROR "CMake build failed: ${STATUS_CODE}\nnote: check logs in ${DEP_INSTALL_PREFIX}")
@@ -1304,7 +2579,17 @@ function(auib_import AUI_MODULE_NAME URL)
     endif()
     if (DEP_ADD_SUBDIRECTORY)
         set(${AUI_MODULE_NAME}_ROOT ${DEP_SOURCE_DIR})
-        _auib_import_subdirectory(${DEP_SOURCE_DIR} ${AUI_MODULE_NAME})
+        # Overwrite CACHE entries so CMakeCache.txt reflects the actual source dir,
+        # not the stale DEP_INSTALL_PREFIX that was written before the subdirectory decision.
+        # This lets LLMs and humans find the correct source location via AUI_ROOT / AUI_ROOT_DIR.
+        set(${AUI_MODULE_NAME}_ROOT ${DEP_SOURCE_DIR} CACHE FILEPATH "Path to ${AUI_MODULE_NAME} source (add_subdirectory mode)." FORCE)
+        set(${AUI_MODULE_NAME}_ROOT_DIR ${DEP_SOURCE_DIR} CACHE FILEPATH "Path to ${AUI_MODULE_NAME} source (add_subdirectory mode)." FORCE)
+        set(${AUI_MODULE_NAME_UPPER}_ROOT_DIR ${DEP_SOURCE_DIR} CACHE FILEPATH "Path to ${AUI_MODULE_NAME} source (add_subdirectory mode)." FORCE)
+        set(${AUI_MODULE_NAME_UPPER}_ROOT ${DEP_SOURCE_DIR} PARENT_SCOPE)
+        set(${AUI_MODULE_NAME_UPPER}_ROOT_DIR ${DEP_SOURCE_DIR} PARENT_SCOPE)
+        set(${AUI_MODULE_NAME}_DIR ${DEP_SOURCE_DIR} PARENT_SCOPE)
+        set(${AUI_MODULE_NAME_UPPER}_DIR ${DEP_SOURCE_DIR} PARENT_SCOPE)
+        _auib_import_subdirectory(${DEP_SOURCE_DIR} ${AUI_MODULE_NAME} ${AUIB_IMPORT_OVERRIDE})
         message(STATUS "${AUI_MODULE_NAME} imported as a subdirectory: ${DEP_SOURCE_DIR}")
     elseif(NOT ${AUI_MODULE_NAME}_FOUND)
         _auib_try_find()
@@ -1370,6 +2655,29 @@ function(auib_import AUI_MODULE_NAME URL)
     endif()
 
     set_property(GLOBAL APPEND PROPERTY AUI_BOOT_IMPORTED_MODULES ${AUI_MODULE_NAME_LOWER})
+
+    # for _auib_check_reimport
+    _auib_build_specifier_tag("${BUILD_SPECIFIER}" _imported_tag)
+    set_property(GLOBAL PROPERTY AUIB_IMPORTED_VERSION_${AUI_MODULE_NAME_LOWER} "${_imported_tag}")
+    if (AUIB_IMPORT_IMPORTED_FROM_CONFIG AND CMAKE_FIND_PACKAGE_NAME)
+        set_property(GLOBAL PROPERTY AUIB_IMPORTED_BY_${AUI_MODULE_NAME_LOWER} "${CMAKE_FIND_PACKAGE_NAME}")
+    endif()
+
+    # packages this dependency has been built against, but the project has not imported (yet)
+    if (NOT DEP_ADD_SUBDIRECTORY AND EXISTS "${DEP_INSTALL_PREFIX}/RESOLVED_PACKAGES")
+        get_property(AUI_BOOT_IMPORTED_MODULES GLOBAL PROPERTY AUI_BOOT_IMPORTED_MODULES)
+        file(STRINGS "${DEP_INSTALL_PREFIX}/RESOLVED_PACKAGES" _resolved_packages)
+        foreach (_entry ${_resolved_packages})
+            _auib_split_inherited_entry("${_entry}" _dep_name _dep_prefix)
+            if (NOT _dep_name IN_LIST AUI_BOOT_IMPORTED_MODULES)
+                set_property(GLOBAL APPEND PROPERTY AUIB_RESOLVED_BY_${_dep_name} "${AUI_MODULE_NAME}=${_dep_prefix}")
+            endif()
+        endforeach()
+    endif()
+
+    # write/update package-lock.json in the binary dir for LLM/human inspection
+    _auib_update_package_lock(${AUI_MODULE_NAME} "${TAG_OR_HASH}" "${DEP_SOURCE_DIR}" "${DEP_ADD_SUBDIRECTORY}"
+                              "${DEP_INSTALL_PREFIX}")
 
     # display the imported targets (available since CMake 3.21)
     if (CMAKE_VERSION VERSION_GREATER_EQUAL 3.21)

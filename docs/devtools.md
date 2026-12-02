@@ -1,7 +1,7 @@
 # Devtools
 
 Devtools is a UI set of tools integrated in `aui.views` and thus in every AUI application. The devtools window can be
-invoked by hitting `CTRL+F12` on AUI-based application (debug only).
+invoked by hitting `CTRL+SHIFT+I` or `CTRL+F12` on AUI-based application (debug only).
 
 ![](imgs/Screenshot_20241212_064123.png)
 
@@ -14,3 +14,7 @@ You can hold `CTRL` and hover over your application to peek views:
 
 ![](imgs/Screenshot_20241212_064400.png)
 
+
+## Driving the application from an agent
+
+See [agentic-development] to let an AI agent look at the running application, click and type.
