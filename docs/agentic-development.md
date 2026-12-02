@@ -9,6 +9,96 @@ on a WebSocket.
     The agent lets a client click, type and read what is on the screen. Link `aui::dev_extras` to development builds only
     and never ship it to users.
 
+## Using aui-remote
+
+This part is for those who work with an application someone else has prepared: a script or content developer, a tester,
+a designer. It needs no C++, no CMake and no build of AUI. What you need is:
+
+- **a development build of the application with the agent enabled.** The developers of the application do it once (see
+  [Enabling](#enabling)); ask them for such a build. A usual release build has no agent, and `aui-remote` will find
+  nothing in it;
+- **`aui-remote` itself**, on your computer.
+
+### Getting aui-remote
+
+Download the archive for your computer from the assets of a [release of AUI](https://github.com/aui-framework/aui/releases)
+and unpack it anywhere:
+
+| Computer                  | Archive                          | Executable                                 |
+|---------------------------|----------------------------------|--------------------------------------------|
+| Linux x86_64              | `aui-remote-linux-x86_64.tar.gz` | `aui-remote`                               |
+| macOS (Apple Silicon)     | `aui-remote-macos-arm64.tar.gz`  | `aui-remote.app/Contents/MacOS/aui-remote` |
+| Windows x86_64            | `aui-remote-windows-x86_64.zip`  | `aui-remote.exe`                           |
+| Windows on ARM            | `aui-remote-windows-arm64.zip`   | `aui-remote.exe`                           |
+
+The archives are not signed. On macOS, run `xattr -dr com.apple.quarantine aui-remote.app` once after unpacking; on
+Windows, SmartScreen may ask to confirm the first start. A release ships the `aui-remote` that speaks to applications
+built with the same version of AUI; when something does not match, take the release your application uses.
+
+For Android, install the [Android SDK platform tools](https://developer.android.com/tools/releases/platform-tools)
+(`adb`) and enable USB debugging on the device.
+
+### Two ways to use it
+
+- **The window.** Start `aui-remote` without arguments. It lists the running applications; pick one, type the 6-digit
+  code that the application shows (only the first time) and you see the window of the application, click and type into it, hover a view
+  to see its bounds and click it to see its properties, like in the devtools.
+- **The command line**, `aui-remote cli <command>`, for scripts and AI agents. `aui-remote cli help` lists the
+  commands. Every command prints a JSON object, so a script can read the result.
+
+Tick "Allow Claude to use AUI Remote" in the window and Claude Code learns to use the command line on its own: ask it
+to open a screen, click through a scenario and show a screenshot.
+
+### An application on the same computer
+
+```bash
+aui-remote cli list                  # running applications with the agent, and whether they are paired
+aui-remote cli pair <pid>            # the application shows a 6-digit code in its window and its log
+aui-remote cli pair <pid> --code 123456
+aui-remote cli screenshot --pid <pid>
+```
+
+Pairing is needed once per application: the next starts are trusted. With `aui-remote cli launch -- <path to the
+application>` no pairing is needed at all.
+
+### An application on an Android device
+
+Install the development build on the device, connect it with a cable and start the application, then:
+
+```bash
+aui-remote cli attach --adb          # finds the application in the log of the device and forwards its port
+aui-remote cli pair <pid>            # the code is on the screen of the device
+aui-remote cli pair <pid> --code 123456
+aui-remote cli screenshot --pid <pid>
+aui-remote cli click 200 300 --pid <pid>
+aui-remote cli logs --pid <pid>
+```
+
+After `attach` the application is in the list of the window too. Run `attach` again every time the application is
+restarted; the pairing is remembered. Without a cable, over Wi-Fi, see [Local network](#local-network).
+
+### iOS
+
+Not tried yet. The agent works on iOS as everywhere, but there is no `attach` for it: the port of an application on a
+device has to be forwarded by hand (`iproxy` of libimobiledevice) and the discovery line read from the log of the
+device (Console.app), then `aui-remote cli attach --host 127.0.0.1 --port <port> --cert <certSha256> --pid <pid>`. The application
+has to listen on a fixed port then (`ARemoteDebug::Options::port`).
+
+### When nothing is found
+
+- `list` is empty: the application is a build without the agent, or it has not started yet. Ask whoever made the build
+  whether the agent is enabled in it.
+- `attach --adb` says the agent does not answer: start the application on the device and retry; `adb logcat -c` before
+  the start helps when an old line of the log gets in the way.
+- A command says `STALE_REF`: the screen has changed, find the view again (`find`, `interactive`).
+
+### Scripts and application functions
+
+The developers of the application can add [functions](#application-functions) of their own, for example one that runs
+a piece of a script in the application, reloads a script or opens a particular screen. `aui-remote cli functions`
+lists them, `aui-remote cli call <name> --args '{...}'` calls them. That's the way to reach the scripting layer of an
+application, which the view tree knows nothing about.
+
 ## Enabling
 
 Remote debugging is opt-in: linking `aui::dev_extras` does nothing by itself, the application has to start
