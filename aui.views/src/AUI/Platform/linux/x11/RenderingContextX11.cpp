@@ -45,13 +45,9 @@ void updateInputContextGeometry(XIC ic, XIMStyle style, ARect<int> rect, glm::iv
         static_cast<short>(std::clamp(rect.leftBottom().x, 0, std::min(std::max(0, size.x - 1), SHRT_MAX))),
         static_cast<short>(std::clamp(rect.leftBottom().y, 0, std::min(std::max(0, size.y - 1), SHRT_MAX)))
     };
-    XRectangle area{
-        0, 0,
-        static_cast<unsigned short>(std::clamp(size.x, 1, USHRT_MAX)),
-        static_cast<unsigned short>(std::clamp(size.y, 1, USHRT_MAX))
-    };
     XVaNestedList attributes = nullptr;
     if (style & XIMPreeditArea) {
+        XRectangle area{};
         area.x = spot.x;
         area.y = static_cast<short>(std::clamp(rect.leftTop().y, 0, std::min(std::max(0, size.y - 1), SHRT_MAX)));
         area.width = static_cast<unsigned short>(std::clamp(size.x - area.x, 1, USHRT_MAX));
@@ -59,8 +55,8 @@ void updateInputContextGeometry(XIC ic, XIMStyle style, ARect<int> rect, glm::iv
             std::clamp(rect.size().y, 1, std::min(USHRT_MAX, std::max(1, size.y - area.y))));
         attributes = XVaCreateNestedList(0, XNArea, &area, nullptr);
     } else if (style & XIMPreeditPosition) {
-        // The preedit clipping area is the window, not the one-pixel-wide caret rectangle.
-        attributes = XVaCreateNestedList(0, XNSpotLocation, &spot, XNArea, &area, nullptr);
+        // An explicit area can override the caret spot and anchor native candidates to the window edge.
+        attributes = XVaCreateNestedList(0, XNSpotLocation, &spot, nullptr);
     } else if (style & XIMPreeditCallbacks) {
         // XIM specifies spots only for Position; external IM servers commonly also use this for candidate popups.
         attributes = XVaCreateNestedList(0, XNSpotLocation, &spot, nullptr);
@@ -101,11 +97,6 @@ XIC createInputContext(
             continue;
         }
         XPoint spot{ 0, 0 };
-        XRectangle area{
-            0, 0,
-            static_cast<unsigned short>(std::clamp(size.x, 1, USHRT_MAX)),
-            static_cast<unsigned short>(std::clamp(size.y, 1, USHRT_MAX))
-        };
         XVaNestedList preedit = nullptr;
         if (style & XIMPreeditCallbacks) {
             preedit = XVaCreateNestedList(
@@ -113,8 +104,13 @@ XIC createInputContext(
                 XNPreeditCaretCallback, &(*callbacks)[2], XNPreeditDoneCallback, &(*callbacks)[3], nullptr);
         } else if ((style & (XIMPreeditPosition | XIMPreeditArea)) && fontSet) {
             if (style & XIMPreeditPosition) {
-                preedit = XVaCreateNestedList(0, XNFontSet, fontSet, XNSpotLocation, &spot, XNArea, &area, nullptr);
+                preedit = XVaCreateNestedList(0, XNFontSet, fontSet, XNSpotLocation, &spot, nullptr);
             } else {
+                XRectangle area{
+                    0, 0,
+                    static_cast<unsigned short>(std::clamp(size.x, 1, USHRT_MAX)),
+                    static_cast<unsigned short>(std::clamp(size.y, 1, USHRT_MAX))
+                };
                 preedit = XVaCreateNestedList(0, XNFontSet, fontSet, XNArea, &area, nullptr);
             }
         } else if (style & (XIMPreeditPosition | XIMPreeditArea)) {
