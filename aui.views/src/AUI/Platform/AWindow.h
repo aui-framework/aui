@@ -291,6 +291,12 @@ signals:
 
     void onPointerMove(glm::vec2 pos, const APointerMoveEvent& event) override;
 
+    [[nodiscard]] bool isVsyncSupported() const;
+
+    [[nodiscard]] bool isVsyncEnabled() const;
+
+    void setVsyncEnabled(bool state);
+
 protected:
 #if AUI_PLATFORM_WIN
     HICON mIcon = nullptr;
