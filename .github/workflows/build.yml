@@ -344,6 +344,39 @@ jobs:
           name: aui ${{ runner.os }} ${{ matrix.shared_or_static }} ${{ matrix.build_type }} ${{ matrix.arch }} ${{ matrix.compiler }}
 # [cpack]
 
+      # aui-remote alone, for those who only use it (docs/agentic-development.md, "Using aui-remote"): an archive per OS
+      # and CPU from the static release build, so nothing of AUI has to be next to it
+      - name: Pack aui-remote
+        id: pack-aui-remote
+        if: matrix.compiler == 'Default' && matrix.shared_or_static == 'static' && matrix.build_type == 'RelWithDebInfo' && matrix.generator == 'Ninja'
+        shell: bash
+        working-directory: ${{github.workspace}}/build/bin
+        run: |
+          set -euo pipefail
+          arch=$(echo "${{ runner.arch }}" | tr '[:upper:]' '[:lower:]' | sed 's/^x64$/x86_64/')
+          case "${{ runner.os }}" in
+            Linux)
+              ./aui-remote cli help > /dev/null
+              name=aui-remote-linux-$arch.tar.gz
+              tar -czf ../$name aui-remote ;;
+            macOS)
+              ./aui-remote.app/Contents/MacOS/aui-remote cli help > /dev/null
+              name=aui-remote-macos-$arch.tar.gz
+              tar -czf ../$name aui-remote.app ;;
+            Windows)
+              ./aui-remote.exe cli help > /dev/null
+              name=aui-remote-windows-$arch.zip
+              7z a ../$name aui-remote.exe ;;
+          esac
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      - name: Upload aui-remote
+        if: steps.pack-aui-remote.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          path: ${{github.workspace}}/build/${{ steps.pack-aui-remote.outputs.name }}
+          name: aui-remote ${{ runner.os }} ${{ runner.arch }}
+
       - name: Enable examples
         run: cmake -B ${{github.workspace}}/build -DAUI_BUILD_EXAMPLES=TRUE -DAUI_BUILD_AUDIO=ON
 
