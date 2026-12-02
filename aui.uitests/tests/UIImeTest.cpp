@@ -6,6 +6,7 @@
 #include <AUI/Util/UIBuildingHelpers.h>
 #include <AUI/View/ATextField.h>
 #include <AUI/View/ATextArea.h>
+#include <AUI/View/AScrollArea.h>
 
 using namespace declarative;
 using namespace ass;
@@ -270,4 +271,56 @@ TEST_F(UIImeField, PasswordDoesNotExposeSurroundingTextAndReadonlyRejectsCommit)
     EXPECT_FALSE(connection->commit("replacement"));
     EXPECT_EQ(field->getText(), "secret");
 }
+
+class UIImeArea : public testing::UITest {};
+
+TEST_F(UIImeArea, CaretStaysVisibleInScrollAreaDuringPreeditAndResize) {
+    auto area = _new<ATextArea>();
+    area->setCustomStyle({ FontSize { 20_dp }, LineHeight { 1.5f } });
+    auto viewport = AScrollArea::Builder().withContents(area).build();
+    viewport->setCustomStyle({ FixedSize { 160_dp, 120_dp } });
+    auto window = _new<AWindow>();
+    window->setContents(Vertical {
+        viewport,
+    });
+    window->setSize({ 500, 300 });
+    window->show();
+    uitest::frame();
+    area->focus();
+    uitest::frame();
+    auto connection = _new<AImeConnection>(area);
+    AString committed;
+    for (int row = 0; row < 25; ++row) {
+        committed += "row\n";
+    }
+    for (float scale : { 1.f, 1.5f }) {
+        SCOPED_TRACE(scale);
+        viewport->setCustomStyle({ FixedSize { 160_dp, 120_dp } });
+        window->setScalingParams({ .scalingFactor = scale });
+        area->setText(committed);
+        area->setSelection(0);
+        area->setSelection(committed.length());
+        uitest::frame();
+        connection->preedit({ U"nihao", 5, {} });
+        uitest::frame();
+        for (bool compact : { false, true }) {
+            SCOPED_TRACE(compact);
+            if (compact) {
+                viewport->setCustomStyle({ FixedSize { 120_dp, 60_dp } });
+                uitest::frame();
+            }
+            ASSERT_GT(viewport->scroll().y, 0u);
+            const auto caret = area->imeCaretRect().p1;
+            const auto origin = viewport->getPositionInWindow();
+            EXPECT_GE(caret.x, origin.x);
+            EXPECT_LT(caret.x, origin.x + viewport->getWidth());
+            EXPECT_GE(caret.y, origin.y);
+            EXPECT_LT(caret.y, origin.y + viewport->getHeight());
+            EXPECT_EQ(area->getText(), committed);
+        }
+        connection->cancel();
+        uitest::frame();
+    }
+}
+
 }   // namespace
