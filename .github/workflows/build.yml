@@ -356,9 +356,12 @@ jobs:
           arch=$(echo "${{ runner.arch }}" | tr '[:upper:]' '[:lower:]' | sed 's/^x64$/x86_64/')
           case "${{ runner.os }}" in
             Linux)
-              ./aui-remote cli help > /dev/null
+              # RelWithDebInfo keeps the debug info inside the ELF: 140 MB instead of 20
+              mkdir -p ../aui-remote-dist
+              strip -o ../aui-remote-dist/aui-remote aui-remote
+              ../aui-remote-dist/aui-remote cli help > /dev/null
               name=aui-remote-linux-$arch.tar.gz
-              tar -czf ../$name aui-remote ;;
+              tar -czf ../$name -C ../aui-remote-dist aui-remote ;;
             macOS)
               ./aui-remote.app/Contents/MacOS/aui-remote cli help > /dev/null
               name=aui-remote-macos-$arch.tar.gz
