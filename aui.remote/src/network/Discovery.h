@@ -32,6 +32,12 @@ struct AppInfo {
      */
     bool remote = false;
 
+    /**
+     * @brief The process on this machine that carries the connection to the device (`iproxy` of an iOS device), 0 if
+     * there is none. `detach` stops it.
+     */
+    std::uint32_t forwarderPid = 0;
+
     AString exe;
     AStringVector argv;
     AString cwd;

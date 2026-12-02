@@ -55,8 +55,12 @@ _<ARemoteDebug>& slot() {
 /// `~/.aui/remote`. A mobile app has no home directory (HOME is unset on Android and `/` is read-only): its data
 /// directory is used instead, otherwise neither the discovery file nor the trusted keys could be written.
 APath remoteDirectory() {
-#if AUI_PLATFORM_ANDROID || AUI_PLATFORM_IOS
+#if AUI_PLATFORM_ANDROID
     return APath::getDefaultPath(APath::APPDATA) / ".aui" / "remote";
+#elif AUI_PLATFORM_IOS
+    // HOME is the data container of the app. APPDATA follows the working directory, which is the read-only bundle
+    // unless the app changes it. `aui-remote cli attach --ios` reads the discovery file from here over AFC.
+    return APath::getDefaultPath(APath::HOME) / "Library" / "Application Support" / ".aui" / "remote";
 #else
     return APath::getDefaultPath(APath::HOME) / ".aui" / "remote";
 #endif

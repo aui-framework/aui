@@ -90,6 +90,9 @@ AVector<AppInfo> runningApps(const Directories& directories) {
         if (!app.remote || isAgentReachable(app)) {
             return false;
         }
+        if (app.forwarderPid != 0) {
+            discovery::terminateProcess(app.forwarderPid);
+        }
         discovery::forget(app.pid, directories.discovery);
         return true;
     });
