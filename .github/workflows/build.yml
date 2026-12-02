@@ -290,8 +290,15 @@ jobs:
         if: matrix.compiler == 'Clang' && runner.os == 'Windows'
         run: |
           # the runner image has an older LLVM preinstalled, which the MSVC STL of VS 18 rejects (STL1000)
-          choco upgrade llvm --version=22.1.8 --allow-downgrade -y
-          clang++ --version
+          # the community feed sometimes answers 504, and a failed choco does not fail the step by itself
+          for ($i = 1; $i -le 5; $i++) {
+            choco upgrade llvm --version=22.1.8 --allow-downgrade -y
+            if ($LASTEXITCODE -eq 0) { break }
+            Start-Sleep -Seconds (30 * $i)
+          }
+          $version = clang++ --version | Out-String
+          Write-Output $version
+          if ($version -notmatch 'clang version 22\.') { throw "LLVM 22 was not installed" }
           echo "CC=clang" >> $env:GITHUB_ENV
           echo "CXX=clang++" >> $env:GITHUB_ENV
 
