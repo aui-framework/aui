@@ -156,7 +156,7 @@ public:
             XIMCallback{ data, reinterpret_cast<XIMProc>(preeditDone) }
         };
         mIC = createInputContext(
-            context.mIM, PlatformAbstractionX11::nativeHandle(static_cast<AWindow&>(*context.mImeWindow)),
+            context.mIM, PlatformAbstractionX11::nativeHandle(dynamic_cast<AWindow&>(*context.mImeWindow)),
             context.mFontSet, context.mImeWindow->getSize(), &callbacks, mStyle);
     }
 
