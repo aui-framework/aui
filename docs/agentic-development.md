@@ -104,6 +104,12 @@ aui-remote cli detach <pid>                                        # stops `ipro
 - **Several devices**: pass `--udid` (`idevice_id -l` lists them). The pairing is remembered per device (`@<udid>`
   after the executable name). `--idevice_id-path`, `--afcclient-path` and `--iproxy-path` point to the tools if they
   are not in `PATH`.
+- **Over Wi-Fi**: `attach --ios --lan` reads the discovery file over the network (`afcclient -n`; the device has to be
+  paired over a cable once and shown "when on Wi-Fi" in Finder) and connects to the address of the device directly, no
+  `iproxy`. The application has to listen there: launch it with `AUI_REMOTE_BIND=0.0.0.0` (below). An agent that
+  listens beyond the loopback writes its IPv4 addresses to the discovery file (`addresses`), `attach` takes the first one
+  that answers. `iproxy -n` is no way around it: usbmuxd connects to the link-local IPv6 address of the device, where the
+  agent does not listen.
 - An iOS application gets no environment from the home screen. To pass `AUI_REMOTE_PORT` or `AUI_REMOTE_PAIRING`,
   launch it with them: `xcrun devicectl device process launch --device <udid> --environment-variables
   '{"AUI_REMOTE_PAIRING":"session"}' <bundle id>`, or set them in the scheme of the Xcode project.
@@ -117,10 +123,14 @@ When the device can't be on a cable, or the application runs on another computer
 | Address to listen | `AUI_REMOTE_BIND=0.0.0.0` | `adb shell setprop debug.aui.remote.bind 0.0.0.0` |
 | Port | `AUI_REMOTE_PORT=40000` | `adb shell setprop debug.aui.remote.port 40000` |
 
+On iOS the variables are passed at the launch: `xcrun devicectl device process launch --device <udid>
+--environment-variables '{"AUI_REMOTE_BIND":"0.0.0.0"}' <bundle id>`.
+
 or `ARemoteDebug::Options::bindAddress` and `port` in code. Then:
 
 ```bash
 aui-remote cli attach --adb --lan                    # the address of the device comes from `adb shell ip route`
+aui-remote cli attach --ios --lan --bundle <id>      # the address comes from the discovery file, read over Wi-Fi
 aui-remote cli attach --host 192.168.1.50 --port 40000 --cert <certSha256 from the log> --pid 1
 ```
 

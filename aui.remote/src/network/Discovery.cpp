@@ -80,6 +80,13 @@ AppInfo AppInfo::fromJson(const AJson& json) {
     if (auto v = json.containsOpt("startedAt")) {
         info.startedAt = scalarToString(*v);
     }
+    if (auto v = json.containsOpt("addresses"); v && v->isArray()) {
+        for (const auto& address : v->asArray()) {
+            if (address.isString()) {
+                info.addresses << address.asString();
+            }
+        }
+    }
     if (auto v = json.containsOpt("argv"); v && v->isArray()) {
         for (const auto& arg : v->asArray()) {
             info.argv << scalarToString(arg);

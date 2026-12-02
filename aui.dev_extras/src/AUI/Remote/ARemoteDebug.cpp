@@ -36,6 +36,12 @@
 #if AUI_PLATFORM_ANDROID
 #include <sys/system_properties.h>
 #endif
+#if AUI_PLATFORM_UNIX
+#include <arpa/inet.h>
+#include <ifaddrs.h>
+#include <net/if.h>
+#include <netinet/in.h>
+#endif
 
 using namespace aui::remote;
 
@@ -64,6 +70,33 @@ APath remoteDirectory() {
 #else
     return APath::getDefaultPath(APath::HOME) / ".aui" / "remote";
 #endif
+}
+
+bool isLoopback(const AString& address) {
+    return address == "127.0.0.1" || address == "::1" || address == "localhost";
+}
+
+/// IPv4 addresses of the interfaces that are up, except the loopback: where a client in the local network can reach an
+/// agent that listens beyond the loopback. `aui-remote cli attach --ios --lan` takes them from the discovery file.
+aui::impl::JsonArray networkAddresses() {
+    aui::impl::JsonArray result;
+#if AUI_PLATFORM_UNIX
+    ifaddrs* list = nullptr;
+    if (getifaddrs(&list) != 0) {
+        return result;
+    }
+    for (auto* i = list; i != nullptr; i = i->ifa_next) {
+        if (i->ifa_addr == nullptr || i->ifa_addr->sa_family != AF_INET || !(i->ifa_flags & IFF_UP) ||
+            (i->ifa_flags & IFF_LOOPBACK)) {
+            continue;
+        }
+        std::array<char, INET_ADDRSTRLEN> text {};
+        inet_ntop(AF_INET, &reinterpret_cast<sockaddr_in*>(i->ifa_addr)->sin_addr, text.data(), text.size());
+        result.push_back(AJson(AString(text.data())));
+    }
+    freeifaddrs(list);
+#endif
+    return result;
 }
 
 // The same application (its executable) is trusted across restarts, whatever the pid is.
@@ -212,7 +245,7 @@ ARemoteDebug::ARemoteDebug(Options options) : mImpl(std::make_unique<Impl>()) {
     for (const auto& arg : aui::args()) {
         argv.push_back(AJson(arg));
     }
-    const AJson info {
+    AJson info {
         { "protocol", PROTOCOL_VERSION },
         { "pid", int(AProcess::self()->getPid()) },
         { "port", int(impl.server->port()) },
@@ -230,6 +263,10 @@ ARemoteDebug::ARemoteDebug(Options options) : mImpl(std::make_unique<Impl>()) {
                                                    std::chrono::system_clock::now().time_since_epoch())
                                                    .count()) },
     };
+
+    if (!isLoopback(impl.options.bindAddress)) {
+        info["addresses"] = AJson(networkAddresses());
+    }
 
     if (impl.options.writeDiscoveryFile) {
         try {
@@ -254,8 +291,7 @@ ARemoteDebug::ARemoteDebug(Options options) : mImpl(std::make_unique<Impl>()) {
     // The discovery file lives on the machine of the application, which a client on another machine (adb, LAN) can't
     // read. The same content in the log can: `aui-remote cli attach --adb` takes it from logcat.
     ALogger::info(LOG_TAG) << "discovery " << AJson::toString(info);
-    if (impl.options.bindAddress != "127.0.0.1" && impl.options.bindAddress != "::1" &&
-        impl.options.bindAddress != "localhost") {
+    if (!isLoopback(impl.options.bindAddress)) {
         ALogger::warn(LOG_TAG) << "The agent is reachable from the network (" << impl.options.bindAddress
                                << "): traffic is encrypted and clients need pairing, but use development networks only";
     }

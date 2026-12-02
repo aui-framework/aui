@@ -45,7 +45,7 @@ consumer's build: `aui.remote` is then excluded from all and built with `cmake -
 ## Devices
 
 `aui-remote cli attach --adb` (Android over `adb forward`, or `--lan`), `attach --ios --bundle ID` (iOS over `iproxy` of
-libimobiledevice) and `attach --host H --port P --cert SHA256` make an
+libimobiledevice, or `--lan`) and `attach --host H --port P --cert SHA256` make an
 application on another machine usable with the rest of the commands; they are described in
 [Agentic development](../docs/agentic-development.md#devices-and-the-network).
 

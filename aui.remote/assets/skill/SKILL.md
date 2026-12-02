@@ -42,7 +42,7 @@ An application on an Android or iOS device is attached first (the app has to be 
 
 ```
 {{EXE}} cli attach --adb [--serial S]         # Android: takes the agent from logcat and runs `adb forward`; --lan uses the Wi-Fi address
-{{EXE}} cli attach --ios --bundle ID [--udid U]   # iOS (development build, in the foreground): reads the discovery file over AFC, starts `iproxy`
+{{EXE}} cli attach --ios --bundle ID [--udid U]   # iOS (development build, in the foreground): reads the discovery file over AFC, starts `iproxy`; --lan: over Wi-Fi
 {{EXE}} cli pair <pid> ...                    # as above, the code is on the device screen
 ```
 

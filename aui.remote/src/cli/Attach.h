@@ -17,9 +17,10 @@ bool isAgentReachable(const AppInfo& app);
  *   nobody can read it, so it also prints the same JSON to logcat; it is taken from there. Without `--lan` the port is
  *   `adb forward`ed to this machine; with `--lan` the client connects to the address of the device in the local network
  *   (the application has to listen there, `AUI_REMOTE_BIND` / `debug.aui.remote.bind`).
- * - `attach --ios --bundle ID [--udid U]`: an iOS device on a cable. The discovery file is read from the data
+ * - `attach --ios --bundle ID [--udid U] [--lan]`: an iOS device on a cable. The discovery file is read from the data
  *   container of the app over AFC (`afcclient`, a development build), the port is brought here by `iproxy`, which keeps
- *   running in the background until `detach`.
+ *   running in the background until `detach`. With `--lan` the device is reached over Wi-Fi (AFC included), at an
+ *   address the agent published in the discovery file (it has to listen there, `AUI_REMOTE_BIND`).
  * - `attach --host H --port P --cert SHA256 [--pid N] [--name NAME]`: anything else that can be reached over the
  *   network, whose fingerprint is known.
  * @return the entry that was stored

@@ -124,3 +124,9 @@ TEST(DiscoveryTest, ForwarderOfAttachedApplicationIsKept) {
     EXPECT_EQ(apps[0].forwarderPid, 99'999u);
     EXPECT_EQ(apps[0].host, "127.0.0.1");
 }
+
+TEST(DiscoveryTest, AddressesOfTheMachineOfTheApplication) {
+    const auto app = AppInfo::fromJson(AJson::fromString(
+        R"({"pid":5265,"port":56963,"scheme":"wss","certSha256":"x","addresses":["192.168.100.7","169.254.1.2"]})"));
+    EXPECT_EQ(app.addresses, (AStringVector { "192.168.100.7", "169.254.1.2" }));
+}

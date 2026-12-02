@@ -166,13 +166,19 @@ AString iosDevice(const ParsedArgs& args) {
         return *udid;
     }
     AStringVector devices;
-    for (const auto& line : runTool(findIdeviceTool(args, "idevice_id"), { "-l" }, "connect the device with a cable and trust this computer").split('\n')) {
+    const bool network = args.has("lan");
+    for (const auto& line : runTool(findIdeviceTool(args, "idevice_id"), { network ? "-n" : "-l" },
+                                    "connect the device with a cable and trust this computer")
+                                .split('\n')) {
         if (auto udid = trimmed(line); !udid.empty()) {
             devices << udid;
         }
     }
     if (devices.empty()) {
-        throw error("no iOS device is connected", "connect it with a cable, unlock it and trust this computer");
+        throw error(network ? "no iOS device is found in the network" : "no iOS device is connected",
+                    network ? "the device has to be paired over a cable once, with \"Show this iPhone when on Wi-Fi\" "
+                              "in Finder, and be in the same network"
+                            : "connect it with a cable, unlock it and trust this computer");
     }
     if (devices.size() > 1) {
         throw error("several iOS devices are connected: " + devices.join(", "), "pass --udid");
@@ -185,8 +191,11 @@ constexpr auto IOS_REMOTE_DIRECTORY = "Library/Application Support/.aui/remote";
 
 /// Runs `afcclient -u <udid> --container <bundle> <command...>` and returns its output; afcclient exits with 0 on
 /// errors too, so its output is checked.
-AString afc(const APath& executable, const AString& udid, const AString& bundle, AStringVector command) {
+AString afc(const APath& executable, const AString& udid, bool network, const AString& bundle, AStringVector command) {
     AStringVector all { "-u", udid, "--container", bundle };
+    if (network) {
+        all << "-n";
+    }
     all.insertAll(command);
     const auto hint = AString("the application has to be a development build (get-task-allow) installed on the device");
     const auto text = runTool(executable, std::move(all), hint);
@@ -207,18 +216,18 @@ AString afc(const APath& executable, const AString& udid, const AString& bundle,
 
 /// The discovery files in the container of the app, the newest start first. Files of processes that died without
 /// removing them (iOS kills apps) are there too: the caller probes each.
-AVector<AppInfo> iosDiscoveries(const APath& afcclient, const AString& udid, const AString& bundle) {
+AVector<AppInfo> iosDiscoveries(const APath& afcclient, const AString& udid, bool network, const AString& bundle) {
     const auto local = APath::getDefaultPath(APath::TEMP) / "aui-remote" / "ios" / udid;
     local.removeFileRecursive();
     local.makeDirs();
     AVector<AppInfo> result;
-    for (const auto& line : afc(afcclient, udid, bundle, { "ls", IOS_REMOTE_DIRECTORY }).split('\n')) {
+    for (const auto& line : afc(afcclient, udid, network, bundle, { "ls", IOS_REMOTE_DIRECTORY }).split('\n')) {
         const auto name = trimmed(line);
         if (!name.endsWith(".json")) {
             continue;
         }
         const auto file = local / name;
-        afc(afcclient, udid, bundle, { "get", "{}/{}"_format(IOS_REMOTE_DIRECTORY, name), file });
+        afc(afcclient, udid, network, bundle, { "get", "{}/{}"_format(IOS_REMOTE_DIRECTORY, name), file });
         try {
             result << AppInfo::fromJson(AJson::fromString(AString::fromUtf8(AByteBuffer::fromStream(AFileInputStream(file)))));
         } catch (const AException&) {
@@ -271,13 +280,29 @@ AOptional<std::pair<std::uint32_t, std::uint16_t>> forwardIos(const APath& iprox
 AJson attachIos(const ParsedArgs& args, const Directories& directories) {
     const auto bundle = args.get("bundle");
     if (!bundle) {
-        throw ArgsError("usage: aui-remote cli attach --ios --bundle <bundle id> [--udid U]");
+        throw ArgsError("usage: aui-remote cli attach --ios --bundle <bundle id> [--udid U] [--lan]");
     }
     const auto udid = iosDevice(args);
-    const auto iproxy = findIdeviceTool(args, "iproxy");
+    const bool network = args.has("lan");
+    const auto iproxy = network ? APath {} : findIdeviceTool(args, "iproxy");
     const auto afcclient = findIdeviceTool(args, "afcclient");
-    for (auto app : iosDiscoveries(afcclient, udid, *bundle)) {
+    for (auto app : iosDiscoveries(afcclient, udid, network, *bundle)) {
         if (!app.isSupported()) {
+            continue;
+        }
+        if (network) {
+            // the agent listens on the Wi-Fi of the device: connect to it directly. usbmuxd (`iproxy -n`) can't carry
+            // it: it connects to the link-local IPv6 address, and the agent listens on IPv4
+            for (const auto& address : app.addresses) {
+                AppInfo direct = app;
+                direct.host = address;
+                if (isAgentReachable(direct)) {
+                    direct.remote = true;
+                    direct.exe = "{}@{}"_format(app.exe, udid);
+                    discovery::store(direct, directories.discovery);
+                    return describe(direct);
+                }
+            }
             continue;
         }
         if (auto forward = forwardIos(iproxy, udid, app)) {
@@ -292,8 +317,11 @@ AJson attachIos(const ParsedArgs& args, const Directories& directories) {
         }
     }
     throw error("the remote agent of {} does not answer"_format(*bundle),
-                "start the application on the device (it must be in the foreground: iOS suspends apps in the "
-                "background) and retry");
+                network ? "the application has to listen on the network: launch it with `xcrun devicectl device "
+                          "process launch --environment-variables '{\"AUI_REMOTE_BIND\":\"0.0.0.0\"}' <bundle id>`; "
+                          "it must be in the foreground"
+                        : "start the application on the device (it must be in the foreground: iOS suspends apps in the "
+                          "background) and retry");
 }
 
 }   // namespace

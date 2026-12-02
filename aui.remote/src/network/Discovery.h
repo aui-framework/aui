@@ -39,6 +39,12 @@ struct AppInfo {
     std::uint32_t forwarderPid = 0;
 
     AString exe;
+
+    /**
+     * @brief IPv4 addresses of the machine of the application, written by an agent that listens beyond the loopback.
+     */
+    AStringVector addresses;
+
     AStringVector argv;
     AString cwd;
 
