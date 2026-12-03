@@ -31,5 +31,5 @@ public:
 private:
     static GLXContext ourContext;
     bool mVsyncSupported = false;
-    Window mX11Window;
+    GLXWindow mGlxWindow = None;
 };
