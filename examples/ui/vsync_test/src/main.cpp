@@ -13,16 +13,16 @@
 
 #include <algorithm>
 #include <chrono>
-#include <optional>
 
 using namespace ass;
 using namespace declarative;
 
 namespace {
+bool requestedVsync = true;
+
 struct State {
     AProperty<float> fps = 0.f;
     AProperty<AString> vsyncStatus;
-    bool requestedVsync = true;
 
     void recordFrame(const AWindow& window) {
         const auto now = std::chrono::steady_clock::now();
@@ -83,16 +83,9 @@ void refreshVsyncStatus(const _<AWindow>& window, const _<State>& state) {
     });
 }
 
-void showTestWindow(std::optional<bool> copiedVsync = std::nullopt) {
+void showTestWindow(bool duplicateWindow = false) {
     auto state = _new<State>();
-    auto window = _new<AWindow>(copiedVsync ? "AUI VSync test (copy)" : "AUI VSync test", 480_dp, 240_dp);
-    if (copiedVsync) {
-        state->requestedVsync = *copiedVsync;
-        if (window->isVsyncSupported()) {
-            window->setVsyncEnabled(*copiedVsync);
-            refreshVsyncStatus(window, state);
-        }
-    }
+    auto window = _new<AWindow>(duplicateWindow ? "AUI VSync test (copy)" : "AUI VSync test", 480_dp, 240_dp);
     state->updateVsyncStatus(*window);
 
     auto toggleVsync = _new<AButton>("Toggle VSync");
@@ -103,17 +96,17 @@ void showTestWindow(std::optional<bool> copiedVsync = std::nullopt) {
                 if (!window->isVsyncSupported()) {
                     return;
                 }
-                const bool enabled = !state->requestedVsync;
+                const bool enabled = !requestedVsync;
                 window->setVsyncEnabled(enabled);
-                state->requestedVsync = enabled;
+                requestedVsync = enabled;
                 refreshVsyncStatus(window, state);
                 window->flagRedraw();
             }
         });
 
     auto duplicate = _new<AButton>("Duplicate");
-    AObject::connect(duplicate->clicked, AObject::GENERIC_OBSERVER, [state] {
-        showTestWindow(state->requestedVsync);
+    AObject::connect(duplicate->clicked, AObject::GENERIC_OBSERVER, [] {
+        showTestWindow(true);
     });
 
     AObject::connect(window->redrawn, AObject::GENERIC_OBSERVER, [weakWindow = _weak<AWindow>{window}, state] {

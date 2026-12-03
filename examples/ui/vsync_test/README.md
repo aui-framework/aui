@@ -11,12 +11,11 @@ On Linux, set `AUI_PA=x11` to select the GLX backend:
 AUI_PA=x11 ./build/bin/aui.example.vsync_test
 ```
 
-Use **Toggle VSync** to alternate between requests to enable and disable VSync
-in the same window. The status updates on the next frame after a toggle and
-with each FPS sample. It shows whether the context supports VSync control and
-the mode it reports. If that mode differs from the request, the status shows
-both values. The button is disabled when VSync control is unsupported. Measured
-FPS counts application redraws.
+Use **Toggle VSync** to enable or disable VSync for all supported OpenGL windows.
+Each window applies the request when it redraws and reports the mode it read
+back. The status updates with each FPS sample and shows both values if the
+reported mode differs from the request. The button is disabled when VSync
+control is unsupported. Measured FPS counts application redraws.
 
-Use **Duplicate** to open a second window with the same initial VSync request.
-Each window tracks its own VSync requests and measures its own FPS.
+Use **Duplicate** to open a second window. The new window uses the current VSync
+request and measures its own FPS.
