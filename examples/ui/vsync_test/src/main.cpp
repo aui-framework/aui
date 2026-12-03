@@ -5,6 +5,8 @@
  * SPDX-License-Identifier: MPL-2.0
  */
 
+#include <AUI/Common/AException.h>
+#include <AUI/Logging/ALogger.h>
 #include <AUI/Platform/ARenderingContextOptions.h>
 #include <AUI/Platform/Entry.h>
 #include <AUI/Platform/AWindow.h>
@@ -89,15 +91,16 @@ void showTestWindow(bool duplicateWindow = false) {
     state->updateVsyncStatus(*window);
 
     auto toggleVsync = _new<AButton>("Toggle VSync");
-    toggleVsync->setEnabled(window->isVsyncSupported());
     AObject::connect(toggleVsync->clicked, AObject::GENERIC_OBSERVER,
         [weakWindow = _weak<AWindow>{window}, state] {
             if (auto window = weakWindow.lock()) {
-                if (!window->isVsyncSupported()) {
+                const bool enabled = !requestedVsync;
+                try {
+                    window->setVsyncEnabled(enabled);
+                } catch (const AException& e) {
+                    ALogger::warn("VSync test") << e;
                     return;
                 }
-                const bool enabled = !requestedVsync;
-                window->setVsyncEnabled(enabled);
                 requestedVsync = enabled;
                 refreshVsyncStatus(window, state);
                 window->flagRedraw();
