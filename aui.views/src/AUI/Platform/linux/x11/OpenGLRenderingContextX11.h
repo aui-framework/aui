@@ -14,6 +14,7 @@
 #include <AUI/Platform/OpenGLRenderingContext.h>
 #include <AUI/Platform/linux/x11/RenderingContextX11.h>
 #include <GL/glx.h>
+#include <vector>
 
 class OpenGLRenderingContextX11: public OpenGLRenderingContext, public RenderingContextX11 {
 public:
@@ -25,11 +26,21 @@ public:
     void beginPaint(ASurface& window) override;
     void endPaint(ASurface& window) override;
     void beginResize(ASurface& window) override;
-    bool isVsyncEnabled() override;
     bool isVsyncSupported() override;
+    bool isVsyncEnabled() override;
     void setVsyncEnabled(bool state) override;
+
+protected:
+    inline static std::vector<AWindow*> sVsyncTargets;
+    inline static bool sVsyncSupported = false;
+    inline static bool sRequestedVsyncState = true;
+    static void updateVsyncTargets();
+
 private:
     static GLXContext ourContext;
-    bool mVsyncSupported = false;
     GLXWindow mGlxWindow = None;
+
+    bool mUpdateVsync = false;
+    bool mVsyncEnabled = false;
+    void applyVsyncState();
 };

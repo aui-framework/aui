@@ -19,6 +19,9 @@
 #include <AUI/Platform/CommonRenderingContext.h>
 #include "ARenderingContextOptions.h"
 #include "AUI/GL/OpenGLRenderer.h"
+#if AUI_PLATFORM_WIN
+#include <vector>
+#endif
 
 class OpenGLRenderingContext: public CommonRenderingContext {
 public:
@@ -96,8 +99,12 @@ private:
 
 #if AUI_PLATFORM_WIN
     static HGLRC ourHrc;
-    static bool sVsyncSupported;
     static void makeCurrent(HDC hdc) noexcept;
+
+    inline static std::vector<AWindow*> sVsyncTargets;
+    inline static bool sVsyncSupported = false;
+    inline static bool sRequestedVsyncState = true;
+    static void updateVsyncTargets();
 
     void applyVsyncState();
     bool mUpdateVsync = false;

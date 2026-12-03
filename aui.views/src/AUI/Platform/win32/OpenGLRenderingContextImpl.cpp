@@ -27,7 +27,6 @@
 #include <string_view>
 
 HGLRC OpenGLRenderingContext::ourHrc = nullptr;
-bool OpenGLRenderingContext::sVsyncSupported = false;
 
 static constexpr auto LOG_TAG = "OpenGL";
 
@@ -215,10 +214,13 @@ void OpenGLRenderingContext::init(const Init& init) {
     makeCurrent(mWindowDC);
 
     // vsync
-    if (isVsyncSupported()) {
-        mVsyncEnabled = wglGetSwapIntervalEXT() != 0;
-        setVsyncEnabled(!(ARenderingContextOptions::get().flags & ARenderContextFlags::NO_VSYNC));
+    if (sVsyncSupported) {
+        AUI_DO_ONCE {
+            sRequestedVsyncState = !(ARenderingContextOptions::get().flags & ARenderContextFlags::NO_VSYNC);
+        }
+        mUpdateVsync = true;
         applyVsyncState();
+        sVsyncTargets.push_back(&init.window);
     }
 
     GLint stencilBits = 0;
@@ -226,6 +228,7 @@ void OpenGLRenderingContext::init(const Init& init) {
 }
 
 void OpenGLRenderingContext::destroyNativeWindow(ASurface& window) {
+    std::erase(sVsyncTargets, dynamic_cast<AWindow*>(&window));
     CommonRenderingContext::destroyNativeWindow(window);
     makeCurrent(nullptr);
 }
@@ -245,15 +248,25 @@ void OpenGLRenderingContext::setVsyncEnabled(bool state) {
     if (!isVsyncSupported()) {
         throw AException("VSync is unsupported");
     }
-    mUpdateVsync = state != mVsyncEnabled;
+    sRequestedVsyncState = state;
+    updateVsyncTargets();
+}
+
+void OpenGLRenderingContext::updateVsyncTargets() {
+    for (auto* window : sVsyncTargets) {
+        if (auto* context = static_cast<OpenGLRenderingContext*>(window->getRenderingContext().get())) {
+            context->mUpdateVsync = true;
+            window->flagRedraw();
+        }
+    }
 }
 
 void OpenGLRenderingContext::applyVsyncState() {
-    if (!mUpdateVsync)
+    if (!mUpdateVsync) {
         return;
+    }
     mUpdateVsync = false;
-
-    if (not wglSwapIntervalEXT(mVsyncEnabled ? 0 : 1)) {
+    if (not wglSwapIntervalEXT(sRequestedVsyncState ? 1 : 0)) {
         const auto error = GetLastError();
         ALogger::warn(LOG_TAG) << "Couldn't change VSync: " << error;
     }

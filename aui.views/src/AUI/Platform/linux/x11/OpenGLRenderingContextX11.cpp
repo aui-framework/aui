@@ -193,16 +193,21 @@ void OpenGLRenderingContextX11::init(const IRenderingContext::Init& init) {
     AUI_DO_ONCE {
         glXSwapIntervalEXT = reinterpret_cast<PFNGLXSWAPINTERVALEXTPROC>(
             glXGetProcAddress(reinterpret_cast<const GLubyte*>("glXSwapIntervalEXT")));
+        const char* extensions = glXQueryExtensionsString(
+            PlatformAbstractionX11::ourDisplay, DefaultScreen(PlatformAbstractionX11::ourDisplay));
+        sVsyncSupported = glXSwapIntervalEXT and extensions and strstr(extensions, "GLX_EXT_swap_control");
+        sRequestedVsyncState = !(ARenderingContextOptions::get().flags & ARenderContextFlags::NO_VSYNC);
     }
-    const char* extensions = glXQueryExtensionsString(PlatformAbstractionX11::ourDisplay, DefaultScreen(PlatformAbstractionX11::ourDisplay));
-    mVsyncSupported = glXSwapIntervalEXT and extensions and strstr(extensions, "GLX_EXT_swap_control");
-    if (mVsyncSupported)
-        setVsyncEnabled((ARenderingContextOptions::get().flags & ARenderContextFlags::NO_VSYNC) == ARenderContextFlags::DEFAULT);
-
     mRenderer = ourRenderer();
+    if (sVsyncSupported) {
+        mUpdateVsync = true;
+        applyVsyncState();
+        sVsyncTargets.push_back(&init.window);
+    }
 }
 
 void OpenGLRenderingContextX11::destroyNativeWindow(ASurface& window) {
+    std::erase(sVsyncTargets, dynamic_cast<AWindow*>(&window));
     if (mGlxWindow != None) {
         glXDestroyWindow(PlatformAbstractionX11::ourDisplay, mGlxWindow);
         mGlxWindow = None;
@@ -215,6 +220,7 @@ void OpenGLRenderingContextX11::beginPaint(ASurface& window) {
     if (mGlxWindow != None) {
         glXMakeCurrent(PlatformAbstractionX11::ourDisplay, mGlxWindow, ourContext);
     }
+    applyVsyncState();
     OpenGLRenderingContext::beginPaint(window);
 }
 
@@ -233,21 +239,40 @@ void OpenGLRenderingContextX11::beginResize(ASurface& window) {
 }
 
 bool OpenGLRenderingContextX11::isVsyncSupported() {
-    return mVsyncSupported;
+    return sVsyncSupported;
 }
 
 bool OpenGLRenderingContextX11::isVsyncEnabled() {
-    if (not mVsyncSupported)
+    if (not isVsyncSupported()) {
         throw AException("VSync is unsupported");
-
-    unsigned int interval = 0;
-    glXQueryDrawable(PlatformAbstractionX11::ourDisplay, mGlxWindow, GLX_SWAP_INTERVAL_EXT, &interval);
-    return interval != 0;
+    }
+    return mVsyncEnabled;
 }
 
 void OpenGLRenderingContextX11::setVsyncEnabled(bool state) {
-    if (not mVsyncSupported)
+    if (not isVsyncSupported()) {
         throw AException("VSync is unsupported");
+    }
+    sRequestedVsyncState = state;
+    updateVsyncTargets();
+}
 
-    glXSwapIntervalEXT(PlatformAbstractionX11::ourDisplay, mGlxWindow, state);
+void OpenGLRenderingContextX11::updateVsyncTargets() {
+    for (auto* window : sVsyncTargets) {
+        if (auto* context = static_cast<OpenGLRenderingContextX11*>(window->getRenderingContext().get())) {
+            context->mUpdateVsync = true;
+            window->flagRedraw();
+        }
+    }
+}
+
+void OpenGLRenderingContextX11::applyVsyncState() {
+    if (not mUpdateVsync) {
+        return;
+    }
+    mUpdateVsync = false;
+    glXSwapIntervalEXT(PlatformAbstractionX11::ourDisplay, mGlxWindow, sRequestedVsyncState);
+    unsigned int interval = 0;
+    glXQueryDrawable(PlatformAbstractionX11::ourDisplay, mGlxWindow, GLX_SWAP_INTERVAL_EXT, &interval);
+    mVsyncEnabled = interval != 0;
 }
