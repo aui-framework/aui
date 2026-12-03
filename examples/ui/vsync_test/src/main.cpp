@@ -11,7 +11,9 @@
 #include <AUI/Util/UIBuildingHelpers.h>
 #include <AUI/View/AButton.h>
 
+#include <algorithm>
 #include <chrono>
+#include <optional>
 
 using namespace ass;
 using namespace declarative;
@@ -22,6 +24,17 @@ struct State {
     AProperty<AString> vsyncStatus;
     bool requestedVsync = true;
 
+    void recordFrame(const AWindow& window) {
+        const auto now = std::chrono::steady_clock::now();
+        const auto elapsed = now - mSampleStart;
+        if (++mFrames > 1 && elapsed >= std::chrono::milliseconds(250)) {
+            fps = float(mFrames - 1) / std::chrono::duration<float>(elapsed).count();
+            mSampleStart = now;
+            mFrames = 1;
+            updateVsyncStatus(window);
+        }
+    }
+
     void updateVsyncStatus(const AWindow& window) {
         if (!window.isVsyncSupported()) {
             vsyncStatus = "VSync: unsupported";
@@ -30,35 +43,37 @@ struct State {
 
         const bool enabled = window.isVsyncEnabled();
         if (enabled == requestedVsync) {
-            vsyncStatus = enabled ? "VSync: supported, on" : "VSync: supported, off";
+            vsyncStatus = enabled ? "VSync: supported, reports on" : "VSync: supported, reports off";
         } else {
             vsyncStatus = enabled ? "VSync: supported, reports on (requested off)"
                                   : "VSync: supported, reports off (requested on)";
         }
     }
-};
-
-class FrameMeter final : public AView {
-public:
-    explicit FrameMeter(_<State> state) : mState(std::move(state)) {}
-
-    void render(ARenderContext context) override {
-        AView::render(context);
-        const auto now = std::chrono::steady_clock::now();
-        const auto elapsed = now - mSampleStart;
-        if (++mFrames > 1 && elapsed >= std::chrono::milliseconds(250)) {
-            mState->fps = float(mFrames - 1) / std::chrono::duration<float>(elapsed).count();
-            mSampleStart = now;
-            mFrames = 1;
-        }
-        redraw();
-    }
-
 private:
-    _<State> mState;
     std::chrono::steady_clock::time_point mSampleStart = std::chrono::steady_clock::now();
     unsigned mFrames = 0;
 };
+
+void requestNextFrame(const AWindow& current) {
+    const auto& windows = AWindow::getWindowManager().getWindows();
+    auto next = std::find_if(windows.begin(), windows.end(), [&current](const auto& candidate) {
+        return candidate.get() == &current;
+    });
+    if (next == windows.end()) {
+        return;
+    }
+
+    // Let each window redraw in turn, even when another window requests frames continuously.
+    for (auto remaining = windows.size(); remaining > 0; --remaining) {
+        if (++next == windows.end()) {
+            next = windows.begin();
+        }
+        if (!(*next)->isClosed() && !(*next)->isMinimized()) {
+            (*next)->flagRedraw();
+            return;
+        }
+    }
+}
 
 void refreshVsyncStatus(const _<AWindow>& window, const _<State>& state) {
     window->beforeFrameQueue().enqueue([weakWindow = _weak<AWindow>{window}, state](IRenderer&) {
@@ -67,15 +82,17 @@ void refreshVsyncStatus(const _<AWindow>& window, const _<State>& state) {
         }
     });
 }
-} // namespace
 
-AUI_ENTRY {
-    ARenderingContextOptions::set({
-        .initializationOrder = { ARenderingContextOptions::OpenGL{} },
-    });
-
+void showTestWindow(std::optional<bool> copiedVsync = std::nullopt) {
     auto state = _new<State>();
-    auto window = _new<AWindow>("AUI VSync test", 480_dp, 240_dp);
+    auto window = _new<AWindow>(copiedVsync ? "AUI VSync test (copy)" : "AUI VSync test", 480_dp, 240_dp);
+    if (copiedVsync) {
+        state->requestedVsync = *copiedVsync;
+        if (window->isVsyncSupported()) {
+            window->setVsyncEnabled(*copiedVsync);
+            refreshVsyncStatus(window, state);
+        }
+    }
     state->updateVsyncStatus(*window);
 
     auto toggleVsync = _new<AButton>("Toggle VSync");
@@ -94,18 +111,36 @@ AUI_ENTRY {
             }
         });
 
+    auto duplicate = _new<AButton>("Duplicate");
+    AObject::connect(duplicate->clicked, AObject::GENERIC_OBSERVER, [state] {
+        showTestWindow(state->requestedVsync);
+    });
+
+    AObject::connect(window->redrawn, AObject::GENERIC_OBSERVER, [weakWindow = _weak<AWindow>{window}, state] {
+        if (auto window = weakWindow.lock()) {
+            state->recordFrame(*window);
+            requestNextFrame(*window);
+        }
+    });
+
     window->setContents(
-        Stacked {
-            _new<FrameMeter>(state) AUI_OVERRIDE_STYLE { Expanding() },
-            Centered {
-                Vertical {
-                    Label { AUI_REACT(fmt::format("Measured FPS: {:.1f}", *state->fps)) },
-                    Label { AUI_REACT(*state->vsyncStatus) },
-                    toggleVsync,
-                }
-            },
+        Centered {
+            Vertical {
+                Label { AUI_REACT(fmt::format("Measured FPS: {:.1f}", *state->fps)) },
+                Label { AUI_REACT(*state->vsyncStatus) },
+                Horizontal { toggleVsync, duplicate },
+            }
         }
     );
     window->show();
+}
+} // namespace
+
+AUI_ENTRY {
+    ARenderingContextOptions::set({
+        .initializationOrder = { ARenderingContextOptions::OpenGL{} },
+    });
+
+    showTestWindow();
     return 0;
 }
