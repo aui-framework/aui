@@ -11,14 +11,16 @@
 
 #include "OpenGLRenderingContextX11.h"
 
-#include <dlfcn.h>
-#include <cstring>
+#include "PlatformAbstractionX11.h"
+
 #include "AUI/Platform/ARenderingContextOptions.h"
 #include "AUI/Platform/AWindow.h"
 #include "AUI/Platform/IRenderingContext.h"
 #include "AUI/Platform/OpenGLRenderingContext.h"
-#include "AUI/Platform/linux/x11/PlatformAbstractionX11.h"
-#include "AUI/Util/Assert.h"
+#include "AUI/Util/kAUI.h"
+
+#include <cstring>
+#include <dlfcn.h>
 
 /* Typedef for the GL 3.0 context creation function */
 typedef GLXContext (*PFNGLXCREATECONTEXTATTRIBSARBPROC)(
@@ -196,7 +198,8 @@ void OpenGLRenderingContextX11::init(const IRenderingContext::Init& init) {
         const char* extensions = glXQueryExtensionsString(
             PlatformAbstractionX11::ourDisplay, DefaultScreen(PlatformAbstractionX11::ourDisplay));
         sVsyncSupported = glXSwapIntervalEXT and extensions and strstr(extensions, "GLX_EXT_swap_control");
-        sRequestedVsyncState = !(ARenderingContextOptions::get().flags & ARenderContextFlags::NO_VSYNC);
+        sRequestedSwapInterval =
+            (ARenderingContextOptions::get().flags & ARenderContextFlags::NO_VSYNC) == ARenderContextFlags::DEFAULT ? 1 : 0;
     }
     mRenderer = ourRenderer();
     if (sVsyncSupported) {
@@ -238,22 +241,25 @@ void OpenGLRenderingContextX11::beginResize(ASurface& window) {
     }
 }
 
-bool OpenGLRenderingContextX11::isVsyncSupported() {
+bool OpenGLRenderingContextX11::isVsyncSupported() const {
     return sVsyncSupported;
 }
 
-bool OpenGLRenderingContextX11::isVsyncEnabled() {
+int OpenGLRenderingContextX11::swapInterval() const {
     if (not isVsyncSupported()) {
         throw AException("VSync is unsupported");
     }
-    return mVsyncEnabled;
+    return mSwapInterval;
 }
 
-void OpenGLRenderingContextX11::setVsyncEnabled(bool state) {
+void OpenGLRenderingContextX11::setSwapInterval(int interval) {
     if (not isVsyncSupported()) {
         throw AException("VSync is unsupported");
     }
-    sRequestedVsyncState = state;
+    if (interval < 0) {
+        throw AException("Swap interval must be non-negative");
+    }
+    sRequestedSwapInterval = interval;
     updateVsyncTargets();
 }
 
@@ -271,8 +277,8 @@ void OpenGLRenderingContextX11::applyVsyncState() {
         return;
     }
     mUpdateVsync = false;
-    glXSwapIntervalEXT(PlatformAbstractionX11::ourDisplay, mGlxWindow, sRequestedVsyncState);
+    glXSwapIntervalEXT(PlatformAbstractionX11::ourDisplay, mGlxWindow, sRequestedSwapInterval);
     unsigned int interval = 0;
     glXQueryDrawable(PlatformAbstractionX11::ourDisplay, mGlxWindow, GLX_SWAP_INTERVAL_EXT, &interval);
-    mVsyncEnabled = interval != 0;
+    mSwapInterval = static_cast<int>(interval);
 }

@@ -359,10 +359,10 @@ bool AWindow::isVsyncSupported() const {
 }
 
 bool AWindow::isVsyncEnabled() const {
-    return getRenderingContext()->isVsyncEnabled();
+    return getRenderingContext()->swapInterval() > 0;
 }
 
 void AWindow::setVsyncEnabled(bool state) {
-    getRenderingContext()->setVsyncEnabled(state);
+    getRenderingContext()->setSwapInterval(state ? 1 : 0);
 }
 

@@ -59,13 +59,13 @@ public:
     virtual IRenderer& renderer() = 0;
 
 
-    [[nodiscard]] virtual bool isVsyncSupported() {
+    [[nodiscard]] virtual bool isVsyncSupported() const {
         return false;
     }
-    [[nodiscard]] virtual bool isVsyncEnabled() {
+    [[nodiscard]] virtual int swapInterval() const {
         throw AException("VSync is unsupported for this rendering context");
     }
-    virtual void setVsyncEnabled(bool state) {
+    virtual void setSwapInterval(int interval) {
         throw AException("VSync is unsupported for this rendering context");
     }
 };

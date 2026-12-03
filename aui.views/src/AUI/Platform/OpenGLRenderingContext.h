@@ -19,6 +19,7 @@
 #include <AUI/Platform/CommonRenderingContext.h>
 #include "ARenderingContextOptions.h"
 #include "AUI/GL/OpenGLRenderer.h"
+
 #if AUI_PLATFORM_WIN
 #include <vector>
 #endif
@@ -43,9 +44,9 @@ public:
     void endResize(ASurface& window) override;
 
 #if AUI_PLATFORM_WIN
-    bool isVsyncSupported() override;
-    bool isVsyncEnabled() override;
-    void setVsyncEnabled(bool state) override;
+    bool isVsyncSupported() const override;
+    int swapInterval() const override;
+    void setSwapInterval(int interval) override;
 #endif
 
     [[nodiscard]]
@@ -103,12 +104,12 @@ private:
 
     inline static std::vector<AWindow*> sVsyncTargets;
     inline static bool sVsyncSupported = false;
-    inline static bool sRequestedVsyncState = true;
+    inline static int sRequestedSwapInterval = 1;
     static void updateVsyncTargets();
 
     void applyVsyncState();
     bool mUpdateVsync = false;
-    bool mVsyncEnabled = false;
+    int mSwapInterval = 0;
 #endif
 #if AUI_PLATFORM_MACOS
     static void* ourContext;

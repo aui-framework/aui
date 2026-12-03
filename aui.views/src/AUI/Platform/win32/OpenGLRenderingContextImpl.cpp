@@ -216,7 +216,8 @@ void OpenGLRenderingContext::init(const Init& init) {
     // vsync
     if (sVsyncSupported) {
         AUI_DO_ONCE {
-            sRequestedVsyncState = !(ARenderingContextOptions::get().flags & ARenderContextFlags::NO_VSYNC);
+            sRequestedSwapInterval =
+                (ARenderingContextOptions::get().flags & ARenderContextFlags::NO_VSYNC) == ARenderContextFlags::DEFAULT ? 1 : 0;
         }
         mUpdateVsync = true;
         applyVsyncState();
@@ -233,22 +234,25 @@ void OpenGLRenderingContext::destroyNativeWindow(ASurface& window) {
     makeCurrent(nullptr);
 }
 
-bool OpenGLRenderingContext::isVsyncSupported() {
+bool OpenGLRenderingContext::isVsyncSupported() const {
     return sVsyncSupported;
 }
 
-bool OpenGLRenderingContext::isVsyncEnabled() {
+int OpenGLRenderingContext::swapInterval() const {
     if (!isVsyncSupported()) {
         throw AException("VSync is unsupported");
     }
-    return mVsyncEnabled;
+    return mSwapInterval;
 }
 
-void OpenGLRenderingContext::setVsyncEnabled(bool state) {
+void OpenGLRenderingContext::setSwapInterval(int interval) {
     if (!isVsyncSupported()) {
         throw AException("VSync is unsupported");
     }
-    sRequestedVsyncState = state;
+    if (interval < 0) {
+        throw AException("Swap interval must be non-negative");
+    }
+    sRequestedSwapInterval = interval;
     updateVsyncTargets();
 }
 
@@ -266,11 +270,11 @@ void OpenGLRenderingContext::applyVsyncState() {
         return;
     }
     mUpdateVsync = false;
-    if (not wglSwapIntervalEXT(sRequestedVsyncState ? 1 : 0)) {
+    if (not wglSwapIntervalEXT(sRequestedSwapInterval)) {
         const auto error = GetLastError();
         ALogger::warn(LOG_TAG) << "Couldn't change VSync: " << error;
     }
-    mVsyncEnabled = wglGetSwapIntervalEXT() != 0;
+    mSwapInterval = wglGetSwapIntervalEXT();
 }
 
 void OpenGLRenderingContext::beginPaint(ASurface& window) {
