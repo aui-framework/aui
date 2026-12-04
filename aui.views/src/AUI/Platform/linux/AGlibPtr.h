@@ -11,7 +11,8 @@
 
 #pragma once
 
-#include <cassert>
+#include <AUI/Util/Assert.h>
+#include <memory>
 #include <glib-object.h>
 
 /**
@@ -43,11 +44,24 @@ public:
         return &mValue;
     }
 
-    AGlibPtr(T* value): mValue(value) {}
+    explicit AGlibPtr(T* value): mValue(value) {}
     AGlibPtr(const AGlibPtr<T>& rhs): mValue(rhs.mValue) {
         if (mValue) {
             g_object_ref(mValue);
         }
+    }
+
+    AGlibPtr& operator=(const AGlibPtr<T>& rhs) {
+        if (this == std::addressof(rhs)) {
+            return *this;
+        }
+        auto value = rhs.mValue;
+        if (value) {
+            g_object_ref(value);
+        }
+        release();
+        mValue = value;
+        return *this;
     }
 
     AGlibPtr& operator=(T* value) {
@@ -56,8 +70,18 @@ public:
         return *this;
     }
 
-    AGlibPtr(AGlibPtr<T>&& rhs): mValue(rhs.mValue) {
+    AGlibPtr(AGlibPtr<T>&& rhs) noexcept: mValue(rhs.mValue) {
         rhs.mValue = nullptr;
+    }
+
+    AGlibPtr& operator=(AGlibPtr<T>&& rhs) noexcept {
+        if (this == std::addressof(rhs)) {
+            return *this;
+        }
+        release();
+        mValue = rhs.mValue;
+        rhs.mValue = nullptr;
+        return *this;
     }
 
     [[nodiscard]]
@@ -83,7 +107,7 @@ public:
     }
 
     [[nodiscard]]
-    operator bool() const noexcept {
+    explicit operator bool() const noexcept {
         return mValue != nullptr;
     }
 

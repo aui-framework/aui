@@ -118,6 +118,8 @@ namespace aui::detail {
     char** argv;
 
     void initUtf8Locale() noexcept {
+        // XIM and multibyte preedit decoding use the process locale. Start with the user's environment, then
+        // require a UTF-8 locale so CJK composition is not decoded using the default ASCII-only "C" locale.
         const char* loc = std::setlocale(LC_ALL, "");
         bool isUtf8 = false;
 #if !AUI_PLATFORM_WIN
@@ -141,6 +143,7 @@ namespace aui::detail {
             }
 #endif
         }
+        // Keep numeric parsing and formatting independent of the user's decimal separator.
         std::setlocale(LC_NUMERIC, "C");
     }
 }

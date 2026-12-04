@@ -20,7 +20,10 @@ namespace aui::x11 {
 
 /**
  * @brief Converts an X11 KeySym to a Unicode (UTF-32) code point.
- * Follows the X.Org / Unicode Consortium / Markus Kuhn KeySym to Unicode mapping specification.
+ * @details Legacy mapping reference: the Unicode annotations in X.Org's keysymdef.h:
+ * https://gitlab.freedesktop.org/xorg/proto/xorgproto/-/blob/master/include/X11/keysymdef.h
+ * Historical public-domain converter by Markus Kuhn: https://www.cl.cam.ac.uk/~mgk25/ucs/keysym2ucs.c
+ * The angle-bracket entries use mathematical U+27E8/U+27E9 instead of the legacy U+2329/U+232A.
  */
 inline char32_t keysymToUnicode(KeySym keysym) noexcept {
     // Exclude Unicode surrogates (0x0100d800 - 0x0100dfff)
