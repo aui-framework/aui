@@ -329,6 +329,7 @@ void AWindow::destroyNativeWindow() {
     if (std::exchange(mNativeDestroyed, true)) {
         return;
     }
+    closeImeConnection();
     // popups may be native windows hosted by ours, so they go first
     closeOverlappingSurfaces();
 #if AUI_PLATFORM_WIN
@@ -370,8 +371,7 @@ void AWindow::close() {
 }
 
 void AWindow::onFocusAcquired() {
-    mIsFocused = true;
-    AViewContainer::onFocusAcquired();
+    ASurface::onFocusAcquired();
 }
 
 void AWindow::onPointerMove(glm::vec2 pos, const APointerMoveEvent& event) {
@@ -408,7 +408,6 @@ bool AWindow::isCaptionAt(const glm::ivec2& pos) {
 }
 
 void AWindow::onFocusLost() {
-    mIsFocused = false;
     ASurface::onFocusLost();
     if (AMenu::isOpen()) {
         AMenu::close();

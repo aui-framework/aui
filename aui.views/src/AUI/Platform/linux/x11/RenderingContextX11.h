@@ -14,6 +14,8 @@
 #include <AUI/Platform/IRenderingContext.h>
 #include <AUI/Platform/linux/x11/PlatformAbstractionX11.h>
 
+class XImeConnection;
+
 class RenderingContextX11 {
 public:
     virtual ~RenderingContextX11() = default;
@@ -30,12 +32,25 @@ public:
 
     Sync& sync() { return mXsyncRequestCounter; }
 
-    XIC ic() { return mIC; }
+    XIC ic() const;
+    _<AImeConnection> imeConnection() const;
+    _unique<AImeConnection::IServer> createImeConnection(const _<AImeConnection>& connection);
+    void setImeFocus(bool focused);
+    void updateImeWindowGeometry();
+    void setImeSpotLocation(glm::ivec2 pos);
+
 
 protected:
     void xInitNativeWindow(const IRenderingContext::Init& init, XSetWindowAttributes& swa, XVisualInfo* vi);
     void xDestroyNativeWindow(ASurface& window);
+    friend class XImeConnection;
+    ASurface* mImeWindow = nullptr;
+    XIM mIM = nullptr;
+    XIMStyle mICStyle = 0;
+    XImeConnection* mIme = nullptr;
+    bool mHasNativeFocus = true;
     Sync mXsyncRequestCounter;
     XIC mIC = nullptr;
+    XFontSet mFontSet = nullptr;
     AString mWindowClass;
 };

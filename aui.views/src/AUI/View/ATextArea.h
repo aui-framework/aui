@@ -82,6 +82,9 @@ protected:
     void typeableErase(size_t begin, size_t end) override;
     bool typeableInsert(size_t at, const AString& toInsert) override;
     bool typeableInsert(size_t at, AChar toInsert) override;
+    bool typeableReplace(Selection range, const AString& text) override;
+    ARect<int> imeCursorRect() override;
+    void onImeCompositionChanged() override;
     size_t typeableFind(AChar c, size_t startPos) override;
     size_t typeableReverseFind(AChar c, size_t startPos) override;
     size_t length() const override;
@@ -91,6 +94,8 @@ private:
     mutable AOptional<AString> mCompiledText;
     glm::ivec2 mCursorPosition{0, 0};
     AAbstractSignal::AutoDestroyedConnection mUpdatedMaxScrollSignal;
+    // The wrapping engine always owns the displayed entries. During preedit, keep the committed model untouched here.
+    AOptional<Entries> mImeCommittedEntries;
 
     struct EntityQueryResult {
         Iterator iterator;
@@ -100,11 +105,11 @@ private:
 private:
 
     auto& entities() {
-        return mEngine.entries();
+        return mImeCommittedEntries ? *mImeCommittedEntries : mEngine.entries();
     }
 
     auto& entities() const {
-        return mEngine.entries();
+        return mImeCommittedEntries ? *mImeCommittedEntries : mEngine.entries();
     }
 
     void onCursorIndexChanged() override;
@@ -112,6 +117,11 @@ private:
     EntityQueryResult getLeftEntity(size_t indexRelativeToFrom, EntityQueryResult from);
     EntityQueryResult getLeftEntity(size_t index);
     Iterator splitIfNecessary(EntityQueryResult at);
+
+    glm::ivec2 getDisplayPosByIndex(size_t index);
+    glm::ivec2 getCommittedPosByIndex(size_t index);
+    int imeVerticalOffset();
+    void renderImeComposition(ARenderContext context);
 
     AScrollArea* findScrollArea();
 };

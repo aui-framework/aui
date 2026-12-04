@@ -42,6 +42,10 @@ public:
         Atom auiClipboard;
         Atom incr;
         Atom targets;
+        Atom stringAtom;
+        Atom textAtom;
+        Atom timestampAtom;
+        Atom multiple;
         Atom netWmSyncRequest;
         Atom netWmSyncRequestCounter;
         Atom netWmIcon;
@@ -62,6 +66,8 @@ public:
     AInput::Key inputFromNative(int k) override;
     int inputToNative(AInput::Key key) override;
     bool inputIsKeyDown(AInput::Key k) override;
+    _unique<AImeConnection::IServer> createImeConnection(
+        AWindow& window, const _<AImeConnection>& connection) override;
 
     // PLATFORM/DESKTOP
     glm::ivec2 desktopGetMousePosition() override;
@@ -108,7 +114,7 @@ private:
     void xApplyMotifHints(AWindow& window);
     void xApplySizeHints(AWindow& window, glm::ivec2 size);
     void xProcessEvent(XEvent& ev);
-    void xClipboardClear();
+    void xClipboardClear(Atom selection = None);
     void xHandleClipboard(const XEvent& ev);
 
     Pipe mNotifyPipe;

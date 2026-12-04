@@ -9,31 +9,23 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-#include "AUIWidget.h"
-#include "gtk_functions.h"
-#include <AUI/GL/gl.h>
-#include <cassert>
-#include <numeric>
-#include <optional>
+#include "AUIWidgetPrivate.h"
+#include <string_view>
 #include <AUI/Platform/linux/gtk/RenderingContextGtk.h>
 #include <AUI/Platform/linux/gtk/PlatformAbstractionGtk.h>
 
 using namespace aui::gtk4_fake;
 
-#define AUI_WIDGET_TYPE (aui_widget_get_type ())
-G_DECLARE_FINAL_TYPE (AUIWidget, aui_widget, AUI_WIDGET, WIDGET, GtkWidget)
-
 extern bool gKeyStates[AInput::KEYCOUNT + 1];
 
-struct _AUIWidget {
-    GtkWidget parent;
-    RenderingContextGtk* renderingContext = nullptr;
-    GtkIMContext* imContext = nullptr;
-
-    ~_AUIWidget() { g_clear_object(&imContext); }
-};
-
 G_DEFINE_TYPE(AUIWidget, aui_widget, GTK_TYPE_WIDGET);
+
+void _AUIWidget::focusActiveContext() {
+    if (nativeFocused && !activeFocused && activeImContext && !disposing) {
+        activeFocused = true;
+        gtk_im_context_focus_in(activeImContext);
+    }
+}
 
 static GtkWidget* getEventWidget(GdkEvent* event) {
     auto surface = gdk_event_get_surface(event);
@@ -68,6 +60,9 @@ static void aui_widget_init(AUIWidget* myWidget) {
     myWidget->imContext = gtk_im_multicontext_new();
     g_signal_connect(
         myWidget->imContext, "commit", G_CALLBACK(+[](GtkIMContext* im, const char* str, AUIWidget* widget) {
+            if (widget->disposing || widget->activeImContext != im) {
+                return;
+            }
             for (auto c : AUtf8View(str)) {
                 widget->renderingContext->window().onCharEntered(c);
             }
@@ -75,19 +70,34 @@ static void aui_widget_init(AUIWidget* myWidget) {
         myWidget);
     // input methods (i.e., ibus) commit text only to a context that knows its widget and has the keyboard focus.
     gtk_im_context_set_client_widget(myWidget->imContext, GTK_WIDGET(myWidget));
+    myWidget->activeImContext = myWidget->imContext;
     if (auto focusController = gtk_event_controller_focus_new()) {
         g_signal_connect(
             focusController, "enter",
-            G_CALLBACK(+[](GtkEventController*, AUIWidget* widget) { gtk_im_context_focus_in(widget->imContext); }),
+            G_CALLBACK(+[](GtkEventController*, AUIWidget* widget) {
+                widget->nativeFocused = true;
+                widget->renderingContext->window().onFocusAcquired();
+                if (widget->activeImContext == widget->imContext) {
+                    widget->focusActiveContext();
+                }
+            }),
             myWidget);
         g_signal_connect(
             focusController, "leave",
-            G_CALLBACK(+[](GtkEventController*, AUIWidget* widget) { gtk_im_context_focus_out(widget->imContext); }),
+            G_CALLBACK(+[](GtkEventController*, AUIWidget* widget) {
+                widget->nativeFocused = false;
+                if (widget->activeImContext == widget->imContext && widget->activeFocused) {
+                    widget->activeFocused = false;
+                    gtk_im_context_focus_out(widget->imContext);
+                }
+                widget->renderingContext->window().onFocusLost();
+            }),
             myWidget);
         gtk_widget_add_controller(GTK_WIDGET(myWidget), focusController);
     }
 
     if (auto keyController = gtk_event_controller_key_new()) {
+        myWidget->keyController = GTK_EVENT_CONTROLLER_KEY(keyController);
         auto keyPressed =
             [](GtkEventController* controller, guint keyval, guint keycode, GdkModifierType modifiers,
                AUIWidget* widget) -> gboolean {
@@ -220,6 +230,7 @@ static void aui_widget_class_init(AUIWidgetClass* klass) {
     GTK_WIDGET_CLASS(klass)->snapshot = [](GtkWidget* widget, GtkSnapshot* snapshot) {
         GTK_WIDGET_CLASS(aui_widget_parent_class)->snapshot(widget, snapshot);
         AUI_WIDGET_WIDGET(widget)->renderingContext->gtkSnapshot(widget, snapshot);
+        AUI_WIDGET_WIDGET(widget)->refreshImeScale();
     };
 
     GTK_WIDGET_CLASS(klass)->size_allocate = [](GtkWidget* widget, int width, int height, int baseline) {
@@ -239,7 +250,17 @@ static void aui_widget_class_init(AUIWidgetClass* klass) {
             gtk_widget_unparent(child);
         }
         auto widget = AUI_WIDGET_WIDGET(object);
-        widget->~AUIWidget();
+        if (!widget->disposing) {
+            widget->disposing = true;
+            widget->nativeFocused = false;
+            widget->renderingContext->window().onFocusLost();
+            gtk_event_controller_key_set_im_context(widget->keyController, nullptr);
+            widget->activeImContext = nullptr;
+            g_signal_handlers_disconnect_by_data(widget->imContext, widget);
+            gtk_im_context_reset(widget->imContext);
+            gtk_im_context_set_client_widget(widget->imContext, nullptr);
+            g_clear_object(&widget->imContext);
+        }
         G_OBJECT_CLASS(aui_widget_parent_class)->dispose(object);
     };
 

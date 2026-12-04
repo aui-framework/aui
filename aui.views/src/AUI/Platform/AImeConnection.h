@@ -1,0 +1,113 @@
+/*
+ * SPDX-License-Identifier: MPL-2.0
+ */
+#pragma once
+
+#include <AUI/Util/ACursorSelectable.h>
+#include <AUI/Common/AVector.h>
+#include <AUI/Geometry2D/ARect.h>
+
+/**
+ * @brief Focus-scoped connection between an editable view and a native input method.
+ * @details
+ * [ASurface] owns the connection; it holds only a weak reference to its view. Native adapters own their input context
+ * through [AImeConnection::IServer]. A new editing focus gets a new connection and native context. Adapters retain a
+ * weak connection in callbacks, and must disconnect callbacks before destroying the native context.
+ *
+ * All operations run on the UI thread. Text offsets are Unicode code points, never UTF-8 bytes. Caret rectangles are
+ * native-window-relative pixels; adapters convert them to their toolkit's coordinates. Preedit is presentation state:
+ * it must not change committed text, selection, validation state, or ordinary text-change signals.
+ *
+ * finish() first cancels unconfirmed preedit, suppressing any forced commit during native reset. It then keeps the old
+ * client reachable while native focus-out runs, allowing genuine synchronous commits, before invalidating callbacks.
+ * Neither operation transfers state to another field. Native contexts which cannot provide client-rendered preedit
+ * may retain native feedback.
+ */
+class API_AUI_VIEWS AImeConnection {
+public:
+    using Selection = ACursorSelectable::Selection;
+
+    struct Span {
+        enum class Style { UNDERLINE, SELECTED };
+        size_t begin = 0;
+        size_t end = 0;
+        Style style = Style::UNDERLINE;
+    };
+
+    struct Preedit {
+        std::u32string text;
+        size_t cursor = 0;
+        AVector<Span> spans;
+    };
+
+    struct Surrounding {
+        AString text;
+        size_t cursor = 0;
+        size_t anchor = 0;
+    };
+
+    /**
+     * @brief Editor side of the connection, implemented by text fields and text areas.
+     * @details A rejected commit leaves the complete text and original selection unchanged. Password editors do not
+     * expose surrounding text. An empty preedit ends its display, but may be followed by a commit in the same native
+     * transaction, so it must not discard the original replacement range.
+     */
+    class API_AUI_VIEWS IClient {
+        friend class AImeConnection;
+
+    public:
+        virtual ~IClient();
+        virtual void imePreedit(Preedit preedit) = 0;
+        virtual bool imeCommit(AString text) = 0;
+        virtual void imeCancel() = 0;
+        virtual ARect<int> imeCaretRect() = 0;
+        virtual AOptional<Surrounding> imeSurrounding() const = 0;
+        virtual bool imeDeleteSurrounding(int offset, unsigned count) = 0;
+        virtual bool imeIsEditable() const noexcept = 0;
+        virtual bool imeIsPassword() const noexcept = 0;
+
+        AImeConnection* imeConnection() const noexcept { return mConnection; }
+
+    private:
+        AImeConnection* mConnection = nullptr;
+    };
+
+    /**
+     * @brief Native adapter, owned exclusively by its connection.
+     * @details The connection calls cancel() before focusOut(), which may still synchronously commit confirmed text.
+     * cancel() resets native preedit, discarding returned unconfirmed text. Destruction disconnects callbacks and
+     * releases the native context. A server must not hold a strong reference to its connection or editor.
+     */
+    class IServer {
+    public:
+        virtual ~IServer() = default;
+        virtual void cancel() = 0;
+        virtual void focusOut() = 0;
+        virtual void updateCaret(ARect<int> rect) = 0;
+    };
+
+    explicit AImeConnection(const _<AView>& client);
+    ~AImeConnection();
+    AImeConnection(const AImeConnection&) = delete;
+    AImeConnection& operator=(const AImeConnection&) = delete;
+
+    void setServer(_unique<IServer> server);
+    void preedit(Preedit preedit);
+    bool commit(AString text);
+    bool deleteSurrounding(int offset, unsigned count);
+    AOptional<Surrounding> surrounding() const;
+    bool isPassword() const;
+    bool isEditable() const;
+    bool active() const noexcept { return mActive && !mClient.expired(); }
+    void updateCaret();
+    void cancel();
+    void finish();
+
+private:
+    _weak<AView> mClient;
+    _unique<IServer> mServer;
+    AOptional<ARect<int>> mLastCaret;
+    bool mActive = true;
+    bool mClosing = false;
+    bool mResetting = false;
+};

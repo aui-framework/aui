@@ -55,10 +55,10 @@ if (OPENGL_FOUND OR ANDROID OR IOS)
                 PkgConfig::GIO
         )
         if (TARGET Tests)
-            # ADBusTest uses libdbus API directly to build messages. Tests target is declared in another directory,
+            # ADBusTest and AGlibPtrTest use libdbus and GObject APIs directly. Tests is declared in another directory,
             # hence properties instead of target_link_libraries.
-            set_property(TARGET Tests APPEND PROPERTY INCLUDE_DIRECTORIES ${DBUS_INCLUDE_DIRS})
-            set_property(TARGET Tests APPEND PROPERTY LINK_LIBRARIES ${DBUS_LINK_LIBRARIES})
+            set_property(TARGET Tests APPEND PROPERTY INCLUDE_DIRECTORIES ${DBUS_INCLUDE_DIRS} ${GIO_INCLUDE_DIRS})
+            set_property(TARGET Tests APPEND PROPERTY LINK_LIBRARIES ${DBUS_LINK_LIBRARIES} ${GIO_LINK_LIBRARIES})
         endif ()
 
         file(GLOB_RECURSE sigs src/ *.sigs)
