@@ -21,6 +21,7 @@
 #include "AUI/Util/kAUI.h"
 
 #include <dlfcn.h>
+#include <vector>
 
 /* Typedef for the GL 3.0 context creation function */
 typedef GLXContext (*PFNGLXCREATECONTEXTATTRIBSARBPROC)(
@@ -29,6 +30,11 @@ static PFNGLXCREATECONTEXTATTRIBSARBPROC glXCreateContextAttribsARB = nullptr;
 
 typedef void (*PFNGLXSWAPINTERVALEXTPROC)(Display* dpy, GLXDrawable drawable, int interval);
 static PFNGLXSWAPINTERVALEXTPROC glXSwapIntervalEXT = nullptr;
+
+// Pointer is borrowed in OpenGLRenderingContextX11::OpenGLRenderingContextX11 till OpenGLRenderingContextX11::~OpenGLRenderingContextX11. AWindow owns a rendering context exclusively; On event of destruction of AWindow, the underlying OpenGLRenderingContextX11 will be destroyed, thus, eliminating possibility of a dangling pointer.
+static std::vector<AWindow*> gVsyncTargets;
+static bool gVsyncSupported = false;
+static int gRequestedSwapInterval = 1;
 
 GLXContext OpenGLRenderingContextX11::ourContext = nullptr;
 
@@ -197,20 +203,20 @@ void OpenGLRenderingContextX11::init(const IRenderingContext::Init& init) {
             glXGetProcAddress(reinterpret_cast<const GLubyte*>("glXSwapIntervalEXT")));
         const char* extensions = glXQueryExtensionsString(
             PlatformAbstractionX11::ourDisplay, DefaultScreen(PlatformAbstractionX11::ourDisplay));
-        sVsyncSupported = glXSwapIntervalEXT and extensions and AString{extensions}.contains("GLX_EXT_swap_control");
-        sRequestedSwapInterval =
+        gVsyncSupported = glXSwapIntervalEXT and extensions and AString{extensions}.contains("GLX_EXT_swap_control");
+        gRequestedSwapInterval =
             (ARenderingContextOptions::get().flags & ARenderContextFlags::NO_VSYNC) == ARenderContextFlags::DEFAULT ? 1 : 0;
     }
     mRenderer = ourRenderer();
-    if (sVsyncSupported) {
+    if (gVsyncSupported) {
         mUpdateVsync = true;
         applyVsyncState();
-        sVsyncTargets.push_back(&init.window);
+        gVsyncTargets.push_back(&init.window);
     }
 }
 
 void OpenGLRenderingContextX11::destroyNativeWindow(ASurface& window) {
-    std::erase(sVsyncTargets, dynamic_cast<AWindow*>(&window));
+    std::erase(gVsyncTargets, dynamic_cast<AWindow*>(&window));
     if (mGlxWindow != None) {
         glXDestroyWindow(PlatformAbstractionX11::ourDisplay, mGlxWindow);
         mGlxWindow = None;
@@ -242,7 +248,7 @@ void OpenGLRenderingContextX11::beginResize(ASurface& window) {
 }
 
 bool OpenGLRenderingContextX11::isVsyncSupported() const noexcept {
-    return sVsyncSupported;
+    return gVsyncSupported;
 }
 
 int OpenGLRenderingContextX11::swapInterval() const {
@@ -259,12 +265,12 @@ void OpenGLRenderingContextX11::setSwapInterval(int interval) {
     if (interval < 0) {
         throw AException("Swap interval must be non-negative");
     }
-    sRequestedSwapInterval = interval;
+    gRequestedSwapInterval = interval;
     updateVsyncTargets();
 }
 
 void OpenGLRenderingContextX11::updateVsyncTargets() {
-    for (auto* window : sVsyncTargets) {
+    for (auto* window : gVsyncTargets) {
         if (auto* context = static_cast<OpenGLRenderingContextX11*>(window->getRenderingContext().get())) {
             context->mUpdateVsync = true;
             window->flagRedraw();
@@ -277,7 +283,7 @@ void OpenGLRenderingContextX11::applyVsyncState() {
         return;
     }
     mUpdateVsync = false;
-    glXSwapIntervalEXT(PlatformAbstractionX11::ourDisplay, mGlxWindow, sRequestedSwapInterval);
+    glXSwapIntervalEXT(PlatformAbstractionX11::ourDisplay, mGlxWindow, gRequestedSwapInterval);
     unsigned int interval = 0;
     glXQueryDrawable(PlatformAbstractionX11::ourDisplay, mGlxWindow, GLX_SWAP_INTERVAL_EXT, &interval);
     mSwapInterval = static_cast<int>(interval);

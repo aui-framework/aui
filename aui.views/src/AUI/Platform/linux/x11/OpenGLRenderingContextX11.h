@@ -15,8 +15,6 @@
 #include <AUI/Platform/linux/x11/RenderingContextX11.h>
 #include <GL/glx.h>
 
-#include <vector>
-
 class OpenGLRenderingContextX11: public OpenGLRenderingContext, public RenderingContextX11 {
 public:
     using OpenGLRenderingContext::OpenGLRenderingContext;
@@ -31,14 +29,9 @@ public:
     int swapInterval() const override;
     void setSwapInterval(int interval) override;
 
-protected:
-    inline static std::vector<AWindow*> sVsyncTargets;
-    inline static bool sVsyncSupported = false;
-    inline static int sRequestedSwapInterval = 1;
-    static void updateVsyncTargets();
-
 private:
     static GLXContext ourContext;
+    static void updateVsyncTargets();
     GLXWindow mGlxWindow = None;
 
     bool mUpdateVsync = false;

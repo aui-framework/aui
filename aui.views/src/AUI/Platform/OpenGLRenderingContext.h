@@ -20,10 +20,6 @@
 #include "ARenderingContextOptions.h"
 #include "AUI/GL/OpenGLRenderer.h"
 
-#if AUI_PLATFORM_WIN
-#include <vector>
-#endif
-
 class OpenGLRenderingContext: public CommonRenderingContext {
 public:
     OpenGLRenderingContext(const ARenderingContextOptions::OpenGL& config) : mConfig(config) {}
@@ -102,9 +98,6 @@ private:
     static HGLRC ourHrc;
     static void makeCurrent(HDC hdc) noexcept;
 
-    inline static std::vector<AWindow*> sVsyncTargets;
-    inline static bool sVsyncSupported = false;
-    inline static int sRequestedSwapInterval = 1;
     static void updateVsyncTargets();
 
     void applyVsyncState();
