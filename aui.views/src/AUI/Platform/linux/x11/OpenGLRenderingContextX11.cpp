@@ -13,13 +13,13 @@
 
 #include "PlatformAbstractionX11.h"
 
+#include "AUI/Common/AString.h"
 #include "AUI/Platform/ARenderingContextOptions.h"
 #include "AUI/Platform/AWindow.h"
 #include "AUI/Platform/IRenderingContext.h"
 #include "AUI/Platform/OpenGLRenderingContext.h"
 #include "AUI/Util/kAUI.h"
 
-#include <cstring>
 #include <dlfcn.h>
 
 /* Typedef for the GL 3.0 context creation function */
@@ -197,7 +197,7 @@ void OpenGLRenderingContextX11::init(const IRenderingContext::Init& init) {
             glXGetProcAddress(reinterpret_cast<const GLubyte*>("glXSwapIntervalEXT")));
         const char* extensions = glXQueryExtensionsString(
             PlatformAbstractionX11::ourDisplay, DefaultScreen(PlatformAbstractionX11::ourDisplay));
-        sVsyncSupported = glXSwapIntervalEXT and extensions and strstr(extensions, "GLX_EXT_swap_control");
+        sVsyncSupported = glXSwapIntervalEXT and extensions and AString{extensions}.contains("GLX_EXT_swap_control");
         sRequestedSwapInterval =
             (ARenderingContextOptions::get().flags & ARenderContextFlags::NO_VSYNC) == ARenderContextFlags::DEFAULT ? 1 : 0;
     }
