@@ -202,11 +202,46 @@ public:
     }
 
     /**
+     * @brief Whitespace removed by trim(), trimLeft() and trimRight() without arguments: space, `\t`, `\n`, `\v`,
+     * `\f`, `\r` (like `str.strip()` in Python).
+     */
+    static constexpr const char* WHITESPACE = " \t\n\v\f\r";
+
+    /**
+     * @brief Removes leading whitespace (WHITESPACE).
+     * @return view without leading whitespace.
+     */
+    constexpr AStringView trimLeft() const {
+        return trimLeft(AStringView(WHITESPACE));
+    }
+
+    /**
+     * @brief Removes trailing whitespace (WHITESPACE).
+     * @return view without trailing whitespace.
+     */
+    constexpr AStringView trimRight() const {
+        return trimRight(AStringView(WHITESPACE));
+    }
+
+    /**
+     * @brief Removes leading and trailing whitespace (WHITESPACE), line breaks included.
+     * @return trimmed view.
+     *
+     * ```cpp
+     * AStringView("  a b  ").trim();       // "a b"
+     * AStringView("\t a \r\n").trim();     // "a"
+     * ```
+     */
+    constexpr AStringView trim() const {
+        return trim(AStringView(WHITESPACE));
+    }
+
+    /**
      * @brief Removes leading occurrences of `symbol`.
      * @param symbol symbol to remove.
      * @return view without leading `symbol`s.
      */
-    constexpr AStringView trimLeft(AChar symbol = ' ') const {
+    constexpr AStringView trimLeft(AChar symbol) const {
         for (auto i = begin(); i != end(); ++i) {
             if (*i != symbol) {
                 return AStringView(&*i, static_cast<size_t>(end() - i));
@@ -235,7 +270,7 @@ public:
      * @param symbol symbol to remove.
      * @return view without trailing `symbol`s.
      */
-    constexpr AStringView trimRight(AChar symbol = ' ') const {
+    constexpr AStringView trimRight(AChar symbol) const {
         for (auto i = rbegin(); i != rend(); ++i) {
             if (*i != symbol) {
                 return AStringView(data(), static_cast<size_t>(i.base() - begin()));
@@ -264,9 +299,9 @@ public:
      * @param symbol symbol to remove.
      * @return trimmed view.
      * @details
-     * Removes only the single symbol. To remove several symbols at once, use trim(AStringView).
+     * Removes only the single symbol. To remove whitespace, use trim(); several symbols at once, trim(AStringView).
      */
-    constexpr AStringView trim(AChar symbol = ' ') const {
+    constexpr AStringView trim(AChar symbol) const {
         return trimLeft(symbol).trimRight(symbol);
     }
 
