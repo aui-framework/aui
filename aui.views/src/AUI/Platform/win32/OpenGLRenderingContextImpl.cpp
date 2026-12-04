@@ -31,7 +31,7 @@ HGLRC OpenGLRenderingContext::ourHrc = nullptr;
 
 static constexpr auto LOG_TAG = "OpenGL";
 
-// Pointer is borrowed in OpenGLRenderingContextX11::OpenGLRenderingContextX11 till OpenGLRenderingContextX11::~OpenGLRenderingContextX11. AWindow owns a rendering context exclusively; On event of destruction of AWindow, the underlying OpenGLRenderingContextX11 will be destroyed, thus, eliminating possibility of a dangling pointer.
+// Pointer is borrowed in OpenGLRenderingContext::OpenGLRenderingContext till OpenGLRenderingContext::~OpenGLRenderingContext. AWindow owns a rendering context exclusively; On event of destruction of AWindow, the underlying OpenGLRenderingContext will be destroyed, thus, eliminating possibility of a dangling pointer.
 static std::vector<AWindow*> gVsyncTargets;
 static bool gVsyncSupported = false;
 static int gRequestedSwapInterval = 1;
