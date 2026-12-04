@@ -44,7 +44,7 @@ public:
     void endResize(ASurface& window) override;
 
 #if AUI_PLATFORM_WIN
-    bool isVsyncSupported() const override;
+    bool isVsyncSupported() const noexcept override;
     int swapInterval() const override;
     void setSwapInterval(int interval) override;
 #endif

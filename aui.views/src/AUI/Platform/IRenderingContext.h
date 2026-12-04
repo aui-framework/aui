@@ -59,7 +59,7 @@ public:
     virtual IRenderer& renderer() = 0;
 
 
-    [[nodiscard]] virtual bool isVsyncSupported() const {
+    [[nodiscard]] virtual bool isVsyncSupported() const noexcept {
         return false;
     }
     [[nodiscard]] virtual int swapInterval() const {

@@ -241,7 +241,7 @@ void OpenGLRenderingContextX11::beginResize(ASurface& window) {
     }
 }
 
-bool OpenGLRenderingContextX11::isVsyncSupported() const {
+bool OpenGLRenderingContextX11::isVsyncSupported() const noexcept {
     return sVsyncSupported;
 }
 

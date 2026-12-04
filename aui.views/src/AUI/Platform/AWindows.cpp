@@ -354,7 +354,7 @@ bool AWindow::isClosed() const noexcept {
     return mSelfHolder == nullptr;
 }
 
-bool AWindow::isVsyncSupported() const {
+bool AWindow::isVsyncSupported() const noexcept {
     return getRenderingContext()->isVsyncSupported();
 }
 

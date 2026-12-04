@@ -27,7 +27,7 @@ public:
     void beginPaint(ASurface& window) override;
     void endPaint(ASurface& window) override;
     void beginResize(ASurface& window) override;
-    bool isVsyncSupported() const override;
+    bool isVsyncSupported() const noexcept override;
     int swapInterval() const override;
     void setSwapInterval(int interval) override;
 

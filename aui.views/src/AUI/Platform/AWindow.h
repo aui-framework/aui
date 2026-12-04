@@ -291,7 +291,7 @@ signals:
 
     void onPointerMove(glm::vec2 pos, const APointerMoveEvent& event) override;
 
-    [[nodiscard]] bool isVsyncSupported() const;
+    [[nodiscard]] bool isVsyncSupported() const noexcept;
 
     [[nodiscard]] bool isVsyncEnabled() const;
 

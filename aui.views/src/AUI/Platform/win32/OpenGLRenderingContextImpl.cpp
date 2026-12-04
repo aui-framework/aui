@@ -234,7 +234,7 @@ void OpenGLRenderingContext::destroyNativeWindow(ASurface& window) {
     makeCurrent(nullptr);
 }
 
-bool OpenGLRenderingContext::isVsyncSupported() const {
+bool OpenGLRenderingContext::isVsyncSupported() const noexcept {
     return sVsyncSupported;
 }
 
