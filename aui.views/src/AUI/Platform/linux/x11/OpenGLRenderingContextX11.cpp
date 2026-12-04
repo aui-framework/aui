@@ -271,7 +271,7 @@ void OpenGLRenderingContextX11::setSwapInterval(int interval) {
 
 void OpenGLRenderingContextX11::updateVsyncTargets() {
     for (auto* window : gVsyncTargets) {
-        if (auto* context = static_cast<OpenGLRenderingContextX11*>(window->getRenderingContext().get())) {
+        if (auto* context = dynamic_cast<OpenGLRenderingContextX11*>(window->getRenderingContext().get())) {
             context->mUpdateVsync = true;
             window->flagRedraw();
         }
