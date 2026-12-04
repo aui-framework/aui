@@ -315,9 +315,27 @@ public:
         return view().substr(pos, count);
     }
 
+    /// @copydoc AStringView::trimLeft() const
+    [[nodiscard]]
+    AStringView trimLeft() const {
+        return view().trimLeft();
+    }
+
+    /// @copydoc AStringView::trimRight() const
+    [[nodiscard]]
+    AStringView trimRight() const {
+        return view().trimRight();
+    }
+
+    /// @copydoc AStringView::trim() const
+    [[nodiscard]]
+    AStringView trim() const {
+        return view().trim();
+    }
+
     /// @copydoc AStringView::trimLeft(AChar) const
     [[nodiscard]]
-    AStringView trimLeft(AChar symbol = ' ') const {
+    AStringView trimLeft(AChar symbol) const {
         return view().trimLeft(symbol);
     }
 
@@ -329,7 +347,7 @@ public:
 
     /// @copydoc AStringView::trimRight(AChar) const
     [[nodiscard]]
-    AStringView trimRight(AChar symbol = ' ') const {
+    AStringView trimRight(AChar symbol) const {
         return view().trimRight(symbol);
     }
 
@@ -341,7 +359,7 @@ public:
 
     /// @copydoc AStringView::trim(AChar) const
     [[nodiscard]]
-    AStringView trim(AChar symbol = ' ') const {
+    AStringView trim(AChar symbol) const {
         return view().trim(symbol);
     }
 
