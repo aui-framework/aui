@@ -586,3 +586,15 @@ void AWindowManager::initNativeWindow(const IRenderingContext::Init& init) {
 }
 
 bool AWindow::isClosed() const noexcept { return mSelfHolder == nullptr; }
+
+bool AWindow::isVsyncSupported() const noexcept {
+    return getRenderingContext()->isVsyncSupported();
+}
+
+bool AWindow::isVsyncEnabled() const {
+    return getRenderingContext()->swapInterval() > 0;
+}
+
+void AWindow::setVsyncEnabled(bool state) {
+    getRenderingContext()->setSwapInterval(state ? 1 : 0);
+}

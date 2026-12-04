@@ -925,6 +925,12 @@ signals:
     void onPointerMove(glm::vec2 pos, const APointerMoveEvent& event) override;
     void onPointerPressed(const APointerPressedEvent& event) override;
 
+    [[nodiscard]] bool isVsyncSupported() const noexcept;
+
+    [[nodiscard]] bool isVsyncEnabled() const;
+
+    void setVsyncEnabled(bool state);
+
 protected:
 #if AUI_PLATFORM_WIN
     aui::win32::Icon mIcon;

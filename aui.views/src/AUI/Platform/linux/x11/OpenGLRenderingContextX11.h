@@ -25,7 +25,16 @@ public:
     void beginPaint(ASurface& window) override;
     void endPaint(ASurface& window) override;
     void beginResize(ASurface& window) override;
+    bool isVsyncSupported() const noexcept override;
+    int swapInterval() const override;
+    void setSwapInterval(int interval) override;
 
 private:
     static GLXContext ourContext;
+    static void updateVsyncTargets();
+    GLXWindow mGlxWindow = None;
+
+    bool mUpdateVsync = false;
+    int mSwapInterval = 0;
+    void applyVsyncState();
 };

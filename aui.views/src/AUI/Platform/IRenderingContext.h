@@ -71,4 +71,15 @@ public:
     virtual void endResize(ASurface& window) = 0;
 
     virtual IRenderer& renderer() = 0;
+
+
+    [[nodiscard]] virtual bool isVsyncSupported() const noexcept {
+        return false;
+    }
+    [[nodiscard]] virtual int swapInterval() const {
+        throw AException("VSync is unsupported for this rendering context");
+    }
+    virtual void setSwapInterval(int interval) {
+        throw AException("VSync is unsupported for this rendering context");
+    }
 };
