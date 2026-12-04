@@ -28,7 +28,11 @@ public:
     view_helper() {}
 
     operator View() const { return asViewFactory()->operator()(); }
-    operator ViewContainer() const { return asViewFactory()->operator()(); }
+    operator ViewContainer() const
+        requires requires(ViewFactory f) { { f() } -> aui::convertible_to<ViewContainer>; }
+    {
+        return asViewFactory()->operator()();
+    }
     auto operator<<(const AString& assEntry) const { return asViewFactory()->operator()() << assEntry; }
     template <typename T>
     auto operator^(const T& t) const {
@@ -113,7 +117,7 @@ public:
                     auto asView = View(item);
                     mViews << std::move(asView);
                 } else if constexpr (isInvokable) {
-                    mViews << _(std::forward<Item>(item));
+                    mViews << AArc<Item>(std::forward<Item>(item));
                 }
             },
             std::forward<Views>(views)...);

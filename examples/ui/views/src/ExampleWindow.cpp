@@ -25,7 +25,7 @@
 #include "AUI/View/A2FingerTransformArea.h"
 #include "AUI/View/AButton.h"
 #include "AUI/Layout/AHorizontalLayout.h"
-#include "AUI/Platform/ACustomCaptionWindow.h"
+#include <AUI/View/ATitlebar.h>
 #include "AUI/View/ACircleProgressBar.h"
 #include "AUI/View/ALabel.h"
 #include "AUI/Layout/AStackedLayout.h"
@@ -84,7 +84,7 @@ void fillWindow(_<AViewContainer> t) {
 
 class AllViewsWindow : public AWindow {
 public:
-    AllViewsWindow() : AWindow("All views", 300_dp, 500_dp, nullptr, WindowStyle::MODAL) {
+    AllViewsWindow() : AWindow("All views", 300_dp, 500_dp) {
         setContents(Centered {
           AScrollArea::Builder()
               .withContents(
@@ -178,26 +178,29 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
     addView(Horizontal {
       _new<ADrawableView>(IDrawable::fromUrl(":img/logo.svg")) AUI_OVERRIDE_STYLE { FixedSize { 32_dp } },
       AText::fromString("Building beautiful programs in pure C++ without chromium embedded framework") AUI_OVERRIDE_STYLE {
-            Expanding(1, 0),
-          },
+        Expanding(1, 1),
+      },
       Horizontal {} AUI_LET {
-              mAsync << AUI_THREADPOOL {
+              // the window is under construction here, so the call is bound to the container instead of `this`
+              mAsync << AThreadPool::global().async([container = _weak<AViewContainer>(it)] {
                   auto drawable = IDrawable::fromUrl(
                       "https://raster.shields.io/github/stars/aui-framework/aui?style=raster&logo=github");
-                  AUI_UI_THREAD {
+                  AThread::main()->enqueue(container, [container, drawable] {
                       auto view = Icon { drawable } AUI_OVERRIDE_STYLE {
                           FixedSize { 80_dp, 20_dp },
                           BackgroundImage { {}, {}, {}, Sizing::COVER },
                           Margin { 4_dp },
                           ACursor::POINTER,
                       };
-                      connect(view->clicked, [] {
+                      AObject::connect(view->clicked, view, [] {
                           APlatform::openUrl("https://github.com/aui-framework/aui/stargazers");
                       });
-                      it->addView(view);
-                  };
-              };
+                      container.lock()->addView(view);   // alive: enqueue holds it for the call
+                  });
+              });
           },
+    } AUI_OVERRIDE_STYLE {
+        Expanding(1, 0),
     });
 
     _<ATabView> tabView;
@@ -208,6 +211,14 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
             AScrollArea::Builder().withContents(std::conditional_t<
                                                 aui::platform::current::is_mobile(), Vertical, Horizontal> {
               Vertical {
+                GroupBox {
+                  Label { "CJK Font Test" },
+                  Vertical {
+                    Label { "Chinese: 中文测试" },
+                    Label { "Japanese: 日本語テスト" },
+                    Label { "Korean: 한국어 테스트" },
+                  } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
+                },
                 // buttons
                 GroupBox {
                   Label { "Buttons" },
@@ -251,6 +262,7 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
                 GroupBox {
                   Label { "Dropdown lists" },
                   Vertical {
+                    /// [dropdown]
                     _new<ADropdownList>(AListModel<AString>::make({
                       "Dropdown list 1",
                       "Dropdown list 2",
@@ -259,6 +271,7 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
                       "Dropdown list 5",
                       "Dropdown list 6",
                     })),
+                    /// [dropdown]
                     _new<ADropdownList>(AListModel<AString>::make({ "Disabled dropdown" })) AUI_LET { it->setDisabled(); },
                   } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
                 },
@@ -283,7 +296,16 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
                     _new<AButton>("Show window")
                         .connect(&AButton::clicked, this,
                                  [&] {
-                                     auto w = _new<AWindow>("Basic window", 400_dp, 300_dp, this, WindowStyle::MODAL);
+                                     auto w = _new<AWindow>(AWindow::Init {
+                                       .title = "Basic window",
+                                       .width = 400_dp,
+                                       .height = 300_dp,
+                                       .parent = AWindow::Init::Parent { .window = *this, .modal = true },
+                                       .decoration = AWindow::Init::DecorationDefault {
+                                         .buttons = { .minimize = false, .maximize = false },
+                                       },
+                                       .resizable = false,
+                                     });
                                      fillWindow(w);
                                      w->show();
                                      mWindows << w;
@@ -291,19 +313,36 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
                     _new<AButton>("Show window without caption")
                         .connect(&AButton::clicked, this,
                                  [&] {
-                                     auto w = _new<ACustomWindow>("Custom window without caption", 400_dp, 300_dp);
-                                     fillWindow(w);
+                                     auto w = _new<AWindow>(AWindow::Init {
+                                       .title = "Custom window without caption",
+                                       .width = 400_dp,
+                                       .height = 300_dp,
+                                       .decoration = AWindow::Init::DecorationBorderless {},
+                                     });
+                                     w->setContents(Vertical {
+                                       Titlebar { Label { "Drag me" } AUI_OVERRIDE_STYLE { Padding { 4_dp } } },
+                                       Centered { Label { "Window contents" } } AUI_LET { it->setExpanding(); },
+                                     });
                                      w->show();
                                      mWindows << w;
                                  }),
                     _new<AButton>("Show window custom caption")
                         .connect(&AButton::clicked, this,
                                  [&] {
-                                     auto w =
-                                         _new<ACustomCaptionWindow>("Custom window custom caption", 400_dp, 300_dp);
-                                     fillWindow(w->getContentContainer());
+                                     auto w = _new<AWindow>(AWindow::Init {
+                                       .title = "Custom window custom caption",
+                                       .width = 400_dp,
+                                       .height = 300_dp,
+                                       .decoration = AWindow::Init::DecorationExtended {},
+                                     });
+                                     w->setContents(Stacked {
+                                       Centered { Label { "Window contents" } },
+                                       Vertical::Expanding {
+                                         Titlebar {},   // shows the window title
+                                         SpacerExpanding {},
+                                       },
+                                     });
                                      w->show();
-                                     w->setWindowStyle(WindowStyle::MODAL);
                                      mWindows << w;
                                  }),
                     _new<AButton>("Close all windows")
@@ -322,18 +361,20 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
                     _new<AButton>("Show file chooser")
                         .connect(&AView::clicked, this,
                                  [&] {
-                                     mAsync << ADesktop::browseForFile(this).onSuccess([&](const APath& f) {
+                                     /// [browse_file]
+                                     mAsync << ADesktop::browseForFile(this).onValue([&](const APath& f) {
                                          if (f.empty()) {
                                              AMessageBox::show(this, "Result", "Cancelled");
                                          } else {
                                              AMessageBox::show(this, "Result", "File: {}"_format(f));
                                          }
                                      });
+                                     /// [browse_file]
                                  }),
                     _new<AButton>("Show folder chooser")
                         .connect(&AView::clicked, this,
                                  [&] {
-                                     mAsync << ADesktop::browseForDir(this).onSuccess([&](const APath& f) {
+                                     mAsync << ADesktop::browseForDir(this).onValue([&](const APath& f) {
                                          if (f.empty()) {
                                              AMessageBox::show(this, "Result", "Cancelled");
                                          } else {
@@ -376,6 +417,7 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
                 // list view
                 GroupBox {
                   Label { "List view" },
+                  /// [list_view]
                   [] {   // lambda style inlining
                       auto model = _new<DemoListModel>();
 
@@ -384,9 +426,14 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
                             _new<AButton>("Add").connect(&AButton::clicked, AUI_SLOT(model)::addItem),
                             _new<AButton>("Remove").connect(&AButton::clicked, AUI_SLOT(model)::removeItem),
                           } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
-                          _new<AListView>(model)
+                          _new<AListView>(model) AUI_OVERRIDE_STYLE {
+                            MinSize { 60_dp, 60_dp },
+                          }
                       } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } };
                   }(),
+                  /// [list_view]
+                } AUI_OVERRIDE_STYLE {
+                  Expanding {}
                 },
 
                 // foreach
@@ -465,10 +512,12 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
                     GroupBox {
                       Label { "Slider" },
                       Vertical {
+                            /// [slider]
                             Slider {
                               .value = AUI_REACT(*progressBarState),
                               .onValueChanged = [=](aui::float_within_0_1 v) { *progressBarState = v; },
                             },
+                            /// [slider]
                       },
                     },
                   } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
@@ -478,7 +527,7 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
                   Horizontal {
                     _new<ANumberPicker>().connect(&ANumberPicker::valueChanged,
                                                   [](int64_t x) {
-                                                      AWindow::current()->setScalingParams(
+                                                      ASurface::current()->setScalingParams(
                                                           { x * 0.25f,
                                                             std::nullopt });
                                                   }) AUI_LET {
@@ -515,25 +564,30 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
             "Common");
 
 #if !AUI_PLATFORM_EMSCRIPTEN
+        // [audio_from_url]
         mWavAudio = IAudioPlayer::fromUrl(":sound/sound1.wav");
         mOggAudio = IAudioPlayer::fromUrl(":sound/sound1.ogg");
+        // [audio_from_url]
 
         it->addTab(
             AScrollArea::Builder().withContents(std::conditional_t<
                                                 aui::platform::current::is_mobile(), Vertical, Horizontal> {
               Horizontal {
+                // [audio_controls]
                 Vertical {
                   _new<ALabel>("Play music using AUI!"),
                   _new<AButton>("Play .wav music").connect(&AButton::clicked, AUI_SLOT(mWavAudio)::play),
                   _new<AButton>("Stop .wav music").connect(&AButton::clicked, AUI_SLOT(mWavAudio)::stop),
                   _new<AButton>("Pause .wav music").connect(&AButton::clicked, AUI_SLOT(mWavAudio)::pause),
                 } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
+                // [audio_controls]
                 Vertical {
                   _new<ALabel>("Play music using AUI!"),
                   _new<AButton>("Play .ogg music").connect(&AButton::clicked, AUI_SLOT(mOggAudio)::play),
                   _new<AButton>("Stop .ogg music").connect(&AButton::clicked, AUI_SLOT(mOggAudio)::stop),
                   _new<AButton>("Pause .ogg music").connect(&AButton::clicked, AUI_SLOT(mOggAudio)::pause),
                 } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
+                // [audio_ass_sound]
                 Vertical {
                   _new<AButton>("Button produces sound when clicked") AUI_OVERRIDE_STYLE {
                         ass::on_state::Activated {
@@ -541,6 +595,7 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
                         },
                       },
                 } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
+                // [audio_ass_sound]
               } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
             }),
             "Sounds");
@@ -567,7 +622,10 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
                 _new<AButton>("Three"),
                 _new<AButton>("Four"),
                 _new<AButton>("Five"),
-              }).build() AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
+              }).build() AUI_OVERRIDE_STYLE {
+                Expanding { 1, 0 },
+                LayoutSpacing { 4_dp },
+              },
               ASplitter::Horizontal().withItems({
                 _new<AButton>("One"),
                 _new<AButton>("Two"),
@@ -575,7 +633,10 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
                 SpacerExpanding(),
                 _new<AButton>("Four"),
                 _new<AButton>("Five"),
-              }).build() AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
+              }).build() AUI_OVERRIDE_STYLE {
+                Expanding { 1, 0 },
+                LayoutSpacing { 4_dp },
+              },
               _new<ALabel>("Vertical splitter"),
               ASplitter::Vertical()
                       .withItems({ _new<AButton>("One"), _new<AButton>("Two"), _new<AButton>("Three"),
@@ -595,46 +656,46 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
             "Splitters");
 
         it->addTab(
-            AScrollArea::Builder().withContents(
-                Vertical {
-                  ASplitter::Horizontal().withItems({
-                    Vertical::Expanding {
-                      _new<ALabel>("Default"),
-                      AText::fromString(
-                          "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod "
-                          "tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, "
-                          "quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo "
-                          "consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse "
-                          "cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non "
-                          "proident, sunt in culpa qui officia deserunt mollit anim id est laborum") AUI_OVERRIDE_STYLE { ATextAlign::JUSTIFY },
-                    } AUI_OVERRIDE_STYLE { MinSize { 200_dp } },
-                    Vertical::Expanding {
-                      _new<ALabel>("Word breaking"),
-                      AText::fromString(
-                          "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod "
-                          "tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, "
-                          "quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo "
-                          "consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse "
-                          "cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non "
-                          "proident, sunt in culpa qui officia deserunt mollit anim id est laborum",
-                          { WordBreak::BREAK_ALL }),
-                    } AUI_OVERRIDE_STYLE { MinSize { 200_dp } },
-                  }).build() AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
-                  [] {
-                      _<AViewContainer> v1 = Vertical {};
-                      _<AViewContainer> v2 = Vertical {};
-                      for (int i = 0; i <= 9; ++i) {
-                          v1->addView(Horizontal {
-                            _new<ALabel>("{} px"_format(i + 6)),
-                            _new<ALabel>("Hello! [] .~123`") AUI_OVERRIDE_STYLE { FontSize { AMetric(i + 6, AMetric::T_PX) } } });
-                          v2->addView(Horizontal {
-                            _new<ALabel>("{} px"_format(i + 16)),
-                            _new<ALabel>("Hello! [] .~123`") AUI_OVERRIDE_STYLE { FontSize { AMetric(i + 16, AMetric::T_PX) } } });
-                      }
-                      return Horizontal { v1, v2 };
-                  }(),
-                } AUI_LET { it->setExpanding(); }),
-            "Text");
+          AScrollArea::Builder().withContents(
+            Vertical {
+              ASplitter::Horizontal().withItems({
+                Vertical::Expanding {
+                  Label { "Default" },
+                  AText::fromString(
+                      "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod "
+                      "tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, "
+                      "quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo "
+                      "consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse "
+                      "cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non "
+                      "proident, sunt in culpa qui officia deserunt mollit anim id est laborum") AUI_OVERRIDE_STYLE { ATextAlign::JUSTIFY },
+                } AUI_OVERRIDE_STYLE { MinSize { 200_dp } },
+                Vertical::Expanding {
+                  Label { "Word breaking" },
+                  AText::fromString(
+                      "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod "
+                      "tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, "
+                      "quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo "
+                      "consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse "
+                      "cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non "
+                      "proident, sunt in culpa qui officia deserunt mollit anim id est laborum",
+                      { WordBreak::BREAK_ALL }),
+                } AUI_OVERRIDE_STYLE { MinSize { 200_dp } },
+              }).build() AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
+              [] {
+                  _<AViewContainer> v1 = Vertical {};
+                  _<AViewContainer> v2 = Vertical {};
+                  for (int i = 0; i <= 9; ++i) {
+                      v1->addView(Horizontal {
+                        _new<ALabel>("{} px"_format(i + 6)),
+                        _new<ALabel>("Hello! [] .~123`") AUI_OVERRIDE_STYLE { FontSize { AMetric(i + 6, AMetric::T_PX) } } });
+                      v2->addView(Horizontal {
+                        _new<ALabel>("{} px"_format(i + 16)),
+                        _new<ALabel>("Hello! [] .~123`") AUI_OVERRIDE_STYLE { FontSize { AMetric(i + 16, AMetric::T_PX) } } });
+                  }
+                  return Horizontal { v1, v2 };
+              }(),
+            } /*AUI_LET { it->setExpanding(); }*/),
+          "Text");
 
         it->addTab(
             Vertical {
@@ -706,11 +767,14 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
         [tabView](bool checked) { tabView->enabled() = checked; },
         Label { "Enabled" },
       },
-      _new<ALabel>("\u00a9 Alex2772, 2025, alex2772.ru") AUI_LET {
+      _new<ALabel>("\u00a9 Alex2772, 2026, alex2772.ru") AUI_LET {
               it << "#copyright";
               it->setEnabled(false);
           },
-    } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } });
+    } AUI_OVERRIDE_STYLE {
+        Expanding(1, 0),
+        LayoutSpacing { 4_dp }
+    });
 }
 
 void ExampleWindow::onDragDrop(const ADragNDrop::DropEvent& event) {

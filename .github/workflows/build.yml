@@ -95,7 +95,7 @@ jobs:
 
      - name: Install macos dependencies
        run: brew install ninja 
-     
+
      - name: Configure CMake 
        run: cmake -GNinja -B ${{github.workspace}}/build -DAUI_BUILD_FOR=ios -DAUI_BUILD_EXAMPLES=TRUE -DAUI_IOS_CODE_SIGNING_REQUIRED=FALSE
 
@@ -193,7 +193,7 @@ jobs:
             build_type: RelWithDebInfo
             shared_or_static: shared
             arch: x86_64
-            generator: "Visual Studio 17 2022"
+            generator: "Visual Studio 18 2026"
             additional_cmake_flags: '-A x64 -DCMAKE_GENERATOR_TOOLSET=v142'
 
           - os: windows-latest
@@ -201,7 +201,7 @@ jobs:
             build_type: RelWithDebInfo
             shared_or_static: static
             arch: x86_64
-            generator: "Visual Studio 17 2022"
+            generator: "Visual Studio 18 2026"
             additional_cmake_flags: '-A x64 -DCMAKE_GENERATOR_TOOLSET=v142'
 
           - os: windows-latest
@@ -245,7 +245,8 @@ jobs:
         id: cache-aui-boot
         uses: actions/cache@v3
         env:
-          cache-name: aui-boot-${{ matrix.shared_or_static }}-${{ matrix.build_type }}-${{ matrix.arch }}
+          # BUILD_SPECIFIER does not distinguish versions of a compiler, so the toolsets must not share a cache
+          cache-name: aui-boot-${{ matrix.compiler }}-${{ matrix.generator }}-${{ matrix.shared_or_static }}-${{ matrix.build_type }}-${{ matrix.arch }}${{ matrix.compiler == 'Clang' && runner.os == 'Windows' && '-llvm22' || '' }}
         with:
           path: |
             ~/.aui
@@ -253,8 +254,6 @@ jobs:
           key: ${{ runner.os }}-build-${{ env.cache-name }}-${{ hashFiles('**/CMakeLists.txt') }}
           restore-keys: |
             ${{ runner.os }}-build-${{ env.cache-name }}-
-            ${{ runner.os }}-build-
-            ${{ runner.os }}-
       # [cache_example]
 
       - name: Install dependencies (Linux)
@@ -287,10 +286,19 @@ jobs:
           echo "CC=/usr/bin/clang " >> $GITHUB_ENV
           echo "CXX=/usr/bin/clang++ " >> $GITHUB_ENV
 
-      - name: Setup Clang (Windows)
+      - name: Setup Clang 22 (Windows)
         if: matrix.compiler == 'Clang' && runner.os == 'Windows'
         run: |
-          choco install llvm -y
+          # the runner image has an older LLVM preinstalled, which the MSVC STL of VS 18 rejects (STL1000)
+          # the community feed sometimes answers 504, and a failed choco does not fail the step by itself
+          for ($i = 1; $i -le 5; $i++) {
+            choco upgrade llvm --version=22.1.8 --allow-downgrade -y
+            if ($LASTEXITCODE -eq 0) { break }
+            Start-Sleep -Seconds (30 * $i)
+          }
+          $version = clang++ --version | Out-String
+          Write-Output $version
+          if ($version -notmatch 'clang version 22\.') { throw "LLVM 22 was not installed" }
           echo "CC=clang" >> $env:GITHUB_ENV
           echo "CXX=clang++" >> $env:GITHUB_ENV
 
@@ -335,6 +343,42 @@ jobs:
           path: ${{github.workspace}}/build/*.tar.gz
           name: aui ${{ runner.os }} ${{ matrix.shared_or_static }} ${{ matrix.build_type }} ${{ matrix.arch }} ${{ matrix.compiler }}
 # [cpack]
+
+      # aui-remote alone, for those who only use it (docs/agentic-development.md, "Using aui-remote"): an archive per OS
+      # and CPU from the static release build, so nothing of AUI has to be next to it
+      - name: Pack aui-remote
+        id: pack-aui-remote
+        if: matrix.compiler == 'Default' && matrix.shared_or_static == 'static' && matrix.build_type == 'RelWithDebInfo' && matrix.generator == 'Ninja'
+        shell: bash
+        working-directory: ${{github.workspace}}/build/bin
+        run: |
+          set -euo pipefail
+          arch=$(echo "${{ runner.arch }}" | tr '[:upper:]' '[:lower:]' | sed 's/^x64$/x86_64/')
+          case "${{ runner.os }}" in
+            Linux)
+              # RelWithDebInfo keeps the debug info inside the ELF: 140 MB instead of 20
+              mkdir -p ../aui-remote-dist
+              strip -o ../aui-remote-dist/aui-remote aui-remote
+              ../aui-remote-dist/aui-remote cli help > /dev/null
+              name=aui-remote-linux-$arch.tar.gz
+              tar -czf ../$name -C ../aui-remote-dist aui-remote ;;
+            macOS)
+              ./aui-remote.app/Contents/MacOS/aui-remote cli help > /dev/null
+              name=aui-remote-macos-$arch.tar.gz
+              tar -czf ../$name aui-remote.app ;;
+            Windows)
+              ./aui-remote.exe cli help > /dev/null
+              name=aui-remote-windows-$arch.zip
+              7z a ../$name aui-remote.exe ;;
+          esac
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      - name: Upload aui-remote
+        if: steps.pack-aui-remote.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          path: ${{github.workspace}}/build/${{ steps.pack-aui-remote.outputs.name }}
+          name: aui-remote ${{ runner.os }} ${{ runner.arch }}
 
       - name: Enable examples
         run: cmake -B ${{github.workspace}}/build -DAUI_BUILD_EXAMPLES=TRUE -DAUI_BUILD_AUDIO=ON

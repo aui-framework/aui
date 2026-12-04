@@ -14,14 +14,18 @@
 //
 
 #include <AUI/Platform/AWindow.h>
+#include <AUI/Common/AOptional.h>
 #include "AUIView.h"
 
 static constexpr auto LOG_TAG = "AUIView";
 
+extern bool gKeyStates[AInput::KEYCOUNT + 1];
+
 namespace {
 
 glm::ivec2 pos(AWindow* window, NSEvent* event) {
-    float s = window->getDpiRatio();
+    // real pixels, see WindowDelegate windowDidResize:
+    float s = [[event window] backingScaleFactor];
     const NSPoint pos = [event locationInWindow];
     auto size = [[[event window] contentView] frame].size;
     return glm::ivec2{pos.x * s, (size.height - pos.y) * s};
@@ -41,6 +45,28 @@ void onMouseButtonUp(AWindow* window, NSEvent* event, AInput::Key key) {
 
 bool isEventReserved(NSEvent* event) {
     return false; // stub
+}
+
+/**
+ * @return the NSEvent modifier flag that corresponds to key, if key is a modifier.
+ */
+AOptional<NSEventModifierFlags> modifierFlagOf(AInput::Key key) {
+    switch (key) {
+        case AInput::LSHIFT:
+        case AInput::RSHIFT:
+            return NSEventModifierFlagShift;
+        case AInput::LCONTROL:
+        case AInput::RCONTROL:
+            return NSEventModifierFlagControl;
+        case AInput::LALT:
+        case AInput::RALT:
+            return NSEventModifierFlagOption;
+        case AInput::LSYSTEM:
+        case AInput::RSYSTEM:
+            return NSEventModifierFlagCommand;
+        default:
+            return std::nullopt;
+    }
 }
 }
 
@@ -82,6 +108,14 @@ bool isEventReserved(NSEvent* event) {
     return YES;
 }
 
+- (BOOL)acceptsFirstMouse:(NSEvent*)event {
+    // Deliver the first click on a background window to the view instead of just
+    // activating the window. Without this, clicking the parent window while a popup
+    // (e.g. context menu) is open only activates the parent; the click is swallowed,
+    // so AWindowBase::onPointerPressed never fires and the popup stays open.
+    return YES;
+}
+
 - (BOOL)becomeFirstResponder {
     ALOG_DEBUG(LOG_TAG) << "becomeFirstResponder";
     return YES;
@@ -95,9 +129,21 @@ bool isEventReserved(NSEvent* event) {
 - (BOOL)performKeyEquivalent:(NSEvent*)theEvent {
     ALOG_DEBUG(LOG_TAG) << "performKeyEquivalent";
     // Command key combinations are sent via performKeyEquivalent rather than
-    // keyDown:. We just forward this.
+    // keyDown:. Offer the event to the main menu first (Cmd+Q, etc.); otherwise the YES returned below swallows the
+    // combination and the menu item never fires.
+    if ([theEvent modifierFlags] & NSEventModifierFlagCommand) {
+        if ([[NSApp mainMenu] performKeyEquivalent:theEvent]) {
+            return YES;
+        }
+    }
     [self keyEvent:theEvent wasKeyEquivalent:YES];
     return YES;
+}
+
+// Without keyUp:, releases of regular keys never reached AWindow::onKeyUp: keyEvent: was only called from
+// performKeyEquivalent: (presses) and flagsChanged: (modifiers).
+- (void)keyUp:(NSEvent*)event {
+    [self keyEvent:event wasKeyEquivalent:NO];
 }
 
 - (BOOL)_wantsKeyDownForEvent:(NSEvent*)event {
@@ -116,15 +162,11 @@ bool isEventReserved(NSEvent* event) {
     ALOG_DEBUG(LOG_TAG) << "insertText";
     // Could be NSString or NSAttributedString, so we have
     // to test and convert.
-    AString str = [&]{
-        if ([string isKindOfClass:[NSAttributedString class]]) {
-            return [[string string] UTF8String];
-        } else {
-            return [string UTF8String];
-        }
-    }();
-    
-    for (const auto c : str) {
+    NSString* text = [string isKindOfClass:[NSAttributedString class]] ? [string string] : string;
+
+    // AUtf8View decodes UTF-8 into code points; iterating the bytes directly would
+    // feed each byte to onCharEntered as a Latin-1 char.
+    for (const auto c : AUtf8View([text UTF8String])) {
         mAWindow->onCharEntered(c);
     }
 }
@@ -189,6 +231,7 @@ bool isEventReserved(NSEvent* event) {
 }
 
 - (void)keyEvent:(NSEvent*)theEvent wasKeyEquivalent:(BOOL)equiv {
+    if (mAWindow->isUserInputBlocked()) return;
     ALOG_DEBUG(LOG_TAG) << "keyEvent";
     NSEventType eventType = [theEvent type];
     NSEventModifierFlags modifierFlags = [theEvent modifierFlags];
@@ -209,6 +252,20 @@ bool isEventReserved(NSEvent* event) {
       // and KanaMode from JIS PC keyboard.
       if (!keyCode || keyCode == 10 || keyCode == 63 || keyCode == 255)
         return;
+
+      // A flags-changed event reports the new modifier state rather than a
+      // press or a release, so derive the state from the flags themselves.
+      const auto key = AInput::fromNative(keyCode);
+      if (auto flag = modifierFlagOf(key)) {
+          const bool down = (modifierFlags & *flag) != 0;
+          gKeyStates[key] = down;
+          if (down) {
+              mAWindow->onKeyDown(key);
+          } else {
+              mAWindow->onKeyUp(key);
+          }
+      }
+      return;
     }
 
     // Don't cancel child popups; the key events are probably what's triggering
@@ -227,7 +284,9 @@ bool isEventReserved(NSEvent* event) {
     // We only handle key down events and just simply forward other events.
     if (eventType != NSEventTypeKeyDown) {
       //_hostHelper->ForwardKeyboardEvent(event, latencyInfo);
-        mAWindow->onKeyUp(AInput::fromNative(keyCode));
+        auto key = AInput::fromNative(keyCode);
+        gKeyStates[key] = false;
+        mAWindow->onKeyUp(key);
 
       // Possibly autohide the cursor.
       if (shouldAutohideCursor) {
@@ -264,43 +323,59 @@ bool isEventReserved(NSEvent* event) {
       [NSCursor setHiddenUntilMouseMoves:YES];
     }
 
+
+    auto key = AInput::fromNative(keyCode);
+    gKeyStates[key] = true;
     mAWindow->onKeyDown(AInput::fromNative(keyCode));
 }
 
 
+- (void)flagsChanged:(NSEvent*)event {
+    [self keyEvent:event wasKeyEquivalent:NO];
+}
+
 - (void)mouseMoved:(NSEvent *)event {
+    if (mAWindow->isUserInputBlocked()) return;
     onMouseMoved(mAWindow, event);
 }
 
 - (void)mouseDragged:(NSEvent *)event {
+    if (mAWindow->isUserInputBlocked()) return;
     onMouseMoved(mAWindow, event);
 }
 
 - (void)rightMouseDragged:(NSEvent *)event {
+    if (mAWindow->isUserInputBlocked()) return;
     onMouseMoved(mAWindow, event);
 }
 
 - (void)otherMouseDragged:(NSEvent *)event {
+    if (mAWindow->isUserInputBlocked()) return;
     onMouseMoved(mAWindow, event);
 }
 
 - (void)mouseDown:(NSEvent *)event {
+    if (mAWindow->isUserInputBlocked()) return;
     onMouseButtonDown(mAWindow, event, AInput::LBUTTON);
 }
 
 - (void)mouseUp:(NSEvent *)event {
+    if (mAWindow->isUserInputBlocked()) return;
     onMouseButtonUp(mAWindow, event, AInput::LBUTTON);
 }
 
 - (void)rightMouseDown:(NSEvent *)event {
+    if (mAWindow->isUserInputBlocked()) return;
     onMouseButtonDown(mAWindow, event, AInput::RBUTTON);
 }
 
 - (void)rightMouseUp:(NSEvent *)event {
+    if (mAWindow->isUserInputBlocked()) return;
     onMouseButtonUp(mAWindow, event, AInput::RBUTTON);
 }
 
 - (void)scrollWheel:(NSEvent *)event {
+    if (mAWindow->isUserInputBlocked()) return;
     CGFloat deltaX;
     CGFloat deltaY;
     if ([event hasPreciseScrollingDeltas]) {
@@ -311,7 +386,7 @@ bool isEventReserved(NSEvent* event) {
         deltaX = [event deltaX] * 40.0;
         deltaY = [event deltaY] * 40.0;
     }
-    CGFloat scale = mAWindow->getDpiRatio();
+    CGFloat scale = [[event window] backingScaleFactor];
     deltaX *= scale;
     deltaY *= scale;
     mAWindow->onScroll({

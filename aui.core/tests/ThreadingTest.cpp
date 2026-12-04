@@ -27,13 +27,15 @@
 #include "AUI/Thread/AAsyncHolder.h"
 #include "AUI/Util/ARaiiHelper.h"
 
+#include <gmock/gmock-matchers.h>
+
 using namespace std::chrono_literals;
 
 TEST(Threading, Async) {
     auto someInt = _new<std::atomic_int>(0);
     AFutureSet<> f;
     for (int i = 0; i < 100; ++i) {
-        f << AUI_THREADPOOL {
+        f << AUI_THREADPOOL_X [=] {
             (*someInt) += 1;
         };
     }
@@ -43,6 +45,7 @@ TEST(Threading, Async) {
 }
 
 TEST(Threading, SleepInterruption) {
+    // [core_async_cancel]
     bool called = false;
     auto future = AUI_THREADPOOL_X [&] {
         called = true;
@@ -55,6 +58,7 @@ TEST(Threading, SleepInterruption) {
     AThread::sleep(1000ms);
     ASSERT_TRUE(called) << "lambda has not called either";
 
+    // [core_async_cancel]
 }
 TEST(Threading, ConditionVariableInterruption) {
     bool called = false;
@@ -78,7 +82,7 @@ TEST(Threading, Future1) {
     auto time = util::measureExecutionTime<std::chrono::milliseconds>([&]() {
         AUI_REPEAT(1000)
         {
-            taskList << AUI_THREADPOOL{
+            taskList << AUI_THREADPOOL_X [=] {
                     double i = 2.0;
                     AUI_REPEAT(1000)
                     {
@@ -97,7 +101,7 @@ TEST(Threading, Future1) {
 
 TEST(Threading, Future2) {
     auto b = _new<bool>(false);
-    auto f = AUI_THREADPOOL{
+    auto f = AUI_THREADPOOL_X [=] {
             AThread::sleep(1000ms);
             *b = true;
     };
@@ -107,23 +111,25 @@ TEST(Threading, Future2) {
 }
 
 TEST(Threading, Future3) {
+    // [core_async_result]
     auto b = _new<bool>(false);
-    auto v8 = AUI_THREADPOOL{
-            AThread::sleep(1000ms);
-            *b = true;
-            return 8;
-    };
-    auto v1231 = AUI_THREADPOOL{
-            AThread::sleep(1000ms);
-            *b = true;
-            return 1231.f;
-    };
+    auto v8 = AThreadPool::global().async([b] {
+        AThread::sleep(1000ms);
+        *b = true;
+        return 8;
+    });
+    auto v1231 = AThreadPool::global().async([b] {
+        AThread::sleep(1000ms);
+        *b = true;
+        return 1231.f;
+    });
     ASSERT_TRUE(!*b);
     AThread::sleep(2000ms);
     ASSERT_TRUE(*b);
 
     ASSERT_EQ(*v8, 8);
     ASSERT_EQ(*v1231, 1231.f);
+    // [core_async_result]
 }
 
 TEST(Threading, ParallelVoid) {
@@ -183,13 +189,49 @@ TEST(Threading, PararellWithResult) {
         for (auto& v : result) {
             accumulator += *v;
         }
-        if (accumulator != 5 * i) ADD_FAILURE() << "invalid supplyValue";
+        auto expected = i * 5;
+        if (accumulator != expected) ADD_FAILURE() << "invalid supplyValue: iteration " << i << ", expected = " << expected << ", actual = " << accumulator;
+    }
+}
+
+// emscripten has no workers: parallel() returned no futures and did nothing
+TEST(Threading, ParallelWithoutWorkers) {
+    AThreadPool tp(0);
+    AVector<int> ints(100, 1);
+    auto result = tp.parallel(ints.begin(), ints.end(), [](AVector<int>::iterator begin, AVector<int>::iterator end) {
+        for (auto it = begin; it != end; ++it) {
+            *it += 1;
+        }
+        return 0;
+    });
+    ASSERT_EQ(result.size(), 1);
+    result.waitForAll();   // runs the task on this thread
+    for (int v : ints) {
+        ASSERT_EQ(v, 2);
+    }
+}
+
+// the functor was forwarded into the first task: the other tasks got a moved-from copy
+TEST(Threading, ParallelGivesEveryTaskTheFunctor) {
+    AThreadPool tp(4);
+    AVector<int> ints(64, 0);
+    auto result = tp.parallel(ints.begin(), ints.end(),
+                              [tag = AString("tag")](AVector<int>::iterator begin, AVector<int>::iterator end) {
+                                  for (auto it = begin; it != end; ++it) {
+                                      *it = int(tag.length());
+                                  }
+                                  return 0;
+                              });
+    EXPECT_EQ(result.size(), 4);
+    result.waitForAll();
+    for (int v : ints) {
+        ASSERT_EQ(v, 3);
     }
 }
 
 TEST(Threading, FutureCancellationBeforeExecution) {
     AThreadPool localThreadPool(1);
-    size_t foreignLambdaCallCount = 0;
+    std::atomic<size_t> foreignLambdaCallCount = 0;   // wait() may run the second one on this thread
     auto foreignLambda = [&] {
         try {
             AThread::sleep(500ms);
@@ -200,7 +242,7 @@ TEST(Threading, FutureCancellationBeforeExecution) {
     };
     auto exec = localThreadPool * foreignLambda;
     {
-        AFuture<> future;
+        AFuture<> future = nullptr;
         {
             auto future1 = localThreadPool * [&] {
                 ADD_FAILURE() << "lambda has called";
@@ -283,7 +325,7 @@ TEST(Threading, FutureOnDone1) {
             auto future = localThreadPool * [] {
                 return 322;
             };
-            future.onSuccess([&](int i) {
+            future.onValue([&](int i) {
                 ASSERT_EQ(i, 322);
                 called = true;
             });
@@ -292,7 +334,7 @@ TEST(Threading, FutureOnDone1) {
 
             AThread::sleep(10ms); // extra delay for the callback to be called
         }
-        ASSERT_TRUE(called) << "onSuccess callback has not called (iteration " << repeatStubIndex << ")";
+        ASSERT_TRUE(called) << "onValue callback has not called (iteration " << repeatStubIndex << ")";
     }
 }
 TEST(Threading, FutureOnDone2) {
@@ -309,7 +351,7 @@ TEST(Threading, FutureOnDone2) {
                 return 322;
             };
             AThread::sleep(std::chrono::milliseconds(repeatStubIndex)); // long task
-            future.onSuccess([&](int i) {
+            future.onValue([&](int i) {
                 ASSERT_EQ(i, 322);
                 called = true;
             });
@@ -318,7 +360,7 @@ TEST(Threading, FutureOnDone2) {
 
             AThread::sleep(10ms); // extra delay for the callback to be called
         }
-        ASSERT_TRUE(called) << "onSuccess callback has not called (iteration " << repeatStubIndex << ")";
+        ASSERT_TRUE(called) << "onValue callback has not called (iteration " << repeatStubIndex << ")";
     }
 }
 
@@ -340,14 +382,14 @@ TEST(Threading, FutureOnSuccess) {
         auto future = localThreadPool * [] {
             return 322;
         };
-        holder << future.onSuccess([&, destructorCallback = std::move(destructorCallback)](int i) {
+        holder << future.onValue([&, destructorCallback = std::move(destructorCallback)](int i) {
             ARaiiHelper raii = std::move(destructorCallback);
             ASSERT_EQ(i, 322);
             called = true;
         });
     }
     AThread::sleep(2000ms);
-    ASSERT_TRUE(called) << "onSuccess callback has not called";
+    ASSERT_TRUE(called) << "onValue callback has not called";
     ASSERT_TRUE(destructorCalled) << "AFuture internal logic is not destructed";
     ASSERT_TRUE(holder.size() == 0) << "holder is not empty";
 }
@@ -371,7 +413,7 @@ TEST(Threading, FutureExecuteOnCallingThread) {
 TEST(Threading, FutureSelfLock1) {
     {
         AThreadPool localThreadPool(1);
-        AFuture<int> future;
+        AFuture<int> future = nullptr;
         future = localThreadPool * [&future] {
             AThread::sleep(1s);
             *future;
@@ -381,7 +423,7 @@ TEST(Threading, FutureSelfLock1) {
     }
     {
         AThreadPool localThreadPool(1);
-        AFuture<> future;
+        AFuture<> future = nullptr;
         future = localThreadPool * [&future] {
             AThread::sleep(1s);
             *future;
@@ -393,7 +435,7 @@ TEST(Threading, FutureSelfLock1) {
 TEST(Threading, FutureSelfLock2) {
     {
         AThreadPool localThreadPool(1);
-        AFuture<int> future;
+        AFuture<int> future = nullptr;
         future = localThreadPool * [&future] {
             AThread::sleep(1s);
             future.wait();
@@ -403,7 +445,7 @@ TEST(Threading, FutureSelfLock2) {
     }
     {
         AThreadPool localThreadPool(1);
-        AFuture<> future;
+        AFuture<> future = nullptr;
         future = localThreadPool * [&future] {
             AThread::sleep(1s);
             future.wait();
@@ -448,4 +490,46 @@ TEST(Threading, FutureSetWaitForAll) {
         futures.waitForAll();
         ASSERT_TRUE(firstTaskCompleted);
     }
+}
+
+TEST(Threading, AfterFutureResolvedOnSuccessIsCalled) {
+    auto future = AFuture<int>::fromValue(228);
+    bool called = false;
+    future.onValue([&](int v) {
+        EXPECT_EQ(v, 228);
+        EXPECT_FALSE(called);
+        called = true;
+    });
+    EXPECT_TRUE(called);
+}
+
+TEST(Threading, AfterFutureResolvedOnErrorIsCalled) {
+    auto future = AFuture<int>::fromException(std::make_exception_ptr(AException("ololo")));
+    bool called = false;
+    future.onException([&](const AException& e) {
+        EXPECT_THAT(e.getMessage(), testing::HasSubstr("ololo"));
+        EXPECT_FALSE(called);
+        called = true;
+    });
+    EXPECT_TRUE(called);
+}
+
+TEST(Threading, AfterFutureResolvedOnFinallyIsCalled1) {
+    auto future = AFuture<int>::fromValue(228);
+    bool called = false;
+    future.onFinally([&] {
+        EXPECT_FALSE(called);
+        called = true;
+    });
+    EXPECT_TRUE(called);
+}
+
+TEST(Threading, AfterFutureResolvedOnFinallyIsCalled2) {
+    auto future = AFuture<int>::fromException(std::make_exception_ptr(AException("ololo")));
+    bool called = false;
+    future.onFinally([&] {
+        EXPECT_FALSE(called);
+        called = true;
+    });
+    EXPECT_TRUE(called);
 }

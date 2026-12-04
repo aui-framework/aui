@@ -18,37 +18,20 @@
 
 struct CursorCustomImpl: ACursor::Custom {
 public:
-    CursorCustomImpl(AImageView img) {
-        const auto color = aui::win32::imageRgbToBitmap(img, aui::win32::BitmapMode::RGB);
-
-        AImage white(img.size(), APixelFormat::RGBA | APixelFormat::BYTE);
-        white.fill(AColor::WHITE);
-
-        const auto mask = aui::win32::imageRgbToBitmap(white, aui::win32::BitmapMode::A);
-
-        ICONINFO iconinfo       = {0};
-        iconinfo.fIcon          = false;
-        iconinfo.xHotspot       = 0;
-        iconinfo.yHotspot       = 0;
-        iconinfo.hbmMask        = mask;
-        iconinfo.hbmColor       = color;
-
-        mCursor = ::CreateIconIndirect(&iconinfo);
-    }
-
-    ~CursorCustomImpl() {
-        DestroyIcon(mCursor);
-    }
+    CursorCustomImpl(AImageView img, glm::ivec2 hotspot) : mCursor(aui::win32::imageToCursor(img, hotspot)) {}
 
     HCURSOR cursor() const noexcept {
-        return mCursor;
+        return mCursor.get();
     }
 
 private:
-    HCURSOR mCursor;
+    aui::win32::Icon mCursor;
 };
 
-ACursor::ACursor(AImageView image, int size) : mValue(std::make_unique<CursorCustomImpl>(image)), mSize(size) {}
+ACursor::ACursor(AImageView image, Properties properties)
+  : mValue(std::make_unique<CursorCustomImpl>(image, hotspotInPixels(properties.hotspot, image.size()))),
+    mSize(properties.size),
+    mHotspot(properties.hotspot) {}
 
 void ACursor::applyNativeCursor(AWindow* pWindow) const {
     std::visit(aui::lambda_overloaded {
@@ -84,6 +67,16 @@ void ACursor::applyNativeCursor(AWindow* pWindow) const {
                         SetCursor(cursor);
                         break;
                     }
+                    case ACursor::NWSE_RESIZE: {
+                        static auto cursor = LoadCursor(nullptr, IDC_SIZENWSE);
+                        SetCursor(cursor);
+                        break;
+                    }
+                    case ACursor::NESW_RESIZE: {
+                        static auto cursor = LoadCursor(nullptr, IDC_SIZENESW);
+                        SetCursor(cursor);
+                        break;
+                    }
                 }
             },
             [](const _<Custom>& custom) {
@@ -92,11 +85,13 @@ void ACursor::applyNativeCursor(AWindow* pWindow) const {
                 }
             },
             [&](const _<IDrawable>& drawable) {
-                static AMap<_<IDrawable>, AMap<int, _<CursorCustomImpl>>> cache;
+                static AMap<_<IDrawable>, AMap<std::tuple<int, int, float, float>, _<CursorCustomImpl>>> cache;
 
-                auto custom = cache[drawable].getOrInsert(int(pWindow->getDpiRatio() * 10), [&] {
-                    return _new<CursorCustomImpl>(drawable->rasterize(glm::ivec2(mSize * pWindow->getDpiRatio())));
-                });
+                auto custom = cache[drawable].getOrInsert(
+                    { int(pWindow->getDpiRatio() * 10), mSize, mHotspot.x, mHotspot.y }, [&] {
+                        auto image = drawable->rasterize(glm::ivec2(mSize * pWindow->getDpiRatio()));
+                        return _new<CursorCustomImpl>(image, hotspotInPixels(mHotspot, image.size()));
+                    });
 
                 SetCursor(custom->cursor());
             }
