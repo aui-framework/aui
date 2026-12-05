@@ -9,6 +9,96 @@ on a WebSocket.
     The agent lets a client click, type and read what is on the screen. Link `aui::dev_extras` to development builds only
     and never ship it to users.
 
+## Using aui-remote
+
+This part is for those who work with an application someone else has prepared: a script or content developer, a tester,
+a designer. It needs no C++, no CMake and no build of AUI. What you need is:
+
+- **a development build of the application with the agent enabled.** The developers of the application do it once (see
+  [Enabling](#enabling)); ask them for such a build. A usual release build has no agent, and `aui-remote` will find
+  nothing in it;
+- **`aui-remote` itself**, on your computer.
+
+### Getting aui-remote
+
+Download the archive for your computer from the assets of a [release of AUI](https://github.com/aui-framework/aui/releases)
+and unpack it anywhere:
+
+| Computer                  | Archive                          | Executable                                 |
+|---------------------------|----------------------------------|--------------------------------------------|
+| Linux x86_64              | `aui-remote-linux-x86_64.tar.gz` | `aui-remote`                               |
+| macOS (Apple Silicon)     | `aui-remote-macos-arm64.tar.gz`  | `aui-remote.app/Contents/MacOS/aui-remote` |
+| Windows x86_64            | `aui-remote-windows-x86_64.zip`  | `aui-remote.exe`                           |
+| Windows on ARM            | `aui-remote-windows-arm64.zip`   | `aui-remote.exe`                           |
+
+The archives are not signed. On macOS, run `xattr -dr com.apple.quarantine aui-remote.app` once after unpacking; on
+Windows, SmartScreen may ask to confirm the first start. A release ships the `aui-remote` that speaks to applications
+built with the same version of AUI; when something does not match, take the release your application uses.
+
+For Android, install the [Android SDK platform tools](https://developer.android.com/tools/releases/platform-tools)
+(`adb`) and enable USB debugging on the device.
+
+### Two ways to use it
+
+- **The window.** Start `aui-remote` without arguments. It lists the running applications; pick one, type the 6-digit
+  code that the application shows (only the first time) and you see the window of the application, click and type into it, hover a view
+  to see its bounds and click it to see its properties, like in the devtools.
+- **The command line**, `aui-remote cli <command>`, for scripts and AI agents. `aui-remote cli help` lists the
+  commands. Every command prints a JSON object, so a script can read the result.
+
+Tick "Allow Claude to use AUI Remote" in the window and Claude Code learns to use the command line on its own: ask it
+to open a screen, click through a scenario and show a screenshot.
+
+### An application on the same computer
+
+```bash
+aui-remote cli list                  # running applications with the agent, and whether they are paired
+aui-remote cli pair <pid>            # the application shows a 6-digit code in its window and its log
+aui-remote cli pair <pid> --code 123456
+aui-remote cli screenshot --pid <pid>
+```
+
+Pairing is needed once per application: the next starts are trusted. With `aui-remote cli launch -- <path to the
+application>` no pairing is needed at all.
+
+### An application on an Android device
+
+Install the development build on the device, connect it with a cable and start the application, then:
+
+```bash
+aui-remote cli attach --adb          # finds the application in the log of the device and forwards its port
+aui-remote cli pair <pid>            # the code is on the screen of the device
+aui-remote cli pair <pid> --code 123456
+aui-remote cli screenshot --pid <pid>
+aui-remote cli click 200 300 --pid <pid>
+aui-remote cli logs --pid <pid>
+```
+
+After `attach` the application is in the list of the window too. Run `attach` again every time the application is
+restarted; the pairing is remembered. Without a cable, over Wi-Fi, see [Local network](#local-network).
+
+### iOS
+
+Not tried yet. The agent works on iOS as everywhere, but there is no `attach` for it: the port of an application on a
+device has to be forwarded by hand (`iproxy` of libimobiledevice) and the discovery line read from the log of the
+device (Console.app), then `aui-remote cli attach --host 127.0.0.1 --port <port> --cert <certSha256> --pid <pid>`. The application
+has to listen on a fixed port then (`ARemoteDebug::Options::port`).
+
+### When nothing is found
+
+- `list` is empty: the application is a build without the agent, or it has not started yet. Ask whoever made the build
+  whether the agent is enabled in it.
+- `attach --adb` says the agent does not answer: start the application on the device and retry; `adb logcat -c` before
+  the start helps when an old line of the log gets in the way.
+- A command says `STALE_REF`: the screen has changed, find the view again (`find`, `interactive`).
+
+### Scripts and application functions
+
+The developers of the application can add [functions](#application-functions) of their own, for example one that runs
+a piece of a script in the application, reloads a script or opens a particular screen. `aui-remote cli functions`
+lists them, `aui-remote cli call <name> --args '{...}'` calls them. That's the way to reach the scripting layer of an
+application, which the view tree knows nothing about.
+
 ## Enabling
 
 Remote debugging is opt-in: linking `aui::dev_extras` does nothing by itself, the application has to start
@@ -29,11 +119,116 @@ compiling when `aui::dev_extras` is not linked:
 The condition is yours to write: a command line flag, a setting or a debug menu item work as well. The code is the same
 on every platform, including Windows, Android and iOS, where there is no convenient way to set an environment
 variable. The agent listens on `127.0.0.1` at a random port (set `Options::port` to pin it) and writes
-`~/.aui/remote/<pid>.json` with the port and the fingerprint of its certificate. On Android and iOS, where the
-discovery file is out of reach, set `Options::writeDiscoveryFile` to `false`, pick a fixed port and forward it
-(`adb forward tcp:<port> tcp:<port>`).
+`~/.aui/remote/<pid>.json` with the port and the fingerprint of its certificate. A client on another machine can't read
+that file: see [Devices and the network](#devices-and-the-network).
 
 The complete application is `examples/ui/remote_debug`.
+
+## Devices and the network
+
+A client finds an application of its own machine through the discovery file. An application on an Android device (or on
+another computer) writes that file where the client can't read it, so the agent also prints the same JSON to the log
+(on iOS the file itself is copied from the device, see [iOS over usbmux](#ios-over-usbmux)):
+
+```
+I ARemoteDebug: discovery {"protocol":1,"pid":12345,"port":41567,"scheme":"wss","certSha256":"3f...","exe":...}
+```
+
+`aui-remote cli attach` takes the JSON from there and stores it next to the local discovery files, after which `list`,
+`pair` and every other command work with `--pid` of the application on the device. A screenshot of an attached
+application travels in the answer (`inline`) and is saved on the host, so the printed `path` is readable there. On Android
+the agent keeps its files (the discovery file, the trusted keys) in the data directory of the application, since there is
+no home directory; on iOS in `Library/Application Support/.aui/remote` of the data container of the application.
+
+### Android over adb
+
+The agent listens on the loopback of the device, and `adb forward` brings that port to the host. Nothing is exposed to
+the network:
+
+```bash
+adb install -r app-debug.apk && adb shell am start -n <package>/<activity>
+aui-remote cli attach --adb [--serial <serial>]    # reads logcat, runs `adb forward tcp:0 tcp:<port>`, checks the agent answers
+aui-remote cli pair <pid>                          # the 6-digit code is on the screen of the device
+aui-remote cli pair <pid> --code 123456
+aui-remote cli screenshot --pid <pid>
+```
+
+`adb` is taken from `--adb-path`, `$ADB`, `$ANDROID_HOME/platform-tools` or `PATH`. Things that go wrong:
+
+- **The port changes on every start**, and so does the certificate. After the application restarts (or the device
+  reconnects) run `attach` again; `list` drops entries that stopped answering. A fixed port (`AUI_REMOTE_PORT`, below)
+  only saves the forward, the fingerprint is new anyway.
+- **`attach` reads an old line of logcat** if the application died and the new one has not started the agent yet. It
+  says that the agent does not answer; start the application and retry. `adb logcat -c` before the launch avoids it.
+- **Several devices**: pass `--serial`. `adb` itself refuses to guess.
+- **The pairing is remembered per device**: the client appends `@<serial>` to the executable name, because every
+  Android app is `app_process64`.
+- An Android application has no environment variables, so `Options::fromEnvironment` also reads system properties,
+  `adb shell setprop debug.aui.remote.port 40000` (`debug.aui.remote.bind`). They have to be set before the start.
+
+### iOS over usbmux
+
+An iOS device on a cable is reached the same way as Android over adb, with [libimobiledevice](https://libimobiledevice.org)
+in place of adb (`brew install libimobiledevice`; on Linux `libimobiledevice-utils` and `libusbmuxd-tools`). The
+application has to be a development build (signed with `get-task-allow`, as Xcode installs it), started on the device and
+kept in the foreground:
+
+```bash
+aui-remote cli attach --ios --bundle <bundle id> [--udid <udid>]   # reads the discovery file over AFC, starts `iproxy`
+aui-remote cli pair <pid>                                          # the 6-digit code is on the screen of the device
+aui-remote cli pair <pid> --code 123456
+aui-remote cli screenshot --pid <pid>
+aui-remote cli detach <pid>                                        # stops `iproxy`
+```
+
+- **The discovery file instead of the log.** The log of an iOS application is not where a tool on the host can read it,
+  so `attach` copies the discovery files from `Library/Application Support/.aui/remote` of the data container of the
+  application (`afcclient --container <bundle id>`; that is why a development build is needed). iOS kills applications
+  without letting them remove the file, so stale files of dead processes stay there: `attach` tries them from the newest
+  start and takes the first agent that answers.
+- **`iproxy` keeps running.** It carries the port of the agent (the loopback of the device) to a free port of the
+  loopback of the host, and outlives `attach`. Its pid is stored with the attached application: `detach` stops it, and
+  so does `list` when it drops an entry that stopped answering.
+- **A suspended application does not answer.** iOS suspends an application that goes to the background (the screen is
+  locked, another application is opened), its agent included. Keep it in the foreground while you work with it.
+- **Several devices**: pass `--udid` (`idevice_id -l` lists them). The pairing is remembered per device (`@<udid>`
+  after the executable name). `--idevice_id-path`, `--afcclient-path` and `--iproxy-path` point to the tools if they
+  are not in `PATH`.
+- **Over Wi-Fi**: `attach --ios --lan` reads the discovery file over the network (`afcclient -n`; the device has to be
+  paired over a cable once and shown "when on Wi-Fi" in Finder) and connects to the address of the device directly, no
+  `iproxy`. The application has to listen there: launch it with `AUI_REMOTE_BIND=0.0.0.0` (below). An agent that
+  listens beyond the loopback writes its IPv4 addresses to the discovery file (`addresses`), `attach` takes the first one
+  that answers. `iproxy -n` is no way around it: usbmuxd connects to the link-local IPv6 address of the device, where the
+  agent does not listen.
+- An iOS application gets no environment from the home screen. To pass `AUI_REMOTE_PORT` or `AUI_REMOTE_PAIRING`,
+  launch it with them: `xcrun devicectl device process launch --device <udid> --environment-variables
+  '{"AUI_REMOTE_PAIRING":"session"}' <bundle id>`, or set them in the scheme of the Xcode project.
+
+### Local network
+
+When the device can't be on a cable, or the application runs on another computer, let the agent listen on the network:
+
+| What | Environment (desktop) | Android property |
+|---|---|---|
+| Address to listen | `AUI_REMOTE_BIND=0.0.0.0` | `adb shell setprop debug.aui.remote.bind 0.0.0.0` |
+| Port | `AUI_REMOTE_PORT=40000` | `adb shell setprop debug.aui.remote.port 40000` |
+
+On iOS the variables are passed at the launch: `xcrun devicectl device process launch --device <udid>
+--environment-variables '{"AUI_REMOTE_BIND":"0.0.0.0"}' <bundle id>`.
+
+or `ARemoteDebug::Options::bindAddress` and `port` in code. Then:
+
+```bash
+aui-remote cli attach --adb --lan                    # the address of the device comes from `adb shell ip route`
+aui-remote cli attach --ios --lan --bundle <id>      # the address comes from the discovery file, read over Wi-Fi
+aui-remote cli attach --host 192.168.1.50 --port 40000 --cert <certSha256 from the log> --pid 1
+```
+
+The traffic is `wss://` pinned to the fingerprint and a client has to be paired, so a stranger in the same network can
+neither read nor drive the application, but it still can try the 6-digit code (a few attempts are allowed) and see that
+the application exists: use it in your own network only. The agent logs a warning when it listens beyond the loopback.
+A firewall has to let the port in; guest Wi-Fi networks often isolate clients from each other, in which case only
+`adb forward` works. `aui-remote cli detach <pid>` forgets an attached application.
 
 ## Encryption
 
@@ -72,7 +267,7 @@ read by `ARemoteDebug::Options::fromEnvironment()`):
 | `always`   | the code is asked on every connection, even from a client with a known key; `aui-remote cli` opens a connection per command, so only its GUI can work with it |
 
 Where the hashes are kept is `Options::trustedKeysFile`: by default `~/.aui/remote/trusted` on desktop and the
-application data folder on Android and iOS. On Emscripten nothing survives a reload, so it behaves like `session`.
+application data folder on Android, `Library/Application Support/.aui/remote/trusted` of the container on iOS. On Emscripten nothing survives a reload, so it behaves like `session`.
 
 When the client launches the application itself, it passes a key in the environment variable `AUI_REMOTE_KEY`, and no
 pairing is needed. `ARemoteDebug::Options::fromEnvironment()` reads it, as in the example above.
@@ -117,7 +312,7 @@ Text frames, JSON-RPC 2.0, protocol version 1. Errors carry `data.hint` with a s
 | `view.tree`, `view.find`, `view.properties`           | inspect views; `view.find` filters by `type`, `text`, `assName`|
 | `view.hitTest`, `view.interactive`                    | the views under a point; controls, text fields and views with a `clicked` connection |
 | `view.scrollIntoView`                                 | scrolls the scroll areas around a view so that it is visible   |
-| `screenshot`                                          | saves a PNG to the temp folder and returns its path; `ref` crops to a view, `crop` to an area, `scale` downscales, `annotate` numbers the interactive views |
+| `screenshot`                                          | saves a PNG to the temp folder and returns its path; `ref` crops to a view, `crop` to an area, `scale` downscales, `annotate` numbers the interactive views; `inline: true` returns the PNG as base64 in `data` instead of a `path` |
 | `input.pointer`                                       | `click`, `doubleClick`, `press`, `release`, `move`, `drag`, `scroll`, `longPress`, `fling` |
 | `input.touch`                                         | several fingers at once: `pinch`, `rotate` or arbitrary tracks |
 | `input.gesture`                                       | a long press gesture alone, for clients that hold the finger themselves |
@@ -250,6 +445,10 @@ distributions, next to `aui.toolbox`. In a consumer project, find it through the
 - `as_subdirectory` is `false`: the tool is `<install_dir>/bin/aui-remote`;
 - `as_subdirectory` is `true` (`-DAUIB_AUI_AS=ON`, see [configure flags](aui-configure-flags.md)): AUI is a part of the
   consumer's build, so build it with `cmake --build build -t aui.remote` and take `build/bin/aui-remote`.
+
+The `source_dir` of the same entry (`~/.aui/repo/aui-<hash>`) is where the sources of that AUI are: read them, and with
+`as_subdirectory` edit them, to see what the agent and the client do. Android and iOS builds are cross-compiled and
+don't build `aui-remote`: use the one of a host build.
 
 Anything that speaks WebSocket works as well.
 

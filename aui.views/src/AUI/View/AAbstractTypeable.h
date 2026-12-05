@@ -34,6 +34,9 @@ public:
     void clear() {
         setText({});
     }
+    /**
+     * @brief Symbols beyond this count are not typed in. 512 by default; no limit in ATextArea.
+     */
     void setMaxTextLength(size_t newTextLength) {
         mMaxTextLength = newTextLength;
     }

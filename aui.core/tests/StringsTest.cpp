@@ -15,6 +15,7 @@
 
 #include <gtest/gtest.h>
 #include <AUI/Common/AString.h>
+#include <AUI/Common/AStringVector.h>
 
 
 TEST(Strings, ToInt) {
@@ -207,12 +208,27 @@ TEST(Strings, Substr2) {
     // [core_str_utf8_substr]
 }
 
+TEST(Strings, TrimWhitespace) {
+    // [core_str_trim_whitespace]
+    EXPECT_EQ(AString("  a b  ").trim(), "a b");
+    EXPECT_EQ(AString("\t a \r\n").trim(), "a");
+    EXPECT_EQ(AString("\n a \n").trimLeft(), "a \n");
+    EXPECT_EQ(AString("\n a \n").trimRight(), "\n a");
+    // [core_str_trim_whitespace]
+}
+
+TEST(Strings, TrimWhitespaceOfProcessOutput) {
+    // the last line of what a process printed: its output ends with a line break
+    const AString out = "progress\n{\"ok\":true}\n";
+    EXPECT_EQ(AString(out.trim()).split('\n').last(), "{\"ok\":true}");
+    EXPECT_EQ(AString(" \t\r\n").trim(), "");
+}
+
 TEST(Strings, TrimSingleSymbol) {
     // [core_str_trim_single]
-    EXPECT_EQ(AString("  a b  ").trim(), "a b");
     EXPECT_EQ(AString("xxaxx").trim('x'), "a");
     // only the given symbol is removed
-    EXPECT_EQ(AString("\t a \n").trim(), "\t a \n");
+    EXPECT_EQ(AString("\t a \n").trim(' '), "\t a \n");
     // [core_str_trim_single]
 }
 

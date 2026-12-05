@@ -196,6 +196,16 @@ TEST_F(UITextArea, TypeNonAscii) {
     EXPECT_EQ(mTextArea->text(), "Привет мир! こんにちは");
 }
 
+TEST_F(UITextArea, TypeIntoLongText) {
+    // longer than the 512 symbols an ATextField takes
+    mTextArea->setText(AString(1000, 'a'));
+    By::type<ATextArea>()
+        .perform(click({ 0, 0 }))
+        .perform(type("b"))
+        ;
+    EXPECT_EQ(mTextArea->text(), "b" + AString(1000, 'a'));
+}
+
 TEST_F(UITextArea, Type2a) {
     mTextArea->clear();
     EXPECT_EQ(mTextArea->text(), "");
