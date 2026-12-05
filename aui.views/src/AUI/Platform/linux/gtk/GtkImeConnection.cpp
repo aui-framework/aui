@@ -10,13 +10,15 @@
  */
 
 #include "AUIWidgetPrivate.h"
-#include <AUI/Common/AUtf8.hpp>
+#include <AUI/Common/AStringView.h>
 #include <AUI/Platform/linux/AGlibPtr.h>
+#include <AUI/Util/ARaiiHelper.h>
 #include <algorithm>
 #include <cmath>
-#include <cstring>
 #include <limits>
+#include <memory>
 #include <tuple>
+#include <utility>
 
 using namespace aui::gtk4_fake;
 
@@ -28,14 +30,30 @@ double widgetScale(GtkWidget* widget) {
     return surface ? gdk_surface_get_scale(surface) : gtk_widget_get_scale_factor(widget);
 }
 
+std::pair<GdkRectangle, double> caretArea(GtkWidget* widget, ARect<int> rect) {
+    const double scale = widgetScale(widget);
+    // AUI renders its entire window content into this widget. Decorations and native surface transforms
+    // are outside that coordinate space; only physical-pixel to widget-logical scaling is needed.
+    const auto x = static_cast<int>(std::floor(rect.p1.x / scale));
+    const auto y = static_cast<int>(std::floor(rect.p1.y / scale));
+    return {
+        GdkRectangle {
+            .x = x,
+            .y = y,
+            .width = std::max(1, static_cast<int>(std::ceil(rect.p2.x / scale)) - x),
+            .height = std::max(1, static_cast<int>(std::ceil(rect.p2.y / scale)) - y),
+        },
+        scale,
+    };
+}
+
 // Pango ranges and GTK surrounding positions are UTF-8 bytes; GTK preedit cursor and deletion offsets are characters.
 size_t characterOffset(const char* text, size_t bytes, size_t byteOffset) {
     return g_utf8_pointer_to_offset(text, text + std::min(bytes, byteOffset));
 }
 
-int byteOffset(const AString& text, size_t character) {
-    const auto length = static_cast<size_t>(g_utf8_strlen(text.c_str(), text.size()));
-    return static_cast<int>(g_utf8_offset_to_pointer(text.c_str(), std::min(character, length)) - text.c_str());
+int byteOffset(AStringView text, size_t character) {
+    return static_cast<int>(text.utf8().substr(0, character).sizeBytes());
 }
 
 } // namespace
@@ -111,7 +129,8 @@ public:
 
     ~GtkImeConnection() override {
         // focusOut normally ran through finish(); destruction itself must not promote unfinished preedit.
-        mSuppress = true;
+        const bool finished = mState == State::FINISHED;
+        mState = State::FINISHED;
         g_signal_handlers_disconnect_by_data(mContext.value(), this);
         if (auto object = AGlibPtr<GObject>(static_cast<GObject*>(g_weak_ref_get(&mWidget)))) {
             auto widget = AUI_WIDGET_WIDGET(object.value());
@@ -130,7 +149,7 @@ public:
                 }
             }
         }
-        if (!mFinished) {
+        if (!finished) {
             gtk_im_context_focus_out(mContext.value());
         }
         gtk_im_context_reset(mContext.value());
@@ -139,19 +158,27 @@ public:
     }
 
     void cancel() override {
-        mSuppress = true;
+        if (mState != State::ACTIVE) {
+            return;
+        }
+        mState = State::RESETTING;
+        ARaiiHelper restoreState = [&] {
+            if (mState == State::RESETTING) {
+                mState = State::ACTIVE;
+            }
+        };
         gtk_im_context_reset(mContext.value());
-        mSuppress = false;
     }
 
     void focusOut() override {
-        if (mFinished) {
+        if (mState == State::FINISHING || mState == State::FINISHED) {
             return;
         }
-        mFinished = true;
+        mState = State::FINISHING;
+        ARaiiHelper finishState = [&] { mState = State::FINISHED; };
         // Genuine synchronous commits still target the old connection until this call returns.
         gtk_im_context_focus_out(mContext.value());
-        mSuppress = true;
+        mState = State::FINISHED;
         gtk_im_context_reset(mContext.value());
     }
 
@@ -159,34 +186,28 @@ public:
         mCaret = rect;
         if (auto object = AGlibPtr<GObject>(static_cast<GObject*>(g_weak_ref_get(&mWidget)))) {
             auto widget = GTK_WIDGET(object.value());
-            const double scale = mScale = widgetScale(widget);
-            // AUI renders its entire window content into this widget. Decorations and native surface transforms
-            // are outside that coordinate space; only physical-pixel to widget-logical scaling is needed.
-            const auto x = static_cast<int>(std::floor(rect.p1.x / scale));
-            const auto y = static_cast<int>(std::floor(rect.p1.y / scale));
-            GdkRectangle area {
-                .x = x,
-                .y = y,
-                .width = std::max(1, static_cast<int>(std::ceil(rect.p2.x / scale)) - x),
-                .height = std::max(1, static_cast<int>(std::ceil(rect.p2.y / scale)) - y),
-            };
+            const auto [area, scale] = caretArea(widget, rect);
+            mScale = scale;
             gtk_im_context_set_cursor_location(mContext.value(), &area);
         }
     }
 
     void refreshScale() {
-        if (mCaret) {
-            if (auto object = AGlibPtr<GObject>(static_cast<GObject*>(g_weak_ref_get(&mWidget)))) {
-                if (widgetScale(GTK_WIDGET(object.value())) != mScale) {
-                    updateCaret(*mCaret);
-                }
-            }
+        if (!mCaret) {
+            return;
         }
+        auto object = AGlibPtr<GObject>(static_cast<GObject*>(g_weak_ref_get(&mWidget)));
+        if (!object || widgetScale(GTK_WIDGET(object.value())) == mScale) {
+            return;
+        }
+        updateCaret(*mCaret);
     }
 
 private:
+    enum class State { ACTIVE, RESETTING, FINISHING, FINISHED };
+
     _<AImeConnection> client() const {
-        if (mSuppress) {
+        if (mState != State::ACTIVE && mState != State::FINISHING) {
             return nullptr;
         }
         auto connection = mConnection.lock();
@@ -211,8 +232,9 @@ private:
         }();
         AImeConnection::Preedit result;
         if (text) {
-            const size_t bytes = strlen(text.get());
-            for (auto c : AUtf8View(text.get())) {
+            const AStringView view(text.get());
+            const auto bytes = view.size();
+            for (auto c : view.utf8()) {
                 result.text.push_back(c);
             }
             result.cursor = std::min(result.text.size(), static_cast<size_t>(std::max(0, cursor)));
@@ -252,8 +274,7 @@ private:
     _weak<AImeConnection> mConnection;
     AGlibPtr<GtkIMContext> mContext;
     GWeakRef mWidget;
-    bool mSuppress = false;
-    bool mFinished = false;
+    State mState = State::ACTIVE;
     AOptional<ARect<int>> mCaret;
     double mScale = 0;
 };

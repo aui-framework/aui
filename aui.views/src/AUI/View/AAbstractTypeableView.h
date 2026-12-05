@@ -77,7 +77,7 @@ public:
     }
 
     void onFocusLost() override {
-        if (auto* connection = this->imeConnection()) {
+        if (auto connection = this->imeConnection()) {
             connection->finish();
         } else {
             this->imeCancel();
@@ -132,6 +132,9 @@ public:
     }
 
     ARect<int> imeCaretRect() override {
+        if (auto window = this->getWindow()) {
+            window->applyPendingLayout();
+        }
         auto rect = this->imeCursorRect();
         const auto position = this->getPositionInWindow();
         rect.p1 += position;

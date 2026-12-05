@@ -10,14 +10,23 @@
  */
 
 #include <gtest/gtest.h>
-#include <clocale>
-#include <string>
-#include <cstring>
 
 #if AUI_PLATFORM_LINUX
-#include <langinfo.h>
-#include <AUI/Platform/Entry.h>
 #include <AUI/Platform/linux/x11/keysym_to_unicode.h>
+
+static_assert(aui::x11::keysymToUnicode(0x010000ff) == 0);
+static_assert(aui::x11::keysymToUnicode(0x01000100) == U'\u0100');
+static_assert(aui::x11::keysymToUnicode(0x0100d7ff) == U'\ud7ff');
+static_assert(aui::x11::keysymToUnicode(0x0100d800) == 0);
+static_assert(aui::x11::keysymToUnicode(0x0100dfff) == 0);
+static_assert(aui::x11::keysymToUnicode(0x0100e000) == U'\ue000');
+static_assert(aui::x11::keysymToUnicode(0x0110ffff) == U'\U0010ffff');
+static_assert(aui::x11::keysymToUnicode(0x01110000) == 0);
+static_assert(aui::x11::keysymToUnicode(0x06a1) == U'\u0452');
+static_assert(aui::x11::keysymToUnicode(0x0abc) == U'\u27e8');
+static_assert(aui::x11::keysymToUnicode(0x0abe) == U'\u27e9');
+static_assert(aui::x11::keysymToUnicode(0xffffff) == 0);
+
 TEST(X11KeysymToUnicodeTest, AsciiAndLatin1) {
     EXPECT_EQ(aui::x11::keysymToUnicode(0x0020), 0x0020); // space
     EXPECT_EQ(aui::x11::keysymToUnicode(0x0041), 'A');
@@ -104,43 +113,6 @@ TEST(X11KeysymToUnicodeTest, KeypadAndControlKeys) {
     EXPECT_EQ(aui::x11::keysymToUnicode(0xffff), 0x7f);   // Delete
 }
 
-TEST(X11KeysymToUnicodeTest, LocaleFallbackUnderCLocale) {
-    const char* cur = std::setlocale(LC_ALL, nullptr);
-    const std::string savedLocale = cur ? cur : "C";
-    struct LocaleRestorer {
-        std::string saved;
-        ~LocaleRestorer() {
-            std::setlocale(LC_ALL, saved.c_str());
-        }
-    } restorer{savedLocale};
-
-    // Simulate environment selecting C locale
-    std::setlocale(LC_ALL, "C");
-    aui::detail::initUtf8Locale();
-
-    // initUtf8Locale must leave a UTF-8 codeset selected and preserve LC_NUMERIC=C
-#if AUI_PLATFORM_LINUX
-    const char* codeset = nl_langinfo(CODESET);
-    ASSERT_NE(codeset, nullptr);
-    const bool isUtf8Codeset = strcasecmp(codeset, "UTF-8") == 0 || strcasecmp(codeset, "UTF8") == 0;
-    if (!isUtf8Codeset) {
-        // When no UTF-8 locale is installed on the system, initUtf8Locale falls back to "C"
-        const char* allLoc = std::setlocale(LC_ALL, nullptr);
-        ASSERT_NE(allLoc, nullptr);
-        EXPECT_STREQ(allLoc, "C");
-    } else {
-        EXPECT_TRUE(isUtf8Codeset);
-    }
-#endif
-    const char* numLoc = std::setlocale(LC_NUMERIC, nullptr);
-    ASSERT_NE(numLoc, nullptr);
-    EXPECT_STREQ(numLoc, "C");
-    // Non-ASCII input through keysymToUnicode works accurately regardless of initial locale
-    EXPECT_EQ(aui::x11::keysymToUnicode(0x06a1), 0x0452); // Cyrillic
-    EXPECT_EQ(aui::x11::keysymToUnicode(0x04a1), 0x3002); // Katakana
-    EXPECT_EQ(aui::x11::keysymToUnicode(0x00e9), 0x00e9); // Latin-1 eacute
-    EXPECT_EQ(aui::x11::keysymToUnicode(0x01000452), 0x0452); // Direct Unicode
-}
 
 TEST(X11KeysymToUnicodeTest, ControlCharacterFiltering) {
     // Control keysyms convert to ASCII control codes (< 32 or == 127) and are filtered from onCharEntered

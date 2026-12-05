@@ -10,14 +10,18 @@
  */
 
 #include <unistd.h>
-#include <AUI/Platform/Entry.h>
-#include <cstring>
+#include <clocale>
+#include <langinfo.h>
+#include <algorithm>
+#include <array>
+#include <span>
+#include <string>
 #include <poll.h>
 #include <fcntl.h>
-#include <vector>
 #include <X11/keysym.h>
 
 #include <AUI/Font/IFontView.h>
+#include <AUI/Common/AStringView.h>
 #include <AUI/Util/ACursorSelectable.h>
 #include "keysym_to_unicode.h"
 #include "PlatformAbstractionX11.h"
@@ -37,17 +41,46 @@ PlatformAbstractionX11::Atoms PlatformAbstractionX11::ourAtoms;
 
 // HELPER FUNCTIONS FOR XLIB
 
-static unsigned long xGetWindowProperty(AWindow& window, Atom property, Atom type, unsigned char** value) {
+namespace {
+
+void initializeUtf8CType() {
+    // XIM's multibyte preedit callbacks use LC_CTYPE. Xlib has no per-context locale, so initialize this category
+    // only when X11 is actually used; changing LC_ALL would also alter application number/date formatting.
+    constexpr std::array locales{ "", "C.UTF-8", "C.utf8", "en_US.UTF-8", "UTF-8" };
+    constexpr std::array<AStringView, 4> utf8Codesets{ "UTF-8", "UTF8", "utf-8", "utf8" };
+    for (const auto* locale : locales) {
+        if (!std::setlocale(LC_CTYPE, locale)) {
+            continue;
+        }
+        const AStringView codeset = nl_langinfo(CODESET);
+        if (std::find(utf8Codesets.begin(), utf8Codesets.end(), codeset) != utf8Codesets.end()) {
+            return;
+        }
+    }
+    ALogger::warn("X11") << "No UTF-8 LC_CTYPE locale is available; multibyte input may be limited";
+}
+
+struct WindowProperty {
+    decltype(aui::ptr::manage_unique(static_cast<unsigned char*>(nullptr), XFree)) data{ nullptr, XFree };
+    unsigned long count = 0;
+};
+
+WindowProperty xGetWindowProperty(AWindow& window, Atom property, Atom type) {
     Atom actualType;
     int actualFormat;
-    unsigned long itemCount, bytesAfter;
-
+    unsigned long itemCount = 0;
+    unsigned long bytesAfter;
+    unsigned char* value = nullptr;
     XGetWindowProperty(
         PlatformAbstractionX11::ourDisplay, PlatformAbstractionX11::nativeHandle(window), property, 0,
-        std::numeric_limits<long>::max(), false, type, &actualType, &actualFormat, &itemCount, &bytesAfter, value);
-
-    return itemCount;
+        std::numeric_limits<long>::max(), false, type, &actualType, &actualFormat, &itemCount, &bytesAfter, &value);
+    return { .data = aui::ptr::manage_unique(value, XFree), .count = itemCount };
 }
+
+constexpr bool isPrintable(char32_t codepoint) {
+    return codepoint >= U' ' && codepoint != U'\x7f';
+}
+
 static void updateImeSpotLocation(AWindow* window) {
     if (!window) return;
     if (auto connection = window->imeConnection()) {
@@ -56,35 +89,39 @@ static void updateImeSpotLocation(AWindow* window) {
     }
     auto x11ctx = dynamic_cast<RenderingContextX11*>(window->getRenderingContext().get());
     if (!x11ctx || !x11ctx->ic()) return;
-    if (auto target = window->getFocusedView()) {
-        if (auto cursorSelectable = _cast<ACursorSelectable>(target)) {
-            auto pos = target->getPositionInWindow() + cursorSelectable->getCursorPosition() + target->getPadding().leftTop();
-            if (auto fontView = _cast<IFontView>(target)) {
-                pos.y += static_cast<int>(fontView->getFontStyle().size) + fontView->getFontStyle().getDescenderHeight();
-            }
-            pos.x = std::clamp(pos.x, 0, std::max(0, window->getWidth() - 10));
-            pos.y = std::clamp(pos.y, 0, std::max(0, window->getHeight() - 10));
-            x11ctx->setImeSpotLocation(pos);
-        }
+    auto target = window->getFocusedView();
+    if (!target) {
+        return;
     }
+    auto cursorSelectable = _cast<ACursorSelectable>(target);
+    if (!cursorSelectable) {
+        return;
+    }
+    auto pos = target->getPositionInWindow() + cursorSelectable->getCursorPosition() + target->getPadding().leftTop();
+    if (auto fontView = _cast<IFontView>(target)) {
+        pos.y += static_cast<int>(fontView->getFontStyle().size) + fontView->getFontStyle().getDescenderHeight();
+    }
+    pos.x = std::clamp(pos.x, 0, std::max(0, window->getWidth() - 10));
+    pos.y = std::clamp(pos.y, 0, std::max(0, window->getHeight() - 10));
+    x11ctx->setImeSpotLocation(pos);
 }
-static void emitPrintableUtf8(AWindow& window, AStringView s) {
-    for (const auto& c : s.utf8()) {
-        if (c.codepoint() >= 32 && c.codepoint() != 127) {
-            window.onCharEntered(c);
-        }
+static void emitPrintableCodepoint(AWindow& window, char32_t codepoint) {
+    if (isPrintable(codepoint)) {
+        window.onCharEntered(AChar(codepoint));
     }
 }
 
 static bool emitCommittedUtf8(
     AWindow& window, const _<AImeConnection>& connection, AStringView text, bool nativeCommit = false) {
     if (!connection) {
-        emitPrintableUtf8(window, text);
+        for (const auto& character : text.utf8()) {
+            emitPrintableCodepoint(window, character.codepoint());
+        }
         return false;
     }
     // Return, Backspace and Ctrl-letter lookup results remain key events, not text transactions.
-    const bool printable = ranges::any_of(text.utf8(), [](AChar c) {
-        return c.codepoint() >= 32 && c.codepoint() != 127;
+    const bool printable = ranges::any_of(text.utf8(), [](AChar character) {
+        return isPrintable(character.codepoint());
     });
     if (!nativeCommit && !printable) {
         return false;
@@ -93,11 +130,75 @@ static bool emitCommittedUtf8(
     return true;
 }
 
-static void emitPrintableCodepoint(AWindow& window, char32_t u) {
-    if (u >= 32 && u != 127) {
-        window.onCharEntered(AChar(u));
+struct KeyLookup {
+    KeySym keysym = NoSymbol;
+    bool enteredText = false;
+};
+
+KeyLookup lookupKey(AWindow& window, const _<AImeConnection>& connection, XIC ic, XKeyEvent& event) {
+    KeyLookup result;
+    std::array<char, 0x100> stackBuffer;
+    std::span<char> buffer = stackBuffer;
+    Status status = XLookupBoth;
+    int count = ic ?
+        Xutf8LookupString(ic, &event, buffer.data(), static_cast<int>(buffer.size()), &result.keysym, &status) :
+        XLookupString(&event, buffer.data(), static_cast<int>(buffer.size()), &result.keysym, nullptr);
+    std::string overflow;
+    if (ic && status == XBufferOverflow && count > 0) {
+        overflow.resize(count);
+        buffer = overflow;
+        count = Xutf8LookupString(
+            ic, &event, buffer.data(), static_cast<int>(buffer.size()), &result.keysym, &status);
     }
+    if (count > 0 && (status == XLookupChars || status == XLookupBoth)) {
+        const auto bytes = buffer.first(count);
+        if (ic) {
+            result.enteredText =
+                emitCommittedUtf8(window, connection, AStringView(bytes.data(), bytes.size()), event.keycode == 0);
+        } else if (connection) {
+            // XLookupString returns Latin-1, unlike Xutf8LookupString.
+            AString text;
+            text.reserve(bytes.size() * 2);
+            for (const auto byte : bytes) {
+                text += AChar(static_cast<char32_t>(static_cast<uint8_t>(byte)));
+            }
+            result.enteredText = emitCommittedUtf8(window, connection, text);
+        } else {
+            for (const auto byte : bytes) {
+                emitPrintableCodepoint(window, static_cast<uint8_t>(byte));
+            }
+        }
+    } else if (count == 0 && (!ic || status == XLookupKeySym) && result.keysym >= 0x80 &&
+               (event.state & ControlMask) == 0) {
+        const auto codepoint = aui::x11::keysymToUnicode(result.keysym);
+        if (isPrintable(codepoint)) {
+            if (connection) {
+                result.enteredText = emitCommittedUtf8(window, connection, AString(AChar(codepoint)));
+            } else {
+                emitPrintableCodepoint(window, codepoint);
+            }
+        }
+    }
+    return result;
 }
+
+void processKeyPress(AWindow& window, XKeyEvent& event) {
+    auto* context = dynamic_cast<RenderingContextX11*>(window.getRenderingContext().get());
+    // Capture the originating session before lookup can invoke native preedit callbacks.
+    auto connection = context ? context->imeConnection() : nullptr;
+    if (!connection) {
+        connection = window.imeConnection();
+    }
+    const auto result = lookupKey(window, connection, context ? context->ic() : nullptr, event);
+    // Return confirming an IME candidate must not also insert a newline or submit the field.
+    if (event.keycode != 0 &&
+        (!connection || !result.enteredText || (result.keysym != XK_Return && result.keysym != XK_KP_Enter))) {
+        window.onKeyDown(AInput::fromNative(event.keycode));
+    }
+    updateImeSpotLocation(&window);
+}
+
+}   // namespace
 
 
 static void xSendEventToWM(AWindow& window, Atom atom, long a, long b, long c, long d, long e) {
@@ -121,9 +222,9 @@ static void xSendEventToWM(AWindow& window, Atom atom, long a, long b, long c, l
 
 static int xerrorhandler(Display* dsp, XErrorEvent* error) {
     if (PlatformAbstractionX11::ourDisplay == dsp) {
-        char errorstring[0x100];
-        XGetErrorText(dsp, error->error_code, errorstring, sizeof(errorstring));
-        ALogger::info("X11") << "Error: " << errorstring << "\n" << AStacktrace::capture(2);
+        std::array<char, 0x100> errorString{};
+        XGetErrorText(dsp, error->error_code, errorString.data(), static_cast<int>(errorString.size()));
+        ALogger::info("X11") << "Error: " << errorString.data() << "\n" << AStacktrace::capture(2);
     }
     return 0;
 }
@@ -135,7 +236,7 @@ void PlatformAbstractionX11::ensureXLibInitialized() {
     struct DisplayInstance {
     public:
         DisplayInstance() {
-            aui::detail::initUtf8Locale();
+            initializeUtf8CType();
             auto d = ourDisplay = XOpenDisplay(nullptr);
             if (d == nullptr)
                 return;
@@ -230,68 +331,7 @@ void PlatformAbstractionX11::xProcessEvent(XEvent& ev) {
                     }
                     case KeyPress: {
                         window = locateWindow(ev.xkey.window);
-                        int count = 0;
-                        KeySym keysym = 0;
-                        char buf[0x100] {'\0'};
-                        Status status = 0;
-                        auto x11ctx = dynamic_cast<RenderingContextX11*>(window->getRenderingContext().get());
-                        // Capture the originating session before lookup can invoke native preedit callbacks.
-                        auto connection = x11ctx ? x11ctx->imeConnection() : nullptr;
-                        if (!connection) {
-                            connection = window->imeConnection();
-                        }
-                        bool enteredText = false;
-                        if (x11ctx != nullptr && x11ctx->ic()) {
-                            const auto ic = x11ctx->ic();
-                            count = Xutf8LookupString(
-                                ic, &ev.xkey, buf, sizeof(buf), &keysym, &status);
-                            if (status == XBufferOverflow && count > 0) {
-                                auto dynBuf = std::make_unique_for_overwrite<char[]>(count);
-                                count = Xutf8LookupString(
-                                    ic, &ev.xkey, dynBuf.get(), count, &keysym, &status);
-                                if (count > 0 && (status == XLookupChars || status == XLookupBoth)) {
-                                    enteredText = emitCommittedUtf8(
-                                        *window, connection, AStringView(dynBuf.get(), count), ev.xkey.keycode == 0);
-                                }
-                            } else if (count > 0 && (status == XLookupChars || status == XLookupBoth)) {
-                                enteredText = emitCommittedUtf8(
-                                    *window, connection, AStringView(buf, count), ev.xkey.keycode == 0);
-                            } else if (count == 0 && status == XLookupKeySym && keysym >= 0x80 &&
-                                       (ev.xkey.state & ControlMask) == 0) {
-                                const auto codepoint = aui::x11::keysymToUnicode(keysym);
-                                if (codepoint >= 32 && codepoint != 127) {
-                                    enteredText = emitCommittedUtf8(*window, connection, AString(AChar(codepoint)));
-                                }
-                            }
-                        } else {
-                            count = XLookupString(&ev.xkey, buf, sizeof(buf), &keysym, nullptr);
-                            if (count > 0) {
-                                if (connection) {
-                                    // XLookupString returns Latin-1, unlike Xutf8LookupString.
-                                    AString text;
-                                    text.reserve(static_cast<size_t>(count) * 2);
-                                    for (int i = 0; i < count; ++i) {
-                                        text += AChar(char32_t(static_cast<uint8_t>(buf[i])));
-                                    }
-                                    enteredText = emitCommittedUtf8(*window, connection, text);
-                                } else {
-                                    for (int i = 0; i < count; ++i) {
-                                        emitPrintableCodepoint(*window, static_cast<uint8_t>(buf[i]));
-                                    }
-                                }
-                            } else if (count == 0 && keysym >= 0x80 && (ev.xkey.state & ControlMask) == 0) {
-                                const auto codepoint = aui::x11::keysymToUnicode(keysym);
-                                if (codepoint >= 32 && codepoint != 127) {
-                                    enteredText = emitCommittedUtf8(*window, connection, AString(AChar(codepoint)));
-                                }
-                            }
-                        }
-                        // A Return which confirms an IME candidate must not also insert a newline or submit the field.
-                        if (ev.xkey.keycode != 0 &&
-                            (!connection || !enteredText || (keysym != XK_Return && keysym != XK_KP_Enter))) {
-                            window->onKeyDown(AInput::fromNative(ev.xkey.keycode));
-                        }
-                        updateImeSpotLocation(window.get());
+                        processKeyPress(*window, ev.xkey);
                         break;
                     }
                     case KeyRelease:
@@ -421,6 +461,9 @@ void PlatformAbstractionX11::xProcessEvent(XEvent& ev) {
                     }
 
                     case PropertyNotify: {
+                        if (xClipboardPropertyNotify(ev.xproperty)) {
+                            break;
+                        }
                         window = locateWindow(ev.xproperty.window);
                         if (ev.xproperty.atom == ourAtoms.netWmState) {
                             auto maximized = window->isMaximized();
@@ -438,7 +481,7 @@ void PlatformAbstractionX11::xProcessEvent(XEvent& ev) {
 
                     case SelectionClear: {
                         // lost clipboard ownership -> clean up
-                        xClipboardClear(ev.xselectionclear.selection);
+                        xClipboardClear(ev.xselectionclear);
                         break;
                     }
 
@@ -470,53 +513,25 @@ void PlatformAbstractionX11::windowMinimize(AWindow& window) {
 }
 
 bool PlatformAbstractionX11::windowIsMinimized(AWindow& window) const {
-    if (!nativeHandle(window))
+    if (!nativeHandle(window)) {
         return false;
-    int result = WithdrawnState;
-    struct {
-        uint32_t state;
-        Window icon;
-    }* state = NULL;
-
-    if (xGetWindowProperty(window,
-            PlatformAbstractionX11::ourAtoms.wmState, PlatformAbstractionX11::ourAtoms.wmState,
-            (unsigned char**) &state) >= 2) {
-        result = state->state;
     }
-
-    if (state)
-        XFree(state);
-
-    return result == IconicState;
+    const auto property = xGetWindowProperty(window, ourAtoms.wmState, ourAtoms.wmState);
+    // XGetWindowProperty exposes format-32 values as native longs, including on LP64.
+    return property.count >= 2 && reinterpret_cast<const long*>(property.data.get())[0] == IconicState;
 }
 
 bool PlatformAbstractionX11::windowIsMaximized(AWindow& window) const {
     if (!nativeHandle(window))
         return false;
-    Atom* states;
-    unsigned long i;
-    bool maximized = false;
-
-    if (!PlatformAbstractionX11::ourAtoms.netWmState || !PlatformAbstractionX11::ourAtoms.netWmStateMaximizedVert ||
-        !PlatformAbstractionX11::ourAtoms.netWmStateMaximizedHorz) {
-        return maximized;
+    if (!ourAtoms.netWmState || !ourAtoms.netWmStateMaximizedVert || !ourAtoms.netWmStateMaximizedHorz) {
+        return false;
     }
-
-    const unsigned long count =
-        xGetWindowProperty(window, PlatformAbstractionX11::ourAtoms.netWmState, XA_ATOM, (unsigned char**) &states);
-
-    for (i = 0; i < count; i++) {
-        if (states[i] == PlatformAbstractionX11::ourAtoms.netWmStateMaximizedVert ||
-            states[i] == PlatformAbstractionX11::ourAtoms.netWmStateMaximizedHorz) {
-            maximized = true;
-            break;
-        }
-    }
-
-    if (states)
-        XFree(states);
-
-    return maximized;
+    const auto property = xGetWindowProperty(window, ourAtoms.netWmState, XA_ATOM);
+    const auto states = std::span(reinterpret_cast<const Atom*>(property.data.get()), property.count);
+    return std::any_of(states.begin(), states.end(), [](Atom state) {
+        return state == ourAtoms.netWmStateMaximizedVert || state == ourAtoms.netWmStateMaximizedHorz;
+    });
 }
 
 void PlatformAbstractionX11::windowMaximize(AWindow& window) {
@@ -537,37 +552,34 @@ void PlatformAbstractionX11::windowMaximize(AWindow& window) {
             PlatformAbstractionX11::ourAtoms.netWmState, 1, PlatformAbstractionX11::ourAtoms.netWmStateMaximizedHorz,
             PlatformAbstractionX11::ourAtoms.netWmStateMaximizedVert, 0, 0);
     } else {
-        Atom* states = NULL;
-        unsigned long count =
-            xGetWindowProperty(window, PlatformAbstractionX11::ourAtoms.netWmState, XA_ATOM, (unsigned char**) &states);
+        const auto property = xGetWindowProperty(window, ourAtoms.netWmState, XA_ATOM);
+        const auto states = std::span(reinterpret_cast<const Atom*>(property.data.get()), property.count);
 
         // NOTE: We don't check for failure as this property may not exist yet
         //       and that's fine (and we'll create it implicitly with append)
 
-        Atom missing[2] = {
-            PlatformAbstractionX11::ourAtoms.netWmStateMaximizedVert,
-            PlatformAbstractionX11::ourAtoms.netWmStateMaximizedHorz
+        std::array missing{
+            ourAtoms.netWmStateMaximizedVert,
+            ourAtoms.netWmStateMaximizedHorz,
         };
-        unsigned long missingCount = 2;
+        auto missingCount = missing.size();
 
-        for (unsigned long i = 0; i < count; i++) {
+        for (const auto state : states) {
             for (unsigned long j = 0; j < missingCount; j++) {
-                if (states[i] == missing[j]) {
+                if (state == missing[j]) {
                     missing[j] = missing[missingCount - 1];
                     missingCount--;
                 }
             }
         }
 
-        if (states)
-            XFree(states);
-
         if (!missingCount)
             return;
 
         XChangeProperty(
             PlatformAbstractionX11::ourDisplay, nativeHandle(window), PlatformAbstractionX11::ourAtoms.netWmState,
-            XA_ATOM, 32, PropModeAppend, (unsigned char*) missing, missingCount);
+            XA_ATOM, 32, PropModeAppend, reinterpret_cast<const unsigned char*>(missing.data()),
+            static_cast<int>(missingCount));
     }
     XFlush(PlatformAbstractionX11::ourDisplay);
 }
@@ -686,7 +698,7 @@ void PlatformAbstractionX11::windowSetIcon(AWindow& window, const AImage& image)
     if (!nativeHandle(window))
         return;
 
-    std::vector<unsigned long> icon_data(image.width() * image.height() + 2);
+    AVector<unsigned long> icon_data(image.width() * image.height() + 2);
     icon_data[0] = image.width();
     icon_data[1] = image.height();
 

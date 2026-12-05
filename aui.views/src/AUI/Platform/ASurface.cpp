@@ -91,6 +91,8 @@ void ASurface::setFocusedView(const _<AView>& view) {
     if (mFocusedView.lock() == view) {
         return;
     }
+    // XIM/GTK focus-out can synchronously commit text. Its observers may focus another view, so a nested
+    // transition wins over this one; do not overwrite its focus or create an IME connection for the old target.
     const auto revision = ++mFocusRevision;
     auto previous = mFocusedView.lock();
     closeImeConnection();
@@ -467,6 +469,23 @@ void ASurface::flagRedraw() {}
 
 bool ASurface::hasPendingLayout() const noexcept { return mWantsLayoutUpdate || !mPendingLayoutRoots.empty(); }
 
+void ASurface::applyPendingLayout() {
+    AUI_ASSERT_UI_THREAD_ONLY();
+    if (!hasPendingLayout()) {
+        return;
+    }
+    // Focus and native caret queries can run synchronously from layoutUpdateComplete.
+    std::unique_lock guard(mLayoutGuard, std::try_to_lock);
+    if (!guard.owns_lock()) {
+        return;
+    }
+    guard.unlock();
+    if (mWantsLayoutUpdate) {
+        layout(getPosition(), getSize());
+    }
+    applyPendingLayoutRoots();
+}
+
 void ASurface::onLayout(glm::ivec2 size) {
     APerformanceSection updateLayout("layout update");
     AViewContainer::onLayout(size);
@@ -481,6 +500,10 @@ void ASurface::enqueueLayoutRoot(AView& view) {
 
 void ASurface::applyPendingLayoutRoots() {
     if (mPendingLayoutRoots.empty()) {
+        return;
+    }
+    std::unique_lock guard(mLayoutGuard, std::try_to_lock);
+    if (!guard.owns_lock()) {
         return;
     }
     APerformanceSection section("layout roots update");
@@ -612,7 +635,7 @@ void ASurface::openImeConnection() {
     if (!client || !client->imeIsEditable() || !window) {
         return;
     }
-    auto connection = _new<AImeConnection>(view);
+    auto connection = AImeConnection::create(_<AImeConnection::IClient>(view, client));
     auto server = IPlatformAbstraction::current().createImeConnection(*window, connection);
     if (!server || !connection->active() || mFocusedView.lock() != view || !mIsFocused) {
         connection->finish();

@@ -18,54 +18,14 @@
 
 namespace aui::x11 {
 
-/**
- * @brief Converts an X11 KeySym to a Unicode (UTF-32) code point.
- * @details Legacy mapping reference: the Unicode annotations in X.Org's keysymdef.h:
- * https://gitlab.freedesktop.org/xorg/proto/xorgproto/-/blob/master/include/X11/keysymdef.h
- * Historical public-domain converter by Markus Kuhn: https://www.cl.cam.ac.uk/~mgk25/ucs/keysym2ucs.c
- * The angle-bracket entries use mathematical U+27E8/U+27E9 instead of the legacy U+2329/U+232A.
- */
-inline char32_t keysymToUnicode(KeySym keysym) noexcept {
-    // Exclude Unicode surrogates (0x0100d800 - 0x0100dfff)
-    if (keysym >= 0x0100d800 && keysym <= 0x0100dfff) {
-        return 0;
-    }
+namespace detail {
 
-    // Direct Unicode representation in modern X11 (0x01000100 - 0x0110ffff)
-    if (keysym >= 0x01000100 && keysym <= 0x0110ffff) {
-        return static_cast<char32_t>(keysym - 0x01000000);
-    }
+struct Codepair {
+    uint16_t keysym;
+    uint16_t ucs;
+};
 
-    // ASCII range (0x0020 - 0x007e)
-    if (keysym >= 0x0020 && keysym <= 0x007e) {
-        return static_cast<char32_t>(keysym);
-    }
-
-    // Latin-1 supplement (0x00a0 - 0x00ff)
-    if (keysym >= 0x00a0 && keysym <= 0x00ff) {
-        return static_cast<char32_t>(keysym);
-    }
-
-    // Keypad space
-    if (keysym == 0xff80) {
-        return 0x20;
-    }
-
-    // Special ASCII / keypad keysyms (BackSpace, Tab, Return, Escape, KP_*, Delete, etc.)
-    if ((keysym >= 0xff08 && keysym <= 0xff0b) ||
-        (keysym >= 0xffaa && keysym <= 0xffb9) ||
-        keysym == 0xff0d || keysym == 0xff1b ||
-        keysym == 0xffff || keysym == 0xff89 ||
-        keysym == 0xff8d || keysym == 0xffbd) {
-        return static_cast<char32_t>(keysym & 0x7f);
-    }
-
-    struct Codepair {
-        uint16_t keysym;
-        uint16_t ucs;
-    };
-
-    static constexpr Codepair keysymtab[] = {
+inline constexpr auto keysymtab = std::to_array<Codepair>({
         { 0x01a1, 0x0104 },
         { 0x01a2, 0x02d8 },
         { 0x01a3, 0x0141 },
@@ -829,7 +789,7 @@ inline char32_t keysymToUnicode(KeySym keysym) noexcept {
         { 0x13bd, 0x0153 },
         { 0x13be, 0x0178 },
         { 0x20ac, 0x20ac },
-    };
+    });
     static_assert([] {
         for (size_t i = 1; i < std::size(keysymtab); ++i) {
             if (keysymtab[i - 1].keysym >= keysymtab[i].keysym) {
@@ -839,10 +799,44 @@ inline char32_t keysymToUnicode(KeySym keysym) noexcept {
         return true;
     }(), "keysymtab must be strictly sorted by keysym");
 
-    auto it = std::lower_bound(
-        std::begin(keysymtab), std::end(keysymtab), keysym,
-        [](const Codepair& p, KeySym k) { return p.keysym < k; });
-    if (it != std::end(keysymtab) && it->keysym == keysym) {
+}   // namespace detail
+
+/**
+ * @brief Converts an X11 KeySym to a Unicode (UTF-32) code point.
+ * @details Legacy mapping reference: the Unicode annotations in X.Org's keysymdef.h:
+ * https://gitlab.freedesktop.org/xorg/proto/xorgproto/-/blob/master/include/X11/keysymdef.h
+ * Historical public-domain converter by Markus Kuhn: https://www.cl.cam.ac.uk/~mgk25/ucs/keysym2ucs.c
+ * The angle-bracket entries use mathematical U+27E8/U+27E9 instead of the legacy U+2329/U+232A.
+ */
+constexpr char32_t keysymToUnicode(KeySym keysym) noexcept {
+    // Exclude Unicode surrogates (0x0100d800 - 0x0100dfff).
+    if (keysym >= 0x0100d800 && keysym <= 0x0100dfff) {
+        return 0;
+    }
+    // Direct Unicode representation in modern X11 (0x01000100 - 0x0110ffff).
+    if (keysym >= 0x01000100 && keysym <= 0x0110ffff) {
+        return static_cast<char32_t>(keysym - 0x01000000);
+    }
+    // Printable ASCII and Latin-1 supplement.
+    if ((keysym >= 0x0020 && keysym <= 0x007e) || (keysym >= 0x00a0 && keysym <= 0x00ff)) {
+        return static_cast<char32_t>(keysym);
+    }
+    if (keysym == 0xff80) {   // Keypad space.
+        return U' ';
+    }
+    // Special ASCII / keypad keysyms (BackSpace, Tab, Return, Escape, KP_*, Delete, etc.).
+    if ((keysym >= 0xff08 && keysym <= 0xff0b) ||
+        (keysym >= 0xffaa && keysym <= 0xffb9) ||
+        keysym == 0xff0d || keysym == 0xff1b ||
+        keysym == 0xffff || keysym == 0xff89 ||
+        keysym == 0xff8d || keysym == 0xffbd) {
+        return static_cast<char32_t>(keysym & 0x7f);
+    }
+
+    const auto it = std::lower_bound(
+        detail::keysymtab.begin(), detail::keysymtab.end(), keysym,
+        [](const detail::Codepair& pair, KeySym value) { return pair.keysym < value; });
+    if (it != detail::keysymtab.end() && it->keysym == keysym) {
         return it->ucs;
     }
 

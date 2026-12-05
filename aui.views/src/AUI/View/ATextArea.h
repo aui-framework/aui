@@ -82,7 +82,7 @@ protected:
     void typeableErase(size_t begin, size_t end) override;
     bool typeableInsert(size_t at, const AString& toInsert) override;
     bool typeableInsert(size_t at, AChar toInsert) override;
-    bool typeableReplace(Selection range, const AString& text) override;
+    bool typeableReplace(Selection range, AStringView text) override;
     ARect<int> imeCursorRect() override;
     void onImeCompositionChanged() override;
     size_t typeableFind(AChar c, size_t startPos) override;
@@ -92,7 +92,7 @@ protected:
 
 private:
     mutable AOptional<AString> mCompiledText;
-    glm::ivec2 mCursorPosition{0, 0};
+    glm::ivec2 mCursorPosition{0, 0}; // content-relative, excluding padding, in every composition state
     AAbstractSignal::AutoDestroyedConnection mUpdatedMaxScrollSignal;
     // The wrapping engine always owns the displayed entries. During preedit, keep the committed model untouched here.
     AOptional<Entries> mImeCommittedEntries;
@@ -121,6 +121,8 @@ private:
     glm::ivec2 getDisplayPosByIndex(size_t index);
     glm::ivec2 getCommittedPosByIndex(size_t index);
     int imeVerticalOffset();
+    void updateCursorPosition();
+    bool insertText(size_t at, AStringView text);
     void renderImeComposition(ARenderContext context);
 
     AScrollArea* findScrollArea();

@@ -228,7 +228,7 @@ std::u32string ATextArea::getDisplayText() {
 }
 
 void ATextArea::onImeCompositionChanged() {
-    if (imeComposition() && !imeComposition()->preedit.text.empty()) {
+    if (isComposing()) {
         if (!mImeCommittedEntries) {
             mImeCommittedEntries.emplace(std::move(mEngine.entries()));
         }
@@ -243,11 +243,11 @@ void ATextArea::onImeCompositionChanged() {
     redraw();
 }
 
-bool ATextArea::typeableReplace(Selection range, const AString& text) {
+bool ATextArea::typeableReplace(Selection range, AStringView text) {
     if (range.begin != range.end) {
         typeableErase(range.begin, range.end);
     }
-    return typeableInsert(range.begin, text);
+    return insertText(range.begin, text);
 }
 
 void ATextArea::typeableErase(size_t begin, size_t end) {
@@ -291,6 +291,10 @@ void ATextArea::typeableErase(size_t begin, size_t end) {
 }
 
 bool ATextArea::typeableInsert(size_t at, const AString& toInsert) {
+    return insertText(at, toInsert);
+}
+
+bool ATextArea::insertText(size_t at, AStringView text) {
     mCompiledText.reset();
     auto [target, relativeIndex] = getLeftEntity(at);
     if (target != entities().end()) {
@@ -300,8 +304,8 @@ bool ATextArea::typeableInsert(size_t at, const AString& toInsert) {
         }
         target = splitIfNecessary({ target, relativeIndex });
     }
-    std::u32string u32str = toInsert.toUtf32();
-    for (auto i: u32str | stringToEntriesView(this)) {
+    auto characters = text.utf8();
+    for (auto i : characters | stringToEntriesView(this)) {
         target = std::next(entities().insert(target, std::move(i)));
     }
 
@@ -501,10 +505,12 @@ glm::ivec2 ATextArea::getDisplayPosByIndex(size_t index) {
     return mPadding.leftTop() + offset;
 }
 
+void ATextArea::updateCursorPosition() {
+    mCursorPosition = getDisplayPosByIndex(imeCursorIndex()) - mPadding.leftTop();
+}
+
 ARect<int> ATextArea::imeCursorRect() {
-    mCursorPosition = mImeCommittedEntries
-                          ? getDisplayPosByIndex(imeCursorIndex()) - mPadding.leftTop()
-                          : getPosByIndex(mCursorIndex);
+    updateCursorPosition();
     return ARect<int>::fromTopLeftPositionAndSize(
         mCursorPosition + mPadding.leftTop(),
         { 1, getFontStyle().size + getFontStyle().getDescenderHeight() });
@@ -515,14 +521,11 @@ glm::ivec2 ATextArea::getCursorPosition() {
 }
 
 void ATextArea::onCursorIndexChanged() {
-    mCursorPosition = mImeCommittedEntries
-                          ? getDisplayPosByIndex(imeCursorIndex()) - mPadding.leftTop()
-                          : getPosByIndex(mCursorIndex);
+    updateCursorPosition();
     AUI_NULLSAFE(findScrollArea())->scrollTo(
                 ARect<int>::fromTopLeftPositionAndSize(
-                    getPositionInWindow() + mCursorPosition +
-                        (mImeCommittedEntries ? mPadding.leftTop() : -mPadding.leftTop()),
-                                                       {1, getFontStyle().size}));
+                    getPositionInWindow() + mCursorPosition + mPadding.leftTop(),
+                    { 1, getFontStyle().size + getFontStyle().getDescenderHeight() }));
 }
 
 void ATextArea::onLayout(glm::ivec2 size) {
@@ -537,9 +540,8 @@ void ATextArea::onLayout(glm::ivec2 size) {
             mUpdatedMaxScrollSignal = connect(scrollbar->updatedMaxScroll, this, [this] {
                 AObject::disconnect();
                 AUI_NULLSAFE(findScrollArea())->scrollTo(ARect<int>::fromTopLeftPositionAndSize(
-                            getPositionInWindow() + mCursorPosition +
-                                (mImeCommittedEntries ? mPadding.leftTop() : -mPadding.leftTop()),
-                            {1, getFontStyle().size}));
+                            getPositionInWindow() + mCursorPosition + mPadding.leftTop(),
+                            { 1, getFontStyle().size + getFontStyle().getDescenderHeight() }));
             });
         }
     }
@@ -591,41 +593,23 @@ void ATextArea::render(ARenderContext context) {
 
 void ATextArea::renderImeComposition(ARenderContext context) {
     performLayout();
-    const auto& composition = *imeComposition();
     const int verticalOffset = imeVerticalOffset();
     const int lineHeight = getFontStyle().size + getFontStyle().getDescenderHeight();
-    AVector<ARect<int>> selected;
-    AVector<ARect<int>> underlines;
+    ImeDecorations decorations;
     size_t entryBegin = 0;
     for (const auto& entry : mEngine.entries()) {
         const auto count = entry->getCharacterCount();
         if (!entry->forcesNextLine()) {
-            for (const auto& span : composition.preedit.spans) {
-                const auto begin = std::max(entryBegin, composition.replacement.begin + span.begin);
-                const auto end = std::min(entryBegin + count, composition.replacement.begin + span.end);
-                if (begin >= end) {
-                    continue;
-                }
-                auto p1 = entry->getPosByIndex(begin - entryBegin) + glm::ivec2{ 0, verticalOffset };
-                auto p2 = entry->getPosByIndex(end - entryBegin) + glm::ivec2{ 0, verticalOffset };
-                if (span.style == AImeConnection::Span::Style::SELECTED) {
-                    selected.push_back(ARect<int>{ .p1 = p1, .p2 = { p2.x, p1.y + lineHeight } });
-                } else {
-                    const int y = p1.y + getFontStyle().getAscenderHeight() +
-                                  2 * getFontStyle().getDescenderHeight();
-                    underlines.push_back(ARect<int>{ .p1 = { p1.x, y }, .p2 = { p2.x, y + 1 } });
-                }
-            }
+            appendImeDecorations(
+                decorations, { entryBegin, entryBegin + count }, getFontStyle(), lineHeight, [&](size_t index) {
+                    return entry->getPosByIndex(index - entryBegin) + glm::ivec2 { 0, verticalOffset };
+                });
         }
         entryBegin += count;
     }
-    drawSelectionBeforeAndAfter(context.render, selected, [&] { doDrawString(context); });
-    for (const auto& rect : underlines) {
-        RenderHints::PushColor color(context.render);
-        context.render.setColor(textColor());
-        context.render.rectangle(ASolidBrush{}, rect.p1, rect.p2 - rect.p1);
-    }
-    mCursorPosition = getDisplayPosByIndex(imeCursorIndex()) - mPadding.leftTop();
+    drawSelectionBeforeAndAfter(context.render, decorations.selected, [&] { doDrawString(context); });
+    drawImeUnderlines(context.render, decorations, textColor());
+    updateCursorPosition();
     drawCursor(context.render, mCursorPosition + mPadding.leftTop());
 }
 

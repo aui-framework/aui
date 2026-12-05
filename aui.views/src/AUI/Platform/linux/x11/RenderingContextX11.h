@@ -14,6 +14,25 @@
 #include <AUI/Platform/IRenderingContext.h>
 #include <AUI/Platform/linux/x11/PlatformAbstractionX11.h>
 
+namespace aui::x11 {
+
+struct InputContextDeleter {
+    void operator()(XIC ic) const noexcept { XDestroyIC(ic); }
+};
+using InputContext = decltype(aui::ptr::manage_unique(XIC{}, InputContextDeleter{}));
+
+struct StyledInputContext {
+    InputContext handle;
+    XIMStyle style = 0;
+};
+
+struct FontSetDeleter {
+    void operator()(XFontSet fontSet) const noexcept;
+};
+using FontSet = decltype(aui::ptr::manage_unique(XFontSet{}, FontSetDeleter{}));
+
+}   // namespace aui::x11
+
 class XImeConnection;
 
 class RenderingContextX11 {
@@ -44,13 +63,14 @@ protected:
     void xInitNativeWindow(const IRenderingContext::Init& init, XSetWindowAttributes& swa, XVisualInfo* vi);
     void xDestroyNativeWindow(ASurface& window);
     friend class XImeConnection;
+    // Native registrations only: the surface owns this rendering context and the core connection owns its server.
+    // They are installed during native initialization/connection creation and cleared before native destruction.
     ASurface* mImeWindow = nullptr;
     XIM mIM = nullptr;
-    XIMStyle mICStyle = 0;
     XImeConnection* mIme = nullptr;
     bool mHasNativeFocus = true;
     Sync mXsyncRequestCounter;
-    XIC mIC = nullptr;
-    XFontSet mFontSet = nullptr;
+    aui::x11::FontSet mFontSet;
+    aui::x11::StyledInputContext mInputContext;
     AString mWindowClass;
 };

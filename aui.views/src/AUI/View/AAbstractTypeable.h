@@ -19,6 +19,9 @@
 #include "AUI/Render/IRenderer.h"
 #include "AUI/Font/IFontView.h"
 #include <AUI/Platform/AImeConnection.h>
+#include <AUI/Common/AStringView.h>
+#include <algorithm>
+#include <utility>
 
 /**
  * @brief Base class for AAbstractTypeableView which is template class.
@@ -140,6 +143,11 @@ public:
     /** @brief Cancels native and inline preedit before an ordinary editing operation. */
     void cancelImeComposition();
 
+    /** @brief True while the input method has nonempty inline preedit text. */
+    [[nodiscard]] bool isComposing() const noexcept {
+        return mComposition && !mComposition->preedit.text.empty();
+    }
+
 signals:
     /**
      * @brief The user changed text and focused another view or `AAbstractTextField::updateText` is called.
@@ -176,7 +184,35 @@ protected:
     size_t imeCursorIndex() const;
     virtual ARect<int> imeCursorRect() = 0;
     virtual void onImeCompositionChanged() = 0;
-    virtual bool typeableReplace(Selection range, const AString& text) = 0;
+    virtual bool typeableReplace(Selection range, AStringView text) = 0;
+
+    struct ImeDecorations {
+        AVector<ARect<int>> selected;
+        AVector<ARect<int>> underlines;
+    };
+
+    template<typename Position>
+    void appendImeDecorations(ImeDecorations& decorations, std::pair<size_t, size_t> range,
+                              const AFontStyle& font, int lineHeight, Position&& position) const {
+        const auto& composition = *mComposition;
+        for (const auto& span : composition.preedit.spans) {
+            const auto begin = std::max(range.first, composition.replacement.begin + span.begin);
+            const auto end = std::min(range.second, composition.replacement.begin + span.end);
+            if (begin >= end) {
+                continue;
+            }
+            const auto p1 = position(begin);
+            const auto p2 = position(end);
+            if (span.style == AImeConnection::Span::Style::SELECTED) {
+                decorations.selected.push_back({ .p1 = p1, .p2 = { p2.x, p1.y + lineHeight } });
+            } else {
+                const int y = p1.y + font.getAscenderHeight() + 2 * font.getDescenderHeight();
+                decorations.underlines.push_back({ .p1 = { p1.x, y }, .p2 = { p2.x, y + 1 } });
+            }
+        }
+    }
+
+    void drawImeUnderlines(IRenderer& renderer, const ImeDecorations& decorations, AColor color) const;
 protected:
     bool isCursorBlinkVisible() const {
         return mCursorBlinkVisible;

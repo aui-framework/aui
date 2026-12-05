@@ -297,6 +297,8 @@ using GtkPrinterFunc = void *;
 using PangoAttrList = struct _PangoAttrList;
 using PangoAttrIterator = struct _PangoAttrIterator;
 using PangoAttrClass = struct _PangoAttrClass;
+// ABI subset copied from Pango 1.56.3, pango/pango-attributes.h:
+// https://gitlab.gnome.org/GNOME/pango/-/blob/1.56.3/pango/pango-attributes.h
 enum PangoAttrType { PANGO_ATTR_BACKGROUND = 10, PANGO_ATTR_UNDERLINE = 11 };
 struct PangoAttribute {
     const PangoAttrClass* klass;
@@ -307,6 +309,8 @@ struct PangoAttrInt {
     PangoAttribute attr;
     int value;
 };
+// ABI subset copied from GTK 4.18.0, gtk/gtkenums.h:
+// https://gitlab.gnome.org/GNOME/gtk/-/blob/4.18.0/gtk/gtkenums.h
 enum GtkInputPurpose { GTK_INPUT_PURPOSE_FREE_FORM = 0, GTK_INPUT_PURPOSE_PASSWORD = 8 };
 enum GtkInputHints { GTK_INPUT_HINT_NONE = 0, GTK_INPUT_HINT_NO_SPELLCHECK = 1 << 1, GTK_INPUT_HINT_PRIVATE = 1 << 11 };
 using GtkPrintJobCompleteFunc = void *;

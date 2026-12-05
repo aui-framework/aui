@@ -243,7 +243,7 @@ void AWindow::redraw() {
             IPlatformAbstraction::current().windowAnnounceMinMaxSize(*this);
 #endif
         }
-        applyPendingLayoutRoots();
+        applyPendingLayout();
         // after both full and partial relayouts.
         updateDrawnWindowControlsInsets();
 

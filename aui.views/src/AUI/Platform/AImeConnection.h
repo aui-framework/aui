@@ -66,10 +66,10 @@ public:
         virtual bool imeIsEditable() const noexcept = 0;
         virtual bool imeIsPassword() const noexcept = 0;
 
-        AImeConnection* imeConnection() const noexcept { return mConnection; }
+        _<AImeConnection> imeConnection() const noexcept { return mConnection.lock(); }
 
     private:
-        AImeConnection* mConnection = nullptr;
+        _weak<AImeConnection> mConnection;
     };
 
     /**
@@ -86,7 +86,7 @@ public:
         virtual void updateCaret(ARect<int> rect) = 0;
     };
 
-    explicit AImeConnection(const _<AView>& client);
+    static _<AImeConnection> create(const _<IClient>& client);
     ~AImeConnection();
     AImeConnection(const AImeConnection&) = delete;
     AImeConnection& operator=(const AImeConnection&) = delete;
@@ -98,16 +98,21 @@ public:
     AOptional<Surrounding> surrounding() const;
     bool isPassword() const;
     bool isEditable() const;
-    bool active() const noexcept { return mActive && !mClient.expired(); }
+    bool active() const noexcept { return mState != State::FINISHED && !mClient.expired(); }
     void updateCaret();
     void cancel();
     void finish();
 
 private:
-    _weak<AView> mClient;
+    enum class State { ACTIVE, RESETTING, CLOSING_RESET, CLOSING, FINISHED };
+
+    explicit AImeConnection(const _<IClient>& client);
+    _<IClient> client() const noexcept;
+    void reset();
+    void finishAfterReset();
+
+    _weak<IClient> mClient;
     _unique<IServer> mServer;
     AOptional<ARect<int>> mLastCaret;
-    bool mActive = true;
-    bool mClosing = false;
-    bool mResetting = false;
+    State mState = State::ACTIVE;
 };

@@ -114,7 +114,8 @@ private:
     void xApplyMotifHints(AWindow& window);
     void xApplySizeHints(AWindow& window, glm::ivec2 size);
     void xProcessEvent(XEvent& ev);
-    void xClipboardClear(Atom selection = None);
+    void xClipboardClear(const XSelectionClearEvent& event);
+    bool xClipboardPropertyNotify(const XPropertyEvent& event);
     void xHandleClipboard(const XEvent& ev);
 
     Pipe mNotifyPipe;

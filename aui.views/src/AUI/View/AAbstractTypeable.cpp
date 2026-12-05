@@ -389,7 +389,7 @@ void AAbstractTypeable::moveCursorDown() {
 }
 
 void AAbstractTypeable::cancelImeComposition() {
-    if (auto* connection = imeConnection()) {
+    if (auto connection = imeConnection()) {
         connection->cancel();
     } else {
         imeCancel();
@@ -401,7 +401,7 @@ void AAbstractTypeable::imePreedit(AImeConnection::Preedit preedit) {
         return;
     }
     if (!mComposition) {
-        mComposition.emplace(Composition { {}, selection() });
+        mComposition.emplace(Composition { .replacement = selection() });
     }
     mComposition->preedit = std::move(preedit);
     onImeCompositionChanged();
@@ -421,12 +421,8 @@ bool AAbstractTypeable::imeCommit(AString text) {
         return false;
     }
     if (!mIsMultiline) {
-        if (text.find('\n') != AString::npos) {
-            text = text.replacedAll("\n", "");
-        }
-        if (text.find('\r') != AString::npos) {
-            text = text.replacedAll("\r", "");
-        }
+        text.erase(std::remove_if(text.begin(), text.end(), [](char c) { return c == '\n' || c == '\r'; }),
+                   text.end());
     }
     if (text.empty()) {
         imeCancel();
@@ -497,7 +493,7 @@ bool AAbstractTypeable::imeDeleteSurrounding(int offset, unsigned count) {
 }
 
 std::u32string AAbstractTypeable::imeDisplayText(std::u32string text) const {
-    if (mComposition && !mComposition->preedit.text.empty()) {
+    if (isComposing()) {
         const auto range = mComposition->replacement;
         text.replace(range.begin, range.end - range.begin, mComposition->preedit.text);
     }
@@ -505,7 +501,7 @@ std::u32string AAbstractTypeable::imeDisplayText(std::u32string text) const {
 }
 
 size_t AAbstractTypeable::imeDisplayIndex(size_t committedIndex) const {
-    if (!mComposition || mComposition->preedit.text.empty()) {
+    if (!isComposing()) {
         return committedIndex;
     }
     const auto range = mComposition->replacement;
@@ -519,8 +515,20 @@ size_t AAbstractTypeable::imeDisplayIndex(size_t committedIndex) const {
 }
 
 size_t AAbstractTypeable::imeCursorIndex() const {
-    if (!mComposition || mComposition->preedit.text.empty()) {
+    if (!isComposing()) {
         return mCursorIndex;
     }
     return mComposition->replacement.begin + mComposition->preedit.cursor;
+}
+
+void AAbstractTypeable::drawImeUnderlines(
+    IRenderer& renderer, const ImeDecorations& decorations, AColor color) const {
+    if (decorations.underlines.empty()) {
+        return;
+    }
+    RenderHints::PushColor restoreColor(renderer);
+    renderer.setColor(color);
+    for (const auto& rect : decorations.underlines) {
+        renderer.rectangle(ASolidBrush{}, rect.p1, rect.p2 - rect.p1);
+    }
 }

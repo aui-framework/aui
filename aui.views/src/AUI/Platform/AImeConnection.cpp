@@ -2,24 +2,35 @@
  * SPDX-License-Identifier: MPL-2.0
  */
 #include "AImeConnection.h"
+#include <AUI/Util/ARaiiHelper.h>
 
 AImeConnection::IClient::~IClient() {
-    if (mConnection) {
-        mConnection->finish();
+    if (auto connection = mConnection.lock()) {
+        connection->finish();
     }
 }
 
-AImeConnection::AImeConnection(const _<AView>& view) : mClient(view) {
-    auto* client = dynamic_cast<IClient*>(view.get());
-    AUI_ASSERT(client != nullptr);
-    AUI_ASSERT(client->mConnection == nullptr);
-    client->mConnection = this;
+_<AImeConnection> AImeConnection::create(const _<IClient>& client) {
+    AUI_ASSERTX(client != nullptr, "AImeConnection requires an input-method client");
+    AUI_ASSERTX(client->mConnection.expired(), "An editor cannot have two active IME connections");
+    auto connection = aui::ptr::manage_shared(new AImeConnection(client));
+    client->mConnection = connection;
+    return connection;
 }
+
+AImeConnection::AImeConnection(const _<IClient>& client) : mClient(client) {}
 
 AImeConnection::~AImeConnection() { finish(); }
 
+_<AImeConnection::IClient> AImeConnection::client() const noexcept {
+    if (mState != State::ACTIVE && mState != State::CLOSING) {
+        return nullptr;
+    }
+    return mClient.lock();
+}
+
 void AImeConnection::setServer(_unique<IServer> server) {
-    if (!mActive) {
+    if (mState != State::ACTIVE) {
         return;
     }
     mServer = std::move(server);
@@ -27,118 +38,129 @@ void AImeConnection::setServer(_unique<IServer> server) {
 }
 
 void AImeConnection::preedit(Preedit preedit) {
-    auto view = mClient.lock();
-    if (!mActive || mResetting || !view) {
+    auto target = client();
+    if (mState != State::ACTIVE || !target || !target->imeIsEditable()) {
         return;
     }
-    auto& client = dynamic_cast<IClient&>(*view);
-    if (client.imeIsEditable()) {
-        client.imePreedit(std::move(preedit));
-    }
+    target->imePreedit(std::move(preedit));
+    // Native input methods need the new position in this transaction, not after the next paint.
+    updateCaret();
 }
 
 bool AImeConnection::commit(AString text) {
-    auto view = mClient.lock();
-    if (!mActive || mResetting || !view) {
+    auto target = client();
+    if (!target || !target->imeIsEditable()) {
         return false;
     }
-    auto& client = dynamic_cast<IClient&>(*view);
-    if (!client.imeIsEditable()) {
-        return false;
-    }
-    const bool accepted = client.imeCommit(std::move(text));
+    const bool accepted = target->imeCommit(std::move(text));
     updateCaret();
     return accepted;
 }
 
 bool AImeConnection::deleteSurrounding(int offset, unsigned count) {
-    auto view = mClient.lock();
-    if (!mActive || mResetting || !view) {
+    auto target = client();
+    if (!target || !target->imeIsEditable() || target->imeIsPassword()) {
         return false;
     }
-    auto& client = dynamic_cast<IClient&>(*view);
-    if (!client.imeIsEditable() || client.imeIsPassword()) {
-        return false;
-    }
-    const bool accepted = client.imeDeleteSurrounding(offset, count);
+    const bool accepted = target->imeDeleteSurrounding(offset, count);
     updateCaret();
     return accepted;
 }
 
 AOptional<AImeConnection::Surrounding> AImeConnection::surrounding() const {
-    auto view = mClient.lock();
-    if (!mActive || !view) {
+    auto target = client();
+    if (!target || target->imeIsPassword()) {
         return std::nullopt;
     }
-    auto& client = dynamic_cast<IClient&>(*view);
-    if (client.imeIsPassword()) {
-        return std::nullopt;
-    }
-    return client.imeSurrounding();
+    return target->imeSurrounding();
 }
 
 bool AImeConnection::isPassword() const {
-    auto view = mClient.lock();
-    return mActive && view && dynamic_cast<IClient&>(*view).imeIsPassword();
+    auto target = client();
+    return target && target->imeIsPassword();
 }
 
 bool AImeConnection::isEditable() const {
-    auto view = mClient.lock();
-    return mActive && view && dynamic_cast<IClient&>(*view).imeIsEditable();
+    auto target = client();
+    return target && target->imeIsEditable();
 }
 
 void AImeConnection::updateCaret() {
-    if (!mActive || !mServer) {
+    auto target = client();
+    if (!target || !mServer) {
         return;
     }
-    auto view = mClient.lock();
-    if (!view) {
-        finish();
-        return;
-    }
-    const auto rect = dynamic_cast<IClient&>(*view).imeCaretRect();
-    if (mLastCaret && mLastCaret->p1 == rect.p1 && mLastCaret->p2 == rect.p2) {
+    const auto rect = target->imeCaretRect();
+    if (!mServer || !client() || mLastCaret == rect) {
         return;
     }
     mLastCaret = rect;
     mServer->updateCaret(rect);
 }
 
-void AImeConnection::cancel() {
-    if (!mActive || mResetting) {
-        return;
-    }
-    mResetting = true;
+void AImeConnection::reset() {
     if (mServer) {
         mServer->cancel();
     }
-    if (auto view = mClient.lock()) {
-        dynamic_cast<IClient&>(*view).imeCancel();
+    if (auto target = mClient.lock()) {
+        target->imeCancel();
     }
-    mResetting = false;
     mLastCaret.reset();
-    if (!mClosing) {
-        updateCaret();
+}
+
+void AImeConnection::cancel() {
+    if (mState != State::ACTIVE) {
+        return;
+    }
+    mState = State::RESETTING;
+    AUI_DEFER {
+        if (mState == State::RESETTING || mState == State::CLOSING_RESET) {
+            mState = State::ACTIVE;
+        }
+    };
+    reset();
+    if (mState == State::CLOSING_RESET) {
+        finishAfterReset();
+        return;
+    }
+    mState = State::ACTIVE;
+    updateCaret();
+}
+
+void AImeConnection::finishAfterReset() {
+    mState = State::CLOSING;
+    auto server = std::move(mServer);
+    auto target = mClient.lock();
+    if (target) {
+        auto current = target->mConnection.lock();
+        if (!current || current.get() == this) {
+            target->mConnection.reset();
+        }
+    }
+    AUI_DEFER {
+        mState = State::FINISHED;
+        mClient.reset();
+    };
+    // Keep the server alive until synchronous focus-out callbacks have returned.
+    if (server) {
+        server->focusOut();
     }
 }
 
 void AImeConnection::finish() {
-    if (!mActive || mClosing) {
+    if (mState == State::RESETTING) {
+        mState = State::CLOSING_RESET;
         return;
     }
-    mClosing = true;
-    cancel();
-    if (mServer) {
-        mServer->focusOut();
+    if (mState != State::ACTIVE) {
+        return;
     }
-    mActive = false;
-    mServer.reset();
-    if (auto view = mClient.lock()) {
-        auto& client = dynamic_cast<IClient&>(*view);
-        if (client.mConnection == this) {
-            client.mConnection = nullptr;
-            client.imeCancel();
+    mState = State::CLOSING_RESET;
+    AUI_DEFER {
+        if (mState == State::CLOSING_RESET) {
+            mState = State::ACTIVE;
         }
-    }
-    mClient.reset();
+    };
+    reset();
+    finishAfterReset();
 }

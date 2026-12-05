@@ -62,11 +62,7 @@ public:
         }
         cancelImeComposition();
         mIsEditable = isEditable;
-        if (hasFocus()) {
-            if (auto window = getWindow()) {
-                window->refreshImeConnection();
-            }
-        }
+        refreshFocusedImeConnection();
         redraw();
     }
 
@@ -83,11 +79,7 @@ public:
         setCopyable(!isPasswordField);
         invalidateFont();
         onCursorIndexChanged();
-        if (hasFocus()) {
-            if (auto window = getWindow()) {
-                window->refreshImeConnection();
-            }
-        }
+        refreshFocusedImeConnection();
         redraw();
     }
 
@@ -121,7 +113,7 @@ protected:
 
     bool typeableInsert(size_t at, const AString& toInsert) override;
 
-    bool typeableReplace(Selection range, const AString& text) override;
+    bool typeableReplace(Selection range, AStringView text) override;
     ARect<int> imeCursorRect() override;
     void onImeCompositionChanged() override;
 
@@ -156,6 +148,7 @@ private:
     ATextLayoutHelper mTextLayoutHelper;
 
     void invalidateFont() override;
+    void refreshFocusedImeConnection();
 
     void updateTextAlignOffset();
 

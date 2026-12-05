@@ -10,26 +10,57 @@
  */
 
 #include "PlatformAbstractionX11.h"
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string_view>
+
 namespace {
 std::string gClipboardText;
-std::string gPrimaryText;
 Time gClipboardTimestamp = CurrentTime;
-Time gPrimaryTimestamp = CurrentTime;
+Window gClipboardOwner = None;
+unsigned long gClipboardOwnershipSerial = 0;
+Atom gTimestampProperty = None;
 
-Time getServerTime(Display* dpy, Window win, Atom prop) {
-    unsigned char dummy = 0;
-    XChangeProperty(dpy, win, prop, XA_INTEGER, 8, PropModeReplace, &dummy, 1);
-    XEvent ev;
-    struct PredData {
-        Window win;
-        Atom prop;
-    } pred{win, prop};
-    XIfEvent(dpy, &ev, [](Display*, XEvent* event, XPointer arg) -> Bool {
-        auto* d = reinterpret_cast<PredData*>(arg);
-        return event->type == PropertyNotify && event->xproperty.window == d->win && event->xproperty.atom == d->prop;
-    }, reinterpret_cast<XPointer>(&pred));
-    return ev.xproperty.time;
+struct PendingClipboard {
+    Window owner;
+    unsigned long serial;
+    std::string text;
+};
+std::optional<PendingClipboard> gPendingClipboard;
+
+bool timePrecedes(Time left, Time right) {
+    return static_cast<std::int32_t>(static_cast<std::uint32_t>(left) - static_cast<std::uint32_t>(right)) < 0;
 }
+
+struct Property {
+    Atom type = None;
+    int format = 0;
+    unsigned long itemCount = 0;
+    unsigned long bytesAfter = 0;
+    std::unique_ptr<unsigned char, decltype(&XFree)> data{nullptr, &XFree};
+};
+
+Property readProperty(Display* display, Window window, Atom atom, long length, bool remove = false) {
+    Property result;
+    unsigned char* data = nullptr;
+    XGetWindowProperty(
+        display, window, atom, 0, length, remove, AnyPropertyType, &result.type, &result.format,
+        &result.itemCount, &result.bytesAfter, &data);
+    result.data.reset(data);
+    return result;
+}
+
+bool isManagedWindow(Window handle) {
+    for (const auto& window : AWindow::getWindowManager().getWindows()) {
+        if (window && PlatformAbstractionX11::nativeHandle(*window) == handle) {
+            return true;
+        }
+    }
+    return false;
+}
+
 AWindow* getTopLevelWindow() {
     auto basicWindow = ASurface::current();
     auto auiWindow = dynamic_cast<AWindow*>(basicWindow);
@@ -46,119 +77,121 @@ AWindow* getTopLevelWindow() {
             return w.get();
         }
     }
-    if (auiWindow) {
-        return auiWindow;
-    }
-    if (!AWindow::getWindowManager().getWindows().empty()) {
-        return AWindow::getWindowManager().getWindows().front().get();
-    }
     return nullptr;
 }
 }
 
 void PlatformAbstractionX11::setClipboardText(const AString& text) {
-    auto auiWindow = getTopLevelWindow();
-    if (!auiWindow)
+    auto* window = getTopLevelWindow();
+    if (!window) {
         return;
-    gClipboardText = text.toStdString();
-    auto handle = nativeHandle(*auiWindow);
-    Time time = getServerTime(ourDisplay, handle, ourAtoms.auiClipboard);
-    gClipboardTimestamp = time;
-    XSetSelectionOwner(
-        PlatformAbstractionX11::ourDisplay, PlatformAbstractionX11::ourAtoms.clipboard, handle,
-        time);
-    XFlush(PlatformAbstractionX11::ourDisplay);
+    }
+    Display* display = ourDisplay;
+    if (gTimestampProperty == None) {
+        gTimestampProperty = XInternAtom(display, "AUI_CLIPBOARD_TIMESTAMP", False);
+    }
+    gPendingClipboard = PendingClipboard{
+        .owner = nativeHandle(*window),
+        .serial = NextRequest(display),
+        .text = text.toStdString(),
+    };
+    // Let the normal event loop obtain server time; never wait for a property event here.
+    XChangeProperty(
+        display, gPendingClipboard->owner, gTimestampProperty, XA_INTEGER, 8, PropModeAppend, nullptr, 0);
+    XFlush(display);
+}
+
+bool PlatformAbstractionX11::xClipboardPropertyNotify(const XPropertyEvent& event) {
+    if (gTimestampProperty == None || event.atom != gTimestampProperty) {
+        return false;
+    }
+    if (!gPendingClipboard || event.window != gPendingClipboard->owner ||
+        event.serial != gPendingClipboard->serial || event.state != PropertyNewValue) {
+        return true;
+    }
+    // A queued timestamp can outlive its window, or an earlier copy can have been superseded.
+    if (isManagedWindow(event.window)) {
+        Display* display = ourDisplay;
+        gClipboardOwnershipSerial = NextRequest(display);
+        XSetSelectionOwner(display, ourAtoms.clipboard, event.window, event.time);
+        gClipboardOwner = event.window;
+        gClipboardTimestamp = event.time;
+        gClipboardText = std::move(gPendingClipboard->text);
+        XFlush(ourDisplay);
+    }
+    gPendingClipboard.reset();
+    return true;
 }
 
 AString PlatformAbstractionX11::getClipboardText() {
-    Atom requestedSelection = ourAtoms.clipboard;
-    auto owner = XGetSelectionOwner(PlatformAbstractionX11::ourDisplay, requestedSelection);
-    if (owner == None)
-    {
-        requestedSelection = XA_PRIMARY;
-        owner = XGetSelectionOwner(PlatformAbstractionX11::ourDisplay, requestedSelection);
+    if (gPendingClipboard) {
+        if (isManagedWindow(gPendingClipboard->owner)) {
+            return AString::fromUtf8(gPendingClipboard->text);
+        }
+        gPendingClipboard.reset();
     }
-    if (owner == None)
-    {
+    auto owner = XGetSelectionOwner(ourDisplay, ourAtoms.clipboard);
+    if (owner == None) {
         return {};
     }
-    auto auiWindow = getTopLevelWindow();
-    if (!auiWindow)
+    if (owner == gClipboardOwner) {
+        return AString::fromUtf8(gClipboardText);
+    }
+    auto* window = getTopLevelWindow();
+    if (!window) {
         return {};
-    auto handle = nativeHandle(*auiWindow);
+    }
+    auto handle = nativeHandle(*window);
     AUI_ASSERT(handle);
-    bool isOurWindow = false;
-    for (const auto& w : AWindow::getWindowManager().getWindows()) {
-        if (w && nativeHandle(*w) == owner) {
-            isOurWindow = true;
-            break;
-        }
+
+    XConvertSelection(ourDisplay, ourAtoms.clipboard, ourAtoms.utf8String, ourAtoms.auiClipboard, handle, CurrentTime);
+    XFlush(ourDisplay);
+    struct SelectionReply {
+        Window requestor;
+        Atom selection;
+        Atom target;
+    } reply{
+        .requestor = handle,
+        .selection = ourAtoms.clipboard,
+        .target = ourAtoms.utf8String,
+    };
+    XEvent event{};
+    // Clipboard reads are synchronous, but unrelated input/window events must stay in the queue.
+    XIfEvent(
+        ourDisplay, &event,
+        [](Display*, XEvent* candidate, XPointer argument) -> Bool {
+            const auto& expected = *reinterpret_cast<const SelectionReply*>(argument);
+            return candidate->type == SelectionNotify && candidate->xselection.requestor == expected.requestor &&
+                   candidate->xselection.selection == expected.selection && candidate->xselection.target == expected.target;
+        },
+        reinterpret_cast<XPointer>(&reply));
+    if (event.xselection.property == None) {
+        return {};
     }
-
-    if (isOurWindow) {
-        const auto& data = (requestedSelection == XA_PRIMARY) ? gPrimaryText : gClipboardText;
-        return AString::fromUtf8(data);
+    auto metadata = readProperty(ourDisplay, handle, event.xselection.property, 0);
+    if (metadata.type == ourAtoms.incr) {
+        ALogger::warn("Clipboard data is too large and INCR mechanism not implemented");
+        return {};
     }
-
-    XConvertSelection(PlatformAbstractionX11::ourDisplay, requestedSelection, PlatformAbstractionX11::ourAtoms.utf8String, PlatformAbstractionX11::ourAtoms.auiClipboard, handle,
-                      CurrentTime);
-    XFlush(PlatformAbstractionX11::ourDisplay);
-    XEvent ev;
-    for (int i = 0; i < 30; ++i)
-    {
-        XNextEvent(PlatformAbstractionX11::ourDisplay, &ev);
-        switch (ev.type)
-        {
-            case SelectionNotify: {
-                if (ev.xselection.property == None) {
-                    return {};
-                }
-                Atom da, incr, type;
-                int di;
-                unsigned long size, dul;
-                unsigned char *prop_ret = NULL;
-
-                XGetWindowProperty(PlatformAbstractionX11::ourDisplay, handle, PlatformAbstractionX11::ourAtoms.auiClipboard, 0, 0, False, AnyPropertyType,
-                                   &type, &di, &dul, &size, &prop_ret);
-                XFree(prop_ret);
-
-                if (type == PlatformAbstractionX11::ourAtoms.incr)
-                {
-                    ALogger::warn("Clipboard data is too large and INCR mechanism not implemented");
-                    return {};
-                }
-
-                unsigned long nitems = 0;
-                XGetWindowProperty(PlatformAbstractionX11::ourDisplay, handle, PlatformAbstractionX11::ourAtoms.auiClipboard, 0, size, False, AnyPropertyType,
-                                   &da, &di, &nitems, &dul, &prop_ret);
-                AString clipboardData;
-                if (prop_ret != nullptr) {
-                    clipboardData = AString::fromUtf8(std::string_view(reinterpret_cast<const char*>(prop_ret), nitems));
-                    XFree(prop_ret);
-                }
-                return clipboardData;
-            }
-            default:
-                auiWindow->getThread() << [this, ev] {
-                  xProcessEvent(const_cast<XEvent&>(ev));
-                };
-        }
+    auto property = readProperty(
+        ourDisplay, handle, event.xselection.property, static_cast<long>((metadata.bytesAfter + 3) / 4), true);
+    if (property.type != ourAtoms.utf8String || property.format != 8 || !property.data) {
+        return {};
     }
-    return "";
+    return AString::fromUtf8(
+        std::string_view(reinterpret_cast<const char*>(property.data.get()), property.itemCount));
 }
 
-void PlatformAbstractionX11::xClipboardClear(Atom selection) {
-    if (selection == ourAtoms.clipboard) {
+void PlatformAbstractionX11::xClipboardClear(const XSelectionClearEvent& event) {
+    if (event.selection == ourAtoms.clipboard && event.window == gClipboardOwner &&
+        event.serial >= gClipboardOwnershipSerial && !timePrecedes(event.time, gClipboardTimestamp)) {
         gClipboardText.clear();
-    } else if (selection == XA_PRIMARY) {
-        gPrimaryText.clear();
-    } else {
-        gClipboardText.clear();
-        gPrimaryText.clear();
+        gClipboardOwner = None;
+        gClipboardTimestamp = CurrentTime;
     }
 }
 
-static bool convertSingleTarget(Display* dpy, Window requestor, Atom property, Atom target, const std::string& text, Time timestamp) {
+static bool convertSingleTarget(Display* dpy, Window requestor, Atom property, Atom target, std::string_view text, Time timestamp) {
     if (property == None) {
         return false;
     }
@@ -170,17 +203,19 @@ static bool convertSingleTarget(Display* dpy, Window requestor, Atom property, A
                         reinterpret_cast<const unsigned char*>(text.data()), static_cast<int>(text.size()));
         return true;
     }
-    if (target == atoms.stringAtom || target == XA_STRING) {
+    if (target == atoms.stringAtom) {
         std::string latin1;
-        for (char32_t c : AString::fromUtf8(text).toUtf32()) {
-            latin1 += (c <= 0xff) ? static_cast<char>(c) : '?';
+        latin1.reserve(text.size());
+        for (const auto character : AStringView(text).utf8()) {
+            const auto codepoint = character.codepoint();
+            latin1 += (codepoint <= 0xff) ? static_cast<char>(codepoint) : '?';
         }
         XChangeProperty(dpy, requestor, property, target, 8, PropModeReplace,
                         reinterpret_cast<const unsigned char*>(latin1.data()), static_cast<int>(latin1.size()));
         return true;
     }
     if (target == atoms.targets) {
-        Atom targetList[] = {
+        const std::array targetList = {
             atoms.targets,
             atoms.multiple,
             atoms.timestampAtom,
@@ -189,10 +224,9 @@ static bool convertSingleTarget(Display* dpy, Window requestor, Atom property, A
             atoms.textPlainUtf8,
             atoms.textAtom,
             atoms.stringAtom,
-            XA_STRING,
         };
         XChangeProperty(dpy, requestor, property, XA_ATOM, 32, PropModeReplace,
-                        reinterpret_cast<const unsigned char*>(targetList), static_cast<int>(std::size(targetList)));
+                        reinterpret_cast<const unsigned char*>(targetList.data()), static_cast<int>(targetList.size()));
         return true;
     }
     if (target == atoms.timestampAtom) {
@@ -203,68 +237,54 @@ static bool convertSingleTarget(Display* dpy, Window requestor, Atom property, A
     return false;
 }
 
-void PlatformAbstractionX11::xHandleClipboard(const XEvent& ev) {
-    Atom target = ev.xselectionrequest.target;
-    Atom property = ev.xselectionrequest.property;
-    Atom multipleAtom = ourAtoms.multiple;
-    if (property == None) {
-        if (target == multipleAtom) {
-            property = None;
-        } else {
-            property = target;
-        }
+void PlatformAbstractionX11::xHandleClipboard(const XEvent& event) {
+    const auto& request = event.xselectionrequest;
+    Atom property = request.property;
+    if (property == None && request.target != ourAtoms.multiple) {
+        property = request.target;
     }
 
-    XSelectionEvent ssev = { 0 };
-    ssev.type = SelectionNotify;
-    ssev.display = ourDisplay;
-    ssev.requestor = ev.xselectionrequest.requestor;
-    ssev.selection = ev.xselectionrequest.selection;
-    ssev.target = target;
-    ssev.property = property;
-    ssev.time = ev.xselectionrequest.time;
+    XEvent response{};
+    response.xselection = XSelectionEvent{
+        .type = SelectionNotify,
+        .display = ourDisplay,
+        .requestor = request.requestor,
+        .selection = request.selection,
+        .target = request.target,
+        .property = property,
+        .time = request.time,
+    };
 
-    if (property == None) {
-        ssev.property = None;
-        XSendEvent(ourDisplay, ev.xselectionrequest.requestor, False, 0, (XEvent*)&ssev);
-        XFlush(ourDisplay);
-        return;
-    }
-
-    const auto& textToServe = (ev.xselectionrequest.selection == XA_PRIMARY) ? gPrimaryText : gClipboardText;
-    Time timestampToServe = (ev.xselectionrequest.selection == XA_PRIMARY) ? gPrimaryTimestamp : gClipboardTimestamp;
-
-    if (target == multipleAtom) {
-        Atom actualType;
-        int actualFormat;
-        unsigned long itemCount = 0, bytesAfter = 0;
-        unsigned char* data = nullptr;
-
-        XGetWindowProperty(ourDisplay, ev.xselectionrequest.requestor, property, 0, 0x1000, False,
-                           AnyPropertyType, &actualType, &actualFormat, &itemCount, &bytesAfter, &data);
-
-        if (data != nullptr && actualFormat == 32 && itemCount % 2 == 0) {
-            auto* atomPairs = reinterpret_cast<Atom*>(data);
-            for (unsigned long i = 0; i < itemCount; i += 2) {
-                Atom pairTarget = atomPairs[i];
-                Atom pairProp = atomPairs[i + 1];
-                if (!convertSingleTarget(ourDisplay, ev.xselectionrequest.requestor, pairProp, pairTarget, textToServe, timestampToServe)) {
-                    atomPairs[i] = None;
+    if (request.selection != ourAtoms.clipboard || request.owner != gClipboardOwner ||
+        request.serial < gClipboardOwnershipSerial ||
+        (request.time != CurrentTime && timePrecedes(request.time, gClipboardTimestamp))) {
+        response.xselection.property = None;
+    } else if (property != None && request.target == ourAtoms.multiple) {
+        auto metadata = readProperty(ourDisplay, request.requestor, property, 0);
+        auto pairs = readProperty(
+            ourDisplay, request.requestor, property, static_cast<long>((metadata.bytesAfter + 3) / 4));
+        static const Atom atomPair = XInternAtom(ourDisplay, "ATOM_PAIR", False);
+        if (pairs.data && pairs.type == atomPair && pairs.format == 32 && pairs.bytesAfter == 0 &&
+            pairs.itemCount % 2 == 0) {
+            auto* atomPairs = reinterpret_cast<Atom*>(pairs.data.get());
+            for (unsigned long i = 0; i < pairs.itemCount; i += 2) {
+                if (!convertSingleTarget(
+                        ourDisplay, request.requestor, atomPairs[i + 1], atomPairs[i], gClipboardText,
+                        gClipboardTimestamp)) {
+                    atomPairs[i + 1] = None;
                 }
             }
-            XChangeProperty(ourDisplay, ev.xselectionrequest.requestor, property, actualType, 32, PropModeReplace,
-                            data, static_cast<int>(itemCount));
-            XFree(data);
+            XChangeProperty(
+                ourDisplay, request.requestor, property, pairs.type, 32, PropModeReplace, pairs.data.get(),
+                static_cast<int>(pairs.itemCount));
         } else {
-            if (data) XFree(data);
-            ssev.property = None;
+            response.xselection.property = None;
         }
-    } else {
-        if (!convertSingleTarget(ourDisplay, ev.xselectionrequest.requestor, property, target, textToServe, timestampToServe)) {
-            ssev.property = None;
-        }
+    } else if (!convertSingleTarget(
+                   ourDisplay, request.requestor, property, request.target, gClipboardText, gClipboardTimestamp)) {
+        response.xselection.property = None;
     }
 
-    XSendEvent(ourDisplay, ev.xselectionrequest.requestor, False, 0, (XEvent*)&ssev);
+    XSendEvent(ourDisplay, request.requestor, False, 0, &response);
     XFlush(ourDisplay);
 }

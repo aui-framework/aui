@@ -355,6 +355,13 @@ public:
     [[nodiscard]]
     bool hasPendingLayout() const noexcept;
 
+    /**
+     * @brief Applies pending view layout without rendering a frame.
+     * @details Native input methods need current geometry, including scroll bounds, before the next frame.
+     * A query made from an ongoing layout uses the geometry already being produced instead of reentering layout.
+     */
+    void applyPendingLayout();
+
     void onFocusAcquired() override;
     void onFocusLost() override;
     void render(ARenderContext context) override;

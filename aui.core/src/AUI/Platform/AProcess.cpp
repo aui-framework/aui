@@ -22,6 +22,14 @@
 #include <AUI/Util/ATokenizer.h>
 #include "AProcess.h"
 #include "AUI/IO/AFileOutputStream.h"
+#include <cstdlib>
+
+AOptional<AString> AProcess::getEnvironmentVariable(const AString& name) {
+    if (const auto* value = std::getenv(name.c_str())) {
+        return AString(value);
+    }
+    return std::nullopt;
+}
 
 _<AChildProcess>
 AProcess::create(AProcess::ProcessCreationInfo args) {

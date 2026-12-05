@@ -7,6 +7,8 @@
 #include <AUI/View/ATextField.h>
 #include <AUI/View/ATextArea.h>
 #include <AUI/View/AScrollArea.h>
+#include <functional>
+#include <stdexcept>
 
 using namespace declarative;
 using namespace ass;
@@ -17,6 +19,10 @@ enum class EditorKind { FIELD, AREA };
 struct NativeState {
     AString commitOnFocusOut;
     bool commitDuringCancel = false;
+    unsigned cancelCount = 0;
+    unsigned focusOutCount = 0;
+    AOptional<ARect<int>> lastCaret;
+    std::function<void()> onCancel;
 };
 
 class ControlledIme final : public AImeConnection::IServer {
@@ -25,6 +31,10 @@ public:
         : mConnection(connection), mState(std::move(state)) {}
 
     void cancel() override {
+        ++mState->cancelCount;
+        if (mState->onCancel) {
+            mState->onCancel();
+        }
         if (mState->commitDuringCancel) {
             if (auto connection = mConnection.lock()) {
                 connection->commit("must not be inserted");
@@ -32,18 +42,22 @@ public:
         }
     }
     void focusOut() override {
+        ++mState->focusOutCount;
         if (!mState->commitOnFocusOut.empty()) {
             if (auto connection = mConnection.lock()) {
                 connection->commit(mState->commitOnFocusOut);
             }
         }
     }
-    void updateCaret(ARect<int>) override {}
+    void updateCaret(ARect<int> rect) override {
+        mState->lastCaret = rect;
+    }
 
 private:
     _weak<AImeConnection> mConnection;
     _<NativeState> mState;
 };
+
 
 class UIIme : public testing::UITest, public testing::WithParamInterface<EditorKind> {
 protected:
@@ -65,7 +79,7 @@ protected:
         mEditor->setSelection({ 2, 4 });
         AObject::connect(mEditor->textChanging, mView, [this](const AString&) { ++mChanging; });
         AObject::connect(mEditor->textChanged, mView, [this](const AString&) { ++mChanged; });
-        mConnection = _new<AImeConnection>(mView);
+        mConnection = AImeConnection::create(_<AImeConnection::IClient>(mView, mEditor));
     }
 
     void TearDown() override {
@@ -86,6 +100,65 @@ protected:
     unsigned mChanging = 0;
     unsigned mChanged = 0;
 };
+
+TEST_P(UIIme, NativeResetExceptionDoesNotBlockSubsequentInput) {
+    auto state = _new<NativeState>();
+    mConnection->setServer(std::make_unique<ControlledIme>(mConnection, state));
+    state->onCancel = [] { throw std::runtime_error("native reset failed"); };
+    EXPECT_THROW(mConnection->cancel(), std::runtime_error);
+    state->onCancel = {};
+    ASSERT_TRUE(mConnection->commit("ok"));
+    EXPECT_EQ(mEditor->getText(), "abokcd");
+}
+
+TEST_P(UIIme, ReentrantFinishDuringResetClosesOnce) {
+    auto state = _new<NativeState>();
+    mConnection->setServer(std::make_unique<ControlledIme>(mConnection, state));
+    state->onCancel = [this] { mConnection->finish(); };
+    mConnection->cancel();
+    EXPECT_FALSE(mConnection->active());
+    EXPECT_EQ(state->cancelCount, 1u);
+    EXPECT_EQ(state->focusOutCount, 1u);
+    EXPECT_FALSE(mConnection->commit("late"));
+}
+
+TEST_P(UIIme, ReportsEachPreeditCaretBeforeTheNextFrame) {
+    mEditor->setText("");
+    mEditor->setSelection(0);
+    uitest::frame();
+    auto state = _new<NativeState>();
+    mConnection->setServer(std::make_unique<ControlledIme>(mConnection, state));
+    AObject::connect(mWindow->layoutUpdateComplete, mWindow.get(), [connection = mConnection] {
+        connection->updateCaret();
+    });
+    for (std::u32string text : { U"n", U"ni", U"ni h", U"ni ha", U"ni hao",
+                                U"年", U"你", U"你和", U"你哈", U"你好" }) {
+        SCOPED_TRACE(text.size());
+        mWindow->requestLayout();
+        mConnection->preedit({ .text = text, .cursor = text.size() });
+        ASSERT_TRUE(state->lastCaret);
+        const auto immediate = *state->lastCaret;
+        uitest::frame();
+        EXPECT_EQ(immediate, mEditor->imeCaretRect());
+        EXPECT_EQ(mEditor->getText(), "");
+    }
+}
+
+TEST_P(UIIme, ReportsEachCommittedCaretBeforeTheNextFrame) {
+    mEditor->setText("");
+    mEditor->setSelection(0);
+    uitest::frame();
+    auto state = _new<NativeState>();
+    mConnection->setServer(std::make_unique<ControlledIme>(mConnection, state));
+    for (const auto* text : { "你", "好", " hello world" }) {
+        SCOPED_TRACE(text);
+        ASSERT_TRUE(mConnection->commit(text));
+        ASSERT_TRUE(state->lastCaret);
+        const auto immediate = *state->lastCaret;
+        uitest::frame();
+        EXPECT_EQ(immediate, mEditor->imeCaretRect());
+    }
+}
 
 TEST_P(UIIme, PreeditDoesNotPublishOrReplaceCommittedText) {
     preedit();
@@ -254,7 +327,7 @@ TEST_F(UIImeField, ValidationRejectsWholeCompositionWithoutErasingSelection) {
     auto field = _new<ValidatedField>();
     field->setText("abcd");
     field->setSelection({ 1, 3 });
-    auto connection = _new<AImeConnection>(field);
+    auto connection = AImeConnection::create(field);
     connection->preedit({ U"bad!", 4, {} });
     EXPECT_FALSE(connection->commit("bad!"));
     EXPECT_EQ(field->getText(), "abcd");
@@ -265,7 +338,7 @@ TEST_F(UIImeField, PasswordDoesNotExposeSurroundingTextAndReadonlyRejectsCommit)
     auto field = _new<ATextField>();
     field->setText("secret");
     field->setPasswordMode(true);
-    auto connection = _new<AImeConnection>(field);
+    auto connection = AImeConnection::create(field);
     EXPECT_FALSE(connection->surrounding());
     field->setEditable(false);
     EXPECT_FALSE(connection->commit("replacement"));
@@ -288,11 +361,14 @@ TEST_F(UIImeArea, CaretStaysVisibleInScrollAreaDuringPreeditAndResize) {
     uitest::frame();
     area->focus();
     uitest::frame();
-    auto connection = _new<AImeConnection>(area);
+    auto connection = AImeConnection::create(area);
+    auto state = _new<NativeState>();
+    connection->setServer(std::make_unique<ControlledIme>(connection, state));
     AString committed;
     for (int row = 0; row < 25; ++row) {
         committed += "row\n";
     }
+    const AString voiceText = "你好 hello world from the native input method";
     for (float scale : { 1.f, 1.5f }) {
         SCOPED_TRACE(scale);
         viewport->setCustomStyle({ FixedSize { 160_dp, 120_dp } });
@@ -302,7 +378,10 @@ TEST_F(UIImeArea, CaretStaysVisibleInScrollAreaDuringPreeditAndResize) {
         area->setSelection(committed.length());
         uitest::frame();
         connection->preedit({ U"nihao", 5, {} });
+        ASSERT_TRUE(state->lastCaret);
+        const auto preeditCaret = *state->lastCaret;
         uitest::frame();
+        EXPECT_EQ(preeditCaret, area->imeCaretRect());
         for (bool compact : { false, true }) {
             SCOPED_TRACE(compact);
             if (compact) {
@@ -318,6 +397,12 @@ TEST_F(UIImeArea, CaretStaysVisibleInScrollAreaDuringPreeditAndResize) {
             EXPECT_LT(caret.y, origin.y + viewport->getHeight());
             EXPECT_EQ(area->getText(), committed);
         }
+        ASSERT_TRUE(connection->commit(voiceText));
+        ASSERT_TRUE(state->lastCaret);
+        const auto committedCaret = *state->lastCaret;
+        uitest::frame();
+        EXPECT_EQ(committedCaret, area->imeCaretRect());
+        EXPECT_EQ(area->getText(), committed + voiceText);
         connection->cancel();
         uitest::frame();
     }

@@ -53,7 +53,7 @@ void AAbstractTextField::render(ARenderContext ctx) {
     // ascender, see AFontStyle::getBaselineY.
     const int lineTop = baselineY - getFontStyle().getAscenderHeight() - getFontStyle().getDescenderHeight();
     const int lineHeight = getFontStyle().getTextBlockHeight() + 1;
-    const bool composing = imeComposition() && !imeComposition()->preedit.text.empty();
+    const bool composing = isComposing();
     if (!composing && hasSelection()) {
         auto s = selection();
         auto beginPos = getPosByIndex(s.begin).x;
@@ -62,34 +62,18 @@ void AAbstractTextField::render(ARenderContext ctx) {
             { mPadding.left + beginPos, lineTop },
             { endPos - beginPos, lineHeight }));
     }
-    AVector<ARect<int>> preeditSelections;
-    AVector<ARect<int>> underlines;
+    ImeDecorations decorations;
     if (composing) {
-        const auto& composition = *imeComposition();
-        for (const auto& span : composition.preedit.spans) {
-            const auto begin = composition.replacement.begin + span.begin;
-            const auto end = composition.replacement.begin + span.end;
-            const auto beginX = getDisplayPosByIndex(begin).x + mPadding.left;
-            const auto endX = getDisplayPosByIndex(end).x + mPadding.left;
-            if (span.style == AImeConnection::Span::Style::SELECTED) {
-                preeditSelections.push_back(ARect<int>::fromTopLeftPositionAndSize(
-                    { beginX, lineTop }, { endX - beginX, lineHeight }));
-            } else {
-                underlines.push_back(ARect<int>::fromTopLeftPositionAndSize(
-                    { beginX, baselineY + getFontStyle().getDescenderHeight() }, { endX - beginX, 1 }));
-            }
-        }
+        appendImeDecorations(decorations, { 0, displayLength() }, getFontStyle(), lineHeight, [&](size_t index) {
+            return glm::ivec2 { getDisplayPosByIndex(index).x + mPadding.left, lineTop };
+        });
     }
     if (composing) {
-        drawSelectionBeforeAndAfter(ctx.render, preeditSelections, [&] { doDrawString(ctx.render); });
+        drawSelectionBeforeAndAfter(ctx.render, decorations.selected, [&] { doDrawString(ctx.render); });
     } else {
         drawSelectionBeforeAndAfter(ctx.render, selectionRects, [&] { doDrawString(ctx.render); });
     }
-    for (const auto& rect : underlines) {
-        RenderHints::PushColor color(ctx.render);
-        ctx.render.setColor(textColor());
-        ctx.render.rectangle(ASolidBrush{}, rect.p1, rect.p2 - rect.p1);
-    }
+    drawImeUnderlines(ctx.render, decorations, textColor());
     if (!mIsEditable) {
         return;
     }
@@ -139,7 +123,7 @@ std::u32string AAbstractTextField::getDisplayText() {
 
 size_t AAbstractTextField::displayLength() const {
     auto result = mContents.length();
-    if (imeComposition() && !imeComposition()->preedit.text.empty()) {
+    if (isComposing()) {
         const auto& composition = *imeComposition();
         result -= composition.replacement.end - composition.replacement.begin;
         result += composition.preedit.text.length();
@@ -178,12 +162,14 @@ bool AAbstractTextField::typeableInsert(size_t at, const AString& toInsert) {
     return true;
 }
 
-bool AAbstractTextField::typeableReplace(Selection range, const AString& text) {
+bool AAbstractTextField::typeableReplace(Selection range, AStringView text) {
     if (!mIsEditable) {
         return false;
     }
     auto candidate = mContents;
-    candidate.replace(range.begin, range.end - range.begin, text.toUtf32());
+    const auto characters = text.utf8();
+    candidate.replace(candidate.begin() + range.begin, candidate.begin() + range.end,
+                      characters.begin(), characters.end());
     if (!isValidText(candidate)) {
         return false;
     }
@@ -365,8 +351,7 @@ void AAbstractTextField::onCursorIndexChanged() {
     {
         mHorizontalScroll += absoluteCursorPos - this->getContentWidth();
         absoluteCursorPos = this->getContentWidth() - 1 /* -1 for cursor width */;
-    } else if ((!imeComposition() || imeComposition()->preedit.text.empty()) &&
-               hasSelection() && selection().end == mCursorIndex) {
+    } else if (!isComposing() && hasSelection() && selection().end == mCursorIndex) {
         // apply -1 offset to cursor if cursor stays at the end of selection so it covers selection.
         absoluteCursorPos -= 1;
     }
@@ -376,6 +361,15 @@ void AAbstractTextField::onCursorIndexChanged() {
     if (horizontalScroll != mHorizontalScroll) {
         mAbsoluteCursorPos += mHorizontalScroll - horizontalScroll;
         mHorizontalScroll = horizontalScroll;
+    }
+}
+
+void AAbstractTextField::refreshFocusedImeConnection() {
+    if (!hasFocus()) {
+        return;
+    }
+    if (auto window = getWindow()) {
+        window->refreshImeConnection();
     }
 }
 

@@ -18,8 +18,10 @@
 #include <climits>
 #include <cwchar>
 #include <cwctype>
-#include <vector>
-#include <AUI/Platform/Entry.h>
+#include <AUI/Common/AOptional.h>
+#include <span>
+#include <AUI/Platform/AProcess.h>
+#include <AUI/Util/ARaiiHelper.h>
 #include <AUI/Util/ARandom.h>
 #include "AUI/GL/OpenGLRenderer.h"
 #include "AUI/Util/kAUI.h"
@@ -27,54 +29,56 @@
 #include <AUI/UITestState.h>
 #include <AUI/AppInfo.h>
 
+void aui::x11::FontSetDeleter::operator()(XFontSet fontSet) const noexcept {
+    XFreeFontSet(PlatformAbstractionX11::ourDisplay, fontSet);
+}
+
 namespace {
 
 void discardPreedit(XIC ic) {
     // Keep the user's conversion/input mode, but never turn unfinished phonetic input into a commit.
     XSetICValues(ic, XNResetState, XIMPreserveState, nullptr);
-    if (auto* unfinished = Xutf8ResetIC(ic)) {
-        XFree(unfinished);
-    }
+    auto unfinished = aui::ptr::manage_unique(Xutf8ResetIC(ic), XFree);
 }
 
 void updateInputContextGeometry(XIC ic, XIMStyle style, ARect<int> rect, glm::ivec2 size) {
-    if (!ic) {
+    if (!ic || !(style & (XIMPreeditArea | XIMPreeditPosition | XIMPreeditCallbacks))) {
         return;
     }
     XPoint spot{
-        static_cast<short>(std::clamp(rect.leftBottom().x, 0, std::min(std::max(0, size.x - 1), SHRT_MAX))),
-        static_cast<short>(std::clamp(rect.leftBottom().y, 0, std::min(std::max(0, size.y - 1), SHRT_MAX)))
+        .x = static_cast<short>(std::clamp(rect.leftBottom().x, 0, std::min(std::max(0, size.x - 1), SHRT_MAX))),
+        .y = static_cast<short>(std::clamp(rect.leftBottom().y, 0, std::min(std::max(0, size.y - 1), SHRT_MAX)))
     };
-    XVaNestedList attributes = nullptr;
+    auto attributes = aui::ptr::manage_unique(static_cast<XVaNestedList>(nullptr), XFree);
     if (style & XIMPreeditArea) {
-        XRectangle area{};
-        area.x = spot.x;
-        area.y = static_cast<short>(std::clamp(rect.leftTop().y, 0, std::min(std::max(0, size.y - 1), SHRT_MAX)));
-        area.width = static_cast<unsigned short>(std::clamp(size.x - area.x, 1, USHRT_MAX));
-        area.height = static_cast<unsigned short>(
-            std::clamp(rect.size().y, 1, std::min(USHRT_MAX, std::max(1, size.y - area.y))));
-        attributes = XVaCreateNestedList(0, XNArea, &area, nullptr);
-    } else if (style & XIMPreeditPosition) {
-        // An explicit area can override the caret spot and anchor native candidates to the window edge.
-        attributes = XVaCreateNestedList(0, XNSpotLocation, &spot, nullptr);
-    } else if (style & XIMPreeditCallbacks) {
-        // XIM specifies spots only for Position; external IM servers commonly also use this for candidate popups.
-        attributes = XVaCreateNestedList(0, XNSpotLocation, &spot, nullptr);
+        const int top = std::clamp(rect.leftTop().y, 0, std::min(std::max(0, size.y - 1), SHRT_MAX));
+        XRectangle area{
+            .x = spot.x,
+            .y = static_cast<short>(top),
+            .width = static_cast<unsigned short>(std::clamp(size.x - spot.x, 1, USHRT_MAX)),
+            .height = static_cast<unsigned short>(
+                std::clamp(rect.size().y, 1, std::min(USHRT_MAX, std::max(1, size.y - top)))),
+        };
+        attributes.reset(XVaCreateNestedList(0, XNArea, &area, nullptr));
+    } else {
+        // An area can override Position's caret spot. External IM servers also commonly use spots with Callbacks.
+        attributes.reset(XVaCreateNestedList(0, XNSpotLocation, &spot, nullptr));
     }
     if (attributes) {
-        XSetICValues(ic, XNPreeditAttributes, attributes, nullptr);
-        XFree(attributes);
+        XSetICValues(ic, XNPreeditAttributes, attributes.get(), nullptr);
     }
 }
 
-XIC createInputContext(
+aui::x11::StyledInputContext createInputContext(
     XIM im, Window window, XFontSet fontSet, glm::ivec2 size,
-    const std::array<XIMCallback, 4>* callbacks, XIMStyle& selectedStyle) {
-    XIMStyles* supported = nullptr;
-    if (XGetIMValues(im, XNQueryInputStyle, &supported, nullptr) != nullptr) {
-        supported = nullptr;
+    AOptional<std::span<const XIMCallback, 4>> callbacks = {}) {
+    XIMStyles* supportedStyles = nullptr;
+    const auto* queryError = XGetIMValues(im, XNQueryInputStyle, &supportedStyles, nullptr);
+    auto supported = aui::ptr::manage_unique(supportedStyles, XFree);
+    if (queryError) {
+        supported.reset();
     }
-    constexpr XIMStyle styles[] = {
+    constexpr std::array<XIMStyle, 10> styles{
         XIMPreeditCallbacks | XIMStatusNothing,
         XIMPreeditCallbacks | XIMStatusNone,
         XIMPreeditPosition | XIMStatusNothing,
@@ -86,136 +90,140 @@ XIC createInputContext(
         XIMPreeditNone | XIMStatusNothing,
         XIMPreeditNone | XIMStatusNone,
     };
-    XIC ic = nullptr;
-    for (auto style : styles) {
+    for (const auto style : styles) {
         if ((style & XIMPreeditCallbacks) && !callbacks) {
             continue;
         }
-        if (supported && !std::any_of(
-            supported->supported_styles, supported->supported_styles + supported->count_styles,
-            [style](XIMStyle available) { return available == style; })) {
-            continue;
+        if (supported) {
+            const auto available = std::span(supported->supported_styles, supported->count_styles);
+            if (std::find(available.begin(), available.end(), style) == available.end()) {
+                continue;
+            }
         }
-        XPoint spot{ 0, 0 };
-        XVaNestedList preedit = nullptr;
+        XPoint spot{ .x = 0, .y = 0 };
+        auto preedit = aui::ptr::manage_unique(static_cast<XVaNestedList>(nullptr), XFree);
         if (style & XIMPreeditCallbacks) {
-            preedit = XVaCreateNestedList(
+            preedit.reset(XVaCreateNestedList(
                 0, XNPreeditStartCallback, &(*callbacks)[0], XNPreeditDrawCallback, &(*callbacks)[1],
-                XNPreeditCaretCallback, &(*callbacks)[2], XNPreeditDoneCallback, &(*callbacks)[3], nullptr);
-        } else if ((style & (XIMPreeditPosition | XIMPreeditArea)) && fontSet) {
+                XNPreeditCaretCallback, &(*callbacks)[2], XNPreeditDoneCallback, &(*callbacks)[3], nullptr));
+        } else if (style & (XIMPreeditPosition | XIMPreeditArea)) {
+            if (!fontSet) {
+                continue;
+            }
             if (style & XIMPreeditPosition) {
-                preedit = XVaCreateNestedList(0, XNFontSet, fontSet, XNSpotLocation, &spot, nullptr);
+                preedit.reset(XVaCreateNestedList(0, XNFontSet, fontSet, XNSpotLocation, &spot, nullptr));
             } else {
                 XRectangle area{
-                    0, 0,
-                    static_cast<unsigned short>(std::clamp(size.x, 1, USHRT_MAX)),
-                    static_cast<unsigned short>(std::clamp(size.y, 1, USHRT_MAX))
+                    .x = 0, .y = 0,
+                    .width = static_cast<unsigned short>(std::clamp(size.x, 1, USHRT_MAX)),
+                    .height = static_cast<unsigned short>(std::clamp(size.y, 1, USHRT_MAX))
                 };
-                preedit = XVaCreateNestedList(0, XNFontSet, fontSet, XNArea, &area, nullptr);
+                preedit.reset(XVaCreateNestedList(0, XNFontSet, fontSet, XNArea, &area, nullptr));
             }
-        } else if (style & (XIMPreeditPosition | XIMPreeditArea)) {
+        }
+        auto ic = aui::ptr::manage_unique(static_cast<XIC>(nullptr), aui::x11::InputContextDeleter{});
+        if (preedit) {
+            ic.reset(XCreateIC(
+                im, XNInputStyle, style, XNClientWindow, window, XNFocusWindow, window,
+                XNPreeditAttributes, preedit.get(), nullptr));
+        } else if (!(style & (XIMPreeditCallbacks | XIMPreeditPosition | XIMPreeditArea))) {
+            ic.reset(XCreateIC(im, XNInputStyle, style, XNClientWindow, window, XNFocusWindow, window, nullptr));
+        }
+        if (!ic) {
             continue;
         }
-        if (preedit) {
-            ic = XCreateIC(
-                im, XNInputStyle, style, XNClientWindow, window, XNFocusWindow, window,
-                XNPreeditAttributes, preedit, nullptr);
-            XFree(preedit);
-        } else if (!(style & XIMPreeditCallbacks)) {
-            ic = XCreateIC(im, XNInputStyle, style, XNClientWindow, window, XNFocusWindow, window, nullptr);
+        XSetICValues(ic.get(), XNResetState, XIMPreserveState, nullptr);
+        unsigned long filterEvents = 0;
+        XWindowAttributes attributes{};
+        if (XGetICValues(ic.get(), XNFilterEvents, &filterEvents, nullptr) == nullptr &&
+            XGetWindowAttributes(PlatformAbstractionX11::ourDisplay, window, &attributes)) {
+            XSelectInput(PlatformAbstractionX11::ourDisplay, window, attributes.your_event_mask | filterEvents);
         }
-        if (ic) {
-            selectedStyle = style;
-            XSetICValues(ic, XNResetState, XIMPreserveState, nullptr);
-            unsigned long filterEvents = 0;
-            XWindowAttributes attributes{};
-            if (XGetICValues(ic, XNFilterEvents, &filterEvents, nullptr) == nullptr &&
-                XGetWindowAttributes(PlatformAbstractionX11::ourDisplay, window, &attributes)) {
-                XSelectInput(PlatformAbstractionX11::ourDisplay, window, attributes.your_event_mask | filterEvents);
-            }
-            break;
-        }
+        return { .handle = std::move(ic), .style = style };
     }
-    if (supported) {
-        XFree(supported);
-    }
-    return ic;
+    return {};
 }
 
 } // namespace
 
 class XImeConnection final : public AImeConnection::IServer {
 public:
-    XImeConnection(RenderingContextX11& context, const _<AImeConnection>& connection) : mContext(&context) {
-        mState.connection = connection;
+    XImeConnection(RenderingContextX11& context, const _<AImeConnection>& connection)
+        : mContext(context), mState{ .connection = connection } {
+        // Xlib copies the callbacks, but borrows client_data until XDestroyIC finishes. mState outlives the XIC.
         const auto data = reinterpret_cast<XPointer>(&mState);
         const std::array<XIMCallback, 4> callbacks{
-            XIMCallback{ data, reinterpret_cast<XIMProc>(preeditStart) },
-            XIMCallback{ data, reinterpret_cast<XIMProc>(preeditDraw) },
-            XIMCallback{ data, reinterpret_cast<XIMProc>(preeditCaret) },
-            XIMCallback{ data, reinterpret_cast<XIMProc>(preeditDone) }
+            XIMCallback{ .client_data = data, .callback = reinterpret_cast<XIMProc>(preeditStart) },
+            XIMCallback{ .client_data = data, .callback = reinterpret_cast<XIMProc>(preeditDraw) },
+            XIMCallback{ .client_data = data, .callback = reinterpret_cast<XIMProc>(preeditCaret) },
+            XIMCallback{ .client_data = data, .callback = reinterpret_cast<XIMProc>(preeditDone) }
         };
-        mIC = createInputContext(
+        mInputContext = createInputContext(
             context.mIM, PlatformAbstractionX11::nativeHandle(dynamic_cast<AWindow&>(*context.mImeWindow)),
-            context.mFontSet, context.mImeWindow->getSize(), &callbacks, mStyle);
+            context.mFontSet.get(), context.mImeWindow->getSize(), std::span<const XIMCallback, 4>(callbacks));
     }
 
     ~XImeConnection() override {
         focusOut();
     }
 
-    XIC ic() const { return mIC; }
+    XIC ic() const { return mInputContext.handle.get(); }
     _<AImeConnection> connection() const { return mState.connection.lock(); }
 
     void focus() {
-        if (mIC && !mFocused) {
+        if (ic() && !mFocused) {
             mFocused = true;
-            XSetICFocus(mIC);
+            XSetICFocus(ic());
         }
     }
 
     void unfocus() {
-        if (mIC && std::exchange(mFocused, false)) {
-            XUnsetICFocus(mIC);
+        if (ic() && std::exchange(mFocused, false)) {
+            XUnsetICFocus(ic());
         }
     }
 
     void cancel() override {
-        if (!mIC) {
+        if (!ic() || mState.lifecycle != State::Lifecycle::ACTIVE) {
             return;
         }
-        mState.resetting = true;
-        discardPreedit(mIC);
+        mState.lifecycle = State::Lifecycle::RESETTING;
+        ARaiiHelper restoreLifecycle = [&] {
+            if (mState.lifecycle == State::Lifecycle::RESETTING) {
+                mState.lifecycle = State::Lifecycle::ACTIVE;
+            }
+        };
+        discardPreedit(ic());
         mState.clear();
-        mState.resetting = false;
     }
 
     void focusOut() override {
-        if (!mIC) {
+        if (!ic() || mState.lifecycle == State::Lifecycle::CLOSING ||
+            mState.lifecycle == State::Lifecycle::CLOSED) {
             return;
         }
         // The old weak connection remains live during native focus-out, including synchronous callbacks.
+        mState.lifecycle = State::Lifecycle::CLOSING;
         unfocus();
-        mState.resetting = true;
+        mState.lifecycle = State::Lifecycle::CLOSED;
         mState.connection.reset();
-        discardPreedit(mIC);
-        XDestroyIC(mIC);
-        mIC = nullptr;
+        discardPreedit(ic());
+        mInputContext.handle.reset();
         mState.clear();
-        if (mContext && mContext->mIme == this) {
-            mContext->mIme = nullptr;
-            if (mContext->mHasNativeFocus && mContext->mIC) {
-                XSetICFocus(mContext->mIC);
+        if (mContext.mIme == this) {
+            mContext.mIme = nullptr;
+            if (mContext.mHasNativeFocus && mContext.mInputContext.handle) {
+                XSetICFocus(mContext.mInputContext.handle.get());
             }
         }
-        mContext = nullptr;
     }
 
     void updateCaret(ARect<int> rect) override {
         mCaret = rect;
-        if (mContext) {
-            updateInputContextGeometry(mIC, mStyle, rect, mContext->mImeWindow->getSize());
+        if (!ic()) {
+            return;
         }
+        updateInputContextGeometry(ic(), mInputContext.style, rect, mContext.mImeWindow->getSize());
     }
 
     void updateWindowGeometry() {
@@ -224,11 +232,12 @@ public:
 
 private:
     struct State {
+        enum class Lifecycle { ACTIVE, RESETTING, CLOSING, CLOSED };
         _weak<AImeConnection> connection;
         std::u32string text;
-        std::vector<XIMFeedback> feedback;
+        AVector<XIMFeedback> feedback;
         size_t cursor = 0;
-        bool resetting = false;
+        Lifecycle lifecycle = Lifecycle::ACTIVE;
 
         void clear() {
             text.clear();
@@ -238,7 +247,7 @@ private:
 
         void publish() const {
             auto client = connection.lock();
-            if (resetting || !client || !client->active()) {
+            if (lifecycle != Lifecycle::ACTIVE || !client || !client->active()) {
                 return;
             }
             AImeConnection::Preedit preedit{ .text = text, .cursor = cursor };
@@ -265,7 +274,7 @@ private:
     static int preeditStart(XIC, XPointer data, XPointer) {
         auto& state = *reinterpret_cast<State*>(data);
         auto connection = state.connection.lock();
-        if (state.resetting || !connection || !connection->active() || !connection->isEditable()) {
+        if (state.lifecycle != State::Lifecycle::ACTIVE || !connection || !connection->active() || !connection->isEditable()) {
             return 0;
         }
         state.clear();
@@ -301,7 +310,7 @@ private:
 
     static void preeditDraw(XIC, XPointer data, XPointer callData) {
         auto& state = *reinterpret_cast<State*>(data);
-        if (state.resetting || state.connection.expired() || !callData) {
+        if (state.lifecycle != State::Lifecycle::ACTIVE || state.connection.expired() || !callData) {
             return;
         }
         auto& change = *reinterpret_cast<XIMPreeditDrawCallbackStruct*>(callData);
@@ -332,7 +341,7 @@ private:
 
     static void preeditCaret(XIC, XPointer data, XPointer callData) {
         auto& state = *reinterpret_cast<State*>(data);
-        if (state.resetting || state.connection.expired() || !callData) {
+        if (state.lifecycle != State::Lifecycle::ACTIVE || state.connection.expired() || !callData) {
             return;
         }
         auto& caret = *reinterpret_cast<XIMPreeditCaretCallbackStruct*>(callData);
@@ -405,16 +414,15 @@ private:
         state.publish();
     }
 
-    RenderingContextX11* mContext;
-    XIC mIC = nullptr;
-    XIMStyle mStyle = 0;
+    RenderingContextX11& mContext;
     State mState;
+    aui::x11::StyledInputContext mInputContext;
     ARect<int> mCaret{};
     bool mFocused = false;
 };
 
 XIC RenderingContextX11::ic() const {
-    return mIme ? mIme->ic() : mIC;
+    return mIme ? mIme->ic() : mInputContext.handle.get();
 }
 
 _<AImeConnection> RenderingContextX11::imeConnection() const {
@@ -422,7 +430,10 @@ _<AImeConnection> RenderingContextX11::imeConnection() const {
 }
 
 _unique<AImeConnection::IServer> RenderingContextX11::createImeConnection(const _<AImeConnection>& connection) {
-    AUI_ASSERT(mIme == nullptr);
+    // A reset observer can move focus while the old core connection is still unwinding.
+    if (mIme) {
+        mIme->focusOut();
+    }
     if (!mIM || !mImeWindow) {
         return nullptr;
     }
@@ -431,9 +442,9 @@ _unique<AImeConnection::IServer> RenderingContextX11::createImeConnection(const 
         ALogger::warn("X11") << "Could not create an editing input context; retaining native keyboard fallback";
         return nullptr;
     }
-    if (mIC) {
-        XUnsetICFocus(mIC);
-        discardPreedit(mIC);
+    if (mInputContext.handle) {
+        XUnsetICFocus(mInputContext.handle.get());
+        discardPreedit(mInputContext.handle.get());
     }
     mIme = server.get();
     if (mHasNativeFocus) {
@@ -450,11 +461,11 @@ void RenderingContextX11::setImeFocus(bool focused) {
         } else {
             mIme->unfocus();
         }
-    } else if (mIC) {
+    } else if (mInputContext.handle) {
         if (focused) {
-            XSetICFocus(mIC);
+            XSetICFocus(mInputContext.handle.get());
         } else {
-            XUnsetICFocus(mIC);
+            XUnsetICFocus(mInputContext.handle.get());
         }
     }
 }
@@ -467,43 +478,32 @@ void RenderingContextX11::updateImeWindowGeometry() {
 
 void RenderingContextX11::xInitNativeWindow(
     const IRenderingContext::Init& init, XSetWindowAttributes& swa, XVisualInfo* vi) {
+    PlatformAbstractionX11::ensureXLibInitialized();
     AUI_DO_ONCE {
-        aui::detail::initUtf8Locale();
-        if (!XSupportsLocale() || (XSetLocaleModifiers("") == nullptr && XSetLocaleModifiers("@im=none") == nullptr)) {
+        if (!XSupportsLocale()) {
             throw AException("Your X server does not support locales.");
         }
     }
     auto& window = init.window;
     mImeWindow = &window;
-    PlatformAbstractionX11::ensureXLibInitialized();
 
     static XIM im = nullptr;
 
     if (im == nullptr) {
-        const char* xmodifiers = std::getenv("XMODIFIERS");
-        if (xmodifiers != nullptr && *xmodifiers != '\0') {
-            XSetLocaleModifiers("");
-            im = XOpenIM(PlatformAbstractionX11::ourDisplay, nullptr, nullptr, nullptr);
+        const auto xmodifiers = AProcess::getEnvironmentVariable("XMODIFIERS");
+        std::array modifiers{ "@im=fcitx", "@im=ibus", "", "@im=local", "@im=none" };
+        if (xmodifiers && !xmodifiers->empty()) {
+            // Honor an explicitly configured server before trying discovered servers or local fallbacks.
+            std::rotate(modifiers.begin(), modifiers.begin() + 2, modifiers.begin() + 3);
         }
-        if (im == nullptr) {
-            XSetLocaleModifiers("@im=fcitx");
+        for (const auto* modifier : modifiers) {
+            if (!XSetLocaleModifiers(modifier)) {
+                continue;
+            }
             im = XOpenIM(PlatformAbstractionX11::ourDisplay, nullptr, nullptr, nullptr);
-        }
-        if (im == nullptr) {
-            XSetLocaleModifiers("@im=ibus");
-            im = XOpenIM(PlatformAbstractionX11::ourDisplay, nullptr, nullptr, nullptr);
-        }
-        if (im == nullptr && (xmodifiers == nullptr || *xmodifiers == '\0')) {
-            XSetLocaleModifiers("");
-            im = XOpenIM(PlatformAbstractionX11::ourDisplay, nullptr, nullptr, nullptr);
-        }
-        if (im == nullptr) {
-            XSetLocaleModifiers("@im=local");
-            im = XOpenIM(PlatformAbstractionX11::ourDisplay, nullptr, nullptr, nullptr);
-        }
-        if (im == nullptr) {
-            XSetLocaleModifiers("@im=none");
-            im = XOpenIM(PlatformAbstractionX11::ourDisplay, nullptr, nullptr, nullptr);
+            if (im) {
+                break;
+            }
         }
         if (im == nullptr) {
             throw AException("Could not open input method");
@@ -541,20 +541,21 @@ void RenderingContextX11::xInitNativeWindow(
             (const unsigned char*) &mXsyncRequestCounter.counter, 1);
     }
 
-    if (mFontSet == nullptr) {
+    if (!mFontSet) {
         char** missingList = nullptr;
         int missingCount = 0;
-        char* defString = nullptr;
-        mFontSet = XCreateFontSet(
-            PlatformAbstractionX11::ourDisplay, "-*-*-*-*-*-*-*-*-*-*-*-*-*-*", &missingList, &missingCount, &defString);
-        if (missingList) {
-            XFreeStringList(missingList);
-        }
+        char* defaultString = nullptr;
+        mFontSet = aui::ptr::manage_unique(
+            XCreateFontSet(
+                PlatformAbstractionX11::ourDisplay, "-*-*-*-*-*-*-*-*-*-*-*-*-*-*",
+                &missingList, &missingCount, &defaultString),
+            aui::x11::FontSetDeleter{});
+        auto missing = aui::ptr::manage_unique(missingList, XFreeStringList);
     }
 
-    mIC = createInputContext(im, handle, mFontSet, { init.width, init.height }, nullptr, mICStyle);
-    if (mIC) {
-        XSetICFocus(mIC);
+    mInputContext = createInputContext(im, handle, mFontSet.get(), { init.width, init.height });
+    if (mInputContext.handle) {
+        XSetICFocus(mInputContext.handle.get());
     } else {
         ALogger::warn("X11") << "XCreateIC failed for all input styles; retaining keysym keyboard fallback";
     }
@@ -576,23 +577,18 @@ void RenderingContextX11::xDestroyNativeWindow(ASurface& window) {
     }
     mImeWindow = nullptr;
     mIM = nullptr;
-    if (mIC) {
-        XDestroyIC(mIC);
-        mIC = nullptr;
-    }
-    if (mFontSet) {
-        XFreeFontSet(PlatformAbstractionX11::ourDisplay, mFontSet);
-        mFontSet = nullptr;
-    }
+    mInputContext.handle.reset();
+    mFontSet.reset();
     if (auto w = dynamic_cast<AWindow*>(&window)) {
         XDestroyWindow(PlatformAbstractionX11::ourDisplay, PlatformAbstractionX11::nativeHandle(*w));
     }
 }
 
 void RenderingContextX11::setImeSpotLocation(glm::ivec2 pos) {
-    if (mImeWindow) {
-        updateInputContextGeometry(
-            mIC, mICStyle, ARect<int>::fromTopLeftPositionAndSize({ pos.x, pos.y - 1 }, { 1, 1 }),
-            mImeWindow->getSize());
+    if (!mImeWindow) {
+        return;
     }
+    updateInputContextGeometry(
+        mInputContext.handle.get(), mInputContext.style,
+        ARect<int>::fromTopLeftPositionAndSize({ pos.x, pos.y - 1 }, { 1, 1 }), mImeWindow->getSize());
 }
