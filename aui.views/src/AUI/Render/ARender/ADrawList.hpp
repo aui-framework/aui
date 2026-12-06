@@ -188,7 +188,10 @@ public:
         glm::mat4 transform;
         APaint paint;
 
+        /// visible part of the command, i.e., clipped
         ARect<float> worldBoundingBox;
+        /// boxes of the commands merged into this one; empty if nothing was merged
+        AVector<ARect<float>> pieces;
         ARect<float> clipRect;
         bool culled = false;
         bool isObscured = false;
@@ -217,6 +220,7 @@ public:
         mCommands.clear();
         mOpaqueRects.clear();
         mClipStack.clear();
+        mClipRawStack.clear();
         mClipPushedMask.clear();
         mCurrentClipRect = { {-1e6, -1e6}, {1e6, 1e6} };
         mMaskStack.clear();
@@ -224,6 +228,14 @@ public:
     }
 
     void optimize();
+
+    /**
+     * @brief Recorded commands; after optimize(), the batched ones in the order they are drawn.
+     */
+    [[nodiscard]]
+    const AVector<StoredCommand>& commands() const noexcept {
+        return mCommands;
+    }
 
     void draw(IRendererBackend& renderer, const _<ITexture>& windowTarget);
 
@@ -239,6 +251,8 @@ private:
 
     // State tracking during add
     AVector<ARect<float>> mClipStack;
+    /// for each mClipStack entry: the rect pushed (not intersected with the enclosing ones)
+    AVector<ARect<float>> mClipRawStack;
     /// for each mClipStack entry: whether its push also pushed to mMaskStack
     AVector<char> mClipPushedMask;
     ARect<float> mCurrentClipRect = { {-1e6, -1e6}, {1e6, 1e6} };

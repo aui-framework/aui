@@ -19,6 +19,19 @@ Knowing the pipeline narrows most bugs down to one stage.
 
 Raw OpenGL is allowed only inside `ACanvas::enqueueGlCallback`. The callback runs at step 4, not when it is enqueued.
 
+### Batching
+
+Clips and masks are not stored as commands: each draw command carries the scissor and the masks it is drawn with.
+The scissor of a command is made only of the clips that actually cut it, and a rounded clip adds a mask only if the
+command reaches its corners. So the backgrounds, borders and text of all cells of a grid share the state and are
+merged into one command per kind, even if each cell has `AOverflow::HIDDEN`. Commands are merged across each other as
+long as no command between them overlaps, so the painter's order is kept. Barriers that stop batching are
+`ACanvas::enqueueGlCallback` and clearing.
+
+Things that still break batches: different textures (each image is a separate draw), masks (a command that reaches
+the corners of a rounded clip, or is inside of `AOverflowMask::BACKGROUND_IMAGE_ALPHA`), different transforms (i.e.,
+rotated or scaled views), and commands kinds that are not merged (box shadows).
+
 ## Telling stages apart
 
 | Observation | Stage |
@@ -86,3 +99,13 @@ Opacity is a canvas state (`ACanvas::setOpacity`), multiplied into every color r
 
 Every `PushClipRect`/`PushClipRoundedRect` must pop exactly what it pushed. Rect clips with `AClipOp::OP_INTERSECT` are
 plain scissor rects and push no mask.
+
+### Something is drawn outside of its clip
+
+A command is drawn without a scissor when its bounding box (`ADrawList::boundingBoxOfCommand`) is inside of the clip.
+The bounding box must cover every pixel the backend draws for the command, i.e., the blur padding of a shadow.
+
+### How to see the batches
+
+Count commands per kind before and after `ADrawList::optimize` (`ADrawList::commands`). Fewer draw commands than
+recorded ones of a kind means it is batched.

@@ -20,11 +20,6 @@ bool isBarrier(const ADrawList::StoredCommand::Command& cmd) {
     return std::visit(aui::lambda_overloaded {
         [](const ADrawList::PushLayer&)           { return true; },
         [](const ADrawList::PopLayer&)            { return true; },
-        [](const ADrawList::PushMask&)            { return true; },
-        [](const ADrawList::PopMask&)             { return true; },
-        [](const ADrawList::PushClipRect&)        { return true; },
-        [](const ADrawList::PushClipRoundedRect&) { return true; },
-        [](const ADrawList::PopClipRect&)         { return true; },
         [](const ADrawList::Clear&)               { return true; },
         // CustomGlCallback may touch arbitrary GL state, so it must never be reordered, merged with
         // neighboring commands, or treated as occluded/occluding.
@@ -33,69 +28,69 @@ bool isBarrier(const ADrawList::StoredCommand::Command& cmd) {
     }, cmd);
 }
 
-bool tryMerge(ADrawList::StoredCommand& l, const ADrawList::StoredCommand::Command& r_cmd, const glm::mat4& r_transform, const APaint& r_paint) {
+bool tryMerge(ADrawList::StoredCommand& l, const ADrawList::StoredCommand::Command& r_cmd, const glm::mat4& r_transform, const APaint& r_paint, bool dryRun = false) {
     if (l.transform != r_transform) return false;
     if (l.paint != r_paint)         return false;
     if (l.command.index() != r_cmd.index()) return false;
 
     return std::visit(aui::lambda_overloaded {
         [&](ADrawList::SolidRectangles& ld, const ADrawList::SolidRectangles& rd) {
-            ld.instances << rd.instances;
+            if (!dryRun) ld.instances << rd.instances;
             return true;
         },
         [&](ADrawList::GradientRectangles& ld, const ADrawList::GradientRectangles& rd) {
             if (ld.colors != rd.colors || ld.rotation != rd.rotation) return false;
-            ld.instances << rd.instances;
+            if (!dryRun) ld.instances << rd.instances;
             return true;
         },
         [&](ADrawList::TexturedRectangles& ld, const ADrawList::TexturedRectangles& rd) {
             if (ld.texture != rd.texture || ld.uv1 != rd.uv1 || ld.uv2 != rd.uv2 || ld.premultiplied != rd.premultiplied) return false;
-            ld.instances << rd.instances;
+            if (!dryRun) ld.instances << rd.instances;
             return true;
         },
         [&](ADrawList::SolidRoundedRectangles& ld, const ADrawList::SolidRoundedRectangles& rd) {
             if (ld.radius != rd.radius) return false;
-            ld.instances << rd.instances;
+            if (!dryRun) ld.instances << rd.instances;
             return true;
         },
         [&](ADrawList::GradientRoundedRectangles& ld, const ADrawList::GradientRoundedRectangles& rd) {
             if (ld.radius != rd.radius || ld.colors != rd.colors || ld.rotation != rd.rotation) return false;
-            ld.instances << rd.instances;
+            if (!dryRun) ld.instances << rd.instances;
             return true;
         },
         [&](ADrawList::TexturedRoundedRectangles& ld, const ADrawList::TexturedRoundedRectangles& rd) {
             if (ld.radius != rd.radius || ld.texture != rd.texture || ld.uv1 != rd.uv1 || ld.uv2 != rd.uv2 || ld.premultiplied != rd.premultiplied) return false;
-            ld.instances << rd.instances;
+            if (!dryRun) ld.instances << rd.instances;
             return true;
         },
         [&](ADrawList::RectangleBorders& ld, const ADrawList::RectangleBorders& rd) {
             if (ld.lineWidth != rd.lineWidth) return false;
-            ld.instances << rd.instances;
+            if (!dryRun) ld.instances << rd.instances;
             return true;
         },
         [&](ADrawList::RoundedRectangleBorders& ld, const ADrawList::RoundedRectangleBorders& rd) {
             if (ld.radius != rd.radius || ld.borderWidth != rd.borderWidth) return false;
-            ld.instances << rd.instances;
+            if (!dryRun) ld.instances << rd.instances;
             return true;
         },
         [&](ADrawList::Glyphs& ld, const ADrawList::Glyphs& rd) {
             if (ld.texture != rd.texture || ld.isSubpixel != rd.isSubpixel) return false;
-            ld.instances << rd.instances;
+            if (!dryRun) ld.instances << rd.instances;
             return true;
         },
         [&](ADrawList::Lines& ld, const ADrawList::Lines& rd) {
             if (ld.style != rd.style || ld.width != rd.width) return false;
-            ld.points << rd.points;
+            if (!dryRun) ld.points << rd.points;
             return true;
         },
         [&](ADrawList::LineBatches& ld, const ADrawList::LineBatches& rd) {
             if (ld.style != rd.style || ld.width != rd.width) return false;
-            ld.points << rd.points;
+            if (!dryRun) ld.points << rd.points;
             return true;
         },
         [&](ADrawList::Points& ld, const ADrawList::Points& rd) {
             if (ld.size != rd.size) return false;
-            ld.points << rd.points;
+            if (!dryRun) ld.points << rd.points;
             return true;
         },
         [&](auto&, auto&) { return false; }
@@ -173,151 +168,111 @@ bool isMaskScissorOnly(const ADrawList::LogicalMask& mask) {
            mask.op == AClipOp::OP_INTERSECT;
 }
 
-struct BatchKey {
-    std::size_t command_type_hash;
-    std::size_t paint_hash;
-    glm::mat4   transform;
-    // Per-type discriminators (texture pointer, radius, etc.)
-    const void* texture_ptr  = nullptr;
-    float       radius       = 0.f;
-    float       line_width   = 0.f;
-    float       border_width = 0.f;
-    float       point_size   = 0.f;
-    bool        premultiplied = false;
-    bool        subpixel      = false;
-    // Gradient params
-    AStaticVector<ALinearGradientBrush::ColorEntry, 2> gradient_colors = {};
-    AAngleRadians gradient_rotation;
+bool overlaps(const ADrawList::StoredCommand& command, const ARect<float>& rect) {
+    if (!rectsOverlap(command.worldBoundingBox, rect)) return false;
+    if (command.pieces.empty()) return true;
+    return std::any_of(command.pieces.begin(), command.pieces.end(), [&](const auto& piece) { return rectsOverlap(piece, rect); });
+}
 
-    bool operator==(const BatchKey&) const = default;
-};
+bool overlaps(const ADrawList::StoredCommand& l, const ADrawList::StoredCommand& r) {
+    if (!rectsOverlap(l.worldBoundingBox, r.worldBoundingBox)) return false;
+    if (l.pieces.empty()) return overlaps(r, l.worldBoundingBox);
+    return std::any_of(l.pieces.begin(), l.pieces.end(), [&](const auto& piece) { return overlaps(r, piece); });
+}
 
-std::optional<BatchKey> makeBatchKey(const ADrawList::StoredCommand& sc) {
-    if (isBarrier(sc.command)) return std::nullopt;
+/**
+ * Whether r can be appended to l to be drawn by one draw call: same kind, parameters, transform, paint, scissor and no
+ * masks.
+ */
+bool canMergeCommands(ADrawList::StoredCommand& l, const ADrawList::StoredCommand& r) {
+    return l.command.index() == r.command.index() && l.clipRect == r.clipRect && l.activeMasks.empty() &&
+           r.activeMasks.empty() && tryMerge(l, r.command, r.transform, r.paint, true);
+}
 
-    BatchKey key;
-    key.command_type_hash = sc.command.index();
-    key.transform         = sc.transform;
-    {
-        std::size_t h = 0;
-        hash_combine(h, std::hash<float>()(sc.paint.color.r));
-        hash_combine(h, std::hash<float>()(sc.paint.color.g));
-        hash_combine(h, std::hash<float>()(sc.paint.color.b));
-        hash_combine(h, std::hash<float>()(sc.paint.color.a));
-        key.paint_hash = h;
+/**
+ * Appends r to l. Requires canMergeCommands(l, r).
+ */
+void mergeCommands(ADrawList::StoredCommand& l, const ADrawList::StoredCommand& r) {
+    tryMerge(l, r.command, r.transform, r.paint);
+    if (l.pieces.empty()) {
+        l.pieces << l.worldBoundingBox;
     }
-
-    std::visit(aui::lambda_overloaded {
-        [&](const ADrawList::TexturedRectangles& v) {
-            key.texture_ptr   = v.texture.get();
-            key.premultiplied = v.premultiplied;
-        },
-        [&](const ADrawList::TexturedRoundedRectangles& v) {
-            key.texture_ptr   = v.texture.get();
-            key.radius        = v.radius;
-            key.premultiplied = v.premultiplied;
-        },
-        [&](const ADrawList::SolidRoundedRectangles& v)    { key.radius = v.radius; },
-        [&](const ADrawList::GradientRoundedRectangles& v) {
-            key.radius           = v.radius;
-            key.gradient_colors  = v.colors;
-            key.gradient_rotation = v.rotation;
-        },
-        [&](const ADrawList::GradientRectangles& v) {
-            key.gradient_colors   = v.colors;
-            key.gradient_rotation = v.rotation;
-        },
-        [&](const ADrawList::RectangleBorders& v)        { key.line_width   = v.lineWidth; },
-        [&](const ADrawList::RoundedRectangleBorders& v) {
-            key.radius       = v.radius;
-            key.border_width = v.borderWidth;
-        },
-        [&](const ADrawList::Glyphs& v) {
-            key.texture_ptr = v.texture.get();
-            key.subpixel    = v.isSubpixel;
-        },
-        [&](const ADrawList::Lines& v)      { key.line_width  = v.width; },
-        [&](const ADrawList::LineBatches& v){ key.line_width  = v.width; },
-        [&](const ADrawList::Points& v)     { key.point_size  = v.size; },
-        [&](const auto&) {}
-    }, sc.command);
-
-    return key;
+    if (r.pieces.empty()) {
+        l.pieces << r.worldBoundingBox;
+    } else {
+        l.pieces << r.pieces;
+    }
+    l.worldBoundingBox.p1 = glm::min(l.worldBoundingBox.p1, r.worldBoundingBox.p1);
+    l.worldBoundingBox.p2 = glm::max(l.worldBoundingBox.p2, r.worldBoundingBox.p2);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Core reordering logic
+// Batching of a segment (draw commands between two barriers)
 //
-// Goal: given a segment of draw commands (between two barriers), reorder them
-// so that compatible commands end up adjacent (enabling tryMerge) without
-// changing the visible result.
+// Each command carries its own scissor and masks, so commands may be reordered freely as long as the visible result
+// is the same: a command must stay after every earlier command it overlaps (painter's algorithm).
 //
-// Invariant: command A must stay before command B whenever their bounding
-// boxes overlap (painter's algorithm).  Non-overlapping commands are free to
-// swap.
+// For each command i, walk back over the earlier ones and merge i into the first compatible command j such that
+// either
+// - nothing between j and i overlaps i: i is drawn earlier, at j's place, or
+// - nothing between j and i overlaps j: j is drawn later, at i's place.
+// The second case collects i.e. the counters of inventory cells into one command although an icon of other texture
+// lies between each two of them.
 //
-// Algorithm: insertion-sort variant.
-//   For each incoming command (index i), walk backward from i-1 toward the
-//   segment start.  We may pass position j only when the new command does NOT
-//   overlap with the command currently at j.  The earliest reachable position
-//   is the insertion point.  We then try to merge with any same-BatchKey
-//   command in the range [insertion_point, i).  If a merge succeeds the new
-//   command disappears; otherwise it is inserted at insertion_point.
-//
-// This is O(n²) in the worst case, which is acceptable for typical frame
-// draw-call counts (hundreds, not millions).
+// A merged command remembers the boxes of its pieces, so that its bounding box (which spans all the pieces) does not
+// block unrelated commands between them.
 // ─────────────────────────────────────────────────────────────────────────────
+
+constexpr std::size_t BATCH_LOOKBACK = 256;
 
 void reorderSegment(AVector<ADrawList::StoredCommand>& cmds, std::size_t segment_begin, std::size_t segment_end) {
     if (segment_end <= segment_begin + 1) return;
 
+    std::vector<char> merged(segment_end - segment_begin, false);
+    auto isMerged = [&](std::size_t k) { return merged[k - segment_begin] != 0; };
+
     for (std::size_t i = segment_begin + 1; i < segment_end; ++i) {
-        ADrawList::StoredCommand incoming = std::move(cmds[i]);
-        const ARect<float>& incoming_bb = incoming.worldBoundingBox;
+        auto& incoming = cmds[i];
+        bool incomingBlocked = false;
+        std::size_t looked = 0;
 
-        std::optional<BatchKey> incoming_key = makeBatchKey(incoming);
-
-        std::size_t insert_pos = i; // default: leave in place
-        for (int j = static_cast<int>(i) - 1; j >= static_cast<int>(segment_begin); --j) {
-            if (rectsOverlap(cmds[j].worldBoundingBox, incoming_bb)) {
-                break;
-            }
-            insert_pos = static_cast<std::size_t>(j);
-        }
-
-        std::size_t merge_start = (insert_pos > segment_begin) ? insert_pos - 1 : insert_pos;
-
-        if (incoming_key) {
-            for (std::size_t k = merge_start; k < i; ++k) {
-                std::optional<BatchKey> candidate_key = makeBatchKey(cmds[k]);
-                // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
-                if (candidate_key && *candidate_key == *incoming_key) {
-                    if (tryMerge(cmds[k], incoming.command, incoming.transform, incoming.paint)) {
-                        cmds[k].worldBoundingBox.p1 = glm::min(cmds[k].worldBoundingBox.p1, incoming_bb.p1);
-                        cmds[k].worldBoundingBox.p2 = glm::max(cmds[k].worldBoundingBox.p2, incoming_bb.p2);
-
-                        cmds.erase(cmds.begin() + static_cast<std::ptrdiff_t>(i));
-                        --segment_end;
-                        --i;
-                        goto next_command;
+        for (std::size_t j = i; j-- > segment_begin && looked < BATCH_LOOKBACK;) {
+            if (isMerged(j)) continue;
+            ++looked;
+            auto& candidate = cmds[j];
+            if (canMergeCommands(candidate, incoming)) {
+                if (!incomingBlocked) {
+                    mergeCommands(candidate, incoming);
+                    merged[i - segment_begin] = true;
+                    break;
+                }
+                bool candidateMovable = true;
+                for (std::size_t k = j + 1; k < i; ++k) {
+                    if (!isMerged(k) && overlaps(cmds[k], candidate)) {
+                        candidateMovable = false;
+                        break;
                     }
                 }
+                if (candidateMovable) {
+                    mergeCommands(candidate, incoming);
+                    incoming = std::move(candidate);
+                    merged[j - segment_begin] = true;
+                    break;
+                }
+            }
+            if (!incomingBlocked && overlaps(candidate, incoming)) {
+                incomingBlocked = true;
             }
         }
-
-        if (insert_pos < i) {
-            std::rotate(
-                cmds.begin() + static_cast<std::ptrdiff_t>(insert_pos),
-                cmds.begin() + static_cast<std::ptrdiff_t>(i),
-                cmds.begin() + static_cast<std::ptrdiff_t>(i + 1));
-            // incoming is now at insert_pos; restore from our local copy
-            cmds[insert_pos] = std::move(incoming);
-        } else {
-            cmds[i] = std::move(incoming);
-        }
-
-        next_command:;
     }
+
+    std::size_t write = segment_begin;
+    for (std::size_t read = segment_begin; read < segment_end; ++read) {
+        if (isMerged(read)) continue;
+        if (write != read) cmds[write] = std::move(cmds[read]);
+        ++write;
+    }
+    cmds.erase(cmds.begin() + std::ptrdiff_t(write), cmds.begin() + std::ptrdiff_t(segment_end));
 }
 
 } // namespace
@@ -490,8 +445,9 @@ ARect<float> ADrawList::boundingBoxOfCommand(const StoredCommand::Command& cmd, 
             }
         },
         [&](const ADrawList::BoxShadow& v) {
-            lo = v.position - glm::vec2(v.blurRadius);
-            hi = v.position + v.size + glm::vec2(v.blurRadius);
+            // the backends draw the shadow with padding of 2 * blurRadius
+            lo = v.position - glm::vec2(v.blurRadius * 2.f);
+            hi = v.position + v.size + glm::vec2(v.blurRadius * 2.f);
         },
         [&](const ADrawList::BoxShadowInner& v) {
             lo = v.position; hi = v.position + v.size;
@@ -523,60 +479,74 @@ ARect<float> ADrawList::boundingBoxOfCommand(const StoredCommand::Command& cmd, 
 }
 
 void ADrawList::add(StoredCommand::Command cmd, const glm::mat4& transform, APaint paint) {
-    if (isBarrier(cmd)) {
-        // ── State update ──────────────────────────────────────────────────────
-        std::visit(aui::lambda_overloaded {
-            [&](const PushClipRect& v) {
-                mClipStack << mCurrentClipRect;
-                ARect<float> world_rect = transformRect(v.rect, transform);
-                if (v.op == AClipOp::OP_INTERSECT) {
-                    mCurrentClipRect = mCurrentClipRect.intersect(world_rect);
-                }
-                const bool pushesMask = v.op != AClipOp::OP_INTERSECT;
-                if (pushesMask) {
-                    mMaskStack.push_back({ LogicalMask::Type::Rect, v.op, v.rect, 0.f, nullptr, {}, transform });
-                }
-                mClipPushedMask << pushesMask;
-            },
-            [&](const PushClipRoundedRect& v) {
-                mClipStack << mCurrentClipRect;
-                ARect<float> world_rect = transformRect(v.rect, transform);
-                if (v.op == AClipOp::OP_INTERSECT) {
-                    mCurrentClipRect = mCurrentClipRect.intersect(world_rect);
-                }
-                const LogicalMask::Type mask_type = (v.radius == 0.f)
-                    ? LogicalMask::Type::Rect
-                    : LogicalMask::Type::RoundedRect;
-                mMaskStack.push_back({ mask_type, v.op, v.rect, v.radius, nullptr, {}, transform });
-                mClipPushedMask << true;
-            },
-            [&](const PopClipRect&) {
-                if (mClipStack.empty()) {
-                    return;
-                }
-                mCurrentClipRect = mClipStack.last();
-                mClipStack.pop_back();
-                const bool pushedMask = mClipPushedMask.back();
-                mClipPushedMask.pop_back();
-                if (pushedMask && !mMaskStack.empty()) {
-                    mMaskStack.pop_back();
-                }
-            },
-            [&](const PushMask& v) {
-                mMaskStack.push_back({ LogicalMask::Type::Texture, AClipOp::OP_INTERSECT, {}, 0.f, v.mask, v.maskRect, transform });
-            },
-            [&](const PopMask&) {
-                if (!mMaskStack.empty()) mMaskStack.pop_back();
-            },
-            [&](const auto&) {}
-        }, cmd);
+    // ── Clip and mask state ───────────────────────────────────────────────────
+    // Draw commands carry the clip and the masks active when they were added, so these commands only update the state
+    // and are not stored: they must not split batches.
+    static constexpr auto NO_CLIP = ARect<float>{ {-1e6, -1e6}, {1e6, 1e6} };
+    const bool isState = std::visit(aui::lambda_overloaded {
+        [&](const PushClipRect& v) {
+            ARect<float> world_rect = transformRect(v.rect, transform);
+            const bool intersects = v.op == AClipOp::OP_INTERSECT;
+            mClipStack << mCurrentClipRect;
+            mClipRawStack << (intersects ? world_rect : NO_CLIP);
+            if (intersects) {
+                mCurrentClipRect = mCurrentClipRect.intersect(world_rect);
+            } else {
+                mMaskStack.push_back({ LogicalMask::Type::Rect, v.op, v.rect, 0.f, nullptr, {}, transform });
+            }
+            mClipPushedMask << !intersects;
+            return true;
+        },
+        [&](const PushClipRoundedRect& v) {
+            ARect<float> world_rect = transformRect(v.rect, transform);
+            const bool intersects = v.op == AClipOp::OP_INTERSECT;
+            mClipStack << mCurrentClipRect;
+            mClipRawStack << (intersects ? world_rect : NO_CLIP);
+            if (intersects) {
+                mCurrentClipRect = mCurrentClipRect.intersect(world_rect);
+            }
+            const LogicalMask::Type mask_type = (v.radius == 0.f)
+                ? LogicalMask::Type::Rect
+                : LogicalMask::Type::RoundedRect;
+            mMaskStack.push_back({ mask_type, v.op, v.rect, v.radius, nullptr, {}, transform });
+            mClipPushedMask << true;
+            return true;
+        },
+        [&](const PopClipRect&) {
+            if (mClipStack.empty()) {
+                return true;
+            }
+            mCurrentClipRect = mClipStack.last();
+            mClipStack.pop_back();
+            mClipRawStack.pop_back();
+            const bool pushedMask = mClipPushedMask.back();
+            mClipPushedMask.pop_back();
+            if (pushedMask && !mMaskStack.empty()) {
+                mMaskStack.pop_back();
+            }
+            return true;
+        },
+        [&](const PushMask& v) {
+            mMaskStack.push_back({ LogicalMask::Type::Texture, AClipOp::OP_INTERSECT, {}, 0.f, v.mask, v.maskRect, transform });
+            return true;
+        },
+        [&](const PopMask&) {
+            if (!mMaskStack.empty()) mMaskStack.pop_back();
+            return true;
+        },
+        [&](const auto&) { return false; }
+    }, cmd);
+    if (isState) {
+        return;
+    }
 
+    if (isBarrier(cmd)) {
         // Flush reordering for the segment that just ended, then emit the barrier.
         if (mCurrentSegmentStart < mCommands.size()) {
             reorderSegment(mCommands, mCurrentSegmentStart, mCommands.size());
         }
 
-        mCommands << StoredCommand{std::move(cmd), transform, std::move(paint), {}, mCurrentClipRect};
+        mCommands << StoredCommand{.command = std::move(cmd), .transform = transform, .paint = std::move(paint), .clipRect = mCurrentClipRect};
         mCurrentSegmentStart = mCommands.size();
         return;
     }
@@ -598,12 +568,47 @@ void ADrawList::add(StoredCommand::Command cmd, const glm::mat4& transform, APai
         return;
     }
 
-    // ── Build StoredCommand ───────────────────────────────────────────────────
-    StoredCommand sc{std::move(final_command), final_transform, std::move(paint), bbox, mCurrentClipRect};
-
     auto isFullyInside = [](const ARect<float>& inner, const ARect<float>& outer) {
         return inner.p1.x >= outer.p1.x && inner.p2.x <= outer.p2.x &&
                inner.p1.y >= outer.p1.y && inner.p2.y <= outer.p2.y;
+    };
+
+    // The scissor of the command is made of the clips that actually cut it, so that commands inside of different
+    // clips (i.e., contents of list items) share the scissor and can be batched. Only commands whose bounding box
+    // covers everything they draw qualify.
+    ARect<float> clip = mCurrentClipRect;
+    const bool exactBoundingBox = std::visit(aui::lambda_overloaded {
+        [](const SolidRectangles&) { return true; },
+        [](const GradientRectangles&) { return true; },
+        [](const TexturedRectangles&) { return true; },
+        [](const SolidRoundedRectangles&) { return true; },
+        [](const GradientRoundedRectangles&) { return true; },
+        [](const TexturedRoundedRectangles&) { return true; },
+        [](const RectangleBorders&) { return true; },
+        [](const RoundedRectangleBorders&) { return true; },
+        [](const BoxShadow&) { return true; },
+        [](const Glyphs&) { return true; },
+        [](const auto&) { return false; },
+    }, final_command);
+    if (exactBoundingBox) {
+        clip = NO_CLIP;
+        for (const auto& raw : mClipRawStack) {
+            if (!isFullyInside(bbox, raw)) {
+                clip = clip.intersect(raw);
+            }
+        }
+    }
+
+    // what is outside of the clip is not visible and does not affect the order of commands
+    const auto visibleBox = bbox.intersect(mCurrentClipRect);
+
+    // ── Build StoredCommand ───────────────────────────────────────────────────
+    StoredCommand sc{
+        .command = std::move(final_command),
+        .transform = final_transform,
+        .paint = std::move(paint),
+        .worldBoundingBox = visibleBox,
+        .clipRect = clip,
     };
 
     auto isFullyOutside = [](const ARect<float>& a, const ARect<float>& b) {
