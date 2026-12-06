@@ -20,12 +20,9 @@
 
 void ass::prop::Property<ass::TextShadow>::renderFor(AView* view, const ARenderContext& ctx) {
     if (auto label = dynamic_cast<AAbstractLabel*>(view)) {
-
-        {
-            RenderHints::PushMatrix m(ctx.canvas);
-            ctx.canvas.translate({mInfo.offsetX.getValuePx(), mInfo.offsetY.getValuePx()});
-            label->doRenderText(ctx);
-        }
+        RenderHints::PushMatrix m(ctx.canvas);
+        ctx.canvas.translate({mInfo.offsetX.getValuePx(), mInfo.offsetY.getValuePx()});
+        label->doRenderText(ctx, mInfo.shadowColor);
     }
 }
 ass::prop::PropertySlot ass::prop::Property<ass::TextShadow>::getPropertySlot() const {

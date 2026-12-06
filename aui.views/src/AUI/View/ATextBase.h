@@ -245,6 +245,7 @@ public:
 protected:
     void commitStyle() override {
         AView::commitStyle();
+        getFontStyle().color = textColor();
         commitStyleFont();
     }
 

@@ -115,10 +115,22 @@ void AAbstractLabel::doPrerender(ACanvas& render, int maxWidth) {
     }
 }
 
-void AAbstractLabel::doRenderText(ARenderContext ctx) {
+void AAbstractLabel::doRenderText(ARenderContext ctx, AOptional<AColor> color) {
     auto& render = ctx.canvas;
     if (!mPrerendered) {
         doPrerender(render, getSize().x);
+    }
+
+    auto prerendered = mPrerendered;
+    if (color && mPrerendered) {
+        if (mRecolored.source != mPrerendered || mRecolored.color != *color) {
+            auto fs = getFontStyle();
+            fs.color = *color;
+            AString text = getTransformedText();
+            processTextOverflow(text, getSize().x);
+            mRecolored = { .source = mPrerendered, .color = *color, .string = render.prerenderString({0, 0}, text, fs) };
+        }
+        prerendered = mRecolored.string;
     }
 
 
@@ -129,13 +141,16 @@ void AAbstractLabel::doRenderText(ARenderContext ctx) {
         auto alignLeft = [&] {
             if (mIcon) {
                 requiredSpace *= getHeight() / requiredSpace.y;
+                mTextLeftOffset += requiredSpace.x + 4_dp;
+                if (color) {
+                    return;
+                }
                 RenderHints::PushState s(render);
                 render.setTransform(glm::translate(glm::mat4(1.f),
-                                                   glm::vec3(mPadding.left + mTextLeftOffset, iconY, 0)));
+                                                   glm::vec3(mPadding.left, iconY, 0)));
                 IDrawable::Params p;
                 p.size = requiredSpace;
                 mIcon->draw(ctx, p);
-                mTextLeftOffset += requiredSpace.x + 4_dp;
             }
         };
 
@@ -150,6 +165,8 @@ void AAbstractLabel::doRenderText(ARenderContext ctx) {
                     mTextLeftOffset += (getContentWidth() - mPrerendered->getWidth()) / 2;
                     if (mIcon) {
                         mTextLeftOffset += requiredSpace.x / 2;
+                    }
+                    if (mIcon && !color) {
                         RenderHints::PushState s(render);
                         render.setTransform(glm::translate(glm::mat4(1.f),
                                                            glm::vec3(mTextLeftOffset - (mPrerendered->getWidth()) / 2 -
@@ -165,7 +182,7 @@ void AAbstractLabel::doRenderText(ARenderContext ctx) {
 
                 case ATextAlign::RIGHT:
                     mTextLeftOffset += getContentWidth() - mPrerendered->getWidth();
-                    if (mIcon) {
+                    if (mIcon && !color) {
                         RenderHints::PushState s(render);
                         render.setTransform(glm::translate(glm::mat4(1.f),
                                                            glm::vec3(mPadding.left + mTextLeftOffset -
@@ -188,7 +205,7 @@ void AAbstractLabel::doRenderText(ARenderContext ctx) {
             const int y = getFontStyle().getBaselineY(mPadding.top, getContentHeight(), mVerticalAlign);
             RenderHints::PushMatrix m(render);
             render.translate({mTextLeftOffset + mPadding.left, y});
-            mPrerendered->draw(render);
+            prerendered->draw(render);
         }
     }
 }

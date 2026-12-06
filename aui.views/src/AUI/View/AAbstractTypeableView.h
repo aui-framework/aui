@@ -150,6 +150,7 @@ protected:
 
     void commitStyle() override {
         Super::commitStyle();
+        this->getFontStyle().color = this->textColor();
         this->commitStyleFont();
     }
 

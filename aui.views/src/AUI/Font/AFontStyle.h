@@ -100,9 +100,12 @@ struct API_AUI_VIEWS AFontStyle {
         outAdvanceY = (glm::max)(outAdvanceY, advanceY + lineHeight);
     }
 
-    // constrained to actual containers so that string literals (e.g. U"text") pick the u32string_view overload
+    // constrained to actual containers so that string literals (e.g. U"text") pick the u32string_view overload. Strings
+    // go to the AStringView overload: iterating an AString yields utf8 bytes, not characters.
     template <class Container>
-    requires requires(const Container& c) { c.begin(); c.end(); }
+    requires requires(const Container& c) { c.begin(); c.end(); } &&
+             (!std::is_convertible_v<const Container&, AStringView>) &&
+             (!std::is_convertible_v<const Container&, std::u32string_view>)
     int getWidth(const Container& container) const {
         return getWidth(container.begin(), container.end());
     }

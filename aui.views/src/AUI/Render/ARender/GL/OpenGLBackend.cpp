@@ -1208,7 +1208,8 @@ void OpenGLBackend::glyphs(const ADrawList::Glyphs& v, const glm::mat4& transfor
             const auto& inst = v.instances[i];
             auto rectVertices = getVerticesForRect(inst.position, inst.size);
             glm::vec4 premulColor = maskColor(inst.color).premultiply();
-            glm::vec4 pass1Color(1.f, 1.f, 1.f, premulColor.a);
+            // pass 1 darkens the destination by the coverage scaled by alpha: D * (1 - coverage * a)
+            glm::vec4 pass1Color(premulColor.a);
 
             pass1Vertices << VertexBasicUv{rectVertices[0], {inst.u1.x, inst.u1.y}, pass1Color};
             pass1Vertices << VertexBasicUv{rectVertices[1], {inst.u2.x, inst.u1.y}, pass1Color};
