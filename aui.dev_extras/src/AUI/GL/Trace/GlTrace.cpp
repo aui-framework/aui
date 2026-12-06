@@ -99,8 +99,8 @@ void detail::uninstallCaptureHooks() {
 // readbacks ------------------------------------------------------------------------------------------------------------
 
 void detail::writePng(const APath& path, const void* pixels, glm::uvec2 size, int channels) {
-    static constexpr APixelFormat FORMATS[] = { APixelFormat::R | APixelFormat::BYTE, APixelFormat::RG | APixelFormat::BYTE,
-                                                APixelFormat::RGB_BYTE, APixelFormat::RGBA_BYTE };
+    static constexpr APixelFormat FORMATS[] = { APixelFormat::R8_UNORM, APixelFormat::R8G8_UNORM,
+                                                APixelFormat::R8G8B8_UNORM, APixelFormat::R8G8B8A8_UNORM };
     AImageView image(AByteBufferView(reinterpret_cast<const char*>(pixels), std::size_t(size.x) * size.y * channels),
                      size, FORMATS[channels - 1]);
     AFileOutputStream stream(path);
