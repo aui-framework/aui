@@ -28,16 +28,18 @@ void ANoiseDrawable::draw(ARenderContext ctx, const IDrawable::Params& params) {
         mNoise->upload(AImageView(data));
     }
 
-    ctx.canvas.rectangle(APaint {
-        .brush = ATexturedBrush {
-            .texture = mNoise,
-            .uv1 = glm::vec2(0),
-            .uv2 = glm::vec2(params.size) * glm::vec2(0.37390528174893522421f, 0.37577434667f),
-            .imageRendering = ImageRendering::SMOOTH,
-            .repeat = Repeat::X_Y,
-        },
-        .color = params.color,
-    }, params.offset, params.size);
+    // MSVC 14.2 crashes (C1001) on the brush initialized in place inside of APaint
+    ATexturedBrush brush {
+        .texture = mNoise,
+        .uv1 = glm::vec2(0),
+        .uv2 = glm::vec2(params.size) * glm::vec2(0.37390528174893522421f, 0.37577434667f),
+        .imageRendering = ImageRendering::SMOOTH,
+        .repeat = Repeat::X_Y,
+    };
+    APaint paint;
+    paint.brush = std::move(brush);
+    paint.color = params.color;
+    ctx.canvas.rectangle(paint, params.offset, params.size);
 }
 
 glm::ivec2 ANoiseDrawable::getSizeHint() { return {1, 1}; }
