@@ -49,6 +49,14 @@ public:
     virtual bool wantsDebugGroups() const noexcept { return false; }
 
     /**
+     * @brief A function for GL code that loads GL itself (regfx) to call instead of the driver's one.
+     * @details
+     * Such code bypasses AUI's glad pointers, so the observer would not see its calls. The returned function calls the
+     * glad pointer of `name`. Null: use the driver's function.
+     */
+    virtual void* forwarder(const char* name) noexcept { return nullptr; }
+
+    /**
      * @brief The observer of the process; null if there is none.
      */
     static const _<IOpenGLObserver>& current() noexcept;

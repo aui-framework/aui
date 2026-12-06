@@ -479,6 +479,11 @@ glm::mat4 OpenGLBackend::getProjectionMatrix() const {
 
 bool OpenGLBackend::loadGL(GLLoadProc load_proc, bool es) {
     gladLoadGLLoader(load_proc);
+    setES(es);
+    return true;
+}
+
+void OpenGLBackend::setES(bool es) {
     mIsES = es;
     if (mIsES) {
         if (GLAD_GL_ES_VERSION_3_0) mGLSLVersion = 300;
@@ -488,7 +493,6 @@ bool OpenGLBackend::loadGL(GLLoadProc load_proc, bool es) {
         else if (GLAD_GL_VERSION_3_0) mGLSLVersion = 130;
         else mGLSLVersion = 120;
     }
-    return true;
 }
 
 uint32_t OpenGLBackend::getDefaultFb() const noexcept { return 0; }

@@ -269,6 +269,21 @@ public:
     void onFrameBegin(glm::uvec2 framebufferSize) override { beginFrame(framebufferSize); }
     void onFrameEnd() override { endFrame(); }
     bool wantsDebugGroups() const noexcept override { return gCapture != nullptr; }
+
+    void* forwarder(const char* name) noexcept override {
+        static const auto byName = [] {
+            std::unordered_map<AStringView, const HookEntry*> result;
+            for (std::size_t i = 0; i < HOOKS_COUNT; ++i) {
+                result[HOOKS[i].name] = &HOOKS[i];
+            }
+            return result;
+        }();
+        auto it = byName.find(name);
+        if (it == byName.end() || *it->second->glad == nullptr) {
+            return nullptr;   // a query, or not supported by the driver
+        }
+        return it->second->forward;
+    }
 };
 }   // namespace
 

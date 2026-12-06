@@ -115,6 +115,8 @@ struct HookEntry {
     void** glad;
     void** real;
     void* hook;
+    /// calls the glad pointer; given to GL code with its own loader (regfx), so the hooks see its calls
+    void* forward;
     bool permanent;
 };
 

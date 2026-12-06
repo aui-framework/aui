@@ -229,12 +229,20 @@ def main():
         c.append("}\n")
     c.append("} // namespace aui::gntrace::detail\n")
 
+    # for GL code with its own loader (regfx): calls AUI's glad pointer, which the hooks replace
+    c.append("namespace {\n")
+    for function, (ret, args, raw) in hooked.items():
+        names = ", ".join(n for _, n in args)
+        c.append(f"{ret} APIENTRY forward_{function}({params(raw)}) {{ return glad_{function}({names}); }}")
+    c.append("\n} // namespace\n")
+
     c.append("namespace aui::gntrace::detail {\n")
     c.append("const HookEntry HOOKS[] = {")
     for function in hooked:
         permanent = "true" if function in PERMANENT else "false"
         c.append(f"    {{ \"{function}\", reinterpret_cast<void**>(&glad_{function}), "
-                 f"reinterpret_cast<void**>(&real::{function}), reinterpret_cast<void*>(&hook_{function}), {permanent} }},")
+                 f"reinterpret_cast<void**>(&real::{function}), reinterpret_cast<void*>(&hook_{function}), "
+                 f"reinterpret_cast<void*>(&forward_{function}), {permanent} }},")
     c.append("};")
     c.append("const std::size_t HOOKS_COUNT = std::size(HOOKS);\n")
 

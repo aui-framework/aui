@@ -14,17 +14,35 @@
 #include <AUI/Common/AException.h>
 #include <regfx/backend_gl.hpp>
 #include <AUI/Render/ARender/GL/OpenGLBackend.hpp>
+#include <AUI/Render/ARender/GL/IOpenGLObserver.h>
 
 namespace {
 _weak<RegfxRuntime> gRuntimeWeak;
+RegfxGLPresenter::LoadProc gLoader = nullptr;
+
+/// regfx loads GL itself; an observer (frame capture) may want its calls to go through AUI's glad
+void* resolve(const char* name) {
+    if (const auto& observer = gl::IOpenGLObserver::current()) {
+        if (auto forwarder = observer->forwarder(name)) {
+            return forwarder;
+        }
+    }
+    return gLoader(name);
 }
+}   // namespace
 
 _unique<RegfxGLPresenter> RegfxGLPresenter::make(LoadProc loader) {
     auto result = _unique<RegfxGLPresenter>(new RegfxGLPresenter);
     if (auto existing = gRuntimeWeak.lock()) {
         result->mRuntime = std::move(existing);
     } else {
-        std::unique_ptr<regfx::Device> device(regfx::GLDevice::Create(loader));
+        // AUI's glad goes first: the forwarders of resolve() call it
+        OpenGLBackend::loadGL(loader);
+        if (const auto& observer = gl::IOpenGLObserver::current()) {
+            observer->onContextCreated();
+        }
+        gLoader = loader;
+        std::unique_ptr<regfx::Device> device(regfx::GLDevice::Create(resolve));
         if (!device) {
             throw AException("regfx: unable to create an OpenGL device");
         }
@@ -33,7 +51,7 @@ _unique<RegfxGLPresenter> RegfxGLPresenter::make(LoadProc loader) {
     }
     result->mEs = static_cast<regfx::GLDevice&>(result->mRuntime->device()).isES();
     // raw OpenGL calls of ACanvas::enqueueGlCallback
-    OpenGLBackend::loadGL(loader, result->mEs);
+    OpenGLBackend::setES(result->mEs);
     return result;
 }
 

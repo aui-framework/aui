@@ -80,6 +80,8 @@ private:
         const std::function<void(const glm::mat4& transform)>& callback, const glm::mat4& transform,
         std::optional<glm::vec4> clipBox);
 
+    /// OpenGL or OpenGL ES device: frames are reported to gl::IOpenGLObserver (frame capture)
+    bool mGl = false;
     unsigned mGlFramebuffer = 0;
     unsigned mGlFramebufferTexture = 0;
     _<RegfxRuntime> mRuntime;

@@ -5083,902 +5083,1800 @@ void APIENTRY hook_glPrimitiveBoundingBox(GLfloat minX, GLfloat minY, GLfloat mi
 
 } // namespace aui::gntrace::detail
 
+namespace {
+
+void APIENTRY forward_glCullFace(GLenum mode) { return glad_glCullFace(mode); }
+void APIENTRY forward_glFrontFace(GLenum mode) { return glad_glFrontFace(mode); }
+void APIENTRY forward_glLineWidth(GLfloat width) { return glad_glLineWidth(width); }
+void APIENTRY forward_glPointSize(GLfloat size) { return glad_glPointSize(size); }
+void APIENTRY forward_glPolygonMode(GLenum face, GLenum mode) { return glad_glPolygonMode(face, mode); }
+void APIENTRY forward_glScissor(GLint x, GLint y, GLsizei width, GLsizei height) { return glad_glScissor(x, y, width, height); }
+void APIENTRY forward_glTexParameterf(GLenum target, GLenum pname, GLfloat param) { return glad_glTexParameterf(target, pname, param); }
+void APIENTRY forward_glTexParameterfv(GLenum target, GLenum pname, const GLfloat *params) { return glad_glTexParameterfv(target, pname, params); }
+void APIENTRY forward_glTexParameteri(GLenum target, GLenum pname, GLint param) { return glad_glTexParameteri(target, pname, param); }
+void APIENTRY forward_glTexParameteriv(GLenum target, GLenum pname, const GLint *params) { return glad_glTexParameteriv(target, pname, params); }
+void APIENTRY forward_glTexImage1D(GLenum target, GLint level, GLint internalformat, GLsizei width, GLint border, GLenum format, GLenum type, const void *pixels) { return glad_glTexImage1D(target, level, internalformat, width, border, format, type, pixels); }
+void APIENTRY forward_glTexImage2D(GLenum target, GLint level, GLint internalformat, GLsizei width, GLsizei height, GLint border, GLenum format, GLenum type, const void *pixels) { return glad_glTexImage2D(target, level, internalformat, width, height, border, format, type, pixels); }
+void APIENTRY forward_glDrawBuffer(GLenum buf) { return glad_glDrawBuffer(buf); }
+void APIENTRY forward_glClear(GLbitfield mask) { return glad_glClear(mask); }
+void APIENTRY forward_glClearColor(GLfloat red, GLfloat green, GLfloat blue, GLfloat alpha) { return glad_glClearColor(red, green, blue, alpha); }
+void APIENTRY forward_glClearStencil(GLint s) { return glad_glClearStencil(s); }
+void APIENTRY forward_glClearDepth(GLdouble depth) { return glad_glClearDepth(depth); }
+void APIENTRY forward_glStencilMask(GLuint mask) { return glad_glStencilMask(mask); }
+void APIENTRY forward_glColorMask(GLboolean red, GLboolean green, GLboolean blue, GLboolean alpha) { return glad_glColorMask(red, green, blue, alpha); }
+void APIENTRY forward_glDepthMask(GLboolean flag) { return glad_glDepthMask(flag); }
+void APIENTRY forward_glDisable(GLenum cap) { return glad_glDisable(cap); }
+void APIENTRY forward_glEnable(GLenum cap) { return glad_glEnable(cap); }
+void APIENTRY forward_glFinish() { return glad_glFinish(); }
+void APIENTRY forward_glFlush() { return glad_glFlush(); }
+void APIENTRY forward_glBlendFunc(GLenum sfactor, GLenum dfactor) { return glad_glBlendFunc(sfactor, dfactor); }
+void APIENTRY forward_glLogicOp(GLenum opcode) { return glad_glLogicOp(opcode); }
+void APIENTRY forward_glStencilFunc(GLenum func, GLint ref, GLuint mask) { return glad_glStencilFunc(func, ref, mask); }
+void APIENTRY forward_glStencilOp(GLenum fail, GLenum zfail, GLenum zpass) { return glad_glStencilOp(fail, zfail, zpass); }
+void APIENTRY forward_glDepthFunc(GLenum func) { return glad_glDepthFunc(func); }
+void APIENTRY forward_glPixelStoref(GLenum pname, GLfloat param) { return glad_glPixelStoref(pname, param); }
+void APIENTRY forward_glPixelStorei(GLenum pname, GLint param) { return glad_glPixelStorei(pname, param); }
+void APIENTRY forward_glReadBuffer(GLenum src) { return glad_glReadBuffer(src); }
+void APIENTRY forward_glDepthRange(GLdouble n, GLdouble f) { return glad_glDepthRange(n, f); }
+void APIENTRY forward_glViewport(GLint x, GLint y, GLsizei width, GLsizei height) { return glad_glViewport(x, y, width, height); }
+void APIENTRY forward_glNewList(GLuint list, GLenum mode) { return glad_glNewList(list, mode); }
+void APIENTRY forward_glEndList() { return glad_glEndList(); }
+void APIENTRY forward_glCallList(GLuint list) { return glad_glCallList(list); }
+void APIENTRY forward_glCallLists(GLsizei n, GLenum type, const void *lists) { return glad_glCallLists(n, type, lists); }
+void APIENTRY forward_glDeleteLists(GLuint list, GLsizei range) { return glad_glDeleteLists(list, range); }
+GLuint APIENTRY forward_glGenLists(GLsizei range) { return glad_glGenLists(range); }
+void APIENTRY forward_glListBase(GLuint base) { return glad_glListBase(base); }
+void APIENTRY forward_glBegin(GLenum mode) { return glad_glBegin(mode); }
+void APIENTRY forward_glBitmap(GLsizei width, GLsizei height, GLfloat xorig, GLfloat yorig, GLfloat xmove, GLfloat ymove, const GLubyte *bitmap) { return glad_glBitmap(width, height, xorig, yorig, xmove, ymove, bitmap); }
+void APIENTRY forward_glColor3b(GLbyte red, GLbyte green, GLbyte blue) { return glad_glColor3b(red, green, blue); }
+void APIENTRY forward_glColor3bv(const GLbyte *v) { return glad_glColor3bv(v); }
+void APIENTRY forward_glColor3d(GLdouble red, GLdouble green, GLdouble blue) { return glad_glColor3d(red, green, blue); }
+void APIENTRY forward_glColor3dv(const GLdouble *v) { return glad_glColor3dv(v); }
+void APIENTRY forward_glColor3f(GLfloat red, GLfloat green, GLfloat blue) { return glad_glColor3f(red, green, blue); }
+void APIENTRY forward_glColor3fv(const GLfloat *v) { return glad_glColor3fv(v); }
+void APIENTRY forward_glColor3i(GLint red, GLint green, GLint blue) { return glad_glColor3i(red, green, blue); }
+void APIENTRY forward_glColor3iv(const GLint *v) { return glad_glColor3iv(v); }
+void APIENTRY forward_glColor3s(GLshort red, GLshort green, GLshort blue) { return glad_glColor3s(red, green, blue); }
+void APIENTRY forward_glColor3sv(const GLshort *v) { return glad_glColor3sv(v); }
+void APIENTRY forward_glColor3ub(GLubyte red, GLubyte green, GLubyte blue) { return glad_glColor3ub(red, green, blue); }
+void APIENTRY forward_glColor3ubv(const GLubyte *v) { return glad_glColor3ubv(v); }
+void APIENTRY forward_glColor3ui(GLuint red, GLuint green, GLuint blue) { return glad_glColor3ui(red, green, blue); }
+void APIENTRY forward_glColor3uiv(const GLuint *v) { return glad_glColor3uiv(v); }
+void APIENTRY forward_glColor3us(GLushort red, GLushort green, GLushort blue) { return glad_glColor3us(red, green, blue); }
+void APIENTRY forward_glColor3usv(const GLushort *v) { return glad_glColor3usv(v); }
+void APIENTRY forward_glColor4b(GLbyte red, GLbyte green, GLbyte blue, GLbyte alpha) { return glad_glColor4b(red, green, blue, alpha); }
+void APIENTRY forward_glColor4bv(const GLbyte *v) { return glad_glColor4bv(v); }
+void APIENTRY forward_glColor4d(GLdouble red, GLdouble green, GLdouble blue, GLdouble alpha) { return glad_glColor4d(red, green, blue, alpha); }
+void APIENTRY forward_glColor4dv(const GLdouble *v) { return glad_glColor4dv(v); }
+void APIENTRY forward_glColor4f(GLfloat red, GLfloat green, GLfloat blue, GLfloat alpha) { return glad_glColor4f(red, green, blue, alpha); }
+void APIENTRY forward_glColor4fv(const GLfloat *v) { return glad_glColor4fv(v); }
+void APIENTRY forward_glColor4i(GLint red, GLint green, GLint blue, GLint alpha) { return glad_glColor4i(red, green, blue, alpha); }
+void APIENTRY forward_glColor4iv(const GLint *v) { return glad_glColor4iv(v); }
+void APIENTRY forward_glColor4s(GLshort red, GLshort green, GLshort blue, GLshort alpha) { return glad_glColor4s(red, green, blue, alpha); }
+void APIENTRY forward_glColor4sv(const GLshort *v) { return glad_glColor4sv(v); }
+void APIENTRY forward_glColor4ub(GLubyte red, GLubyte green, GLubyte blue, GLubyte alpha) { return glad_glColor4ub(red, green, blue, alpha); }
+void APIENTRY forward_glColor4ubv(const GLubyte *v) { return glad_glColor4ubv(v); }
+void APIENTRY forward_glColor4ui(GLuint red, GLuint green, GLuint blue, GLuint alpha) { return glad_glColor4ui(red, green, blue, alpha); }
+void APIENTRY forward_glColor4uiv(const GLuint *v) { return glad_glColor4uiv(v); }
+void APIENTRY forward_glColor4us(GLushort red, GLushort green, GLushort blue, GLushort alpha) { return glad_glColor4us(red, green, blue, alpha); }
+void APIENTRY forward_glColor4usv(const GLushort *v) { return glad_glColor4usv(v); }
+void APIENTRY forward_glEdgeFlag(GLboolean flag) { return glad_glEdgeFlag(flag); }
+void APIENTRY forward_glEdgeFlagv(const GLboolean *flag) { return glad_glEdgeFlagv(flag); }
+void APIENTRY forward_glEnd() { return glad_glEnd(); }
+void APIENTRY forward_glIndexd(GLdouble c) { return glad_glIndexd(c); }
+void APIENTRY forward_glIndexdv(const GLdouble *c) { return glad_glIndexdv(c); }
+void APIENTRY forward_glIndexf(GLfloat c) { return glad_glIndexf(c); }
+void APIENTRY forward_glIndexfv(const GLfloat *c) { return glad_glIndexfv(c); }
+void APIENTRY forward_glIndexi(GLint c) { return glad_glIndexi(c); }
+void APIENTRY forward_glIndexiv(const GLint *c) { return glad_glIndexiv(c); }
+void APIENTRY forward_glIndexs(GLshort c) { return glad_glIndexs(c); }
+void APIENTRY forward_glIndexsv(const GLshort *c) { return glad_glIndexsv(c); }
+void APIENTRY forward_glNormal3b(GLbyte nx, GLbyte ny, GLbyte nz) { return glad_glNormal3b(nx, ny, nz); }
+void APIENTRY forward_glNormal3bv(const GLbyte *v) { return glad_glNormal3bv(v); }
+void APIENTRY forward_glNormal3d(GLdouble nx, GLdouble ny, GLdouble nz) { return glad_glNormal3d(nx, ny, nz); }
+void APIENTRY forward_glNormal3dv(const GLdouble *v) { return glad_glNormal3dv(v); }
+void APIENTRY forward_glNormal3f(GLfloat nx, GLfloat ny, GLfloat nz) { return glad_glNormal3f(nx, ny, nz); }
+void APIENTRY forward_glNormal3fv(const GLfloat *v) { return glad_glNormal3fv(v); }
+void APIENTRY forward_glNormal3i(GLint nx, GLint ny, GLint nz) { return glad_glNormal3i(nx, ny, nz); }
+void APIENTRY forward_glNormal3iv(const GLint *v) { return glad_glNormal3iv(v); }
+void APIENTRY forward_glNormal3s(GLshort nx, GLshort ny, GLshort nz) { return glad_glNormal3s(nx, ny, nz); }
+void APIENTRY forward_glNormal3sv(const GLshort *v) { return glad_glNormal3sv(v); }
+void APIENTRY forward_glRasterPos2d(GLdouble x, GLdouble y) { return glad_glRasterPos2d(x, y); }
+void APIENTRY forward_glRasterPos2dv(const GLdouble *v) { return glad_glRasterPos2dv(v); }
+void APIENTRY forward_glRasterPos2f(GLfloat x, GLfloat y) { return glad_glRasterPos2f(x, y); }
+void APIENTRY forward_glRasterPos2fv(const GLfloat *v) { return glad_glRasterPos2fv(v); }
+void APIENTRY forward_glRasterPos2i(GLint x, GLint y) { return glad_glRasterPos2i(x, y); }
+void APIENTRY forward_glRasterPos2iv(const GLint *v) { return glad_glRasterPos2iv(v); }
+void APIENTRY forward_glRasterPos2s(GLshort x, GLshort y) { return glad_glRasterPos2s(x, y); }
+void APIENTRY forward_glRasterPos2sv(const GLshort *v) { return glad_glRasterPos2sv(v); }
+void APIENTRY forward_glRasterPos3d(GLdouble x, GLdouble y, GLdouble z) { return glad_glRasterPos3d(x, y, z); }
+void APIENTRY forward_glRasterPos3dv(const GLdouble *v) { return glad_glRasterPos3dv(v); }
+void APIENTRY forward_glRasterPos3f(GLfloat x, GLfloat y, GLfloat z) { return glad_glRasterPos3f(x, y, z); }
+void APIENTRY forward_glRasterPos3fv(const GLfloat *v) { return glad_glRasterPos3fv(v); }
+void APIENTRY forward_glRasterPos3i(GLint x, GLint y, GLint z) { return glad_glRasterPos3i(x, y, z); }
+void APIENTRY forward_glRasterPos3iv(const GLint *v) { return glad_glRasterPos3iv(v); }
+void APIENTRY forward_glRasterPos3s(GLshort x, GLshort y, GLshort z) { return glad_glRasterPos3s(x, y, z); }
+void APIENTRY forward_glRasterPos3sv(const GLshort *v) { return glad_glRasterPos3sv(v); }
+void APIENTRY forward_glRasterPos4d(GLdouble x, GLdouble y, GLdouble z, GLdouble w) { return glad_glRasterPos4d(x, y, z, w); }
+void APIENTRY forward_glRasterPos4dv(const GLdouble *v) { return glad_glRasterPos4dv(v); }
+void APIENTRY forward_glRasterPos4f(GLfloat x, GLfloat y, GLfloat z, GLfloat w) { return glad_glRasterPos4f(x, y, z, w); }
+void APIENTRY forward_glRasterPos4fv(const GLfloat *v) { return glad_glRasterPos4fv(v); }
+void APIENTRY forward_glRasterPos4i(GLint x, GLint y, GLint z, GLint w) { return glad_glRasterPos4i(x, y, z, w); }
+void APIENTRY forward_glRasterPos4iv(const GLint *v) { return glad_glRasterPos4iv(v); }
+void APIENTRY forward_glRasterPos4s(GLshort x, GLshort y, GLshort z, GLshort w) { return glad_glRasterPos4s(x, y, z, w); }
+void APIENTRY forward_glRasterPos4sv(const GLshort *v) { return glad_glRasterPos4sv(v); }
+void APIENTRY forward_glRectd(GLdouble x1, GLdouble y1, GLdouble x2, GLdouble y2) { return glad_glRectd(x1, y1, x2, y2); }
+void APIENTRY forward_glRectdv(const GLdouble *v1, const GLdouble *v2) { return glad_glRectdv(v1, v2); }
+void APIENTRY forward_glRectf(GLfloat x1, GLfloat y1, GLfloat x2, GLfloat y2) { return glad_glRectf(x1, y1, x2, y2); }
+void APIENTRY forward_glRectfv(const GLfloat *v1, const GLfloat *v2) { return glad_glRectfv(v1, v2); }
+void APIENTRY forward_glRecti(GLint x1, GLint y1, GLint x2, GLint y2) { return glad_glRecti(x1, y1, x2, y2); }
+void APIENTRY forward_glRectiv(const GLint *v1, const GLint *v2) { return glad_glRectiv(v1, v2); }
+void APIENTRY forward_glRects(GLshort x1, GLshort y1, GLshort x2, GLshort y2) { return glad_glRects(x1, y1, x2, y2); }
+void APIENTRY forward_glRectsv(const GLshort *v1, const GLshort *v2) { return glad_glRectsv(v1, v2); }
+void APIENTRY forward_glTexCoord1d(GLdouble s) { return glad_glTexCoord1d(s); }
+void APIENTRY forward_glTexCoord1dv(const GLdouble *v) { return glad_glTexCoord1dv(v); }
+void APIENTRY forward_glTexCoord1f(GLfloat s) { return glad_glTexCoord1f(s); }
+void APIENTRY forward_glTexCoord1fv(const GLfloat *v) { return glad_glTexCoord1fv(v); }
+void APIENTRY forward_glTexCoord1i(GLint s) { return glad_glTexCoord1i(s); }
+void APIENTRY forward_glTexCoord1iv(const GLint *v) { return glad_glTexCoord1iv(v); }
+void APIENTRY forward_glTexCoord1s(GLshort s) { return glad_glTexCoord1s(s); }
+void APIENTRY forward_glTexCoord1sv(const GLshort *v) { return glad_glTexCoord1sv(v); }
+void APIENTRY forward_glTexCoord2d(GLdouble s, GLdouble t) { return glad_glTexCoord2d(s, t); }
+void APIENTRY forward_glTexCoord2dv(const GLdouble *v) { return glad_glTexCoord2dv(v); }
+void APIENTRY forward_glTexCoord2f(GLfloat s, GLfloat t) { return glad_glTexCoord2f(s, t); }
+void APIENTRY forward_glTexCoord2fv(const GLfloat *v) { return glad_glTexCoord2fv(v); }
+void APIENTRY forward_glTexCoord2i(GLint s, GLint t) { return glad_glTexCoord2i(s, t); }
+void APIENTRY forward_glTexCoord2iv(const GLint *v) { return glad_glTexCoord2iv(v); }
+void APIENTRY forward_glTexCoord2s(GLshort s, GLshort t) { return glad_glTexCoord2s(s, t); }
+void APIENTRY forward_glTexCoord2sv(const GLshort *v) { return glad_glTexCoord2sv(v); }
+void APIENTRY forward_glTexCoord3d(GLdouble s, GLdouble t, GLdouble r) { return glad_glTexCoord3d(s, t, r); }
+void APIENTRY forward_glTexCoord3dv(const GLdouble *v) { return glad_glTexCoord3dv(v); }
+void APIENTRY forward_glTexCoord3f(GLfloat s, GLfloat t, GLfloat r) { return glad_glTexCoord3f(s, t, r); }
+void APIENTRY forward_glTexCoord3fv(const GLfloat *v) { return glad_glTexCoord3fv(v); }
+void APIENTRY forward_glTexCoord3i(GLint s, GLint t, GLint r) { return glad_glTexCoord3i(s, t, r); }
+void APIENTRY forward_glTexCoord3iv(const GLint *v) { return glad_glTexCoord3iv(v); }
+void APIENTRY forward_glTexCoord3s(GLshort s, GLshort t, GLshort r) { return glad_glTexCoord3s(s, t, r); }
+void APIENTRY forward_glTexCoord3sv(const GLshort *v) { return glad_glTexCoord3sv(v); }
+void APIENTRY forward_glTexCoord4d(GLdouble s, GLdouble t, GLdouble r, GLdouble q) { return glad_glTexCoord4d(s, t, r, q); }
+void APIENTRY forward_glTexCoord4dv(const GLdouble *v) { return glad_glTexCoord4dv(v); }
+void APIENTRY forward_glTexCoord4f(GLfloat s, GLfloat t, GLfloat r, GLfloat q) { return glad_glTexCoord4f(s, t, r, q); }
+void APIENTRY forward_glTexCoord4fv(const GLfloat *v) { return glad_glTexCoord4fv(v); }
+void APIENTRY forward_glTexCoord4i(GLint s, GLint t, GLint r, GLint q) { return glad_glTexCoord4i(s, t, r, q); }
+void APIENTRY forward_glTexCoord4iv(const GLint *v) { return glad_glTexCoord4iv(v); }
+void APIENTRY forward_glTexCoord4s(GLshort s, GLshort t, GLshort r, GLshort q) { return glad_glTexCoord4s(s, t, r, q); }
+void APIENTRY forward_glTexCoord4sv(const GLshort *v) { return glad_glTexCoord4sv(v); }
+void APIENTRY forward_glVertex2d(GLdouble x, GLdouble y) { return glad_glVertex2d(x, y); }
+void APIENTRY forward_glVertex2dv(const GLdouble *v) { return glad_glVertex2dv(v); }
+void APIENTRY forward_glVertex2f(GLfloat x, GLfloat y) { return glad_glVertex2f(x, y); }
+void APIENTRY forward_glVertex2fv(const GLfloat *v) { return glad_glVertex2fv(v); }
+void APIENTRY forward_glVertex2i(GLint x, GLint y) { return glad_glVertex2i(x, y); }
+void APIENTRY forward_glVertex2iv(const GLint *v) { return glad_glVertex2iv(v); }
+void APIENTRY forward_glVertex2s(GLshort x, GLshort y) { return glad_glVertex2s(x, y); }
+void APIENTRY forward_glVertex2sv(const GLshort *v) { return glad_glVertex2sv(v); }
+void APIENTRY forward_glVertex3d(GLdouble x, GLdouble y, GLdouble z) { return glad_glVertex3d(x, y, z); }
+void APIENTRY forward_glVertex3dv(const GLdouble *v) { return glad_glVertex3dv(v); }
+void APIENTRY forward_glVertex3f(GLfloat x, GLfloat y, GLfloat z) { return glad_glVertex3f(x, y, z); }
+void APIENTRY forward_glVertex3fv(const GLfloat *v) { return glad_glVertex3fv(v); }
+void APIENTRY forward_glVertex3i(GLint x, GLint y, GLint z) { return glad_glVertex3i(x, y, z); }
+void APIENTRY forward_glVertex3iv(const GLint *v) { return glad_glVertex3iv(v); }
+void APIENTRY forward_glVertex3s(GLshort x, GLshort y, GLshort z) { return glad_glVertex3s(x, y, z); }
+void APIENTRY forward_glVertex3sv(const GLshort *v) { return glad_glVertex3sv(v); }
+void APIENTRY forward_glVertex4d(GLdouble x, GLdouble y, GLdouble z, GLdouble w) { return glad_glVertex4d(x, y, z, w); }
+void APIENTRY forward_glVertex4dv(const GLdouble *v) { return glad_glVertex4dv(v); }
+void APIENTRY forward_glVertex4f(GLfloat x, GLfloat y, GLfloat z, GLfloat w) { return glad_glVertex4f(x, y, z, w); }
+void APIENTRY forward_glVertex4fv(const GLfloat *v) { return glad_glVertex4fv(v); }
+void APIENTRY forward_glVertex4i(GLint x, GLint y, GLint z, GLint w) { return glad_glVertex4i(x, y, z, w); }
+void APIENTRY forward_glVertex4iv(const GLint *v) { return glad_glVertex4iv(v); }
+void APIENTRY forward_glVertex4s(GLshort x, GLshort y, GLshort z, GLshort w) { return glad_glVertex4s(x, y, z, w); }
+void APIENTRY forward_glVertex4sv(const GLshort *v) { return glad_glVertex4sv(v); }
+void APIENTRY forward_glClipPlane(GLenum plane, const GLdouble *equation) { return glad_glClipPlane(plane, equation); }
+void APIENTRY forward_glColorMaterial(GLenum face, GLenum mode) { return glad_glColorMaterial(face, mode); }
+void APIENTRY forward_glFogf(GLenum pname, GLfloat param) { return glad_glFogf(pname, param); }
+void APIENTRY forward_glFogfv(GLenum pname, const GLfloat *params) { return glad_glFogfv(pname, params); }
+void APIENTRY forward_glFogi(GLenum pname, GLint param) { return glad_glFogi(pname, param); }
+void APIENTRY forward_glFogiv(GLenum pname, const GLint *params) { return glad_glFogiv(pname, params); }
+void APIENTRY forward_glLightf(GLenum light, GLenum pname, GLfloat param) { return glad_glLightf(light, pname, param); }
+void APIENTRY forward_glLightfv(GLenum light, GLenum pname, const GLfloat *params) { return glad_glLightfv(light, pname, params); }
+void APIENTRY forward_glLighti(GLenum light, GLenum pname, GLint param) { return glad_glLighti(light, pname, param); }
+void APIENTRY forward_glLightiv(GLenum light, GLenum pname, const GLint *params) { return glad_glLightiv(light, pname, params); }
+void APIENTRY forward_glLightModelf(GLenum pname, GLfloat param) { return glad_glLightModelf(pname, param); }
+void APIENTRY forward_glLightModelfv(GLenum pname, const GLfloat *params) { return glad_glLightModelfv(pname, params); }
+void APIENTRY forward_glLightModeli(GLenum pname, GLint param) { return glad_glLightModeli(pname, param); }
+void APIENTRY forward_glLightModeliv(GLenum pname, const GLint *params) { return glad_glLightModeliv(pname, params); }
+void APIENTRY forward_glLineStipple(GLint factor, GLushort pattern) { return glad_glLineStipple(factor, pattern); }
+void APIENTRY forward_glMaterialf(GLenum face, GLenum pname, GLfloat param) { return glad_glMaterialf(face, pname, param); }
+void APIENTRY forward_glMaterialfv(GLenum face, GLenum pname, const GLfloat *params) { return glad_glMaterialfv(face, pname, params); }
+void APIENTRY forward_glMateriali(GLenum face, GLenum pname, GLint param) { return glad_glMateriali(face, pname, param); }
+void APIENTRY forward_glMaterialiv(GLenum face, GLenum pname, const GLint *params) { return glad_glMaterialiv(face, pname, params); }
+void APIENTRY forward_glPolygonStipple(const GLubyte *mask) { return glad_glPolygonStipple(mask); }
+void APIENTRY forward_glShadeModel(GLenum mode) { return glad_glShadeModel(mode); }
+void APIENTRY forward_glTexEnvf(GLenum target, GLenum pname, GLfloat param) { return glad_glTexEnvf(target, pname, param); }
+void APIENTRY forward_glTexEnvfv(GLenum target, GLenum pname, const GLfloat *params) { return glad_glTexEnvfv(target, pname, params); }
+void APIENTRY forward_glTexEnvi(GLenum target, GLenum pname, GLint param) { return glad_glTexEnvi(target, pname, param); }
+void APIENTRY forward_glTexEnviv(GLenum target, GLenum pname, const GLint *params) { return glad_glTexEnviv(target, pname, params); }
+void APIENTRY forward_glTexGend(GLenum coord, GLenum pname, GLdouble param) { return glad_glTexGend(coord, pname, param); }
+void APIENTRY forward_glTexGendv(GLenum coord, GLenum pname, const GLdouble *params) { return glad_glTexGendv(coord, pname, params); }
+void APIENTRY forward_glTexGenf(GLenum coord, GLenum pname, GLfloat param) { return glad_glTexGenf(coord, pname, param); }
+void APIENTRY forward_glTexGenfv(GLenum coord, GLenum pname, const GLfloat *params) { return glad_glTexGenfv(coord, pname, params); }
+void APIENTRY forward_glTexGeni(GLenum coord, GLenum pname, GLint param) { return glad_glTexGeni(coord, pname, param); }
+void APIENTRY forward_glTexGeniv(GLenum coord, GLenum pname, const GLint *params) { return glad_glTexGeniv(coord, pname, params); }
+void APIENTRY forward_glFeedbackBuffer(GLsizei size, GLenum type, GLfloat *buffer) { return glad_glFeedbackBuffer(size, type, buffer); }
+void APIENTRY forward_glSelectBuffer(GLsizei size, GLuint *buffer) { return glad_glSelectBuffer(size, buffer); }
+GLint APIENTRY forward_glRenderMode(GLenum mode) { return glad_glRenderMode(mode); }
+void APIENTRY forward_glInitNames() { return glad_glInitNames(); }
+void APIENTRY forward_glLoadName(GLuint name) { return glad_glLoadName(name); }
+void APIENTRY forward_glPassThrough(GLfloat token) { return glad_glPassThrough(token); }
+void APIENTRY forward_glPopName() { return glad_glPopName(); }
+void APIENTRY forward_glPushName(GLuint name) { return glad_glPushName(name); }
+void APIENTRY forward_glClearAccum(GLfloat red, GLfloat green, GLfloat blue, GLfloat alpha) { return glad_glClearAccum(red, green, blue, alpha); }
+void APIENTRY forward_glClearIndex(GLfloat c) { return glad_glClearIndex(c); }
+void APIENTRY forward_glIndexMask(GLuint mask) { return glad_glIndexMask(mask); }
+void APIENTRY forward_glAccum(GLenum op, GLfloat value) { return glad_glAccum(op, value); }
+void APIENTRY forward_glPopAttrib() { return glad_glPopAttrib(); }
+void APIENTRY forward_glPushAttrib(GLbitfield mask) { return glad_glPushAttrib(mask); }
+void APIENTRY forward_glMap1d(GLenum target, GLdouble u1, GLdouble u2, GLint stride, GLint order, const GLdouble *points) { return glad_glMap1d(target, u1, u2, stride, order, points); }
+void APIENTRY forward_glMap1f(GLenum target, GLfloat u1, GLfloat u2, GLint stride, GLint order, const GLfloat *points) { return glad_glMap1f(target, u1, u2, stride, order, points); }
+void APIENTRY forward_glMap2d(GLenum target, GLdouble u1, GLdouble u2, GLint ustride, GLint uorder, GLdouble v1, GLdouble v2, GLint vstride, GLint vorder, const GLdouble *points) { return glad_glMap2d(target, u1, u2, ustride, uorder, v1, v2, vstride, vorder, points); }
+void APIENTRY forward_glMap2f(GLenum target, GLfloat u1, GLfloat u2, GLint ustride, GLint uorder, GLfloat v1, GLfloat v2, GLint vstride, GLint vorder, const GLfloat *points) { return glad_glMap2f(target, u1, u2, ustride, uorder, v1, v2, vstride, vorder, points); }
+void APIENTRY forward_glMapGrid1d(GLint un, GLdouble u1, GLdouble u2) { return glad_glMapGrid1d(un, u1, u2); }
+void APIENTRY forward_glMapGrid1f(GLint un, GLfloat u1, GLfloat u2) { return glad_glMapGrid1f(un, u1, u2); }
+void APIENTRY forward_glMapGrid2d(GLint un, GLdouble u1, GLdouble u2, GLint vn, GLdouble v1, GLdouble v2) { return glad_glMapGrid2d(un, u1, u2, vn, v1, v2); }
+void APIENTRY forward_glMapGrid2f(GLint un, GLfloat u1, GLfloat u2, GLint vn, GLfloat v1, GLfloat v2) { return glad_glMapGrid2f(un, u1, u2, vn, v1, v2); }
+void APIENTRY forward_glEvalCoord1d(GLdouble u) { return glad_glEvalCoord1d(u); }
+void APIENTRY forward_glEvalCoord1dv(const GLdouble *u) { return glad_glEvalCoord1dv(u); }
+void APIENTRY forward_glEvalCoord1f(GLfloat u) { return glad_glEvalCoord1f(u); }
+void APIENTRY forward_glEvalCoord1fv(const GLfloat *u) { return glad_glEvalCoord1fv(u); }
+void APIENTRY forward_glEvalCoord2d(GLdouble u, GLdouble v) { return glad_glEvalCoord2d(u, v); }
+void APIENTRY forward_glEvalCoord2dv(const GLdouble *u) { return glad_glEvalCoord2dv(u); }
+void APIENTRY forward_glEvalCoord2f(GLfloat u, GLfloat v) { return glad_glEvalCoord2f(u, v); }
+void APIENTRY forward_glEvalCoord2fv(const GLfloat *u) { return glad_glEvalCoord2fv(u); }
+void APIENTRY forward_glEvalMesh1(GLenum mode, GLint i1, GLint i2) { return glad_glEvalMesh1(mode, i1, i2); }
+void APIENTRY forward_glEvalPoint1(GLint i) { return glad_glEvalPoint1(i); }
+void APIENTRY forward_glEvalMesh2(GLenum mode, GLint i1, GLint i2, GLint j1, GLint j2) { return glad_glEvalMesh2(mode, i1, i2, j1, j2); }
+void APIENTRY forward_glEvalPoint2(GLint i, GLint j) { return glad_glEvalPoint2(i, j); }
+void APIENTRY forward_glAlphaFunc(GLenum func, GLfloat ref) { return glad_glAlphaFunc(func, ref); }
+void APIENTRY forward_glPixelZoom(GLfloat xfactor, GLfloat yfactor) { return glad_glPixelZoom(xfactor, yfactor); }
+void APIENTRY forward_glPixelTransferf(GLenum pname, GLfloat param) { return glad_glPixelTransferf(pname, param); }
+void APIENTRY forward_glPixelTransferi(GLenum pname, GLint param) { return glad_glPixelTransferi(pname, param); }
+void APIENTRY forward_glPixelMapfv(GLenum map, GLsizei mapsize, const GLfloat *values) { return glad_glPixelMapfv(map, mapsize, values); }
+void APIENTRY forward_glPixelMapuiv(GLenum map, GLsizei mapsize, const GLuint *values) { return glad_glPixelMapuiv(map, mapsize, values); }
+void APIENTRY forward_glPixelMapusv(GLenum map, GLsizei mapsize, const GLushort *values) { return glad_glPixelMapusv(map, mapsize, values); }
+void APIENTRY forward_glCopyPixels(GLint x, GLint y, GLsizei width, GLsizei height, GLenum type) { return glad_glCopyPixels(x, y, width, height, type); }
+void APIENTRY forward_glDrawPixels(GLsizei width, GLsizei height, GLenum format, GLenum type, const void *pixels) { return glad_glDrawPixels(width, height, format, type, pixels); }
+void APIENTRY forward_glFrustum(GLdouble left, GLdouble right, GLdouble bottom, GLdouble top, GLdouble zNear, GLdouble zFar) { return glad_glFrustum(left, right, bottom, top, zNear, zFar); }
+void APIENTRY forward_glLoadIdentity() { return glad_glLoadIdentity(); }
+void APIENTRY forward_glLoadMatrixf(const GLfloat *m) { return glad_glLoadMatrixf(m); }
+void APIENTRY forward_glLoadMatrixd(const GLdouble *m) { return glad_glLoadMatrixd(m); }
+void APIENTRY forward_glMatrixMode(GLenum mode) { return glad_glMatrixMode(mode); }
+void APIENTRY forward_glMultMatrixf(const GLfloat *m) { return glad_glMultMatrixf(m); }
+void APIENTRY forward_glMultMatrixd(const GLdouble *m) { return glad_glMultMatrixd(m); }
+void APIENTRY forward_glOrtho(GLdouble left, GLdouble right, GLdouble bottom, GLdouble top, GLdouble zNear, GLdouble zFar) { return glad_glOrtho(left, right, bottom, top, zNear, zFar); }
+void APIENTRY forward_glPopMatrix() { return glad_glPopMatrix(); }
+void APIENTRY forward_glPushMatrix() { return glad_glPushMatrix(); }
+void APIENTRY forward_glRotated(GLdouble angle, GLdouble x, GLdouble y, GLdouble z) { return glad_glRotated(angle, x, y, z); }
+void APIENTRY forward_glRotatef(GLfloat angle, GLfloat x, GLfloat y, GLfloat z) { return glad_glRotatef(angle, x, y, z); }
+void APIENTRY forward_glScaled(GLdouble x, GLdouble y, GLdouble z) { return glad_glScaled(x, y, z); }
+void APIENTRY forward_glScalef(GLfloat x, GLfloat y, GLfloat z) { return glad_glScalef(x, y, z); }
+void APIENTRY forward_glTranslated(GLdouble x, GLdouble y, GLdouble z) { return glad_glTranslated(x, y, z); }
+void APIENTRY forward_glTranslatef(GLfloat x, GLfloat y, GLfloat z) { return glad_glTranslatef(x, y, z); }
+void APIENTRY forward_glDrawArrays(GLenum mode, GLint first, GLsizei count) { return glad_glDrawArrays(mode, first, count); }
+void APIENTRY forward_glDrawElements(GLenum mode, GLsizei count, GLenum type, const void *indices) { return glad_glDrawElements(mode, count, type, indices); }
+void APIENTRY forward_glPolygonOffset(GLfloat factor, GLfloat units) { return glad_glPolygonOffset(factor, units); }
+void APIENTRY forward_glCopyTexImage1D(GLenum target, GLint level, GLenum internalformat, GLint x, GLint y, GLsizei width, GLint border) { return glad_glCopyTexImage1D(target, level, internalformat, x, y, width, border); }
+void APIENTRY forward_glCopyTexImage2D(GLenum target, GLint level, GLenum internalformat, GLint x, GLint y, GLsizei width, GLsizei height, GLint border) { return glad_glCopyTexImage2D(target, level, internalformat, x, y, width, height, border); }
+void APIENTRY forward_glCopyTexSubImage1D(GLenum target, GLint level, GLint xoffset, GLint x, GLint y, GLsizei width) { return glad_glCopyTexSubImage1D(target, level, xoffset, x, y, width); }
+void APIENTRY forward_glCopyTexSubImage2D(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLint x, GLint y, GLsizei width, GLsizei height) { return glad_glCopyTexSubImage2D(target, level, xoffset, yoffset, x, y, width, height); }
+void APIENTRY forward_glTexSubImage1D(GLenum target, GLint level, GLint xoffset, GLsizei width, GLenum format, GLenum type, const void *pixels) { return glad_glTexSubImage1D(target, level, xoffset, width, format, type, pixels); }
+void APIENTRY forward_glTexSubImage2D(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLsizei width, GLsizei height, GLenum format, GLenum type, const void *pixels) { return glad_glTexSubImage2D(target, level, xoffset, yoffset, width, height, format, type, pixels); }
+void APIENTRY forward_glBindTexture(GLenum target, GLuint texture) { return glad_glBindTexture(target, texture); }
+void APIENTRY forward_glDeleteTextures(GLsizei n, const GLuint *textures) { return glad_glDeleteTextures(n, textures); }
+void APIENTRY forward_glGenTextures(GLsizei n, GLuint *textures) { return glad_glGenTextures(n, textures); }
+void APIENTRY forward_glArrayElement(GLint i) { return glad_glArrayElement(i); }
+void APIENTRY forward_glColorPointer(GLint size, GLenum type, GLsizei stride, const void *pointer) { return glad_glColorPointer(size, type, stride, pointer); }
+void APIENTRY forward_glDisableClientState(GLenum array) { return glad_glDisableClientState(array); }
+void APIENTRY forward_glEdgeFlagPointer(GLsizei stride, const void *pointer) { return glad_glEdgeFlagPointer(stride, pointer); }
+void APIENTRY forward_glEnableClientState(GLenum array) { return glad_glEnableClientState(array); }
+void APIENTRY forward_glIndexPointer(GLenum type, GLsizei stride, const void *pointer) { return glad_glIndexPointer(type, stride, pointer); }
+void APIENTRY forward_glInterleavedArrays(GLenum format, GLsizei stride, const void *pointer) { return glad_glInterleavedArrays(format, stride, pointer); }
+void APIENTRY forward_glNormalPointer(GLenum type, GLsizei stride, const void *pointer) { return glad_glNormalPointer(type, stride, pointer); }
+void APIENTRY forward_glTexCoordPointer(GLint size, GLenum type, GLsizei stride, const void *pointer) { return glad_glTexCoordPointer(size, type, stride, pointer); }
+void APIENTRY forward_glVertexPointer(GLint size, GLenum type, GLsizei stride, const void *pointer) { return glad_glVertexPointer(size, type, stride, pointer); }
+GLboolean APIENTRY forward_glAreTexturesResident(GLsizei n, const GLuint *textures, GLboolean *residences) { return glad_glAreTexturesResident(n, textures, residences); }
+void APIENTRY forward_glPrioritizeTextures(GLsizei n, const GLuint *textures, const GLfloat *priorities) { return glad_glPrioritizeTextures(n, textures, priorities); }
+void APIENTRY forward_glIndexub(GLubyte c) { return glad_glIndexub(c); }
+void APIENTRY forward_glIndexubv(const GLubyte *c) { return glad_glIndexubv(c); }
+void APIENTRY forward_glPopClientAttrib() { return glad_glPopClientAttrib(); }
+void APIENTRY forward_glPushClientAttrib(GLbitfield mask) { return glad_glPushClientAttrib(mask); }
+void APIENTRY forward_glDrawRangeElements(GLenum mode, GLuint start, GLuint end, GLsizei count, GLenum type, const void *indices) { return glad_glDrawRangeElements(mode, start, end, count, type, indices); }
+void APIENTRY forward_glTexImage3D(GLenum target, GLint level, GLint internalformat, GLsizei width, GLsizei height, GLsizei depth, GLint border, GLenum format, GLenum type, const void *pixels) { return glad_glTexImage3D(target, level, internalformat, width, height, depth, border, format, type, pixels); }
+void APIENTRY forward_glTexSubImage3D(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLint zoffset, GLsizei width, GLsizei height, GLsizei depth, GLenum format, GLenum type, const void *pixels) { return glad_glTexSubImage3D(target, level, xoffset, yoffset, zoffset, width, height, depth, format, type, pixels); }
+void APIENTRY forward_glCopyTexSubImage3D(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLint zoffset, GLint x, GLint y, GLsizei width, GLsizei height) { return glad_glCopyTexSubImage3D(target, level, xoffset, yoffset, zoffset, x, y, width, height); }
+void APIENTRY forward_glActiveTexture(GLenum texture) { return glad_glActiveTexture(texture); }
+void APIENTRY forward_glSampleCoverage(GLfloat value, GLboolean invert) { return glad_glSampleCoverage(value, invert); }
+void APIENTRY forward_glCompressedTexImage3D(GLenum target, GLint level, GLenum internalformat, GLsizei width, GLsizei height, GLsizei depth, GLint border, GLsizei imageSize, const void *data) { return glad_glCompressedTexImage3D(target, level, internalformat, width, height, depth, border, imageSize, data); }
+void APIENTRY forward_glCompressedTexImage2D(GLenum target, GLint level, GLenum internalformat, GLsizei width, GLsizei height, GLint border, GLsizei imageSize, const void *data) { return glad_glCompressedTexImage2D(target, level, internalformat, width, height, border, imageSize, data); }
+void APIENTRY forward_glCompressedTexImage1D(GLenum target, GLint level, GLenum internalformat, GLsizei width, GLint border, GLsizei imageSize, const void *data) { return glad_glCompressedTexImage1D(target, level, internalformat, width, border, imageSize, data); }
+void APIENTRY forward_glCompressedTexSubImage3D(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLint zoffset, GLsizei width, GLsizei height, GLsizei depth, GLenum format, GLsizei imageSize, const void *data) { return glad_glCompressedTexSubImage3D(target, level, xoffset, yoffset, zoffset, width, height, depth, format, imageSize, data); }
+void APIENTRY forward_glCompressedTexSubImage2D(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLsizei width, GLsizei height, GLenum format, GLsizei imageSize, const void *data) { return glad_glCompressedTexSubImage2D(target, level, xoffset, yoffset, width, height, format, imageSize, data); }
+void APIENTRY forward_glCompressedTexSubImage1D(GLenum target, GLint level, GLint xoffset, GLsizei width, GLenum format, GLsizei imageSize, const void *data) { return glad_glCompressedTexSubImage1D(target, level, xoffset, width, format, imageSize, data); }
+void APIENTRY forward_glClientActiveTexture(GLenum texture) { return glad_glClientActiveTexture(texture); }
+void APIENTRY forward_glMultiTexCoord1d(GLenum target, GLdouble s) { return glad_glMultiTexCoord1d(target, s); }
+void APIENTRY forward_glMultiTexCoord1dv(GLenum target, const GLdouble *v) { return glad_glMultiTexCoord1dv(target, v); }
+void APIENTRY forward_glMultiTexCoord1f(GLenum target, GLfloat s) { return glad_glMultiTexCoord1f(target, s); }
+void APIENTRY forward_glMultiTexCoord1fv(GLenum target, const GLfloat *v) { return glad_glMultiTexCoord1fv(target, v); }
+void APIENTRY forward_glMultiTexCoord1i(GLenum target, GLint s) { return glad_glMultiTexCoord1i(target, s); }
+void APIENTRY forward_glMultiTexCoord1iv(GLenum target, const GLint *v) { return glad_glMultiTexCoord1iv(target, v); }
+void APIENTRY forward_glMultiTexCoord1s(GLenum target, GLshort s) { return glad_glMultiTexCoord1s(target, s); }
+void APIENTRY forward_glMultiTexCoord1sv(GLenum target, const GLshort *v) { return glad_glMultiTexCoord1sv(target, v); }
+void APIENTRY forward_glMultiTexCoord2d(GLenum target, GLdouble s, GLdouble t) { return glad_glMultiTexCoord2d(target, s, t); }
+void APIENTRY forward_glMultiTexCoord2dv(GLenum target, const GLdouble *v) { return glad_glMultiTexCoord2dv(target, v); }
+void APIENTRY forward_glMultiTexCoord2f(GLenum target, GLfloat s, GLfloat t) { return glad_glMultiTexCoord2f(target, s, t); }
+void APIENTRY forward_glMultiTexCoord2fv(GLenum target, const GLfloat *v) { return glad_glMultiTexCoord2fv(target, v); }
+void APIENTRY forward_glMultiTexCoord2i(GLenum target, GLint s, GLint t) { return glad_glMultiTexCoord2i(target, s, t); }
+void APIENTRY forward_glMultiTexCoord2iv(GLenum target, const GLint *v) { return glad_glMultiTexCoord2iv(target, v); }
+void APIENTRY forward_glMultiTexCoord2s(GLenum target, GLshort s, GLshort t) { return glad_glMultiTexCoord2s(target, s, t); }
+void APIENTRY forward_glMultiTexCoord2sv(GLenum target, const GLshort *v) { return glad_glMultiTexCoord2sv(target, v); }
+void APIENTRY forward_glMultiTexCoord3d(GLenum target, GLdouble s, GLdouble t, GLdouble r) { return glad_glMultiTexCoord3d(target, s, t, r); }
+void APIENTRY forward_glMultiTexCoord3dv(GLenum target, const GLdouble *v) { return glad_glMultiTexCoord3dv(target, v); }
+void APIENTRY forward_glMultiTexCoord3f(GLenum target, GLfloat s, GLfloat t, GLfloat r) { return glad_glMultiTexCoord3f(target, s, t, r); }
+void APIENTRY forward_glMultiTexCoord3fv(GLenum target, const GLfloat *v) { return glad_glMultiTexCoord3fv(target, v); }
+void APIENTRY forward_glMultiTexCoord3i(GLenum target, GLint s, GLint t, GLint r) { return glad_glMultiTexCoord3i(target, s, t, r); }
+void APIENTRY forward_glMultiTexCoord3iv(GLenum target, const GLint *v) { return glad_glMultiTexCoord3iv(target, v); }
+void APIENTRY forward_glMultiTexCoord3s(GLenum target, GLshort s, GLshort t, GLshort r) { return glad_glMultiTexCoord3s(target, s, t, r); }
+void APIENTRY forward_glMultiTexCoord3sv(GLenum target, const GLshort *v) { return glad_glMultiTexCoord3sv(target, v); }
+void APIENTRY forward_glMultiTexCoord4d(GLenum target, GLdouble s, GLdouble t, GLdouble r, GLdouble q) { return glad_glMultiTexCoord4d(target, s, t, r, q); }
+void APIENTRY forward_glMultiTexCoord4dv(GLenum target, const GLdouble *v) { return glad_glMultiTexCoord4dv(target, v); }
+void APIENTRY forward_glMultiTexCoord4f(GLenum target, GLfloat s, GLfloat t, GLfloat r, GLfloat q) { return glad_glMultiTexCoord4f(target, s, t, r, q); }
+void APIENTRY forward_glMultiTexCoord4fv(GLenum target, const GLfloat *v) { return glad_glMultiTexCoord4fv(target, v); }
+void APIENTRY forward_glMultiTexCoord4i(GLenum target, GLint s, GLint t, GLint r, GLint q) { return glad_glMultiTexCoord4i(target, s, t, r, q); }
+void APIENTRY forward_glMultiTexCoord4iv(GLenum target, const GLint *v) { return glad_glMultiTexCoord4iv(target, v); }
+void APIENTRY forward_glMultiTexCoord4s(GLenum target, GLshort s, GLshort t, GLshort r, GLshort q) { return glad_glMultiTexCoord4s(target, s, t, r, q); }
+void APIENTRY forward_glMultiTexCoord4sv(GLenum target, const GLshort *v) { return glad_glMultiTexCoord4sv(target, v); }
+void APIENTRY forward_glLoadTransposeMatrixf(const GLfloat *m) { return glad_glLoadTransposeMatrixf(m); }
+void APIENTRY forward_glLoadTransposeMatrixd(const GLdouble *m) { return glad_glLoadTransposeMatrixd(m); }
+void APIENTRY forward_glMultTransposeMatrixf(const GLfloat *m) { return glad_glMultTransposeMatrixf(m); }
+void APIENTRY forward_glMultTransposeMatrixd(const GLdouble *m) { return glad_glMultTransposeMatrixd(m); }
+void APIENTRY forward_glBlendFuncSeparate(GLenum sfactorRGB, GLenum dfactorRGB, GLenum sfactorAlpha, GLenum dfactorAlpha) { return glad_glBlendFuncSeparate(sfactorRGB, dfactorRGB, sfactorAlpha, dfactorAlpha); }
+void APIENTRY forward_glMultiDrawArrays(GLenum mode, const GLint *first, const GLsizei *count, GLsizei drawcount) { return glad_glMultiDrawArrays(mode, first, count, drawcount); }
+void APIENTRY forward_glMultiDrawElements(GLenum mode, const GLsizei *count, GLenum type, const void *const*indices, GLsizei drawcount) { return glad_glMultiDrawElements(mode, count, type, indices, drawcount); }
+void APIENTRY forward_glPointParameterf(GLenum pname, GLfloat param) { return glad_glPointParameterf(pname, param); }
+void APIENTRY forward_glPointParameterfv(GLenum pname, const GLfloat *params) { return glad_glPointParameterfv(pname, params); }
+void APIENTRY forward_glPointParameteri(GLenum pname, GLint param) { return glad_glPointParameteri(pname, param); }
+void APIENTRY forward_glPointParameteriv(GLenum pname, const GLint *params) { return glad_glPointParameteriv(pname, params); }
+void APIENTRY forward_glFogCoordf(GLfloat coord) { return glad_glFogCoordf(coord); }
+void APIENTRY forward_glFogCoordfv(const GLfloat *coord) { return glad_glFogCoordfv(coord); }
+void APIENTRY forward_glFogCoordd(GLdouble coord) { return glad_glFogCoordd(coord); }
+void APIENTRY forward_glFogCoorddv(const GLdouble *coord) { return glad_glFogCoorddv(coord); }
+void APIENTRY forward_glFogCoordPointer(GLenum type, GLsizei stride, const void *pointer) { return glad_glFogCoordPointer(type, stride, pointer); }
+void APIENTRY forward_glSecondaryColor3b(GLbyte red, GLbyte green, GLbyte blue) { return glad_glSecondaryColor3b(red, green, blue); }
+void APIENTRY forward_glSecondaryColor3bv(const GLbyte *v) { return glad_glSecondaryColor3bv(v); }
+void APIENTRY forward_glSecondaryColor3d(GLdouble red, GLdouble green, GLdouble blue) { return glad_glSecondaryColor3d(red, green, blue); }
+void APIENTRY forward_glSecondaryColor3dv(const GLdouble *v) { return glad_glSecondaryColor3dv(v); }
+void APIENTRY forward_glSecondaryColor3f(GLfloat red, GLfloat green, GLfloat blue) { return glad_glSecondaryColor3f(red, green, blue); }
+void APIENTRY forward_glSecondaryColor3fv(const GLfloat *v) { return glad_glSecondaryColor3fv(v); }
+void APIENTRY forward_glSecondaryColor3i(GLint red, GLint green, GLint blue) { return glad_glSecondaryColor3i(red, green, blue); }
+void APIENTRY forward_glSecondaryColor3iv(const GLint *v) { return glad_glSecondaryColor3iv(v); }
+void APIENTRY forward_glSecondaryColor3s(GLshort red, GLshort green, GLshort blue) { return glad_glSecondaryColor3s(red, green, blue); }
+void APIENTRY forward_glSecondaryColor3sv(const GLshort *v) { return glad_glSecondaryColor3sv(v); }
+void APIENTRY forward_glSecondaryColor3ub(GLubyte red, GLubyte green, GLubyte blue) { return glad_glSecondaryColor3ub(red, green, blue); }
+void APIENTRY forward_glSecondaryColor3ubv(const GLubyte *v) { return glad_glSecondaryColor3ubv(v); }
+void APIENTRY forward_glSecondaryColor3ui(GLuint red, GLuint green, GLuint blue) { return glad_glSecondaryColor3ui(red, green, blue); }
+void APIENTRY forward_glSecondaryColor3uiv(const GLuint *v) { return glad_glSecondaryColor3uiv(v); }
+void APIENTRY forward_glSecondaryColor3us(GLushort red, GLushort green, GLushort blue) { return glad_glSecondaryColor3us(red, green, blue); }
+void APIENTRY forward_glSecondaryColor3usv(const GLushort *v) { return glad_glSecondaryColor3usv(v); }
+void APIENTRY forward_glSecondaryColorPointer(GLint size, GLenum type, GLsizei stride, const void *pointer) { return glad_glSecondaryColorPointer(size, type, stride, pointer); }
+void APIENTRY forward_glWindowPos2d(GLdouble x, GLdouble y) { return glad_glWindowPos2d(x, y); }
+void APIENTRY forward_glWindowPos2dv(const GLdouble *v) { return glad_glWindowPos2dv(v); }
+void APIENTRY forward_glWindowPos2f(GLfloat x, GLfloat y) { return glad_glWindowPos2f(x, y); }
+void APIENTRY forward_glWindowPos2fv(const GLfloat *v) { return glad_glWindowPos2fv(v); }
+void APIENTRY forward_glWindowPos2i(GLint x, GLint y) { return glad_glWindowPos2i(x, y); }
+void APIENTRY forward_glWindowPos2iv(const GLint *v) { return glad_glWindowPos2iv(v); }
+void APIENTRY forward_glWindowPos2s(GLshort x, GLshort y) { return glad_glWindowPos2s(x, y); }
+void APIENTRY forward_glWindowPos2sv(const GLshort *v) { return glad_glWindowPos2sv(v); }
+void APIENTRY forward_glWindowPos3d(GLdouble x, GLdouble y, GLdouble z) { return glad_glWindowPos3d(x, y, z); }
+void APIENTRY forward_glWindowPos3dv(const GLdouble *v) { return glad_glWindowPos3dv(v); }
+void APIENTRY forward_glWindowPos3f(GLfloat x, GLfloat y, GLfloat z) { return glad_glWindowPos3f(x, y, z); }
+void APIENTRY forward_glWindowPos3fv(const GLfloat *v) { return glad_glWindowPos3fv(v); }
+void APIENTRY forward_glWindowPos3i(GLint x, GLint y, GLint z) { return glad_glWindowPos3i(x, y, z); }
+void APIENTRY forward_glWindowPos3iv(const GLint *v) { return glad_glWindowPos3iv(v); }
+void APIENTRY forward_glWindowPos3s(GLshort x, GLshort y, GLshort z) { return glad_glWindowPos3s(x, y, z); }
+void APIENTRY forward_glWindowPos3sv(const GLshort *v) { return glad_glWindowPos3sv(v); }
+void APIENTRY forward_glBlendColor(GLfloat red, GLfloat green, GLfloat blue, GLfloat alpha) { return glad_glBlendColor(red, green, blue, alpha); }
+void APIENTRY forward_glBlendEquation(GLenum mode) { return glad_glBlendEquation(mode); }
+void APIENTRY forward_glGenQueries(GLsizei n, GLuint *ids) { return glad_glGenQueries(n, ids); }
+void APIENTRY forward_glDeleteQueries(GLsizei n, const GLuint *ids) { return glad_glDeleteQueries(n, ids); }
+void APIENTRY forward_glBindBuffer(GLenum target, GLuint buffer) { return glad_glBindBuffer(target, buffer); }
+void APIENTRY forward_glDeleteBuffers(GLsizei n, const GLuint *buffers) { return glad_glDeleteBuffers(n, buffers); }
+void APIENTRY forward_glGenBuffers(GLsizei n, GLuint *buffers) { return glad_glGenBuffers(n, buffers); }
+void APIENTRY forward_glBufferData(GLenum target, GLsizeiptr size, const void *data, GLenum usage) { return glad_glBufferData(target, size, data, usage); }
+void APIENTRY forward_glBufferSubData(GLenum target, GLintptr offset, GLsizeiptr size, const void *data) { return glad_glBufferSubData(target, offset, size, data); }
+void * APIENTRY forward_glMapBuffer(GLenum target, GLenum access) { return glad_glMapBuffer(target, access); }
+GLboolean APIENTRY forward_glUnmapBuffer(GLenum target) { return glad_glUnmapBuffer(target); }
+void APIENTRY forward_glBlendEquationSeparate(GLenum modeRGB, GLenum modeAlpha) { return glad_glBlendEquationSeparate(modeRGB, modeAlpha); }
+void APIENTRY forward_glDrawBuffers(GLsizei n, const GLenum *bufs) { return glad_glDrawBuffers(n, bufs); }
+void APIENTRY forward_glStencilOpSeparate(GLenum face, GLenum sfail, GLenum dpfail, GLenum dppass) { return glad_glStencilOpSeparate(face, sfail, dpfail, dppass); }
+void APIENTRY forward_glStencilFuncSeparate(GLenum face, GLenum func, GLint ref, GLuint mask) { return glad_glStencilFuncSeparate(face, func, ref, mask); }
+void APIENTRY forward_glStencilMaskSeparate(GLenum face, GLuint mask) { return glad_glStencilMaskSeparate(face, mask); }
+void APIENTRY forward_glAttachShader(GLuint program, GLuint shader) { return glad_glAttachShader(program, shader); }
+void APIENTRY forward_glBindAttribLocation(GLuint program, GLuint index, const GLchar *name) { return glad_glBindAttribLocation(program, index, name); }
+void APIENTRY forward_glCompileShader(GLuint shader) { return glad_glCompileShader(shader); }
+GLuint APIENTRY forward_glCreateProgram() { return glad_glCreateProgram(); }
+GLuint APIENTRY forward_glCreateShader(GLenum type) { return glad_glCreateShader(type); }
+void APIENTRY forward_glDeleteProgram(GLuint program) { return glad_glDeleteProgram(program); }
+void APIENTRY forward_glDeleteShader(GLuint shader) { return glad_glDeleteShader(shader); }
+void APIENTRY forward_glDetachShader(GLuint program, GLuint shader) { return glad_glDetachShader(program, shader); }
+void APIENTRY forward_glDisableVertexAttribArray(GLuint index) { return glad_glDisableVertexAttribArray(index); }
+void APIENTRY forward_glEnableVertexAttribArray(GLuint index) { return glad_glEnableVertexAttribArray(index); }
+void APIENTRY forward_glLinkProgram(GLuint program) { return glad_glLinkProgram(program); }
+void APIENTRY forward_glShaderSource(GLuint shader, GLsizei count, const GLchar *const*string, const GLint *length) { return glad_glShaderSource(shader, count, string, length); }
+void APIENTRY forward_glUseProgram(GLuint program) { return glad_glUseProgram(program); }
+void APIENTRY forward_glUniform1f(GLint location, GLfloat v0) { return glad_glUniform1f(location, v0); }
+void APIENTRY forward_glUniform2f(GLint location, GLfloat v0, GLfloat v1) { return glad_glUniform2f(location, v0, v1); }
+void APIENTRY forward_glUniform3f(GLint location, GLfloat v0, GLfloat v1, GLfloat v2) { return glad_glUniform3f(location, v0, v1, v2); }
+void APIENTRY forward_glUniform4f(GLint location, GLfloat v0, GLfloat v1, GLfloat v2, GLfloat v3) { return glad_glUniform4f(location, v0, v1, v2, v3); }
+void APIENTRY forward_glUniform1i(GLint location, GLint v0) { return glad_glUniform1i(location, v0); }
+void APIENTRY forward_glUniform2i(GLint location, GLint v0, GLint v1) { return glad_glUniform2i(location, v0, v1); }
+void APIENTRY forward_glUniform3i(GLint location, GLint v0, GLint v1, GLint v2) { return glad_glUniform3i(location, v0, v1, v2); }
+void APIENTRY forward_glUniform4i(GLint location, GLint v0, GLint v1, GLint v2, GLint v3) { return glad_glUniform4i(location, v0, v1, v2, v3); }
+void APIENTRY forward_glUniform1fv(GLint location, GLsizei count, const GLfloat *value) { return glad_glUniform1fv(location, count, value); }
+void APIENTRY forward_glUniform2fv(GLint location, GLsizei count, const GLfloat *value) { return glad_glUniform2fv(location, count, value); }
+void APIENTRY forward_glUniform3fv(GLint location, GLsizei count, const GLfloat *value) { return glad_glUniform3fv(location, count, value); }
+void APIENTRY forward_glUniform4fv(GLint location, GLsizei count, const GLfloat *value) { return glad_glUniform4fv(location, count, value); }
+void APIENTRY forward_glUniform1iv(GLint location, GLsizei count, const GLint *value) { return glad_glUniform1iv(location, count, value); }
+void APIENTRY forward_glUniform2iv(GLint location, GLsizei count, const GLint *value) { return glad_glUniform2iv(location, count, value); }
+void APIENTRY forward_glUniform3iv(GLint location, GLsizei count, const GLint *value) { return glad_glUniform3iv(location, count, value); }
+void APIENTRY forward_glUniform4iv(GLint location, GLsizei count, const GLint *value) { return glad_glUniform4iv(location, count, value); }
+void APIENTRY forward_glUniformMatrix2fv(GLint location, GLsizei count, GLboolean transpose, const GLfloat *value) { return glad_glUniformMatrix2fv(location, count, transpose, value); }
+void APIENTRY forward_glUniformMatrix3fv(GLint location, GLsizei count, GLboolean transpose, const GLfloat *value) { return glad_glUniformMatrix3fv(location, count, transpose, value); }
+void APIENTRY forward_glUniformMatrix4fv(GLint location, GLsizei count, GLboolean transpose, const GLfloat *value) { return glad_glUniformMatrix4fv(location, count, transpose, value); }
+void APIENTRY forward_glVertexAttrib1d(GLuint index, GLdouble x) { return glad_glVertexAttrib1d(index, x); }
+void APIENTRY forward_glVertexAttrib1dv(GLuint index, const GLdouble *v) { return glad_glVertexAttrib1dv(index, v); }
+void APIENTRY forward_glVertexAttrib1f(GLuint index, GLfloat x) { return glad_glVertexAttrib1f(index, x); }
+void APIENTRY forward_glVertexAttrib1fv(GLuint index, const GLfloat *v) { return glad_glVertexAttrib1fv(index, v); }
+void APIENTRY forward_glVertexAttrib1s(GLuint index, GLshort x) { return glad_glVertexAttrib1s(index, x); }
+void APIENTRY forward_glVertexAttrib1sv(GLuint index, const GLshort *v) { return glad_glVertexAttrib1sv(index, v); }
+void APIENTRY forward_glVertexAttrib2d(GLuint index, GLdouble x, GLdouble y) { return glad_glVertexAttrib2d(index, x, y); }
+void APIENTRY forward_glVertexAttrib2dv(GLuint index, const GLdouble *v) { return glad_glVertexAttrib2dv(index, v); }
+void APIENTRY forward_glVertexAttrib2f(GLuint index, GLfloat x, GLfloat y) { return glad_glVertexAttrib2f(index, x, y); }
+void APIENTRY forward_glVertexAttrib2fv(GLuint index, const GLfloat *v) { return glad_glVertexAttrib2fv(index, v); }
+void APIENTRY forward_glVertexAttrib2s(GLuint index, GLshort x, GLshort y) { return glad_glVertexAttrib2s(index, x, y); }
+void APIENTRY forward_glVertexAttrib2sv(GLuint index, const GLshort *v) { return glad_glVertexAttrib2sv(index, v); }
+void APIENTRY forward_glVertexAttrib3d(GLuint index, GLdouble x, GLdouble y, GLdouble z) { return glad_glVertexAttrib3d(index, x, y, z); }
+void APIENTRY forward_glVertexAttrib3dv(GLuint index, const GLdouble *v) { return glad_glVertexAttrib3dv(index, v); }
+void APIENTRY forward_glVertexAttrib3f(GLuint index, GLfloat x, GLfloat y, GLfloat z) { return glad_glVertexAttrib3f(index, x, y, z); }
+void APIENTRY forward_glVertexAttrib3fv(GLuint index, const GLfloat *v) { return glad_glVertexAttrib3fv(index, v); }
+void APIENTRY forward_glVertexAttrib3s(GLuint index, GLshort x, GLshort y, GLshort z) { return glad_glVertexAttrib3s(index, x, y, z); }
+void APIENTRY forward_glVertexAttrib3sv(GLuint index, const GLshort *v) { return glad_glVertexAttrib3sv(index, v); }
+void APIENTRY forward_glVertexAttrib4Nbv(GLuint index, const GLbyte *v) { return glad_glVertexAttrib4Nbv(index, v); }
+void APIENTRY forward_glVertexAttrib4Niv(GLuint index, const GLint *v) { return glad_glVertexAttrib4Niv(index, v); }
+void APIENTRY forward_glVertexAttrib4Nsv(GLuint index, const GLshort *v) { return glad_glVertexAttrib4Nsv(index, v); }
+void APIENTRY forward_glVertexAttrib4Nub(GLuint index, GLubyte x, GLubyte y, GLubyte z, GLubyte w) { return glad_glVertexAttrib4Nub(index, x, y, z, w); }
+void APIENTRY forward_glVertexAttrib4Nubv(GLuint index, const GLubyte *v) { return glad_glVertexAttrib4Nubv(index, v); }
+void APIENTRY forward_glVertexAttrib4Nuiv(GLuint index, const GLuint *v) { return glad_glVertexAttrib4Nuiv(index, v); }
+void APIENTRY forward_glVertexAttrib4Nusv(GLuint index, const GLushort *v) { return glad_glVertexAttrib4Nusv(index, v); }
+void APIENTRY forward_glVertexAttrib4bv(GLuint index, const GLbyte *v) { return glad_glVertexAttrib4bv(index, v); }
+void APIENTRY forward_glVertexAttrib4d(GLuint index, GLdouble x, GLdouble y, GLdouble z, GLdouble w) { return glad_glVertexAttrib4d(index, x, y, z, w); }
+void APIENTRY forward_glVertexAttrib4dv(GLuint index, const GLdouble *v) { return glad_glVertexAttrib4dv(index, v); }
+void APIENTRY forward_glVertexAttrib4f(GLuint index, GLfloat x, GLfloat y, GLfloat z, GLfloat w) { return glad_glVertexAttrib4f(index, x, y, z, w); }
+void APIENTRY forward_glVertexAttrib4fv(GLuint index, const GLfloat *v) { return glad_glVertexAttrib4fv(index, v); }
+void APIENTRY forward_glVertexAttrib4iv(GLuint index, const GLint *v) { return glad_glVertexAttrib4iv(index, v); }
+void APIENTRY forward_glVertexAttrib4s(GLuint index, GLshort x, GLshort y, GLshort z, GLshort w) { return glad_glVertexAttrib4s(index, x, y, z, w); }
+void APIENTRY forward_glVertexAttrib4sv(GLuint index, const GLshort *v) { return glad_glVertexAttrib4sv(index, v); }
+void APIENTRY forward_glVertexAttrib4ubv(GLuint index, const GLubyte *v) { return glad_glVertexAttrib4ubv(index, v); }
+void APIENTRY forward_glVertexAttrib4uiv(GLuint index, const GLuint *v) { return glad_glVertexAttrib4uiv(index, v); }
+void APIENTRY forward_glVertexAttrib4usv(GLuint index, const GLushort *v) { return glad_glVertexAttrib4usv(index, v); }
+void APIENTRY forward_glVertexAttribPointer(GLuint index, GLint size, GLenum type, GLboolean normalized, GLsizei stride, const void *pointer) { return glad_glVertexAttribPointer(index, size, type, normalized, stride, pointer); }
+void APIENTRY forward_glUniformMatrix2x3fv(GLint location, GLsizei count, GLboolean transpose, const GLfloat *value) { return glad_glUniformMatrix2x3fv(location, count, transpose, value); }
+void APIENTRY forward_glUniformMatrix3x2fv(GLint location, GLsizei count, GLboolean transpose, const GLfloat *value) { return glad_glUniformMatrix3x2fv(location, count, transpose, value); }
+void APIENTRY forward_glUniformMatrix2x4fv(GLint location, GLsizei count, GLboolean transpose, const GLfloat *value) { return glad_glUniformMatrix2x4fv(location, count, transpose, value); }
+void APIENTRY forward_glUniformMatrix4x2fv(GLint location, GLsizei count, GLboolean transpose, const GLfloat *value) { return glad_glUniformMatrix4x2fv(location, count, transpose, value); }
+void APIENTRY forward_glUniformMatrix3x4fv(GLint location, GLsizei count, GLboolean transpose, const GLfloat *value) { return glad_glUniformMatrix3x4fv(location, count, transpose, value); }
+void APIENTRY forward_glUniformMatrix4x3fv(GLint location, GLsizei count, GLboolean transpose, const GLfloat *value) { return glad_glUniformMatrix4x3fv(location, count, transpose, value); }
+void APIENTRY forward_glColorMaski(GLuint index, GLboolean r, GLboolean g, GLboolean b, GLboolean a) { return glad_glColorMaski(index, r, g, b, a); }
+void APIENTRY forward_glEnablei(GLenum target, GLuint index) { return glad_glEnablei(target, index); }
+void APIENTRY forward_glDisablei(GLenum target, GLuint index) { return glad_glDisablei(target, index); }
+void APIENTRY forward_glBeginTransformFeedback(GLenum primitiveMode) { return glad_glBeginTransformFeedback(primitiveMode); }
+void APIENTRY forward_glEndTransformFeedback() { return glad_glEndTransformFeedback(); }
+void APIENTRY forward_glBindBufferRange(GLenum target, GLuint index, GLuint buffer, GLintptr offset, GLsizeiptr size) { return glad_glBindBufferRange(target, index, buffer, offset, size); }
+void APIENTRY forward_glBindBufferBase(GLenum target, GLuint index, GLuint buffer) { return glad_glBindBufferBase(target, index, buffer); }
+void APIENTRY forward_glTransformFeedbackVaryings(GLuint program, GLsizei count, const GLchar *const*varyings, GLenum bufferMode) { return glad_glTransformFeedbackVaryings(program, count, varyings, bufferMode); }
+void APIENTRY forward_glClampColor(GLenum target, GLenum clamp) { return glad_glClampColor(target, clamp); }
+void APIENTRY forward_glBeginConditionalRender(GLuint id, GLenum mode) { return glad_glBeginConditionalRender(id, mode); }
+void APIENTRY forward_glEndConditionalRender() { return glad_glEndConditionalRender(); }
+void APIENTRY forward_glVertexAttribIPointer(GLuint index, GLint size, GLenum type, GLsizei stride, const void *pointer) { return glad_glVertexAttribIPointer(index, size, type, stride, pointer); }
+void APIENTRY forward_glVertexAttribI1i(GLuint index, GLint x) { return glad_glVertexAttribI1i(index, x); }
+void APIENTRY forward_glVertexAttribI2i(GLuint index, GLint x, GLint y) { return glad_glVertexAttribI2i(index, x, y); }
+void APIENTRY forward_glVertexAttribI3i(GLuint index, GLint x, GLint y, GLint z) { return glad_glVertexAttribI3i(index, x, y, z); }
+void APIENTRY forward_glVertexAttribI4i(GLuint index, GLint x, GLint y, GLint z, GLint w) { return glad_glVertexAttribI4i(index, x, y, z, w); }
+void APIENTRY forward_glVertexAttribI1ui(GLuint index, GLuint x) { return glad_glVertexAttribI1ui(index, x); }
+void APIENTRY forward_glVertexAttribI2ui(GLuint index, GLuint x, GLuint y) { return glad_glVertexAttribI2ui(index, x, y); }
+void APIENTRY forward_glVertexAttribI3ui(GLuint index, GLuint x, GLuint y, GLuint z) { return glad_glVertexAttribI3ui(index, x, y, z); }
+void APIENTRY forward_glVertexAttribI4ui(GLuint index, GLuint x, GLuint y, GLuint z, GLuint w) { return glad_glVertexAttribI4ui(index, x, y, z, w); }
+void APIENTRY forward_glVertexAttribI1iv(GLuint index, const GLint *v) { return glad_glVertexAttribI1iv(index, v); }
+void APIENTRY forward_glVertexAttribI2iv(GLuint index, const GLint *v) { return glad_glVertexAttribI2iv(index, v); }
+void APIENTRY forward_glVertexAttribI3iv(GLuint index, const GLint *v) { return glad_glVertexAttribI3iv(index, v); }
+void APIENTRY forward_glVertexAttribI4iv(GLuint index, const GLint *v) { return glad_glVertexAttribI4iv(index, v); }
+void APIENTRY forward_glVertexAttribI1uiv(GLuint index, const GLuint *v) { return glad_glVertexAttribI1uiv(index, v); }
+void APIENTRY forward_glVertexAttribI2uiv(GLuint index, const GLuint *v) { return glad_glVertexAttribI2uiv(index, v); }
+void APIENTRY forward_glVertexAttribI3uiv(GLuint index, const GLuint *v) { return glad_glVertexAttribI3uiv(index, v); }
+void APIENTRY forward_glVertexAttribI4uiv(GLuint index, const GLuint *v) { return glad_glVertexAttribI4uiv(index, v); }
+void APIENTRY forward_glVertexAttribI4bv(GLuint index, const GLbyte *v) { return glad_glVertexAttribI4bv(index, v); }
+void APIENTRY forward_glVertexAttribI4sv(GLuint index, const GLshort *v) { return glad_glVertexAttribI4sv(index, v); }
+void APIENTRY forward_glVertexAttribI4ubv(GLuint index, const GLubyte *v) { return glad_glVertexAttribI4ubv(index, v); }
+void APIENTRY forward_glVertexAttribI4usv(GLuint index, const GLushort *v) { return glad_glVertexAttribI4usv(index, v); }
+void APIENTRY forward_glBindFragDataLocation(GLuint program, GLuint color, const GLchar *name) { return glad_glBindFragDataLocation(program, color, name); }
+void APIENTRY forward_glUniform1ui(GLint location, GLuint v0) { return glad_glUniform1ui(location, v0); }
+void APIENTRY forward_glUniform2ui(GLint location, GLuint v0, GLuint v1) { return glad_glUniform2ui(location, v0, v1); }
+void APIENTRY forward_glUniform3ui(GLint location, GLuint v0, GLuint v1, GLuint v2) { return glad_glUniform3ui(location, v0, v1, v2); }
+void APIENTRY forward_glUniform4ui(GLint location, GLuint v0, GLuint v1, GLuint v2, GLuint v3) { return glad_glUniform4ui(location, v0, v1, v2, v3); }
+void APIENTRY forward_glUniform1uiv(GLint location, GLsizei count, const GLuint *value) { return glad_glUniform1uiv(location, count, value); }
+void APIENTRY forward_glUniform2uiv(GLint location, GLsizei count, const GLuint *value) { return glad_glUniform2uiv(location, count, value); }
+void APIENTRY forward_glUniform3uiv(GLint location, GLsizei count, const GLuint *value) { return glad_glUniform3uiv(location, count, value); }
+void APIENTRY forward_glUniform4uiv(GLint location, GLsizei count, const GLuint *value) { return glad_glUniform4uiv(location, count, value); }
+void APIENTRY forward_glTexParameterIiv(GLenum target, GLenum pname, const GLint *params) { return glad_glTexParameterIiv(target, pname, params); }
+void APIENTRY forward_glTexParameterIuiv(GLenum target, GLenum pname, const GLuint *params) { return glad_glTexParameterIuiv(target, pname, params); }
+void APIENTRY forward_glClearBufferiv(GLenum buffer, GLint drawbuffer, const GLint *value) { return glad_glClearBufferiv(buffer, drawbuffer, value); }
+void APIENTRY forward_glClearBufferuiv(GLenum buffer, GLint drawbuffer, const GLuint *value) { return glad_glClearBufferuiv(buffer, drawbuffer, value); }
+void APIENTRY forward_glClearBufferfv(GLenum buffer, GLint drawbuffer, const GLfloat *value) { return glad_glClearBufferfv(buffer, drawbuffer, value); }
+void APIENTRY forward_glClearBufferfi(GLenum buffer, GLint drawbuffer, GLfloat depth, GLint stencil) { return glad_glClearBufferfi(buffer, drawbuffer, depth, stencil); }
+void APIENTRY forward_glBindRenderbuffer(GLenum target, GLuint renderbuffer) { return glad_glBindRenderbuffer(target, renderbuffer); }
+void APIENTRY forward_glDeleteRenderbuffers(GLsizei n, const GLuint *renderbuffers) { return glad_glDeleteRenderbuffers(n, renderbuffers); }
+void APIENTRY forward_glGenRenderbuffers(GLsizei n, GLuint *renderbuffers) { return glad_glGenRenderbuffers(n, renderbuffers); }
+void APIENTRY forward_glRenderbufferStorage(GLenum target, GLenum internalformat, GLsizei width, GLsizei height) { return glad_glRenderbufferStorage(target, internalformat, width, height); }
+void APIENTRY forward_glBindFramebuffer(GLenum target, GLuint framebuffer) { return glad_glBindFramebuffer(target, framebuffer); }
+void APIENTRY forward_glDeleteFramebuffers(GLsizei n, const GLuint *framebuffers) { return glad_glDeleteFramebuffers(n, framebuffers); }
+void APIENTRY forward_glGenFramebuffers(GLsizei n, GLuint *framebuffers) { return glad_glGenFramebuffers(n, framebuffers); }
+void APIENTRY forward_glFramebufferTexture1D(GLenum target, GLenum attachment, GLenum textarget, GLuint texture, GLint level) { return glad_glFramebufferTexture1D(target, attachment, textarget, texture, level); }
+void APIENTRY forward_glFramebufferTexture2D(GLenum target, GLenum attachment, GLenum textarget, GLuint texture, GLint level) { return glad_glFramebufferTexture2D(target, attachment, textarget, texture, level); }
+void APIENTRY forward_glFramebufferTexture3D(GLenum target, GLenum attachment, GLenum textarget, GLuint texture, GLint level, GLint zoffset) { return glad_glFramebufferTexture3D(target, attachment, textarget, texture, level, zoffset); }
+void APIENTRY forward_glFramebufferRenderbuffer(GLenum target, GLenum attachment, GLenum renderbuffertarget, GLuint renderbuffer) { return glad_glFramebufferRenderbuffer(target, attachment, renderbuffertarget, renderbuffer); }
+void APIENTRY forward_glGenerateMipmap(GLenum target) { return glad_glGenerateMipmap(target); }
+void APIENTRY forward_glBlitFramebuffer(GLint srcX0, GLint srcY0, GLint srcX1, GLint srcY1, GLint dstX0, GLint dstY0, GLint dstX1, GLint dstY1, GLbitfield mask, GLenum filter) { return glad_glBlitFramebuffer(srcX0, srcY0, srcX1, srcY1, dstX0, dstY0, dstX1, dstY1, mask, filter); }
+void APIENTRY forward_glRenderbufferStorageMultisample(GLenum target, GLsizei samples, GLenum internalformat, GLsizei width, GLsizei height) { return glad_glRenderbufferStorageMultisample(target, samples, internalformat, width, height); }
+void APIENTRY forward_glFramebufferTextureLayer(GLenum target, GLenum attachment, GLuint texture, GLint level, GLint layer) { return glad_glFramebufferTextureLayer(target, attachment, texture, level, layer); }
+void * APIENTRY forward_glMapBufferRange(GLenum target, GLintptr offset, GLsizeiptr length, GLbitfield access) { return glad_glMapBufferRange(target, offset, length, access); }
+void APIENTRY forward_glBindVertexArray(GLuint array) { return glad_glBindVertexArray(array); }
+void APIENTRY forward_glDeleteVertexArrays(GLsizei n, const GLuint *arrays) { return glad_glDeleteVertexArrays(n, arrays); }
+void APIENTRY forward_glGenVertexArrays(GLsizei n, GLuint *arrays) { return glad_glGenVertexArrays(n, arrays); }
+void APIENTRY forward_glDrawArraysInstanced(GLenum mode, GLint first, GLsizei count, GLsizei instancecount) { return glad_glDrawArraysInstanced(mode, first, count, instancecount); }
+void APIENTRY forward_glDrawElementsInstanced(GLenum mode, GLsizei count, GLenum type, const void *indices, GLsizei instancecount) { return glad_glDrawElementsInstanced(mode, count, type, indices, instancecount); }
+void APIENTRY forward_glTexBuffer(GLenum target, GLenum internalformat, GLuint buffer) { return glad_glTexBuffer(target, internalformat, buffer); }
+void APIENTRY forward_glPrimitiveRestartIndex(GLuint index) { return glad_glPrimitiveRestartIndex(index); }
+void APIENTRY forward_glCopyBufferSubData(GLenum readTarget, GLenum writeTarget, GLintptr readOffset, GLintptr writeOffset, GLsizeiptr size) { return glad_glCopyBufferSubData(readTarget, writeTarget, readOffset, writeOffset, size); }
+void APIENTRY forward_glUniformBlockBinding(GLuint program, GLuint uniformBlockIndex, GLuint uniformBlockBinding) { return glad_glUniformBlockBinding(program, uniformBlockIndex, uniformBlockBinding); }
+void APIENTRY forward_glDrawElementsBaseVertex(GLenum mode, GLsizei count, GLenum type, const void *indices, GLint basevertex) { return glad_glDrawElementsBaseVertex(mode, count, type, indices, basevertex); }
+void APIENTRY forward_glDrawRangeElementsBaseVertex(GLenum mode, GLuint start, GLuint end, GLsizei count, GLenum type, const void *indices, GLint basevertex) { return glad_glDrawRangeElementsBaseVertex(mode, start, end, count, type, indices, basevertex); }
+void APIENTRY forward_glDrawElementsInstancedBaseVertex(GLenum mode, GLsizei count, GLenum type, const void *indices, GLsizei instancecount, GLint basevertex) { return glad_glDrawElementsInstancedBaseVertex(mode, count, type, indices, instancecount, basevertex); }
+void APIENTRY forward_glMultiDrawElementsBaseVertex(GLenum mode, const GLsizei *count, GLenum type, const void *const*indices, GLsizei drawcount, const GLint *basevertex) { return glad_glMultiDrawElementsBaseVertex(mode, count, type, indices, drawcount, basevertex); }
+void APIENTRY forward_glProvokingVertex(GLenum mode) { return glad_glProvokingVertex(mode); }
+void APIENTRY forward_glFramebufferTexture(GLenum target, GLenum attachment, GLuint texture, GLint level) { return glad_glFramebufferTexture(target, attachment, texture, level); }
+void APIENTRY forward_glTexImage2DMultisample(GLenum target, GLsizei samples, GLenum internalformat, GLsizei width, GLsizei height, GLboolean fixedsamplelocations) { return glad_glTexImage2DMultisample(target, samples, internalformat, width, height, fixedsamplelocations); }
+void APIENTRY forward_glTexImage3DMultisample(GLenum target, GLsizei samples, GLenum internalformat, GLsizei width, GLsizei height, GLsizei depth, GLboolean fixedsamplelocations) { return glad_glTexImage3DMultisample(target, samples, internalformat, width, height, depth, fixedsamplelocations); }
+void APIENTRY forward_glSampleMaski(GLuint maskNumber, GLbitfield mask) { return glad_glSampleMaski(maskNumber, mask); }
+void APIENTRY forward_glBindFragDataLocationIndexed(GLuint program, GLuint colorNumber, GLuint index, const GLchar *name) { return glad_glBindFragDataLocationIndexed(program, colorNumber, index, name); }
+void APIENTRY forward_glGenSamplers(GLsizei count, GLuint *samplers) { return glad_glGenSamplers(count, samplers); }
+void APIENTRY forward_glDeleteSamplers(GLsizei count, const GLuint *samplers) { return glad_glDeleteSamplers(count, samplers); }
+void APIENTRY forward_glBindSampler(GLuint unit, GLuint sampler) { return glad_glBindSampler(unit, sampler); }
+void APIENTRY forward_glSamplerParameteri(GLuint sampler, GLenum pname, GLint param) { return glad_glSamplerParameteri(sampler, pname, param); }
+void APIENTRY forward_glSamplerParameteriv(GLuint sampler, GLenum pname, const GLint *param) { return glad_glSamplerParameteriv(sampler, pname, param); }
+void APIENTRY forward_glSamplerParameterf(GLuint sampler, GLenum pname, GLfloat param) { return glad_glSamplerParameterf(sampler, pname, param); }
+void APIENTRY forward_glSamplerParameterfv(GLuint sampler, GLenum pname, const GLfloat *param) { return glad_glSamplerParameterfv(sampler, pname, param); }
+void APIENTRY forward_glSamplerParameterIiv(GLuint sampler, GLenum pname, const GLint *param) { return glad_glSamplerParameterIiv(sampler, pname, param); }
+void APIENTRY forward_glSamplerParameterIuiv(GLuint sampler, GLenum pname, const GLuint *param) { return glad_glSamplerParameterIuiv(sampler, pname, param); }
+void APIENTRY forward_glVertexAttribDivisor(GLuint index, GLuint divisor) { return glad_glVertexAttribDivisor(index, divisor); }
+void APIENTRY forward_glVertexAttribP1ui(GLuint index, GLenum type, GLboolean normalized, GLuint value) { return glad_glVertexAttribP1ui(index, type, normalized, value); }
+void APIENTRY forward_glVertexAttribP1uiv(GLuint index, GLenum type, GLboolean normalized, const GLuint *value) { return glad_glVertexAttribP1uiv(index, type, normalized, value); }
+void APIENTRY forward_glVertexAttribP2ui(GLuint index, GLenum type, GLboolean normalized, GLuint value) { return glad_glVertexAttribP2ui(index, type, normalized, value); }
+void APIENTRY forward_glVertexAttribP2uiv(GLuint index, GLenum type, GLboolean normalized, const GLuint *value) { return glad_glVertexAttribP2uiv(index, type, normalized, value); }
+void APIENTRY forward_glVertexAttribP3ui(GLuint index, GLenum type, GLboolean normalized, GLuint value) { return glad_glVertexAttribP3ui(index, type, normalized, value); }
+void APIENTRY forward_glVertexAttribP3uiv(GLuint index, GLenum type, GLboolean normalized, const GLuint *value) { return glad_glVertexAttribP3uiv(index, type, normalized, value); }
+void APIENTRY forward_glVertexAttribP4ui(GLuint index, GLenum type, GLboolean normalized, GLuint value) { return glad_glVertexAttribP4ui(index, type, normalized, value); }
+void APIENTRY forward_glVertexAttribP4uiv(GLuint index, GLenum type, GLboolean normalized, const GLuint *value) { return glad_glVertexAttribP4uiv(index, type, normalized, value); }
+void APIENTRY forward_glVertexP2ui(GLenum type, GLuint value) { return glad_glVertexP2ui(type, value); }
+void APIENTRY forward_glVertexP2uiv(GLenum type, const GLuint *value) { return glad_glVertexP2uiv(type, value); }
+void APIENTRY forward_glVertexP3ui(GLenum type, GLuint value) { return glad_glVertexP3ui(type, value); }
+void APIENTRY forward_glVertexP3uiv(GLenum type, const GLuint *value) { return glad_glVertexP3uiv(type, value); }
+void APIENTRY forward_glVertexP4ui(GLenum type, GLuint value) { return glad_glVertexP4ui(type, value); }
+void APIENTRY forward_glVertexP4uiv(GLenum type, const GLuint *value) { return glad_glVertexP4uiv(type, value); }
+void APIENTRY forward_glTexCoordP1ui(GLenum type, GLuint coords) { return glad_glTexCoordP1ui(type, coords); }
+void APIENTRY forward_glTexCoordP1uiv(GLenum type, const GLuint *coords) { return glad_glTexCoordP1uiv(type, coords); }
+void APIENTRY forward_glTexCoordP2ui(GLenum type, GLuint coords) { return glad_glTexCoordP2ui(type, coords); }
+void APIENTRY forward_glTexCoordP2uiv(GLenum type, const GLuint *coords) { return glad_glTexCoordP2uiv(type, coords); }
+void APIENTRY forward_glTexCoordP3ui(GLenum type, GLuint coords) { return glad_glTexCoordP3ui(type, coords); }
+void APIENTRY forward_glTexCoordP3uiv(GLenum type, const GLuint *coords) { return glad_glTexCoordP3uiv(type, coords); }
+void APIENTRY forward_glTexCoordP4ui(GLenum type, GLuint coords) { return glad_glTexCoordP4ui(type, coords); }
+void APIENTRY forward_glTexCoordP4uiv(GLenum type, const GLuint *coords) { return glad_glTexCoordP4uiv(type, coords); }
+void APIENTRY forward_glMultiTexCoordP1ui(GLenum texture, GLenum type, GLuint coords) { return glad_glMultiTexCoordP1ui(texture, type, coords); }
+void APIENTRY forward_glMultiTexCoordP1uiv(GLenum texture, GLenum type, const GLuint *coords) { return glad_glMultiTexCoordP1uiv(texture, type, coords); }
+void APIENTRY forward_glMultiTexCoordP2ui(GLenum texture, GLenum type, GLuint coords) { return glad_glMultiTexCoordP2ui(texture, type, coords); }
+void APIENTRY forward_glMultiTexCoordP2uiv(GLenum texture, GLenum type, const GLuint *coords) { return glad_glMultiTexCoordP2uiv(texture, type, coords); }
+void APIENTRY forward_glMultiTexCoordP3ui(GLenum texture, GLenum type, GLuint coords) { return glad_glMultiTexCoordP3ui(texture, type, coords); }
+void APIENTRY forward_glMultiTexCoordP3uiv(GLenum texture, GLenum type, const GLuint *coords) { return glad_glMultiTexCoordP3uiv(texture, type, coords); }
+void APIENTRY forward_glMultiTexCoordP4ui(GLenum texture, GLenum type, GLuint coords) { return glad_glMultiTexCoordP4ui(texture, type, coords); }
+void APIENTRY forward_glMultiTexCoordP4uiv(GLenum texture, GLenum type, const GLuint *coords) { return glad_glMultiTexCoordP4uiv(texture, type, coords); }
+void APIENTRY forward_glNormalP3ui(GLenum type, GLuint coords) { return glad_glNormalP3ui(type, coords); }
+void APIENTRY forward_glNormalP3uiv(GLenum type, const GLuint *coords) { return glad_glNormalP3uiv(type, coords); }
+void APIENTRY forward_glColorP3ui(GLenum type, GLuint color) { return glad_glColorP3ui(type, color); }
+void APIENTRY forward_glColorP3uiv(GLenum type, const GLuint *color) { return glad_glColorP3uiv(type, color); }
+void APIENTRY forward_glColorP4ui(GLenum type, GLuint color) { return glad_glColorP4ui(type, color); }
+void APIENTRY forward_glColorP4uiv(GLenum type, const GLuint *color) { return glad_glColorP4uiv(type, color); }
+void APIENTRY forward_glSecondaryColorP3ui(GLenum type, GLuint color) { return glad_glSecondaryColorP3ui(type, color); }
+void APIENTRY forward_glSecondaryColorP3uiv(GLenum type, const GLuint *color) { return glad_glSecondaryColorP3uiv(type, color); }
+void APIENTRY forward_glMinSampleShading(GLfloat value) { return glad_glMinSampleShading(value); }
+void APIENTRY forward_glBlendEquationi(GLuint buf, GLenum mode) { return glad_glBlendEquationi(buf, mode); }
+void APIENTRY forward_glBlendEquationSeparatei(GLuint buf, GLenum modeRGB, GLenum modeAlpha) { return glad_glBlendEquationSeparatei(buf, modeRGB, modeAlpha); }
+void APIENTRY forward_glBlendFunci(GLuint buf, GLenum src, GLenum dst) { return glad_glBlendFunci(buf, src, dst); }
+void APIENTRY forward_glBlendFuncSeparatei(GLuint buf, GLenum srcRGB, GLenum dstRGB, GLenum srcAlpha, GLenum dstAlpha) { return glad_glBlendFuncSeparatei(buf, srcRGB, dstRGB, srcAlpha, dstAlpha); }
+void APIENTRY forward_glDrawArraysIndirect(GLenum mode, const void *indirect) { return glad_glDrawArraysIndirect(mode, indirect); }
+void APIENTRY forward_glDrawElementsIndirect(GLenum mode, GLenum type, const void *indirect) { return glad_glDrawElementsIndirect(mode, type, indirect); }
+void APIENTRY forward_glUniform1d(GLint location, GLdouble x) { return glad_glUniform1d(location, x); }
+void APIENTRY forward_glUniform2d(GLint location, GLdouble x, GLdouble y) { return glad_glUniform2d(location, x, y); }
+void APIENTRY forward_glUniform3d(GLint location, GLdouble x, GLdouble y, GLdouble z) { return glad_glUniform3d(location, x, y, z); }
+void APIENTRY forward_glUniform4d(GLint location, GLdouble x, GLdouble y, GLdouble z, GLdouble w) { return glad_glUniform4d(location, x, y, z, w); }
+void APIENTRY forward_glUniform1dv(GLint location, GLsizei count, const GLdouble *value) { return glad_glUniform1dv(location, count, value); }
+void APIENTRY forward_glUniform2dv(GLint location, GLsizei count, const GLdouble *value) { return glad_glUniform2dv(location, count, value); }
+void APIENTRY forward_glUniform3dv(GLint location, GLsizei count, const GLdouble *value) { return glad_glUniform3dv(location, count, value); }
+void APIENTRY forward_glUniform4dv(GLint location, GLsizei count, const GLdouble *value) { return glad_glUniform4dv(location, count, value); }
+void APIENTRY forward_glUniformMatrix2dv(GLint location, GLsizei count, GLboolean transpose, const GLdouble *value) { return glad_glUniformMatrix2dv(location, count, transpose, value); }
+void APIENTRY forward_glUniformMatrix3dv(GLint location, GLsizei count, GLboolean transpose, const GLdouble *value) { return glad_glUniformMatrix3dv(location, count, transpose, value); }
+void APIENTRY forward_glUniformMatrix4dv(GLint location, GLsizei count, GLboolean transpose, const GLdouble *value) { return glad_glUniformMatrix4dv(location, count, transpose, value); }
+void APIENTRY forward_glUniformMatrix2x3dv(GLint location, GLsizei count, GLboolean transpose, const GLdouble *value) { return glad_glUniformMatrix2x3dv(location, count, transpose, value); }
+void APIENTRY forward_glUniformMatrix2x4dv(GLint location, GLsizei count, GLboolean transpose, const GLdouble *value) { return glad_glUniformMatrix2x4dv(location, count, transpose, value); }
+void APIENTRY forward_glUniformMatrix3x2dv(GLint location, GLsizei count, GLboolean transpose, const GLdouble *value) { return glad_glUniformMatrix3x2dv(location, count, transpose, value); }
+void APIENTRY forward_glUniformMatrix3x4dv(GLint location, GLsizei count, GLboolean transpose, const GLdouble *value) { return glad_glUniformMatrix3x4dv(location, count, transpose, value); }
+void APIENTRY forward_glUniformMatrix4x2dv(GLint location, GLsizei count, GLboolean transpose, const GLdouble *value) { return glad_glUniformMatrix4x2dv(location, count, transpose, value); }
+void APIENTRY forward_glUniformMatrix4x3dv(GLint location, GLsizei count, GLboolean transpose, const GLdouble *value) { return glad_glUniformMatrix4x3dv(location, count, transpose, value); }
+void APIENTRY forward_glUniformSubroutinesuiv(GLenum shadertype, GLsizei count, const GLuint *indices) { return glad_glUniformSubroutinesuiv(shadertype, count, indices); }
+void APIENTRY forward_glPatchParameteri(GLenum pname, GLint value) { return glad_glPatchParameteri(pname, value); }
+void APIENTRY forward_glPatchParameterfv(GLenum pname, const GLfloat *values) { return glad_glPatchParameterfv(pname, values); }
+void APIENTRY forward_glBindTransformFeedback(GLenum target, GLuint id) { return glad_glBindTransformFeedback(target, id); }
+void APIENTRY forward_glDeleteTransformFeedbacks(GLsizei n, const GLuint *ids) { return glad_glDeleteTransformFeedbacks(n, ids); }
+void APIENTRY forward_glGenTransformFeedbacks(GLsizei n, GLuint *ids) { return glad_glGenTransformFeedbacks(n, ids); }
+void APIENTRY forward_glPauseTransformFeedback() { return glad_glPauseTransformFeedback(); }
+void APIENTRY forward_glResumeTransformFeedback() { return glad_glResumeTransformFeedback(); }
+void APIENTRY forward_glDrawTransformFeedback(GLenum mode, GLuint id) { return glad_glDrawTransformFeedback(mode, id); }
+void APIENTRY forward_glDrawTransformFeedbackStream(GLenum mode, GLuint id, GLuint stream) { return glad_glDrawTransformFeedbackStream(mode, id, stream); }
+void APIENTRY forward_glShaderBinary(GLsizei count, const GLuint *shaders, GLenum binaryFormat, const void *binary, GLsizei length) { return glad_glShaderBinary(count, shaders, binaryFormat, binary, length); }
+void APIENTRY forward_glDepthRangef(GLfloat n, GLfloat f) { return glad_glDepthRangef(n, f); }
+void APIENTRY forward_glClearDepthf(GLfloat d) { return glad_glClearDepthf(d); }
+void APIENTRY forward_glProgramBinary(GLuint program, GLenum binaryFormat, const void *binary, GLsizei length) { return glad_glProgramBinary(program, binaryFormat, binary, length); }
+void APIENTRY forward_glProgramParameteri(GLuint program, GLenum pname, GLint value) { return glad_glProgramParameteri(program, pname, value); }
+void APIENTRY forward_glUseProgramStages(GLuint pipeline, GLbitfield stages, GLuint program) { return glad_glUseProgramStages(pipeline, stages, program); }
+void APIENTRY forward_glActiveShaderProgram(GLuint pipeline, GLuint program) { return glad_glActiveShaderProgram(pipeline, program); }
+GLuint APIENTRY forward_glCreateShaderProgramv(GLenum type, GLsizei count, const GLchar *const*strings) { return glad_glCreateShaderProgramv(type, count, strings); }
+void APIENTRY forward_glBindProgramPipeline(GLuint pipeline) { return glad_glBindProgramPipeline(pipeline); }
+void APIENTRY forward_glDeleteProgramPipelines(GLsizei n, const GLuint *pipelines) { return glad_glDeleteProgramPipelines(n, pipelines); }
+void APIENTRY forward_glGenProgramPipelines(GLsizei n, GLuint *pipelines) { return glad_glGenProgramPipelines(n, pipelines); }
+void APIENTRY forward_glProgramUniform1i(GLuint program, GLint location, GLint v0) { return glad_glProgramUniform1i(program, location, v0); }
+void APIENTRY forward_glProgramUniform1iv(GLuint program, GLint location, GLsizei count, const GLint *value) { return glad_glProgramUniform1iv(program, location, count, value); }
+void APIENTRY forward_glProgramUniform1f(GLuint program, GLint location, GLfloat v0) { return glad_glProgramUniform1f(program, location, v0); }
+void APIENTRY forward_glProgramUniform1fv(GLuint program, GLint location, GLsizei count, const GLfloat *value) { return glad_glProgramUniform1fv(program, location, count, value); }
+void APIENTRY forward_glProgramUniform1d(GLuint program, GLint location, GLdouble v0) { return glad_glProgramUniform1d(program, location, v0); }
+void APIENTRY forward_glProgramUniform1dv(GLuint program, GLint location, GLsizei count, const GLdouble *value) { return glad_glProgramUniform1dv(program, location, count, value); }
+void APIENTRY forward_glProgramUniform1ui(GLuint program, GLint location, GLuint v0) { return glad_glProgramUniform1ui(program, location, v0); }
+void APIENTRY forward_glProgramUniform1uiv(GLuint program, GLint location, GLsizei count, const GLuint *value) { return glad_glProgramUniform1uiv(program, location, count, value); }
+void APIENTRY forward_glProgramUniform2i(GLuint program, GLint location, GLint v0, GLint v1) { return glad_glProgramUniform2i(program, location, v0, v1); }
+void APIENTRY forward_glProgramUniform2iv(GLuint program, GLint location, GLsizei count, const GLint *value) { return glad_glProgramUniform2iv(program, location, count, value); }
+void APIENTRY forward_glProgramUniform2f(GLuint program, GLint location, GLfloat v0, GLfloat v1) { return glad_glProgramUniform2f(program, location, v0, v1); }
+void APIENTRY forward_glProgramUniform2fv(GLuint program, GLint location, GLsizei count, const GLfloat *value) { return glad_glProgramUniform2fv(program, location, count, value); }
+void APIENTRY forward_glProgramUniform2d(GLuint program, GLint location, GLdouble v0, GLdouble v1) { return glad_glProgramUniform2d(program, location, v0, v1); }
+void APIENTRY forward_glProgramUniform2dv(GLuint program, GLint location, GLsizei count, const GLdouble *value) { return glad_glProgramUniform2dv(program, location, count, value); }
+void APIENTRY forward_glProgramUniform2ui(GLuint program, GLint location, GLuint v0, GLuint v1) { return glad_glProgramUniform2ui(program, location, v0, v1); }
+void APIENTRY forward_glProgramUniform2uiv(GLuint program, GLint location, GLsizei count, const GLuint *value) { return glad_glProgramUniform2uiv(program, location, count, value); }
+void APIENTRY forward_glProgramUniform3i(GLuint program, GLint location, GLint v0, GLint v1, GLint v2) { return glad_glProgramUniform3i(program, location, v0, v1, v2); }
+void APIENTRY forward_glProgramUniform3iv(GLuint program, GLint location, GLsizei count, const GLint *value) { return glad_glProgramUniform3iv(program, location, count, value); }
+void APIENTRY forward_glProgramUniform3f(GLuint program, GLint location, GLfloat v0, GLfloat v1, GLfloat v2) { return glad_glProgramUniform3f(program, location, v0, v1, v2); }
+void APIENTRY forward_glProgramUniform3fv(GLuint program, GLint location, GLsizei count, const GLfloat *value) { return glad_glProgramUniform3fv(program, location, count, value); }
+void APIENTRY forward_glProgramUniform3d(GLuint program, GLint location, GLdouble v0, GLdouble v1, GLdouble v2) { return glad_glProgramUniform3d(program, location, v0, v1, v2); }
+void APIENTRY forward_glProgramUniform3dv(GLuint program, GLint location, GLsizei count, const GLdouble *value) { return glad_glProgramUniform3dv(program, location, count, value); }
+void APIENTRY forward_glProgramUniform3ui(GLuint program, GLint location, GLuint v0, GLuint v1, GLuint v2) { return glad_glProgramUniform3ui(program, location, v0, v1, v2); }
+void APIENTRY forward_glProgramUniform3uiv(GLuint program, GLint location, GLsizei count, const GLuint *value) { return glad_glProgramUniform3uiv(program, location, count, value); }
+void APIENTRY forward_glProgramUniform4i(GLuint program, GLint location, GLint v0, GLint v1, GLint v2, GLint v3) { return glad_glProgramUniform4i(program, location, v0, v1, v2, v3); }
+void APIENTRY forward_glProgramUniform4iv(GLuint program, GLint location, GLsizei count, const GLint *value) { return glad_glProgramUniform4iv(program, location, count, value); }
+void APIENTRY forward_glProgramUniform4f(GLuint program, GLint location, GLfloat v0, GLfloat v1, GLfloat v2, GLfloat v3) { return glad_glProgramUniform4f(program, location, v0, v1, v2, v3); }
+void APIENTRY forward_glProgramUniform4fv(GLuint program, GLint location, GLsizei count, const GLfloat *value) { return glad_glProgramUniform4fv(program, location, count, value); }
+void APIENTRY forward_glProgramUniform4d(GLuint program, GLint location, GLdouble v0, GLdouble v1, GLdouble v2, GLdouble v3) { return glad_glProgramUniform4d(program, location, v0, v1, v2, v3); }
+void APIENTRY forward_glProgramUniform4dv(GLuint program, GLint location, GLsizei count, const GLdouble *value) { return glad_glProgramUniform4dv(program, location, count, value); }
+void APIENTRY forward_glProgramUniform4ui(GLuint program, GLint location, GLuint v0, GLuint v1, GLuint v2, GLuint v3) { return glad_glProgramUniform4ui(program, location, v0, v1, v2, v3); }
+void APIENTRY forward_glProgramUniform4uiv(GLuint program, GLint location, GLsizei count, const GLuint *value) { return glad_glProgramUniform4uiv(program, location, count, value); }
+void APIENTRY forward_glProgramUniformMatrix2fv(GLuint program, GLint location, GLsizei count, GLboolean transpose, const GLfloat *value) { return glad_glProgramUniformMatrix2fv(program, location, count, transpose, value); }
+void APIENTRY forward_glProgramUniformMatrix3fv(GLuint program, GLint location, GLsizei count, GLboolean transpose, const GLfloat *value) { return glad_glProgramUniformMatrix3fv(program, location, count, transpose, value); }
+void APIENTRY forward_glProgramUniformMatrix4fv(GLuint program, GLint location, GLsizei count, GLboolean transpose, const GLfloat *value) { return glad_glProgramUniformMatrix4fv(program, location, count, transpose, value); }
+void APIENTRY forward_glProgramUniformMatrix2dv(GLuint program, GLint location, GLsizei count, GLboolean transpose, const GLdouble *value) { return glad_glProgramUniformMatrix2dv(program, location, count, transpose, value); }
+void APIENTRY forward_glProgramUniformMatrix3dv(GLuint program, GLint location, GLsizei count, GLboolean transpose, const GLdouble *value) { return glad_glProgramUniformMatrix3dv(program, location, count, transpose, value); }
+void APIENTRY forward_glProgramUniformMatrix4dv(GLuint program, GLint location, GLsizei count, GLboolean transpose, const GLdouble *value) { return glad_glProgramUniformMatrix4dv(program, location, count, transpose, value); }
+void APIENTRY forward_glProgramUniformMatrix2x3fv(GLuint program, GLint location, GLsizei count, GLboolean transpose, const GLfloat *value) { return glad_glProgramUniformMatrix2x3fv(program, location, count, transpose, value); }
+void APIENTRY forward_glProgramUniformMatrix3x2fv(GLuint program, GLint location, GLsizei count, GLboolean transpose, const GLfloat *value) { return glad_glProgramUniformMatrix3x2fv(program, location, count, transpose, value); }
+void APIENTRY forward_glProgramUniformMatrix2x4fv(GLuint program, GLint location, GLsizei count, GLboolean transpose, const GLfloat *value) { return glad_glProgramUniformMatrix2x4fv(program, location, count, transpose, value); }
+void APIENTRY forward_glProgramUniformMatrix4x2fv(GLuint program, GLint location, GLsizei count, GLboolean transpose, const GLfloat *value) { return glad_glProgramUniformMatrix4x2fv(program, location, count, transpose, value); }
+void APIENTRY forward_glProgramUniformMatrix3x4fv(GLuint program, GLint location, GLsizei count, GLboolean transpose, const GLfloat *value) { return glad_glProgramUniformMatrix3x4fv(program, location, count, transpose, value); }
+void APIENTRY forward_glProgramUniformMatrix4x3fv(GLuint program, GLint location, GLsizei count, GLboolean transpose, const GLfloat *value) { return glad_glProgramUniformMatrix4x3fv(program, location, count, transpose, value); }
+void APIENTRY forward_glProgramUniformMatrix2x3dv(GLuint program, GLint location, GLsizei count, GLboolean transpose, const GLdouble *value) { return glad_glProgramUniformMatrix2x3dv(program, location, count, transpose, value); }
+void APIENTRY forward_glProgramUniformMatrix3x2dv(GLuint program, GLint location, GLsizei count, GLboolean transpose, const GLdouble *value) { return glad_glProgramUniformMatrix3x2dv(program, location, count, transpose, value); }
+void APIENTRY forward_glProgramUniformMatrix2x4dv(GLuint program, GLint location, GLsizei count, GLboolean transpose, const GLdouble *value) { return glad_glProgramUniformMatrix2x4dv(program, location, count, transpose, value); }
+void APIENTRY forward_glProgramUniformMatrix4x2dv(GLuint program, GLint location, GLsizei count, GLboolean transpose, const GLdouble *value) { return glad_glProgramUniformMatrix4x2dv(program, location, count, transpose, value); }
+void APIENTRY forward_glProgramUniformMatrix3x4dv(GLuint program, GLint location, GLsizei count, GLboolean transpose, const GLdouble *value) { return glad_glProgramUniformMatrix3x4dv(program, location, count, transpose, value); }
+void APIENTRY forward_glProgramUniformMatrix4x3dv(GLuint program, GLint location, GLsizei count, GLboolean transpose, const GLdouble *value) { return glad_glProgramUniformMatrix4x3dv(program, location, count, transpose, value); }
+void APIENTRY forward_glVertexAttribL1d(GLuint index, GLdouble x) { return glad_glVertexAttribL1d(index, x); }
+void APIENTRY forward_glVertexAttribL2d(GLuint index, GLdouble x, GLdouble y) { return glad_glVertexAttribL2d(index, x, y); }
+void APIENTRY forward_glVertexAttribL3d(GLuint index, GLdouble x, GLdouble y, GLdouble z) { return glad_glVertexAttribL3d(index, x, y, z); }
+void APIENTRY forward_glVertexAttribL4d(GLuint index, GLdouble x, GLdouble y, GLdouble z, GLdouble w) { return glad_glVertexAttribL4d(index, x, y, z, w); }
+void APIENTRY forward_glVertexAttribL1dv(GLuint index, const GLdouble *v) { return glad_glVertexAttribL1dv(index, v); }
+void APIENTRY forward_glVertexAttribL2dv(GLuint index, const GLdouble *v) { return glad_glVertexAttribL2dv(index, v); }
+void APIENTRY forward_glVertexAttribL3dv(GLuint index, const GLdouble *v) { return glad_glVertexAttribL3dv(index, v); }
+void APIENTRY forward_glVertexAttribL4dv(GLuint index, const GLdouble *v) { return glad_glVertexAttribL4dv(index, v); }
+void APIENTRY forward_glVertexAttribLPointer(GLuint index, GLint size, GLenum type, GLsizei stride, const void *pointer) { return glad_glVertexAttribLPointer(index, size, type, stride, pointer); }
+void APIENTRY forward_glViewportArrayv(GLuint first, GLsizei count, const GLfloat *v) { return glad_glViewportArrayv(first, count, v); }
+void APIENTRY forward_glViewportIndexedf(GLuint index, GLfloat x, GLfloat y, GLfloat w, GLfloat h) { return glad_glViewportIndexedf(index, x, y, w, h); }
+void APIENTRY forward_glViewportIndexedfv(GLuint index, const GLfloat *v) { return glad_glViewportIndexedfv(index, v); }
+void APIENTRY forward_glScissorArrayv(GLuint first, GLsizei count, const GLint *v) { return glad_glScissorArrayv(first, count, v); }
+void APIENTRY forward_glScissorIndexed(GLuint index, GLint left, GLint bottom, GLsizei width, GLsizei height) { return glad_glScissorIndexed(index, left, bottom, width, height); }
+void APIENTRY forward_glScissorIndexedv(GLuint index, const GLint *v) { return glad_glScissorIndexedv(index, v); }
+void APIENTRY forward_glDepthRangeArrayv(GLuint first, GLsizei count, const GLdouble *v) { return glad_glDepthRangeArrayv(first, count, v); }
+void APIENTRY forward_glDepthRangeIndexed(GLuint index, GLdouble n, GLdouble f) { return glad_glDepthRangeIndexed(index, n, f); }
+void APIENTRY forward_glDrawArraysInstancedBaseInstance(GLenum mode, GLint first, GLsizei count, GLsizei instancecount, GLuint baseinstance) { return glad_glDrawArraysInstancedBaseInstance(mode, first, count, instancecount, baseinstance); }
+void APIENTRY forward_glDrawElementsInstancedBaseInstance(GLenum mode, GLsizei count, GLenum type, const void *indices, GLsizei instancecount, GLuint baseinstance) { return glad_glDrawElementsInstancedBaseInstance(mode, count, type, indices, instancecount, baseinstance); }
+void APIENTRY forward_glDrawElementsInstancedBaseVertexBaseInstance(GLenum mode, GLsizei count, GLenum type, const void *indices, GLsizei instancecount, GLint basevertex, GLuint baseinstance) { return glad_glDrawElementsInstancedBaseVertexBaseInstance(mode, count, type, indices, instancecount, basevertex, baseinstance); }
+void APIENTRY forward_glBindImageTexture(GLuint unit, GLuint texture, GLint level, GLboolean layered, GLint layer, GLenum access, GLenum format) { return glad_glBindImageTexture(unit, texture, level, layered, layer, access, format); }
+void APIENTRY forward_glMemoryBarrier(GLbitfield barriers) { return glad_glMemoryBarrier(barriers); }
+void APIENTRY forward_glTexStorage1D(GLenum target, GLsizei levels, GLenum internalformat, GLsizei width) { return glad_glTexStorage1D(target, levels, internalformat, width); }
+void APIENTRY forward_glTexStorage2D(GLenum target, GLsizei levels, GLenum internalformat, GLsizei width, GLsizei height) { return glad_glTexStorage2D(target, levels, internalformat, width, height); }
+void APIENTRY forward_glTexStorage3D(GLenum target, GLsizei levels, GLenum internalformat, GLsizei width, GLsizei height, GLsizei depth) { return glad_glTexStorage3D(target, levels, internalformat, width, height, depth); }
+void APIENTRY forward_glDrawTransformFeedbackInstanced(GLenum mode, GLuint id, GLsizei instancecount) { return glad_glDrawTransformFeedbackInstanced(mode, id, instancecount); }
+void APIENTRY forward_glDrawTransformFeedbackStreamInstanced(GLenum mode, GLuint id, GLuint stream, GLsizei instancecount) { return glad_glDrawTransformFeedbackStreamInstanced(mode, id, stream, instancecount); }
+void APIENTRY forward_glClearBufferData(GLenum target, GLenum internalformat, GLenum format, GLenum type, const void *data) { return glad_glClearBufferData(target, internalformat, format, type, data); }
+void APIENTRY forward_glClearBufferSubData(GLenum target, GLenum internalformat, GLintptr offset, GLsizeiptr size, GLenum format, GLenum type, const void *data) { return glad_glClearBufferSubData(target, internalformat, offset, size, format, type, data); }
+void APIENTRY forward_glDispatchCompute(GLuint num_groups_x, GLuint num_groups_y, GLuint num_groups_z) { return glad_glDispatchCompute(num_groups_x, num_groups_y, num_groups_z); }
+void APIENTRY forward_glDispatchComputeIndirect(GLintptr indirect) { return glad_glDispatchComputeIndirect(indirect); }
+void APIENTRY forward_glCopyImageSubData(GLuint srcName, GLenum srcTarget, GLint srcLevel, GLint srcX, GLint srcY, GLint srcZ, GLuint dstName, GLenum dstTarget, GLint dstLevel, GLint dstX, GLint dstY, GLint dstZ, GLsizei srcWidth, GLsizei srcHeight, GLsizei srcDepth) { return glad_glCopyImageSubData(srcName, srcTarget, srcLevel, srcX, srcY, srcZ, dstName, dstTarget, dstLevel, dstX, dstY, dstZ, srcWidth, srcHeight, srcDepth); }
+void APIENTRY forward_glFramebufferParameteri(GLenum target, GLenum pname, GLint param) { return glad_glFramebufferParameteri(target, pname, param); }
+void APIENTRY forward_glInvalidateTexSubImage(GLuint texture, GLint level, GLint xoffset, GLint yoffset, GLint zoffset, GLsizei width, GLsizei height, GLsizei depth) { return glad_glInvalidateTexSubImage(texture, level, xoffset, yoffset, zoffset, width, height, depth); }
+void APIENTRY forward_glInvalidateTexImage(GLuint texture, GLint level) { return glad_glInvalidateTexImage(texture, level); }
+void APIENTRY forward_glInvalidateBufferSubData(GLuint buffer, GLintptr offset, GLsizeiptr length) { return glad_glInvalidateBufferSubData(buffer, offset, length); }
+void APIENTRY forward_glInvalidateBufferData(GLuint buffer) { return glad_glInvalidateBufferData(buffer); }
+void APIENTRY forward_glInvalidateFramebuffer(GLenum target, GLsizei numAttachments, const GLenum *attachments) { return glad_glInvalidateFramebuffer(target, numAttachments, attachments); }
+void APIENTRY forward_glInvalidateSubFramebuffer(GLenum target, GLsizei numAttachments, const GLenum *attachments, GLint x, GLint y, GLsizei width, GLsizei height) { return glad_glInvalidateSubFramebuffer(target, numAttachments, attachments, x, y, width, height); }
+void APIENTRY forward_glMultiDrawArraysIndirect(GLenum mode, const void *indirect, GLsizei drawcount, GLsizei stride) { return glad_glMultiDrawArraysIndirect(mode, indirect, drawcount, stride); }
+void APIENTRY forward_glMultiDrawElementsIndirect(GLenum mode, GLenum type, const void *indirect, GLsizei drawcount, GLsizei stride) { return glad_glMultiDrawElementsIndirect(mode, type, indirect, drawcount, stride); }
+void APIENTRY forward_glShaderStorageBlockBinding(GLuint program, GLuint storageBlockIndex, GLuint storageBlockBinding) { return glad_glShaderStorageBlockBinding(program, storageBlockIndex, storageBlockBinding); }
+void APIENTRY forward_glTexBufferRange(GLenum target, GLenum internalformat, GLuint buffer, GLintptr offset, GLsizeiptr size) { return glad_glTexBufferRange(target, internalformat, buffer, offset, size); }
+void APIENTRY forward_glTexStorage2DMultisample(GLenum target, GLsizei samples, GLenum internalformat, GLsizei width, GLsizei height, GLboolean fixedsamplelocations) { return glad_glTexStorage2DMultisample(target, samples, internalformat, width, height, fixedsamplelocations); }
+void APIENTRY forward_glTexStorage3DMultisample(GLenum target, GLsizei samples, GLenum internalformat, GLsizei width, GLsizei height, GLsizei depth, GLboolean fixedsamplelocations) { return glad_glTexStorage3DMultisample(target, samples, internalformat, width, height, depth, fixedsamplelocations); }
+void APIENTRY forward_glTextureView(GLuint texture, GLenum target, GLuint origtexture, GLenum internalformat, GLuint minlevel, GLuint numlevels, GLuint minlayer, GLuint numlayers) { return glad_glTextureView(texture, target, origtexture, internalformat, minlevel, numlevels, minlayer, numlayers); }
+void APIENTRY forward_glBindVertexBuffer(GLuint bindingindex, GLuint buffer, GLintptr offset, GLsizei stride) { return glad_glBindVertexBuffer(bindingindex, buffer, offset, stride); }
+void APIENTRY forward_glVertexAttribFormat(GLuint attribindex, GLint size, GLenum type, GLboolean normalized, GLuint relativeoffset) { return glad_glVertexAttribFormat(attribindex, size, type, normalized, relativeoffset); }
+void APIENTRY forward_glVertexAttribIFormat(GLuint attribindex, GLint size, GLenum type, GLuint relativeoffset) { return glad_glVertexAttribIFormat(attribindex, size, type, relativeoffset); }
+void APIENTRY forward_glVertexAttribLFormat(GLuint attribindex, GLint size, GLenum type, GLuint relativeoffset) { return glad_glVertexAttribLFormat(attribindex, size, type, relativeoffset); }
+void APIENTRY forward_glVertexAttribBinding(GLuint attribindex, GLuint bindingindex) { return glad_glVertexAttribBinding(attribindex, bindingindex); }
+void APIENTRY forward_glVertexBindingDivisor(GLuint bindingindex, GLuint divisor) { return glad_glVertexBindingDivisor(bindingindex, divisor); }
+void APIENTRY forward_glPushDebugGroup(GLenum source, GLuint id, GLsizei length, const GLchar *message) { return glad_glPushDebugGroup(source, id, length, message); }
+void APIENTRY forward_glPopDebugGroup() { return glad_glPopDebugGroup(); }
+void APIENTRY forward_glObjectLabel(GLenum identifier, GLuint name, GLsizei length, const GLchar *label) { return glad_glObjectLabel(identifier, name, length, label); }
+void APIENTRY forward_glBufferStorage(GLenum target, GLsizeiptr size, const void *data, GLbitfield flags) { return glad_glBufferStorage(target, size, data, flags); }
+void APIENTRY forward_glClearTexImage(GLuint texture, GLint level, GLenum format, GLenum type, const void *data) { return glad_glClearTexImage(texture, level, format, type, data); }
+void APIENTRY forward_glClearTexSubImage(GLuint texture, GLint level, GLint xoffset, GLint yoffset, GLint zoffset, GLsizei width, GLsizei height, GLsizei depth, GLenum format, GLenum type, const void *data) { return glad_glClearTexSubImage(texture, level, xoffset, yoffset, zoffset, width, height, depth, format, type, data); }
+void APIENTRY forward_glBindBuffersBase(GLenum target, GLuint first, GLsizei count, const GLuint *buffers) { return glad_glBindBuffersBase(target, first, count, buffers); }
+void APIENTRY forward_glBindBuffersRange(GLenum target, GLuint first, GLsizei count, const GLuint *buffers, const GLintptr *offsets, const GLsizeiptr *sizes) { return glad_glBindBuffersRange(target, first, count, buffers, offsets, sizes); }
+void APIENTRY forward_glBindTextures(GLuint first, GLsizei count, const GLuint *textures) { return glad_glBindTextures(first, count, textures); }
+void APIENTRY forward_glBindSamplers(GLuint first, GLsizei count, const GLuint *samplers) { return glad_glBindSamplers(first, count, samplers); }
+void APIENTRY forward_glBindImageTextures(GLuint first, GLsizei count, const GLuint *textures) { return glad_glBindImageTextures(first, count, textures); }
+void APIENTRY forward_glBindVertexBuffers(GLuint first, GLsizei count, const GLuint *buffers, const GLintptr *offsets, const GLsizei *strides) { return glad_glBindVertexBuffers(first, count, buffers, offsets, strides); }
+void APIENTRY forward_glClipControl(GLenum origin, GLenum depth) { return glad_glClipControl(origin, depth); }
+void APIENTRY forward_glCreateTransformFeedbacks(GLsizei n, GLuint *ids) { return glad_glCreateTransformFeedbacks(n, ids); }
+void APIENTRY forward_glTransformFeedbackBufferBase(GLuint xfb, GLuint index, GLuint buffer) { return glad_glTransformFeedbackBufferBase(xfb, index, buffer); }
+void APIENTRY forward_glTransformFeedbackBufferRange(GLuint xfb, GLuint index, GLuint buffer, GLintptr offset, GLsizeiptr size) { return glad_glTransformFeedbackBufferRange(xfb, index, buffer, offset, size); }
+void APIENTRY forward_glCreateBuffers(GLsizei n, GLuint *buffers) { return glad_glCreateBuffers(n, buffers); }
+void APIENTRY forward_glNamedBufferStorage(GLuint buffer, GLsizeiptr size, const void *data, GLbitfield flags) { return glad_glNamedBufferStorage(buffer, size, data, flags); }
+void APIENTRY forward_glNamedBufferData(GLuint buffer, GLsizeiptr size, const void *data, GLenum usage) { return glad_glNamedBufferData(buffer, size, data, usage); }
+void APIENTRY forward_glNamedBufferSubData(GLuint buffer, GLintptr offset, GLsizeiptr size, const void *data) { return glad_glNamedBufferSubData(buffer, offset, size, data); }
+void APIENTRY forward_glCopyNamedBufferSubData(GLuint readBuffer, GLuint writeBuffer, GLintptr readOffset, GLintptr writeOffset, GLsizeiptr size) { return glad_glCopyNamedBufferSubData(readBuffer, writeBuffer, readOffset, writeOffset, size); }
+void APIENTRY forward_glClearNamedBufferData(GLuint buffer, GLenum internalformat, GLenum format, GLenum type, const void *data) { return glad_glClearNamedBufferData(buffer, internalformat, format, type, data); }
+void APIENTRY forward_glClearNamedBufferSubData(GLuint buffer, GLenum internalformat, GLintptr offset, GLsizeiptr size, GLenum format, GLenum type, const void *data) { return glad_glClearNamedBufferSubData(buffer, internalformat, offset, size, format, type, data); }
+void * APIENTRY forward_glMapNamedBuffer(GLuint buffer, GLenum access) { return glad_glMapNamedBuffer(buffer, access); }
+void * APIENTRY forward_glMapNamedBufferRange(GLuint buffer, GLintptr offset, GLsizeiptr length, GLbitfield access) { return glad_glMapNamedBufferRange(buffer, offset, length, access); }
+GLboolean APIENTRY forward_glUnmapNamedBuffer(GLuint buffer) { return glad_glUnmapNamedBuffer(buffer); }
+void APIENTRY forward_glFlushMappedNamedBufferRange(GLuint buffer, GLintptr offset, GLsizeiptr length) { return glad_glFlushMappedNamedBufferRange(buffer, offset, length); }
+void APIENTRY forward_glCreateFramebuffers(GLsizei n, GLuint *framebuffers) { return glad_glCreateFramebuffers(n, framebuffers); }
+void APIENTRY forward_glNamedFramebufferRenderbuffer(GLuint framebuffer, GLenum attachment, GLenum renderbuffertarget, GLuint renderbuffer) { return glad_glNamedFramebufferRenderbuffer(framebuffer, attachment, renderbuffertarget, renderbuffer); }
+void APIENTRY forward_glNamedFramebufferParameteri(GLuint framebuffer, GLenum pname, GLint param) { return glad_glNamedFramebufferParameteri(framebuffer, pname, param); }
+void APIENTRY forward_glNamedFramebufferTexture(GLuint framebuffer, GLenum attachment, GLuint texture, GLint level) { return glad_glNamedFramebufferTexture(framebuffer, attachment, texture, level); }
+void APIENTRY forward_glNamedFramebufferTextureLayer(GLuint framebuffer, GLenum attachment, GLuint texture, GLint level, GLint layer) { return glad_glNamedFramebufferTextureLayer(framebuffer, attachment, texture, level, layer); }
+void APIENTRY forward_glNamedFramebufferDrawBuffer(GLuint framebuffer, GLenum buf) { return glad_glNamedFramebufferDrawBuffer(framebuffer, buf); }
+void APIENTRY forward_glNamedFramebufferDrawBuffers(GLuint framebuffer, GLsizei n, const GLenum *bufs) { return glad_glNamedFramebufferDrawBuffers(framebuffer, n, bufs); }
+void APIENTRY forward_glNamedFramebufferReadBuffer(GLuint framebuffer, GLenum src) { return glad_glNamedFramebufferReadBuffer(framebuffer, src); }
+void APIENTRY forward_glInvalidateNamedFramebufferData(GLuint framebuffer, GLsizei numAttachments, const GLenum *attachments) { return glad_glInvalidateNamedFramebufferData(framebuffer, numAttachments, attachments); }
+void APIENTRY forward_glInvalidateNamedFramebufferSubData(GLuint framebuffer, GLsizei numAttachments, const GLenum *attachments, GLint x, GLint y, GLsizei width, GLsizei height) { return glad_glInvalidateNamedFramebufferSubData(framebuffer, numAttachments, attachments, x, y, width, height); }
+void APIENTRY forward_glClearNamedFramebufferiv(GLuint framebuffer, GLenum buffer, GLint drawbuffer, const GLint *value) { return glad_glClearNamedFramebufferiv(framebuffer, buffer, drawbuffer, value); }
+void APIENTRY forward_glClearNamedFramebufferuiv(GLuint framebuffer, GLenum buffer, GLint drawbuffer, const GLuint *value) { return glad_glClearNamedFramebufferuiv(framebuffer, buffer, drawbuffer, value); }
+void APIENTRY forward_glClearNamedFramebufferfv(GLuint framebuffer, GLenum buffer, GLint drawbuffer, const GLfloat *value) { return glad_glClearNamedFramebufferfv(framebuffer, buffer, drawbuffer, value); }
+void APIENTRY forward_glClearNamedFramebufferfi(GLuint framebuffer, GLenum buffer, GLint drawbuffer, GLfloat depth, GLint stencil) { return glad_glClearNamedFramebufferfi(framebuffer, buffer, drawbuffer, depth, stencil); }
+void APIENTRY forward_glBlitNamedFramebuffer(GLuint readFramebuffer, GLuint drawFramebuffer, GLint srcX0, GLint srcY0, GLint srcX1, GLint srcY1, GLint dstX0, GLint dstY0, GLint dstX1, GLint dstY1, GLbitfield mask, GLenum filter) { return glad_glBlitNamedFramebuffer(readFramebuffer, drawFramebuffer, srcX0, srcY0, srcX1, srcY1, dstX0, dstY0, dstX1, dstY1, mask, filter); }
+GLenum APIENTRY forward_glCheckNamedFramebufferStatus(GLuint framebuffer, GLenum target) { return glad_glCheckNamedFramebufferStatus(framebuffer, target); }
+void APIENTRY forward_glCreateRenderbuffers(GLsizei n, GLuint *renderbuffers) { return glad_glCreateRenderbuffers(n, renderbuffers); }
+void APIENTRY forward_glNamedRenderbufferStorage(GLuint renderbuffer, GLenum internalformat, GLsizei width, GLsizei height) { return glad_glNamedRenderbufferStorage(renderbuffer, internalformat, width, height); }
+void APIENTRY forward_glNamedRenderbufferStorageMultisample(GLuint renderbuffer, GLsizei samples, GLenum internalformat, GLsizei width, GLsizei height) { return glad_glNamedRenderbufferStorageMultisample(renderbuffer, samples, internalformat, width, height); }
+void APIENTRY forward_glCreateTextures(GLenum target, GLsizei n, GLuint *textures) { return glad_glCreateTextures(target, n, textures); }
+void APIENTRY forward_glTextureBuffer(GLuint texture, GLenum internalformat, GLuint buffer) { return glad_glTextureBuffer(texture, internalformat, buffer); }
+void APIENTRY forward_glTextureBufferRange(GLuint texture, GLenum internalformat, GLuint buffer, GLintptr offset, GLsizeiptr size) { return glad_glTextureBufferRange(texture, internalformat, buffer, offset, size); }
+void APIENTRY forward_glTextureStorage1D(GLuint texture, GLsizei levels, GLenum internalformat, GLsizei width) { return glad_glTextureStorage1D(texture, levels, internalformat, width); }
+void APIENTRY forward_glTextureStorage2D(GLuint texture, GLsizei levels, GLenum internalformat, GLsizei width, GLsizei height) { return glad_glTextureStorage2D(texture, levels, internalformat, width, height); }
+void APIENTRY forward_glTextureStorage3D(GLuint texture, GLsizei levels, GLenum internalformat, GLsizei width, GLsizei height, GLsizei depth) { return glad_glTextureStorage3D(texture, levels, internalformat, width, height, depth); }
+void APIENTRY forward_glTextureStorage2DMultisample(GLuint texture, GLsizei samples, GLenum internalformat, GLsizei width, GLsizei height, GLboolean fixedsamplelocations) { return glad_glTextureStorage2DMultisample(texture, samples, internalformat, width, height, fixedsamplelocations); }
+void APIENTRY forward_glTextureStorage3DMultisample(GLuint texture, GLsizei samples, GLenum internalformat, GLsizei width, GLsizei height, GLsizei depth, GLboolean fixedsamplelocations) { return glad_glTextureStorage3DMultisample(texture, samples, internalformat, width, height, depth, fixedsamplelocations); }
+void APIENTRY forward_glTextureSubImage1D(GLuint texture, GLint level, GLint xoffset, GLsizei width, GLenum format, GLenum type, const void *pixels) { return glad_glTextureSubImage1D(texture, level, xoffset, width, format, type, pixels); }
+void APIENTRY forward_glTextureSubImage2D(GLuint texture, GLint level, GLint xoffset, GLint yoffset, GLsizei width, GLsizei height, GLenum format, GLenum type, const void *pixels) { return glad_glTextureSubImage2D(texture, level, xoffset, yoffset, width, height, format, type, pixels); }
+void APIENTRY forward_glTextureSubImage3D(GLuint texture, GLint level, GLint xoffset, GLint yoffset, GLint zoffset, GLsizei width, GLsizei height, GLsizei depth, GLenum format, GLenum type, const void *pixels) { return glad_glTextureSubImage3D(texture, level, xoffset, yoffset, zoffset, width, height, depth, format, type, pixels); }
+void APIENTRY forward_glCompressedTextureSubImage1D(GLuint texture, GLint level, GLint xoffset, GLsizei width, GLenum format, GLsizei imageSize, const void *data) { return glad_glCompressedTextureSubImage1D(texture, level, xoffset, width, format, imageSize, data); }
+void APIENTRY forward_glCompressedTextureSubImage2D(GLuint texture, GLint level, GLint xoffset, GLint yoffset, GLsizei width, GLsizei height, GLenum format, GLsizei imageSize, const void *data) { return glad_glCompressedTextureSubImage2D(texture, level, xoffset, yoffset, width, height, format, imageSize, data); }
+void APIENTRY forward_glCompressedTextureSubImage3D(GLuint texture, GLint level, GLint xoffset, GLint yoffset, GLint zoffset, GLsizei width, GLsizei height, GLsizei depth, GLenum format, GLsizei imageSize, const void *data) { return glad_glCompressedTextureSubImage3D(texture, level, xoffset, yoffset, zoffset, width, height, depth, format, imageSize, data); }
+void APIENTRY forward_glCopyTextureSubImage1D(GLuint texture, GLint level, GLint xoffset, GLint x, GLint y, GLsizei width) { return glad_glCopyTextureSubImage1D(texture, level, xoffset, x, y, width); }
+void APIENTRY forward_glCopyTextureSubImage2D(GLuint texture, GLint level, GLint xoffset, GLint yoffset, GLint x, GLint y, GLsizei width, GLsizei height) { return glad_glCopyTextureSubImage2D(texture, level, xoffset, yoffset, x, y, width, height); }
+void APIENTRY forward_glCopyTextureSubImage3D(GLuint texture, GLint level, GLint xoffset, GLint yoffset, GLint zoffset, GLint x, GLint y, GLsizei width, GLsizei height) { return glad_glCopyTextureSubImage3D(texture, level, xoffset, yoffset, zoffset, x, y, width, height); }
+void APIENTRY forward_glTextureParameterf(GLuint texture, GLenum pname, GLfloat param) { return glad_glTextureParameterf(texture, pname, param); }
+void APIENTRY forward_glTextureParameterfv(GLuint texture, GLenum pname, const GLfloat *param) { return glad_glTextureParameterfv(texture, pname, param); }
+void APIENTRY forward_glTextureParameteri(GLuint texture, GLenum pname, GLint param) { return glad_glTextureParameteri(texture, pname, param); }
+void APIENTRY forward_glTextureParameterIiv(GLuint texture, GLenum pname, const GLint *params) { return glad_glTextureParameterIiv(texture, pname, params); }
+void APIENTRY forward_glTextureParameterIuiv(GLuint texture, GLenum pname, const GLuint *params) { return glad_glTextureParameterIuiv(texture, pname, params); }
+void APIENTRY forward_glTextureParameteriv(GLuint texture, GLenum pname, const GLint *param) { return glad_glTextureParameteriv(texture, pname, param); }
+void APIENTRY forward_glGenerateTextureMipmap(GLuint texture) { return glad_glGenerateTextureMipmap(texture); }
+void APIENTRY forward_glBindTextureUnit(GLuint unit, GLuint texture) { return glad_glBindTextureUnit(unit, texture); }
+void APIENTRY forward_glCreateVertexArrays(GLsizei n, GLuint *arrays) { return glad_glCreateVertexArrays(n, arrays); }
+void APIENTRY forward_glDisableVertexArrayAttrib(GLuint vaobj, GLuint index) { return glad_glDisableVertexArrayAttrib(vaobj, index); }
+void APIENTRY forward_glEnableVertexArrayAttrib(GLuint vaobj, GLuint index) { return glad_glEnableVertexArrayAttrib(vaobj, index); }
+void APIENTRY forward_glVertexArrayElementBuffer(GLuint vaobj, GLuint buffer) { return glad_glVertexArrayElementBuffer(vaobj, buffer); }
+void APIENTRY forward_glVertexArrayVertexBuffer(GLuint vaobj, GLuint bindingindex, GLuint buffer, GLintptr offset, GLsizei stride) { return glad_glVertexArrayVertexBuffer(vaobj, bindingindex, buffer, offset, stride); }
+void APIENTRY forward_glVertexArrayVertexBuffers(GLuint vaobj, GLuint first, GLsizei count, const GLuint *buffers, const GLintptr *offsets, const GLsizei *strides) { return glad_glVertexArrayVertexBuffers(vaobj, first, count, buffers, offsets, strides); }
+void APIENTRY forward_glVertexArrayAttribBinding(GLuint vaobj, GLuint attribindex, GLuint bindingindex) { return glad_glVertexArrayAttribBinding(vaobj, attribindex, bindingindex); }
+void APIENTRY forward_glVertexArrayAttribFormat(GLuint vaobj, GLuint attribindex, GLint size, GLenum type, GLboolean normalized, GLuint relativeoffset) { return glad_glVertexArrayAttribFormat(vaobj, attribindex, size, type, normalized, relativeoffset); }
+void APIENTRY forward_glVertexArrayAttribIFormat(GLuint vaobj, GLuint attribindex, GLint size, GLenum type, GLuint relativeoffset) { return glad_glVertexArrayAttribIFormat(vaobj, attribindex, size, type, relativeoffset); }
+void APIENTRY forward_glVertexArrayAttribLFormat(GLuint vaobj, GLuint attribindex, GLint size, GLenum type, GLuint relativeoffset) { return glad_glVertexArrayAttribLFormat(vaobj, attribindex, size, type, relativeoffset); }
+void APIENTRY forward_glVertexArrayBindingDivisor(GLuint vaobj, GLuint bindingindex, GLuint divisor) { return glad_glVertexArrayBindingDivisor(vaobj, bindingindex, divisor); }
+void APIENTRY forward_glCreateSamplers(GLsizei n, GLuint *samplers) { return glad_glCreateSamplers(n, samplers); }
+void APIENTRY forward_glCreateProgramPipelines(GLsizei n, GLuint *pipelines) { return glad_glCreateProgramPipelines(n, pipelines); }
+void APIENTRY forward_glCreateQueries(GLenum target, GLsizei n, GLuint *ids) { return glad_glCreateQueries(target, n, ids); }
+void APIENTRY forward_glMemoryBarrierByRegion(GLbitfield barriers) { return glad_glMemoryBarrierByRegion(barriers); }
+void APIENTRY forward_glTextureBarrier() { return glad_glTextureBarrier(); }
+void APIENTRY forward_glSpecializeShader(GLuint shader, const GLchar *pEntryPoint, GLuint numSpecializationConstants, const GLuint *pConstantIndex, const GLuint *pConstantValue) { return glad_glSpecializeShader(shader, pEntryPoint, numSpecializationConstants, pConstantIndex, pConstantValue); }
+void APIENTRY forward_glMultiDrawArraysIndirectCount(GLenum mode, const void *indirect, GLintptr drawcount, GLsizei maxdrawcount, GLsizei stride) { return glad_glMultiDrawArraysIndirectCount(mode, indirect, drawcount, maxdrawcount, stride); }
+void APIENTRY forward_glMultiDrawElementsIndirectCount(GLenum mode, GLenum type, const void *indirect, GLintptr drawcount, GLsizei maxdrawcount, GLsizei stride) { return glad_glMultiDrawElementsIndirectCount(mode, type, indirect, drawcount, maxdrawcount, stride); }
+void APIENTRY forward_glPolygonOffsetClamp(GLfloat factor, GLfloat units, GLfloat clamp) { return glad_glPolygonOffsetClamp(factor, units, clamp); }
+void APIENTRY forward_glClipPlanef(GLenum p, const GLfloat *eqn) { return glad_glClipPlanef(p, eqn); }
+void APIENTRY forward_glFrustumf(GLfloat l, GLfloat r, GLfloat b, GLfloat t, GLfloat n, GLfloat f) { return glad_glFrustumf(l, r, b, t, n, f); }
+void APIENTRY forward_glOrthof(GLfloat l, GLfloat r, GLfloat b, GLfloat t, GLfloat n, GLfloat f) { return glad_glOrthof(l, r, b, t, n, f); }
+void APIENTRY forward_glAlphaFuncx(GLenum func, GLfixed ref) { return glad_glAlphaFuncx(func, ref); }
+void APIENTRY forward_glClearColorx(GLfixed red, GLfixed green, GLfixed blue, GLfixed alpha) { return glad_glClearColorx(red, green, blue, alpha); }
+void APIENTRY forward_glClearDepthx(GLfixed depth) { return glad_glClearDepthx(depth); }
+void APIENTRY forward_glClipPlanex(GLenum plane, const GLfixed *equation) { return glad_glClipPlanex(plane, equation); }
+void APIENTRY forward_glColor4x(GLfixed red, GLfixed green, GLfixed blue, GLfixed alpha) { return glad_glColor4x(red, green, blue, alpha); }
+void APIENTRY forward_glDepthRangex(GLfixed n, GLfixed f) { return glad_glDepthRangex(n, f); }
+void APIENTRY forward_glFogx(GLenum pname, GLfixed param) { return glad_glFogx(pname, param); }
+void APIENTRY forward_glFogxv(GLenum pname, const GLfixed *param) { return glad_glFogxv(pname, param); }
+void APIENTRY forward_glFrustumx(GLfixed l, GLfixed r, GLfixed b, GLfixed t, GLfixed n, GLfixed f) { return glad_glFrustumx(l, r, b, t, n, f); }
+void APIENTRY forward_glLightModelx(GLenum pname, GLfixed param) { return glad_glLightModelx(pname, param); }
+void APIENTRY forward_glLightModelxv(GLenum pname, const GLfixed *param) { return glad_glLightModelxv(pname, param); }
+void APIENTRY forward_glLightx(GLenum light, GLenum pname, GLfixed param) { return glad_glLightx(light, pname, param); }
+void APIENTRY forward_glLightxv(GLenum light, GLenum pname, const GLfixed *params) { return glad_glLightxv(light, pname, params); }
+void APIENTRY forward_glLineWidthx(GLfixed width) { return glad_glLineWidthx(width); }
+void APIENTRY forward_glLoadMatrixx(const GLfixed *m) { return glad_glLoadMatrixx(m); }
+void APIENTRY forward_glMaterialx(GLenum face, GLenum pname, GLfixed param) { return glad_glMaterialx(face, pname, param); }
+void APIENTRY forward_glMaterialxv(GLenum face, GLenum pname, const GLfixed *param) { return glad_glMaterialxv(face, pname, param); }
+void APIENTRY forward_glMultMatrixx(const GLfixed *m) { return glad_glMultMatrixx(m); }
+void APIENTRY forward_glMultiTexCoord4x(GLenum texture, GLfixed s, GLfixed t, GLfixed r, GLfixed q) { return glad_glMultiTexCoord4x(texture, s, t, r, q); }
+void APIENTRY forward_glNormal3x(GLfixed nx, GLfixed ny, GLfixed nz) { return glad_glNormal3x(nx, ny, nz); }
+void APIENTRY forward_glOrthox(GLfixed l, GLfixed r, GLfixed b, GLfixed t, GLfixed n, GLfixed f) { return glad_glOrthox(l, r, b, t, n, f); }
+void APIENTRY forward_glPointParameterx(GLenum pname, GLfixed param) { return glad_glPointParameterx(pname, param); }
+void APIENTRY forward_glPointParameterxv(GLenum pname, const GLfixed *params) { return glad_glPointParameterxv(pname, params); }
+void APIENTRY forward_glPointSizex(GLfixed size) { return glad_glPointSizex(size); }
+void APIENTRY forward_glPolygonOffsetx(GLfixed factor, GLfixed units) { return glad_glPolygonOffsetx(factor, units); }
+void APIENTRY forward_glRotatex(GLfixed angle, GLfixed x, GLfixed y, GLfixed z) { return glad_glRotatex(angle, x, y, z); }
+void APIENTRY forward_glSampleCoveragex(GLclampx value, GLboolean invert) { return glad_glSampleCoveragex(value, invert); }
+void APIENTRY forward_glScalex(GLfixed x, GLfixed y, GLfixed z) { return glad_glScalex(x, y, z); }
+void APIENTRY forward_glTexEnvx(GLenum target, GLenum pname, GLfixed param) { return glad_glTexEnvx(target, pname, param); }
+void APIENTRY forward_glTexEnvxv(GLenum target, GLenum pname, const GLfixed *params) { return glad_glTexEnvxv(target, pname, params); }
+void APIENTRY forward_glTexParameterx(GLenum target, GLenum pname, GLfixed param) { return glad_glTexParameterx(target, pname, param); }
+void APIENTRY forward_glTexParameterxv(GLenum target, GLenum pname, const GLfixed *params) { return glad_glTexParameterxv(target, pname, params); }
+void APIENTRY forward_glTranslatex(GLfixed x, GLfixed y, GLfixed z) { return glad_glTranslatex(x, y, z); }
+void APIENTRY forward_glBlendBarrier() { return glad_glBlendBarrier(); }
+void APIENTRY forward_glPrimitiveBoundingBox(GLfloat minX, GLfloat minY, GLfloat minZ, GLfloat minW, GLfloat maxX, GLfloat maxY, GLfloat maxZ, GLfloat maxW) { return glad_glPrimitiveBoundingBox(minX, minY, minZ, minW, maxX, maxY, maxZ, maxW); }
+
+} // namespace
+
 namespace aui::gntrace::detail {
 
 const HookEntry HOOKS[] = {
-    { "glCullFace", reinterpret_cast<void**>(&glad_glCullFace), reinterpret_cast<void**>(&real::glCullFace), reinterpret_cast<void*>(&hook_glCullFace), false },
-    { "glFrontFace", reinterpret_cast<void**>(&glad_glFrontFace), reinterpret_cast<void**>(&real::glFrontFace), reinterpret_cast<void*>(&hook_glFrontFace), false },
-    { "glLineWidth", reinterpret_cast<void**>(&glad_glLineWidth), reinterpret_cast<void**>(&real::glLineWidth), reinterpret_cast<void*>(&hook_glLineWidth), false },
-    { "glPointSize", reinterpret_cast<void**>(&glad_glPointSize), reinterpret_cast<void**>(&real::glPointSize), reinterpret_cast<void*>(&hook_glPointSize), false },
-    { "glPolygonMode", reinterpret_cast<void**>(&glad_glPolygonMode), reinterpret_cast<void**>(&real::glPolygonMode), reinterpret_cast<void*>(&hook_glPolygonMode), false },
-    { "glScissor", reinterpret_cast<void**>(&glad_glScissor), reinterpret_cast<void**>(&real::glScissor), reinterpret_cast<void*>(&hook_glScissor), false },
-    { "glTexParameterf", reinterpret_cast<void**>(&glad_glTexParameterf), reinterpret_cast<void**>(&real::glTexParameterf), reinterpret_cast<void*>(&hook_glTexParameterf), false },
-    { "glTexParameterfv", reinterpret_cast<void**>(&glad_glTexParameterfv), reinterpret_cast<void**>(&real::glTexParameterfv), reinterpret_cast<void*>(&hook_glTexParameterfv), false },
-    { "glTexParameteri", reinterpret_cast<void**>(&glad_glTexParameteri), reinterpret_cast<void**>(&real::glTexParameteri), reinterpret_cast<void*>(&hook_glTexParameteri), false },
-    { "glTexParameteriv", reinterpret_cast<void**>(&glad_glTexParameteriv), reinterpret_cast<void**>(&real::glTexParameteriv), reinterpret_cast<void*>(&hook_glTexParameteriv), false },
-    { "glTexImage1D", reinterpret_cast<void**>(&glad_glTexImage1D), reinterpret_cast<void**>(&real::glTexImage1D), reinterpret_cast<void*>(&hook_glTexImage1D), false },
-    { "glTexImage2D", reinterpret_cast<void**>(&glad_glTexImage2D), reinterpret_cast<void**>(&real::glTexImage2D), reinterpret_cast<void*>(&hook_glTexImage2D), false },
-    { "glDrawBuffer", reinterpret_cast<void**>(&glad_glDrawBuffer), reinterpret_cast<void**>(&real::glDrawBuffer), reinterpret_cast<void*>(&hook_glDrawBuffer), false },
-    { "glClear", reinterpret_cast<void**>(&glad_glClear), reinterpret_cast<void**>(&real::glClear), reinterpret_cast<void*>(&hook_glClear), false },
-    { "glClearColor", reinterpret_cast<void**>(&glad_glClearColor), reinterpret_cast<void**>(&real::glClearColor), reinterpret_cast<void*>(&hook_glClearColor), false },
-    { "glClearStencil", reinterpret_cast<void**>(&glad_glClearStencil), reinterpret_cast<void**>(&real::glClearStencil), reinterpret_cast<void*>(&hook_glClearStencil), false },
-    { "glClearDepth", reinterpret_cast<void**>(&glad_glClearDepth), reinterpret_cast<void**>(&real::glClearDepth), reinterpret_cast<void*>(&hook_glClearDepth), false },
-    { "glStencilMask", reinterpret_cast<void**>(&glad_glStencilMask), reinterpret_cast<void**>(&real::glStencilMask), reinterpret_cast<void*>(&hook_glStencilMask), false },
-    { "glColorMask", reinterpret_cast<void**>(&glad_glColorMask), reinterpret_cast<void**>(&real::glColorMask), reinterpret_cast<void*>(&hook_glColorMask), false },
-    { "glDepthMask", reinterpret_cast<void**>(&glad_glDepthMask), reinterpret_cast<void**>(&real::glDepthMask), reinterpret_cast<void*>(&hook_glDepthMask), false },
-    { "glDisable", reinterpret_cast<void**>(&glad_glDisable), reinterpret_cast<void**>(&real::glDisable), reinterpret_cast<void*>(&hook_glDisable), false },
-    { "glEnable", reinterpret_cast<void**>(&glad_glEnable), reinterpret_cast<void**>(&real::glEnable), reinterpret_cast<void*>(&hook_glEnable), false },
-    { "glFinish", reinterpret_cast<void**>(&glad_glFinish), reinterpret_cast<void**>(&real::glFinish), reinterpret_cast<void*>(&hook_glFinish), false },
-    { "glFlush", reinterpret_cast<void**>(&glad_glFlush), reinterpret_cast<void**>(&real::glFlush), reinterpret_cast<void*>(&hook_glFlush), false },
-    { "glBlendFunc", reinterpret_cast<void**>(&glad_glBlendFunc), reinterpret_cast<void**>(&real::glBlendFunc), reinterpret_cast<void*>(&hook_glBlendFunc), false },
-    { "glLogicOp", reinterpret_cast<void**>(&glad_glLogicOp), reinterpret_cast<void**>(&real::glLogicOp), reinterpret_cast<void*>(&hook_glLogicOp), false },
-    { "glStencilFunc", reinterpret_cast<void**>(&glad_glStencilFunc), reinterpret_cast<void**>(&real::glStencilFunc), reinterpret_cast<void*>(&hook_glStencilFunc), false },
-    { "glStencilOp", reinterpret_cast<void**>(&glad_glStencilOp), reinterpret_cast<void**>(&real::glStencilOp), reinterpret_cast<void*>(&hook_glStencilOp), false },
-    { "glDepthFunc", reinterpret_cast<void**>(&glad_glDepthFunc), reinterpret_cast<void**>(&real::glDepthFunc), reinterpret_cast<void*>(&hook_glDepthFunc), false },
-    { "glPixelStoref", reinterpret_cast<void**>(&glad_glPixelStoref), reinterpret_cast<void**>(&real::glPixelStoref), reinterpret_cast<void*>(&hook_glPixelStoref), false },
-    { "glPixelStorei", reinterpret_cast<void**>(&glad_glPixelStorei), reinterpret_cast<void**>(&real::glPixelStorei), reinterpret_cast<void*>(&hook_glPixelStorei), false },
-    { "glReadBuffer", reinterpret_cast<void**>(&glad_glReadBuffer), reinterpret_cast<void**>(&real::glReadBuffer), reinterpret_cast<void*>(&hook_glReadBuffer), false },
-    { "glDepthRange", reinterpret_cast<void**>(&glad_glDepthRange), reinterpret_cast<void**>(&real::glDepthRange), reinterpret_cast<void*>(&hook_glDepthRange), false },
-    { "glViewport", reinterpret_cast<void**>(&glad_glViewport), reinterpret_cast<void**>(&real::glViewport), reinterpret_cast<void*>(&hook_glViewport), false },
-    { "glNewList", reinterpret_cast<void**>(&glad_glNewList), reinterpret_cast<void**>(&real::glNewList), reinterpret_cast<void*>(&hook_glNewList), false },
-    { "glEndList", reinterpret_cast<void**>(&glad_glEndList), reinterpret_cast<void**>(&real::glEndList), reinterpret_cast<void*>(&hook_glEndList), false },
-    { "glCallList", reinterpret_cast<void**>(&glad_glCallList), reinterpret_cast<void**>(&real::glCallList), reinterpret_cast<void*>(&hook_glCallList), false },
-    { "glCallLists", reinterpret_cast<void**>(&glad_glCallLists), reinterpret_cast<void**>(&real::glCallLists), reinterpret_cast<void*>(&hook_glCallLists), false },
-    { "glDeleteLists", reinterpret_cast<void**>(&glad_glDeleteLists), reinterpret_cast<void**>(&real::glDeleteLists), reinterpret_cast<void*>(&hook_glDeleteLists), false },
-    { "glGenLists", reinterpret_cast<void**>(&glad_glGenLists), reinterpret_cast<void**>(&real::glGenLists), reinterpret_cast<void*>(&hook_glGenLists), false },
-    { "glListBase", reinterpret_cast<void**>(&glad_glListBase), reinterpret_cast<void**>(&real::glListBase), reinterpret_cast<void*>(&hook_glListBase), false },
-    { "glBegin", reinterpret_cast<void**>(&glad_glBegin), reinterpret_cast<void**>(&real::glBegin), reinterpret_cast<void*>(&hook_glBegin), false },
-    { "glBitmap", reinterpret_cast<void**>(&glad_glBitmap), reinterpret_cast<void**>(&real::glBitmap), reinterpret_cast<void*>(&hook_glBitmap), false },
-    { "glColor3b", reinterpret_cast<void**>(&glad_glColor3b), reinterpret_cast<void**>(&real::glColor3b), reinterpret_cast<void*>(&hook_glColor3b), false },
-    { "glColor3bv", reinterpret_cast<void**>(&glad_glColor3bv), reinterpret_cast<void**>(&real::glColor3bv), reinterpret_cast<void*>(&hook_glColor3bv), false },
-    { "glColor3d", reinterpret_cast<void**>(&glad_glColor3d), reinterpret_cast<void**>(&real::glColor3d), reinterpret_cast<void*>(&hook_glColor3d), false },
-    { "glColor3dv", reinterpret_cast<void**>(&glad_glColor3dv), reinterpret_cast<void**>(&real::glColor3dv), reinterpret_cast<void*>(&hook_glColor3dv), false },
-    { "glColor3f", reinterpret_cast<void**>(&glad_glColor3f), reinterpret_cast<void**>(&real::glColor3f), reinterpret_cast<void*>(&hook_glColor3f), false },
-    { "glColor3fv", reinterpret_cast<void**>(&glad_glColor3fv), reinterpret_cast<void**>(&real::glColor3fv), reinterpret_cast<void*>(&hook_glColor3fv), false },
-    { "glColor3i", reinterpret_cast<void**>(&glad_glColor3i), reinterpret_cast<void**>(&real::glColor3i), reinterpret_cast<void*>(&hook_glColor3i), false },
-    { "glColor3iv", reinterpret_cast<void**>(&glad_glColor3iv), reinterpret_cast<void**>(&real::glColor3iv), reinterpret_cast<void*>(&hook_glColor3iv), false },
-    { "glColor3s", reinterpret_cast<void**>(&glad_glColor3s), reinterpret_cast<void**>(&real::glColor3s), reinterpret_cast<void*>(&hook_glColor3s), false },
-    { "glColor3sv", reinterpret_cast<void**>(&glad_glColor3sv), reinterpret_cast<void**>(&real::glColor3sv), reinterpret_cast<void*>(&hook_glColor3sv), false },
-    { "glColor3ub", reinterpret_cast<void**>(&glad_glColor3ub), reinterpret_cast<void**>(&real::glColor3ub), reinterpret_cast<void*>(&hook_glColor3ub), false },
-    { "glColor3ubv", reinterpret_cast<void**>(&glad_glColor3ubv), reinterpret_cast<void**>(&real::glColor3ubv), reinterpret_cast<void*>(&hook_glColor3ubv), false },
-    { "glColor3ui", reinterpret_cast<void**>(&glad_glColor3ui), reinterpret_cast<void**>(&real::glColor3ui), reinterpret_cast<void*>(&hook_glColor3ui), false },
-    { "glColor3uiv", reinterpret_cast<void**>(&glad_glColor3uiv), reinterpret_cast<void**>(&real::glColor3uiv), reinterpret_cast<void*>(&hook_glColor3uiv), false },
-    { "glColor3us", reinterpret_cast<void**>(&glad_glColor3us), reinterpret_cast<void**>(&real::glColor3us), reinterpret_cast<void*>(&hook_glColor3us), false },
-    { "glColor3usv", reinterpret_cast<void**>(&glad_glColor3usv), reinterpret_cast<void**>(&real::glColor3usv), reinterpret_cast<void*>(&hook_glColor3usv), false },
-    { "glColor4b", reinterpret_cast<void**>(&glad_glColor4b), reinterpret_cast<void**>(&real::glColor4b), reinterpret_cast<void*>(&hook_glColor4b), false },
-    { "glColor4bv", reinterpret_cast<void**>(&glad_glColor4bv), reinterpret_cast<void**>(&real::glColor4bv), reinterpret_cast<void*>(&hook_glColor4bv), false },
-    { "glColor4d", reinterpret_cast<void**>(&glad_glColor4d), reinterpret_cast<void**>(&real::glColor4d), reinterpret_cast<void*>(&hook_glColor4d), false },
-    { "glColor4dv", reinterpret_cast<void**>(&glad_glColor4dv), reinterpret_cast<void**>(&real::glColor4dv), reinterpret_cast<void*>(&hook_glColor4dv), false },
-    { "glColor4f", reinterpret_cast<void**>(&glad_glColor4f), reinterpret_cast<void**>(&real::glColor4f), reinterpret_cast<void*>(&hook_glColor4f), false },
-    { "glColor4fv", reinterpret_cast<void**>(&glad_glColor4fv), reinterpret_cast<void**>(&real::glColor4fv), reinterpret_cast<void*>(&hook_glColor4fv), false },
-    { "glColor4i", reinterpret_cast<void**>(&glad_glColor4i), reinterpret_cast<void**>(&real::glColor4i), reinterpret_cast<void*>(&hook_glColor4i), false },
-    { "glColor4iv", reinterpret_cast<void**>(&glad_glColor4iv), reinterpret_cast<void**>(&real::glColor4iv), reinterpret_cast<void*>(&hook_glColor4iv), false },
-    { "glColor4s", reinterpret_cast<void**>(&glad_glColor4s), reinterpret_cast<void**>(&real::glColor4s), reinterpret_cast<void*>(&hook_glColor4s), false },
-    { "glColor4sv", reinterpret_cast<void**>(&glad_glColor4sv), reinterpret_cast<void**>(&real::glColor4sv), reinterpret_cast<void*>(&hook_glColor4sv), false },
-    { "glColor4ub", reinterpret_cast<void**>(&glad_glColor4ub), reinterpret_cast<void**>(&real::glColor4ub), reinterpret_cast<void*>(&hook_glColor4ub), false },
-    { "glColor4ubv", reinterpret_cast<void**>(&glad_glColor4ubv), reinterpret_cast<void**>(&real::glColor4ubv), reinterpret_cast<void*>(&hook_glColor4ubv), false },
-    { "glColor4ui", reinterpret_cast<void**>(&glad_glColor4ui), reinterpret_cast<void**>(&real::glColor4ui), reinterpret_cast<void*>(&hook_glColor4ui), false },
-    { "glColor4uiv", reinterpret_cast<void**>(&glad_glColor4uiv), reinterpret_cast<void**>(&real::glColor4uiv), reinterpret_cast<void*>(&hook_glColor4uiv), false },
-    { "glColor4us", reinterpret_cast<void**>(&glad_glColor4us), reinterpret_cast<void**>(&real::glColor4us), reinterpret_cast<void*>(&hook_glColor4us), false },
-    { "glColor4usv", reinterpret_cast<void**>(&glad_glColor4usv), reinterpret_cast<void**>(&real::glColor4usv), reinterpret_cast<void*>(&hook_glColor4usv), false },
-    { "glEdgeFlag", reinterpret_cast<void**>(&glad_glEdgeFlag), reinterpret_cast<void**>(&real::glEdgeFlag), reinterpret_cast<void*>(&hook_glEdgeFlag), false },
-    { "glEdgeFlagv", reinterpret_cast<void**>(&glad_glEdgeFlagv), reinterpret_cast<void**>(&real::glEdgeFlagv), reinterpret_cast<void*>(&hook_glEdgeFlagv), false },
-    { "glEnd", reinterpret_cast<void**>(&glad_glEnd), reinterpret_cast<void**>(&real::glEnd), reinterpret_cast<void*>(&hook_glEnd), false },
-    { "glIndexd", reinterpret_cast<void**>(&glad_glIndexd), reinterpret_cast<void**>(&real::glIndexd), reinterpret_cast<void*>(&hook_glIndexd), false },
-    { "glIndexdv", reinterpret_cast<void**>(&glad_glIndexdv), reinterpret_cast<void**>(&real::glIndexdv), reinterpret_cast<void*>(&hook_glIndexdv), false },
-    { "glIndexf", reinterpret_cast<void**>(&glad_glIndexf), reinterpret_cast<void**>(&real::glIndexf), reinterpret_cast<void*>(&hook_glIndexf), false },
-    { "glIndexfv", reinterpret_cast<void**>(&glad_glIndexfv), reinterpret_cast<void**>(&real::glIndexfv), reinterpret_cast<void*>(&hook_glIndexfv), false },
-    { "glIndexi", reinterpret_cast<void**>(&glad_glIndexi), reinterpret_cast<void**>(&real::glIndexi), reinterpret_cast<void*>(&hook_glIndexi), false },
-    { "glIndexiv", reinterpret_cast<void**>(&glad_glIndexiv), reinterpret_cast<void**>(&real::glIndexiv), reinterpret_cast<void*>(&hook_glIndexiv), false },
-    { "glIndexs", reinterpret_cast<void**>(&glad_glIndexs), reinterpret_cast<void**>(&real::glIndexs), reinterpret_cast<void*>(&hook_glIndexs), false },
-    { "glIndexsv", reinterpret_cast<void**>(&glad_glIndexsv), reinterpret_cast<void**>(&real::glIndexsv), reinterpret_cast<void*>(&hook_glIndexsv), false },
-    { "glNormal3b", reinterpret_cast<void**>(&glad_glNormal3b), reinterpret_cast<void**>(&real::glNormal3b), reinterpret_cast<void*>(&hook_glNormal3b), false },
-    { "glNormal3bv", reinterpret_cast<void**>(&glad_glNormal3bv), reinterpret_cast<void**>(&real::glNormal3bv), reinterpret_cast<void*>(&hook_glNormal3bv), false },
-    { "glNormal3d", reinterpret_cast<void**>(&glad_glNormal3d), reinterpret_cast<void**>(&real::glNormal3d), reinterpret_cast<void*>(&hook_glNormal3d), false },
-    { "glNormal3dv", reinterpret_cast<void**>(&glad_glNormal3dv), reinterpret_cast<void**>(&real::glNormal3dv), reinterpret_cast<void*>(&hook_glNormal3dv), false },
-    { "glNormal3f", reinterpret_cast<void**>(&glad_glNormal3f), reinterpret_cast<void**>(&real::glNormal3f), reinterpret_cast<void*>(&hook_glNormal3f), false },
-    { "glNormal3fv", reinterpret_cast<void**>(&glad_glNormal3fv), reinterpret_cast<void**>(&real::glNormal3fv), reinterpret_cast<void*>(&hook_glNormal3fv), false },
-    { "glNormal3i", reinterpret_cast<void**>(&glad_glNormal3i), reinterpret_cast<void**>(&real::glNormal3i), reinterpret_cast<void*>(&hook_glNormal3i), false },
-    { "glNormal3iv", reinterpret_cast<void**>(&glad_glNormal3iv), reinterpret_cast<void**>(&real::glNormal3iv), reinterpret_cast<void*>(&hook_glNormal3iv), false },
-    { "glNormal3s", reinterpret_cast<void**>(&glad_glNormal3s), reinterpret_cast<void**>(&real::glNormal3s), reinterpret_cast<void*>(&hook_glNormal3s), false },
-    { "glNormal3sv", reinterpret_cast<void**>(&glad_glNormal3sv), reinterpret_cast<void**>(&real::glNormal3sv), reinterpret_cast<void*>(&hook_glNormal3sv), false },
-    { "glRasterPos2d", reinterpret_cast<void**>(&glad_glRasterPos2d), reinterpret_cast<void**>(&real::glRasterPos2d), reinterpret_cast<void*>(&hook_glRasterPos2d), false },
-    { "glRasterPos2dv", reinterpret_cast<void**>(&glad_glRasterPos2dv), reinterpret_cast<void**>(&real::glRasterPos2dv), reinterpret_cast<void*>(&hook_glRasterPos2dv), false },
-    { "glRasterPos2f", reinterpret_cast<void**>(&glad_glRasterPos2f), reinterpret_cast<void**>(&real::glRasterPos2f), reinterpret_cast<void*>(&hook_glRasterPos2f), false },
-    { "glRasterPos2fv", reinterpret_cast<void**>(&glad_glRasterPos2fv), reinterpret_cast<void**>(&real::glRasterPos2fv), reinterpret_cast<void*>(&hook_glRasterPos2fv), false },
-    { "glRasterPos2i", reinterpret_cast<void**>(&glad_glRasterPos2i), reinterpret_cast<void**>(&real::glRasterPos2i), reinterpret_cast<void*>(&hook_glRasterPos2i), false },
-    { "glRasterPos2iv", reinterpret_cast<void**>(&glad_glRasterPos2iv), reinterpret_cast<void**>(&real::glRasterPos2iv), reinterpret_cast<void*>(&hook_glRasterPos2iv), false },
-    { "glRasterPos2s", reinterpret_cast<void**>(&glad_glRasterPos2s), reinterpret_cast<void**>(&real::glRasterPos2s), reinterpret_cast<void*>(&hook_glRasterPos2s), false },
-    { "glRasterPos2sv", reinterpret_cast<void**>(&glad_glRasterPos2sv), reinterpret_cast<void**>(&real::glRasterPos2sv), reinterpret_cast<void*>(&hook_glRasterPos2sv), false },
-    { "glRasterPos3d", reinterpret_cast<void**>(&glad_glRasterPos3d), reinterpret_cast<void**>(&real::glRasterPos3d), reinterpret_cast<void*>(&hook_glRasterPos3d), false },
-    { "glRasterPos3dv", reinterpret_cast<void**>(&glad_glRasterPos3dv), reinterpret_cast<void**>(&real::glRasterPos3dv), reinterpret_cast<void*>(&hook_glRasterPos3dv), false },
-    { "glRasterPos3f", reinterpret_cast<void**>(&glad_glRasterPos3f), reinterpret_cast<void**>(&real::glRasterPos3f), reinterpret_cast<void*>(&hook_glRasterPos3f), false },
-    { "glRasterPos3fv", reinterpret_cast<void**>(&glad_glRasterPos3fv), reinterpret_cast<void**>(&real::glRasterPos3fv), reinterpret_cast<void*>(&hook_glRasterPos3fv), false },
-    { "glRasterPos3i", reinterpret_cast<void**>(&glad_glRasterPos3i), reinterpret_cast<void**>(&real::glRasterPos3i), reinterpret_cast<void*>(&hook_glRasterPos3i), false },
-    { "glRasterPos3iv", reinterpret_cast<void**>(&glad_glRasterPos3iv), reinterpret_cast<void**>(&real::glRasterPos3iv), reinterpret_cast<void*>(&hook_glRasterPos3iv), false },
-    { "glRasterPos3s", reinterpret_cast<void**>(&glad_glRasterPos3s), reinterpret_cast<void**>(&real::glRasterPos3s), reinterpret_cast<void*>(&hook_glRasterPos3s), false },
-    { "glRasterPos3sv", reinterpret_cast<void**>(&glad_glRasterPos3sv), reinterpret_cast<void**>(&real::glRasterPos3sv), reinterpret_cast<void*>(&hook_glRasterPos3sv), false },
-    { "glRasterPos4d", reinterpret_cast<void**>(&glad_glRasterPos4d), reinterpret_cast<void**>(&real::glRasterPos4d), reinterpret_cast<void*>(&hook_glRasterPos4d), false },
-    { "glRasterPos4dv", reinterpret_cast<void**>(&glad_glRasterPos4dv), reinterpret_cast<void**>(&real::glRasterPos4dv), reinterpret_cast<void*>(&hook_glRasterPos4dv), false },
-    { "glRasterPos4f", reinterpret_cast<void**>(&glad_glRasterPos4f), reinterpret_cast<void**>(&real::glRasterPos4f), reinterpret_cast<void*>(&hook_glRasterPos4f), false },
-    { "glRasterPos4fv", reinterpret_cast<void**>(&glad_glRasterPos4fv), reinterpret_cast<void**>(&real::glRasterPos4fv), reinterpret_cast<void*>(&hook_glRasterPos4fv), false },
-    { "glRasterPos4i", reinterpret_cast<void**>(&glad_glRasterPos4i), reinterpret_cast<void**>(&real::glRasterPos4i), reinterpret_cast<void*>(&hook_glRasterPos4i), false },
-    { "glRasterPos4iv", reinterpret_cast<void**>(&glad_glRasterPos4iv), reinterpret_cast<void**>(&real::glRasterPos4iv), reinterpret_cast<void*>(&hook_glRasterPos4iv), false },
-    { "glRasterPos4s", reinterpret_cast<void**>(&glad_glRasterPos4s), reinterpret_cast<void**>(&real::glRasterPos4s), reinterpret_cast<void*>(&hook_glRasterPos4s), false },
-    { "glRasterPos4sv", reinterpret_cast<void**>(&glad_glRasterPos4sv), reinterpret_cast<void**>(&real::glRasterPos4sv), reinterpret_cast<void*>(&hook_glRasterPos4sv), false },
-    { "glRectd", reinterpret_cast<void**>(&glad_glRectd), reinterpret_cast<void**>(&real::glRectd), reinterpret_cast<void*>(&hook_glRectd), false },
-    { "glRectdv", reinterpret_cast<void**>(&glad_glRectdv), reinterpret_cast<void**>(&real::glRectdv), reinterpret_cast<void*>(&hook_glRectdv), false },
-    { "glRectf", reinterpret_cast<void**>(&glad_glRectf), reinterpret_cast<void**>(&real::glRectf), reinterpret_cast<void*>(&hook_glRectf), false },
-    { "glRectfv", reinterpret_cast<void**>(&glad_glRectfv), reinterpret_cast<void**>(&real::glRectfv), reinterpret_cast<void*>(&hook_glRectfv), false },
-    { "glRecti", reinterpret_cast<void**>(&glad_glRecti), reinterpret_cast<void**>(&real::glRecti), reinterpret_cast<void*>(&hook_glRecti), false },
-    { "glRectiv", reinterpret_cast<void**>(&glad_glRectiv), reinterpret_cast<void**>(&real::glRectiv), reinterpret_cast<void*>(&hook_glRectiv), false },
-    { "glRects", reinterpret_cast<void**>(&glad_glRects), reinterpret_cast<void**>(&real::glRects), reinterpret_cast<void*>(&hook_glRects), false },
-    { "glRectsv", reinterpret_cast<void**>(&glad_glRectsv), reinterpret_cast<void**>(&real::glRectsv), reinterpret_cast<void*>(&hook_glRectsv), false },
-    { "glTexCoord1d", reinterpret_cast<void**>(&glad_glTexCoord1d), reinterpret_cast<void**>(&real::glTexCoord1d), reinterpret_cast<void*>(&hook_glTexCoord1d), false },
-    { "glTexCoord1dv", reinterpret_cast<void**>(&glad_glTexCoord1dv), reinterpret_cast<void**>(&real::glTexCoord1dv), reinterpret_cast<void*>(&hook_glTexCoord1dv), false },
-    { "glTexCoord1f", reinterpret_cast<void**>(&glad_glTexCoord1f), reinterpret_cast<void**>(&real::glTexCoord1f), reinterpret_cast<void*>(&hook_glTexCoord1f), false },
-    { "glTexCoord1fv", reinterpret_cast<void**>(&glad_glTexCoord1fv), reinterpret_cast<void**>(&real::glTexCoord1fv), reinterpret_cast<void*>(&hook_glTexCoord1fv), false },
-    { "glTexCoord1i", reinterpret_cast<void**>(&glad_glTexCoord1i), reinterpret_cast<void**>(&real::glTexCoord1i), reinterpret_cast<void*>(&hook_glTexCoord1i), false },
-    { "glTexCoord1iv", reinterpret_cast<void**>(&glad_glTexCoord1iv), reinterpret_cast<void**>(&real::glTexCoord1iv), reinterpret_cast<void*>(&hook_glTexCoord1iv), false },
-    { "glTexCoord1s", reinterpret_cast<void**>(&glad_glTexCoord1s), reinterpret_cast<void**>(&real::glTexCoord1s), reinterpret_cast<void*>(&hook_glTexCoord1s), false },
-    { "glTexCoord1sv", reinterpret_cast<void**>(&glad_glTexCoord1sv), reinterpret_cast<void**>(&real::glTexCoord1sv), reinterpret_cast<void*>(&hook_glTexCoord1sv), false },
-    { "glTexCoord2d", reinterpret_cast<void**>(&glad_glTexCoord2d), reinterpret_cast<void**>(&real::glTexCoord2d), reinterpret_cast<void*>(&hook_glTexCoord2d), false },
-    { "glTexCoord2dv", reinterpret_cast<void**>(&glad_glTexCoord2dv), reinterpret_cast<void**>(&real::glTexCoord2dv), reinterpret_cast<void*>(&hook_glTexCoord2dv), false },
-    { "glTexCoord2f", reinterpret_cast<void**>(&glad_glTexCoord2f), reinterpret_cast<void**>(&real::glTexCoord2f), reinterpret_cast<void*>(&hook_glTexCoord2f), false },
-    { "glTexCoord2fv", reinterpret_cast<void**>(&glad_glTexCoord2fv), reinterpret_cast<void**>(&real::glTexCoord2fv), reinterpret_cast<void*>(&hook_glTexCoord2fv), false },
-    { "glTexCoord2i", reinterpret_cast<void**>(&glad_glTexCoord2i), reinterpret_cast<void**>(&real::glTexCoord2i), reinterpret_cast<void*>(&hook_glTexCoord2i), false },
-    { "glTexCoord2iv", reinterpret_cast<void**>(&glad_glTexCoord2iv), reinterpret_cast<void**>(&real::glTexCoord2iv), reinterpret_cast<void*>(&hook_glTexCoord2iv), false },
-    { "glTexCoord2s", reinterpret_cast<void**>(&glad_glTexCoord2s), reinterpret_cast<void**>(&real::glTexCoord2s), reinterpret_cast<void*>(&hook_glTexCoord2s), false },
-    { "glTexCoord2sv", reinterpret_cast<void**>(&glad_glTexCoord2sv), reinterpret_cast<void**>(&real::glTexCoord2sv), reinterpret_cast<void*>(&hook_glTexCoord2sv), false },
-    { "glTexCoord3d", reinterpret_cast<void**>(&glad_glTexCoord3d), reinterpret_cast<void**>(&real::glTexCoord3d), reinterpret_cast<void*>(&hook_glTexCoord3d), false },
-    { "glTexCoord3dv", reinterpret_cast<void**>(&glad_glTexCoord3dv), reinterpret_cast<void**>(&real::glTexCoord3dv), reinterpret_cast<void*>(&hook_glTexCoord3dv), false },
-    { "glTexCoord3f", reinterpret_cast<void**>(&glad_glTexCoord3f), reinterpret_cast<void**>(&real::glTexCoord3f), reinterpret_cast<void*>(&hook_glTexCoord3f), false },
-    { "glTexCoord3fv", reinterpret_cast<void**>(&glad_glTexCoord3fv), reinterpret_cast<void**>(&real::glTexCoord3fv), reinterpret_cast<void*>(&hook_glTexCoord3fv), false },
-    { "glTexCoord3i", reinterpret_cast<void**>(&glad_glTexCoord3i), reinterpret_cast<void**>(&real::glTexCoord3i), reinterpret_cast<void*>(&hook_glTexCoord3i), false },
-    { "glTexCoord3iv", reinterpret_cast<void**>(&glad_glTexCoord3iv), reinterpret_cast<void**>(&real::glTexCoord3iv), reinterpret_cast<void*>(&hook_glTexCoord3iv), false },
-    { "glTexCoord3s", reinterpret_cast<void**>(&glad_glTexCoord3s), reinterpret_cast<void**>(&real::glTexCoord3s), reinterpret_cast<void*>(&hook_glTexCoord3s), false },
-    { "glTexCoord3sv", reinterpret_cast<void**>(&glad_glTexCoord3sv), reinterpret_cast<void**>(&real::glTexCoord3sv), reinterpret_cast<void*>(&hook_glTexCoord3sv), false },
-    { "glTexCoord4d", reinterpret_cast<void**>(&glad_glTexCoord4d), reinterpret_cast<void**>(&real::glTexCoord4d), reinterpret_cast<void*>(&hook_glTexCoord4d), false },
-    { "glTexCoord4dv", reinterpret_cast<void**>(&glad_glTexCoord4dv), reinterpret_cast<void**>(&real::glTexCoord4dv), reinterpret_cast<void*>(&hook_glTexCoord4dv), false },
-    { "glTexCoord4f", reinterpret_cast<void**>(&glad_glTexCoord4f), reinterpret_cast<void**>(&real::glTexCoord4f), reinterpret_cast<void*>(&hook_glTexCoord4f), false },
-    { "glTexCoord4fv", reinterpret_cast<void**>(&glad_glTexCoord4fv), reinterpret_cast<void**>(&real::glTexCoord4fv), reinterpret_cast<void*>(&hook_glTexCoord4fv), false },
-    { "glTexCoord4i", reinterpret_cast<void**>(&glad_glTexCoord4i), reinterpret_cast<void**>(&real::glTexCoord4i), reinterpret_cast<void*>(&hook_glTexCoord4i), false },
-    { "glTexCoord4iv", reinterpret_cast<void**>(&glad_glTexCoord4iv), reinterpret_cast<void**>(&real::glTexCoord4iv), reinterpret_cast<void*>(&hook_glTexCoord4iv), false },
-    { "glTexCoord4s", reinterpret_cast<void**>(&glad_glTexCoord4s), reinterpret_cast<void**>(&real::glTexCoord4s), reinterpret_cast<void*>(&hook_glTexCoord4s), false },
-    { "glTexCoord4sv", reinterpret_cast<void**>(&glad_glTexCoord4sv), reinterpret_cast<void**>(&real::glTexCoord4sv), reinterpret_cast<void*>(&hook_glTexCoord4sv), false },
-    { "glVertex2d", reinterpret_cast<void**>(&glad_glVertex2d), reinterpret_cast<void**>(&real::glVertex2d), reinterpret_cast<void*>(&hook_glVertex2d), false },
-    { "glVertex2dv", reinterpret_cast<void**>(&glad_glVertex2dv), reinterpret_cast<void**>(&real::glVertex2dv), reinterpret_cast<void*>(&hook_glVertex2dv), false },
-    { "glVertex2f", reinterpret_cast<void**>(&glad_glVertex2f), reinterpret_cast<void**>(&real::glVertex2f), reinterpret_cast<void*>(&hook_glVertex2f), false },
-    { "glVertex2fv", reinterpret_cast<void**>(&glad_glVertex2fv), reinterpret_cast<void**>(&real::glVertex2fv), reinterpret_cast<void*>(&hook_glVertex2fv), false },
-    { "glVertex2i", reinterpret_cast<void**>(&glad_glVertex2i), reinterpret_cast<void**>(&real::glVertex2i), reinterpret_cast<void*>(&hook_glVertex2i), false },
-    { "glVertex2iv", reinterpret_cast<void**>(&glad_glVertex2iv), reinterpret_cast<void**>(&real::glVertex2iv), reinterpret_cast<void*>(&hook_glVertex2iv), false },
-    { "glVertex2s", reinterpret_cast<void**>(&glad_glVertex2s), reinterpret_cast<void**>(&real::glVertex2s), reinterpret_cast<void*>(&hook_glVertex2s), false },
-    { "glVertex2sv", reinterpret_cast<void**>(&glad_glVertex2sv), reinterpret_cast<void**>(&real::glVertex2sv), reinterpret_cast<void*>(&hook_glVertex2sv), false },
-    { "glVertex3d", reinterpret_cast<void**>(&glad_glVertex3d), reinterpret_cast<void**>(&real::glVertex3d), reinterpret_cast<void*>(&hook_glVertex3d), false },
-    { "glVertex3dv", reinterpret_cast<void**>(&glad_glVertex3dv), reinterpret_cast<void**>(&real::glVertex3dv), reinterpret_cast<void*>(&hook_glVertex3dv), false },
-    { "glVertex3f", reinterpret_cast<void**>(&glad_glVertex3f), reinterpret_cast<void**>(&real::glVertex3f), reinterpret_cast<void*>(&hook_glVertex3f), false },
-    { "glVertex3fv", reinterpret_cast<void**>(&glad_glVertex3fv), reinterpret_cast<void**>(&real::glVertex3fv), reinterpret_cast<void*>(&hook_glVertex3fv), false },
-    { "glVertex3i", reinterpret_cast<void**>(&glad_glVertex3i), reinterpret_cast<void**>(&real::glVertex3i), reinterpret_cast<void*>(&hook_glVertex3i), false },
-    { "glVertex3iv", reinterpret_cast<void**>(&glad_glVertex3iv), reinterpret_cast<void**>(&real::glVertex3iv), reinterpret_cast<void*>(&hook_glVertex3iv), false },
-    { "glVertex3s", reinterpret_cast<void**>(&glad_glVertex3s), reinterpret_cast<void**>(&real::glVertex3s), reinterpret_cast<void*>(&hook_glVertex3s), false },
-    { "glVertex3sv", reinterpret_cast<void**>(&glad_glVertex3sv), reinterpret_cast<void**>(&real::glVertex3sv), reinterpret_cast<void*>(&hook_glVertex3sv), false },
-    { "glVertex4d", reinterpret_cast<void**>(&glad_glVertex4d), reinterpret_cast<void**>(&real::glVertex4d), reinterpret_cast<void*>(&hook_glVertex4d), false },
-    { "glVertex4dv", reinterpret_cast<void**>(&glad_glVertex4dv), reinterpret_cast<void**>(&real::glVertex4dv), reinterpret_cast<void*>(&hook_glVertex4dv), false },
-    { "glVertex4f", reinterpret_cast<void**>(&glad_glVertex4f), reinterpret_cast<void**>(&real::glVertex4f), reinterpret_cast<void*>(&hook_glVertex4f), false },
-    { "glVertex4fv", reinterpret_cast<void**>(&glad_glVertex4fv), reinterpret_cast<void**>(&real::glVertex4fv), reinterpret_cast<void*>(&hook_glVertex4fv), false },
-    { "glVertex4i", reinterpret_cast<void**>(&glad_glVertex4i), reinterpret_cast<void**>(&real::glVertex4i), reinterpret_cast<void*>(&hook_glVertex4i), false },
-    { "glVertex4iv", reinterpret_cast<void**>(&glad_glVertex4iv), reinterpret_cast<void**>(&real::glVertex4iv), reinterpret_cast<void*>(&hook_glVertex4iv), false },
-    { "glVertex4s", reinterpret_cast<void**>(&glad_glVertex4s), reinterpret_cast<void**>(&real::glVertex4s), reinterpret_cast<void*>(&hook_glVertex4s), false },
-    { "glVertex4sv", reinterpret_cast<void**>(&glad_glVertex4sv), reinterpret_cast<void**>(&real::glVertex4sv), reinterpret_cast<void*>(&hook_glVertex4sv), false },
-    { "glClipPlane", reinterpret_cast<void**>(&glad_glClipPlane), reinterpret_cast<void**>(&real::glClipPlane), reinterpret_cast<void*>(&hook_glClipPlane), false },
-    { "glColorMaterial", reinterpret_cast<void**>(&glad_glColorMaterial), reinterpret_cast<void**>(&real::glColorMaterial), reinterpret_cast<void*>(&hook_glColorMaterial), false },
-    { "glFogf", reinterpret_cast<void**>(&glad_glFogf), reinterpret_cast<void**>(&real::glFogf), reinterpret_cast<void*>(&hook_glFogf), false },
-    { "glFogfv", reinterpret_cast<void**>(&glad_glFogfv), reinterpret_cast<void**>(&real::glFogfv), reinterpret_cast<void*>(&hook_glFogfv), false },
-    { "glFogi", reinterpret_cast<void**>(&glad_glFogi), reinterpret_cast<void**>(&real::glFogi), reinterpret_cast<void*>(&hook_glFogi), false },
-    { "glFogiv", reinterpret_cast<void**>(&glad_glFogiv), reinterpret_cast<void**>(&real::glFogiv), reinterpret_cast<void*>(&hook_glFogiv), false },
-    { "glLightf", reinterpret_cast<void**>(&glad_glLightf), reinterpret_cast<void**>(&real::glLightf), reinterpret_cast<void*>(&hook_glLightf), false },
-    { "glLightfv", reinterpret_cast<void**>(&glad_glLightfv), reinterpret_cast<void**>(&real::glLightfv), reinterpret_cast<void*>(&hook_glLightfv), false },
-    { "glLighti", reinterpret_cast<void**>(&glad_glLighti), reinterpret_cast<void**>(&real::glLighti), reinterpret_cast<void*>(&hook_glLighti), false },
-    { "glLightiv", reinterpret_cast<void**>(&glad_glLightiv), reinterpret_cast<void**>(&real::glLightiv), reinterpret_cast<void*>(&hook_glLightiv), false },
-    { "glLightModelf", reinterpret_cast<void**>(&glad_glLightModelf), reinterpret_cast<void**>(&real::glLightModelf), reinterpret_cast<void*>(&hook_glLightModelf), false },
-    { "glLightModelfv", reinterpret_cast<void**>(&glad_glLightModelfv), reinterpret_cast<void**>(&real::glLightModelfv), reinterpret_cast<void*>(&hook_glLightModelfv), false },
-    { "glLightModeli", reinterpret_cast<void**>(&glad_glLightModeli), reinterpret_cast<void**>(&real::glLightModeli), reinterpret_cast<void*>(&hook_glLightModeli), false },
-    { "glLightModeliv", reinterpret_cast<void**>(&glad_glLightModeliv), reinterpret_cast<void**>(&real::glLightModeliv), reinterpret_cast<void*>(&hook_glLightModeliv), false },
-    { "glLineStipple", reinterpret_cast<void**>(&glad_glLineStipple), reinterpret_cast<void**>(&real::glLineStipple), reinterpret_cast<void*>(&hook_glLineStipple), false },
-    { "glMaterialf", reinterpret_cast<void**>(&glad_glMaterialf), reinterpret_cast<void**>(&real::glMaterialf), reinterpret_cast<void*>(&hook_glMaterialf), false },
-    { "glMaterialfv", reinterpret_cast<void**>(&glad_glMaterialfv), reinterpret_cast<void**>(&real::glMaterialfv), reinterpret_cast<void*>(&hook_glMaterialfv), false },
-    { "glMateriali", reinterpret_cast<void**>(&glad_glMateriali), reinterpret_cast<void**>(&real::glMateriali), reinterpret_cast<void*>(&hook_glMateriali), false },
-    { "glMaterialiv", reinterpret_cast<void**>(&glad_glMaterialiv), reinterpret_cast<void**>(&real::glMaterialiv), reinterpret_cast<void*>(&hook_glMaterialiv), false },
-    { "glPolygonStipple", reinterpret_cast<void**>(&glad_glPolygonStipple), reinterpret_cast<void**>(&real::glPolygonStipple), reinterpret_cast<void*>(&hook_glPolygonStipple), false },
-    { "glShadeModel", reinterpret_cast<void**>(&glad_glShadeModel), reinterpret_cast<void**>(&real::glShadeModel), reinterpret_cast<void*>(&hook_glShadeModel), false },
-    { "glTexEnvf", reinterpret_cast<void**>(&glad_glTexEnvf), reinterpret_cast<void**>(&real::glTexEnvf), reinterpret_cast<void*>(&hook_glTexEnvf), false },
-    { "glTexEnvfv", reinterpret_cast<void**>(&glad_glTexEnvfv), reinterpret_cast<void**>(&real::glTexEnvfv), reinterpret_cast<void*>(&hook_glTexEnvfv), false },
-    { "glTexEnvi", reinterpret_cast<void**>(&glad_glTexEnvi), reinterpret_cast<void**>(&real::glTexEnvi), reinterpret_cast<void*>(&hook_glTexEnvi), false },
-    { "glTexEnviv", reinterpret_cast<void**>(&glad_glTexEnviv), reinterpret_cast<void**>(&real::glTexEnviv), reinterpret_cast<void*>(&hook_glTexEnviv), false },
-    { "glTexGend", reinterpret_cast<void**>(&glad_glTexGend), reinterpret_cast<void**>(&real::glTexGend), reinterpret_cast<void*>(&hook_glTexGend), false },
-    { "glTexGendv", reinterpret_cast<void**>(&glad_glTexGendv), reinterpret_cast<void**>(&real::glTexGendv), reinterpret_cast<void*>(&hook_glTexGendv), false },
-    { "glTexGenf", reinterpret_cast<void**>(&glad_glTexGenf), reinterpret_cast<void**>(&real::glTexGenf), reinterpret_cast<void*>(&hook_glTexGenf), false },
-    { "glTexGenfv", reinterpret_cast<void**>(&glad_glTexGenfv), reinterpret_cast<void**>(&real::glTexGenfv), reinterpret_cast<void*>(&hook_glTexGenfv), false },
-    { "glTexGeni", reinterpret_cast<void**>(&glad_glTexGeni), reinterpret_cast<void**>(&real::glTexGeni), reinterpret_cast<void*>(&hook_glTexGeni), false },
-    { "glTexGeniv", reinterpret_cast<void**>(&glad_glTexGeniv), reinterpret_cast<void**>(&real::glTexGeniv), reinterpret_cast<void*>(&hook_glTexGeniv), false },
-    { "glFeedbackBuffer", reinterpret_cast<void**>(&glad_glFeedbackBuffer), reinterpret_cast<void**>(&real::glFeedbackBuffer), reinterpret_cast<void*>(&hook_glFeedbackBuffer), false },
-    { "glSelectBuffer", reinterpret_cast<void**>(&glad_glSelectBuffer), reinterpret_cast<void**>(&real::glSelectBuffer), reinterpret_cast<void*>(&hook_glSelectBuffer), false },
-    { "glRenderMode", reinterpret_cast<void**>(&glad_glRenderMode), reinterpret_cast<void**>(&real::glRenderMode), reinterpret_cast<void*>(&hook_glRenderMode), false },
-    { "glInitNames", reinterpret_cast<void**>(&glad_glInitNames), reinterpret_cast<void**>(&real::glInitNames), reinterpret_cast<void*>(&hook_glInitNames), false },
-    { "glLoadName", reinterpret_cast<void**>(&glad_glLoadName), reinterpret_cast<void**>(&real::glLoadName), reinterpret_cast<void*>(&hook_glLoadName), false },
-    { "glPassThrough", reinterpret_cast<void**>(&glad_glPassThrough), reinterpret_cast<void**>(&real::glPassThrough), reinterpret_cast<void*>(&hook_glPassThrough), false },
-    { "glPopName", reinterpret_cast<void**>(&glad_glPopName), reinterpret_cast<void**>(&real::glPopName), reinterpret_cast<void*>(&hook_glPopName), false },
-    { "glPushName", reinterpret_cast<void**>(&glad_glPushName), reinterpret_cast<void**>(&real::glPushName), reinterpret_cast<void*>(&hook_glPushName), false },
-    { "glClearAccum", reinterpret_cast<void**>(&glad_glClearAccum), reinterpret_cast<void**>(&real::glClearAccum), reinterpret_cast<void*>(&hook_glClearAccum), false },
-    { "glClearIndex", reinterpret_cast<void**>(&glad_glClearIndex), reinterpret_cast<void**>(&real::glClearIndex), reinterpret_cast<void*>(&hook_glClearIndex), false },
-    { "glIndexMask", reinterpret_cast<void**>(&glad_glIndexMask), reinterpret_cast<void**>(&real::glIndexMask), reinterpret_cast<void*>(&hook_glIndexMask), false },
-    { "glAccum", reinterpret_cast<void**>(&glad_glAccum), reinterpret_cast<void**>(&real::glAccum), reinterpret_cast<void*>(&hook_glAccum), false },
-    { "glPopAttrib", reinterpret_cast<void**>(&glad_glPopAttrib), reinterpret_cast<void**>(&real::glPopAttrib), reinterpret_cast<void*>(&hook_glPopAttrib), false },
-    { "glPushAttrib", reinterpret_cast<void**>(&glad_glPushAttrib), reinterpret_cast<void**>(&real::glPushAttrib), reinterpret_cast<void*>(&hook_glPushAttrib), false },
-    { "glMap1d", reinterpret_cast<void**>(&glad_glMap1d), reinterpret_cast<void**>(&real::glMap1d), reinterpret_cast<void*>(&hook_glMap1d), false },
-    { "glMap1f", reinterpret_cast<void**>(&glad_glMap1f), reinterpret_cast<void**>(&real::glMap1f), reinterpret_cast<void*>(&hook_glMap1f), false },
-    { "glMap2d", reinterpret_cast<void**>(&glad_glMap2d), reinterpret_cast<void**>(&real::glMap2d), reinterpret_cast<void*>(&hook_glMap2d), false },
-    { "glMap2f", reinterpret_cast<void**>(&glad_glMap2f), reinterpret_cast<void**>(&real::glMap2f), reinterpret_cast<void*>(&hook_glMap2f), false },
-    { "glMapGrid1d", reinterpret_cast<void**>(&glad_glMapGrid1d), reinterpret_cast<void**>(&real::glMapGrid1d), reinterpret_cast<void*>(&hook_glMapGrid1d), false },
-    { "glMapGrid1f", reinterpret_cast<void**>(&glad_glMapGrid1f), reinterpret_cast<void**>(&real::glMapGrid1f), reinterpret_cast<void*>(&hook_glMapGrid1f), false },
-    { "glMapGrid2d", reinterpret_cast<void**>(&glad_glMapGrid2d), reinterpret_cast<void**>(&real::glMapGrid2d), reinterpret_cast<void*>(&hook_glMapGrid2d), false },
-    { "glMapGrid2f", reinterpret_cast<void**>(&glad_glMapGrid2f), reinterpret_cast<void**>(&real::glMapGrid2f), reinterpret_cast<void*>(&hook_glMapGrid2f), false },
-    { "glEvalCoord1d", reinterpret_cast<void**>(&glad_glEvalCoord1d), reinterpret_cast<void**>(&real::glEvalCoord1d), reinterpret_cast<void*>(&hook_glEvalCoord1d), false },
-    { "glEvalCoord1dv", reinterpret_cast<void**>(&glad_glEvalCoord1dv), reinterpret_cast<void**>(&real::glEvalCoord1dv), reinterpret_cast<void*>(&hook_glEvalCoord1dv), false },
-    { "glEvalCoord1f", reinterpret_cast<void**>(&glad_glEvalCoord1f), reinterpret_cast<void**>(&real::glEvalCoord1f), reinterpret_cast<void*>(&hook_glEvalCoord1f), false },
-    { "glEvalCoord1fv", reinterpret_cast<void**>(&glad_glEvalCoord1fv), reinterpret_cast<void**>(&real::glEvalCoord1fv), reinterpret_cast<void*>(&hook_glEvalCoord1fv), false },
-    { "glEvalCoord2d", reinterpret_cast<void**>(&glad_glEvalCoord2d), reinterpret_cast<void**>(&real::glEvalCoord2d), reinterpret_cast<void*>(&hook_glEvalCoord2d), false },
-    { "glEvalCoord2dv", reinterpret_cast<void**>(&glad_glEvalCoord2dv), reinterpret_cast<void**>(&real::glEvalCoord2dv), reinterpret_cast<void*>(&hook_glEvalCoord2dv), false },
-    { "glEvalCoord2f", reinterpret_cast<void**>(&glad_glEvalCoord2f), reinterpret_cast<void**>(&real::glEvalCoord2f), reinterpret_cast<void*>(&hook_glEvalCoord2f), false },
-    { "glEvalCoord2fv", reinterpret_cast<void**>(&glad_glEvalCoord2fv), reinterpret_cast<void**>(&real::glEvalCoord2fv), reinterpret_cast<void*>(&hook_glEvalCoord2fv), false },
-    { "glEvalMesh1", reinterpret_cast<void**>(&glad_glEvalMesh1), reinterpret_cast<void**>(&real::glEvalMesh1), reinterpret_cast<void*>(&hook_glEvalMesh1), false },
-    { "glEvalPoint1", reinterpret_cast<void**>(&glad_glEvalPoint1), reinterpret_cast<void**>(&real::glEvalPoint1), reinterpret_cast<void*>(&hook_glEvalPoint1), false },
-    { "glEvalMesh2", reinterpret_cast<void**>(&glad_glEvalMesh2), reinterpret_cast<void**>(&real::glEvalMesh2), reinterpret_cast<void*>(&hook_glEvalMesh2), false },
-    { "glEvalPoint2", reinterpret_cast<void**>(&glad_glEvalPoint2), reinterpret_cast<void**>(&real::glEvalPoint2), reinterpret_cast<void*>(&hook_glEvalPoint2), false },
-    { "glAlphaFunc", reinterpret_cast<void**>(&glad_glAlphaFunc), reinterpret_cast<void**>(&real::glAlphaFunc), reinterpret_cast<void*>(&hook_glAlphaFunc), false },
-    { "glPixelZoom", reinterpret_cast<void**>(&glad_glPixelZoom), reinterpret_cast<void**>(&real::glPixelZoom), reinterpret_cast<void*>(&hook_glPixelZoom), false },
-    { "glPixelTransferf", reinterpret_cast<void**>(&glad_glPixelTransferf), reinterpret_cast<void**>(&real::glPixelTransferf), reinterpret_cast<void*>(&hook_glPixelTransferf), false },
-    { "glPixelTransferi", reinterpret_cast<void**>(&glad_glPixelTransferi), reinterpret_cast<void**>(&real::glPixelTransferi), reinterpret_cast<void*>(&hook_glPixelTransferi), false },
-    { "glPixelMapfv", reinterpret_cast<void**>(&glad_glPixelMapfv), reinterpret_cast<void**>(&real::glPixelMapfv), reinterpret_cast<void*>(&hook_glPixelMapfv), false },
-    { "glPixelMapuiv", reinterpret_cast<void**>(&glad_glPixelMapuiv), reinterpret_cast<void**>(&real::glPixelMapuiv), reinterpret_cast<void*>(&hook_glPixelMapuiv), false },
-    { "glPixelMapusv", reinterpret_cast<void**>(&glad_glPixelMapusv), reinterpret_cast<void**>(&real::glPixelMapusv), reinterpret_cast<void*>(&hook_glPixelMapusv), false },
-    { "glCopyPixels", reinterpret_cast<void**>(&glad_glCopyPixels), reinterpret_cast<void**>(&real::glCopyPixels), reinterpret_cast<void*>(&hook_glCopyPixels), false },
-    { "glDrawPixels", reinterpret_cast<void**>(&glad_glDrawPixels), reinterpret_cast<void**>(&real::glDrawPixels), reinterpret_cast<void*>(&hook_glDrawPixels), false },
-    { "glFrustum", reinterpret_cast<void**>(&glad_glFrustum), reinterpret_cast<void**>(&real::glFrustum), reinterpret_cast<void*>(&hook_glFrustum), false },
-    { "glLoadIdentity", reinterpret_cast<void**>(&glad_glLoadIdentity), reinterpret_cast<void**>(&real::glLoadIdentity), reinterpret_cast<void*>(&hook_glLoadIdentity), false },
-    { "glLoadMatrixf", reinterpret_cast<void**>(&glad_glLoadMatrixf), reinterpret_cast<void**>(&real::glLoadMatrixf), reinterpret_cast<void*>(&hook_glLoadMatrixf), false },
-    { "glLoadMatrixd", reinterpret_cast<void**>(&glad_glLoadMatrixd), reinterpret_cast<void**>(&real::glLoadMatrixd), reinterpret_cast<void*>(&hook_glLoadMatrixd), false },
-    { "glMatrixMode", reinterpret_cast<void**>(&glad_glMatrixMode), reinterpret_cast<void**>(&real::glMatrixMode), reinterpret_cast<void*>(&hook_glMatrixMode), false },
-    { "glMultMatrixf", reinterpret_cast<void**>(&glad_glMultMatrixf), reinterpret_cast<void**>(&real::glMultMatrixf), reinterpret_cast<void*>(&hook_glMultMatrixf), false },
-    { "glMultMatrixd", reinterpret_cast<void**>(&glad_glMultMatrixd), reinterpret_cast<void**>(&real::glMultMatrixd), reinterpret_cast<void*>(&hook_glMultMatrixd), false },
-    { "glOrtho", reinterpret_cast<void**>(&glad_glOrtho), reinterpret_cast<void**>(&real::glOrtho), reinterpret_cast<void*>(&hook_glOrtho), false },
-    { "glPopMatrix", reinterpret_cast<void**>(&glad_glPopMatrix), reinterpret_cast<void**>(&real::glPopMatrix), reinterpret_cast<void*>(&hook_glPopMatrix), false },
-    { "glPushMatrix", reinterpret_cast<void**>(&glad_glPushMatrix), reinterpret_cast<void**>(&real::glPushMatrix), reinterpret_cast<void*>(&hook_glPushMatrix), false },
-    { "glRotated", reinterpret_cast<void**>(&glad_glRotated), reinterpret_cast<void**>(&real::glRotated), reinterpret_cast<void*>(&hook_glRotated), false },
-    { "glRotatef", reinterpret_cast<void**>(&glad_glRotatef), reinterpret_cast<void**>(&real::glRotatef), reinterpret_cast<void*>(&hook_glRotatef), false },
-    { "glScaled", reinterpret_cast<void**>(&glad_glScaled), reinterpret_cast<void**>(&real::glScaled), reinterpret_cast<void*>(&hook_glScaled), false },
-    { "glScalef", reinterpret_cast<void**>(&glad_glScalef), reinterpret_cast<void**>(&real::glScalef), reinterpret_cast<void*>(&hook_glScalef), false },
-    { "glTranslated", reinterpret_cast<void**>(&glad_glTranslated), reinterpret_cast<void**>(&real::glTranslated), reinterpret_cast<void*>(&hook_glTranslated), false },
-    { "glTranslatef", reinterpret_cast<void**>(&glad_glTranslatef), reinterpret_cast<void**>(&real::glTranslatef), reinterpret_cast<void*>(&hook_glTranslatef), false },
-    { "glDrawArrays", reinterpret_cast<void**>(&glad_glDrawArrays), reinterpret_cast<void**>(&real::glDrawArrays), reinterpret_cast<void*>(&hook_glDrawArrays), false },
-    { "glDrawElements", reinterpret_cast<void**>(&glad_glDrawElements), reinterpret_cast<void**>(&real::glDrawElements), reinterpret_cast<void*>(&hook_glDrawElements), false },
-    { "glPolygonOffset", reinterpret_cast<void**>(&glad_glPolygonOffset), reinterpret_cast<void**>(&real::glPolygonOffset), reinterpret_cast<void*>(&hook_glPolygonOffset), false },
-    { "glCopyTexImage1D", reinterpret_cast<void**>(&glad_glCopyTexImage1D), reinterpret_cast<void**>(&real::glCopyTexImage1D), reinterpret_cast<void*>(&hook_glCopyTexImage1D), false },
-    { "glCopyTexImage2D", reinterpret_cast<void**>(&glad_glCopyTexImage2D), reinterpret_cast<void**>(&real::glCopyTexImage2D), reinterpret_cast<void*>(&hook_glCopyTexImage2D), false },
-    { "glCopyTexSubImage1D", reinterpret_cast<void**>(&glad_glCopyTexSubImage1D), reinterpret_cast<void**>(&real::glCopyTexSubImage1D), reinterpret_cast<void*>(&hook_glCopyTexSubImage1D), false },
-    { "glCopyTexSubImage2D", reinterpret_cast<void**>(&glad_glCopyTexSubImage2D), reinterpret_cast<void**>(&real::glCopyTexSubImage2D), reinterpret_cast<void*>(&hook_glCopyTexSubImage2D), false },
-    { "glTexSubImage1D", reinterpret_cast<void**>(&glad_glTexSubImage1D), reinterpret_cast<void**>(&real::glTexSubImage1D), reinterpret_cast<void*>(&hook_glTexSubImage1D), false },
-    { "glTexSubImage2D", reinterpret_cast<void**>(&glad_glTexSubImage2D), reinterpret_cast<void**>(&real::glTexSubImage2D), reinterpret_cast<void*>(&hook_glTexSubImage2D), false },
-    { "glBindTexture", reinterpret_cast<void**>(&glad_glBindTexture), reinterpret_cast<void**>(&real::glBindTexture), reinterpret_cast<void*>(&hook_glBindTexture), false },
-    { "glDeleteTextures", reinterpret_cast<void**>(&glad_glDeleteTextures), reinterpret_cast<void**>(&real::glDeleteTextures), reinterpret_cast<void*>(&hook_glDeleteTextures), false },
-    { "glGenTextures", reinterpret_cast<void**>(&glad_glGenTextures), reinterpret_cast<void**>(&real::glGenTextures), reinterpret_cast<void*>(&hook_glGenTextures), false },
-    { "glArrayElement", reinterpret_cast<void**>(&glad_glArrayElement), reinterpret_cast<void**>(&real::glArrayElement), reinterpret_cast<void*>(&hook_glArrayElement), false },
-    { "glColorPointer", reinterpret_cast<void**>(&glad_glColorPointer), reinterpret_cast<void**>(&real::glColorPointer), reinterpret_cast<void*>(&hook_glColorPointer), false },
-    { "glDisableClientState", reinterpret_cast<void**>(&glad_glDisableClientState), reinterpret_cast<void**>(&real::glDisableClientState), reinterpret_cast<void*>(&hook_glDisableClientState), false },
-    { "glEdgeFlagPointer", reinterpret_cast<void**>(&glad_glEdgeFlagPointer), reinterpret_cast<void**>(&real::glEdgeFlagPointer), reinterpret_cast<void*>(&hook_glEdgeFlagPointer), false },
-    { "glEnableClientState", reinterpret_cast<void**>(&glad_glEnableClientState), reinterpret_cast<void**>(&real::glEnableClientState), reinterpret_cast<void*>(&hook_glEnableClientState), false },
-    { "glIndexPointer", reinterpret_cast<void**>(&glad_glIndexPointer), reinterpret_cast<void**>(&real::glIndexPointer), reinterpret_cast<void*>(&hook_glIndexPointer), false },
-    { "glInterleavedArrays", reinterpret_cast<void**>(&glad_glInterleavedArrays), reinterpret_cast<void**>(&real::glInterleavedArrays), reinterpret_cast<void*>(&hook_glInterleavedArrays), false },
-    { "glNormalPointer", reinterpret_cast<void**>(&glad_glNormalPointer), reinterpret_cast<void**>(&real::glNormalPointer), reinterpret_cast<void*>(&hook_glNormalPointer), false },
-    { "glTexCoordPointer", reinterpret_cast<void**>(&glad_glTexCoordPointer), reinterpret_cast<void**>(&real::glTexCoordPointer), reinterpret_cast<void*>(&hook_glTexCoordPointer), false },
-    { "glVertexPointer", reinterpret_cast<void**>(&glad_glVertexPointer), reinterpret_cast<void**>(&real::glVertexPointer), reinterpret_cast<void*>(&hook_glVertexPointer), false },
-    { "glAreTexturesResident", reinterpret_cast<void**>(&glad_glAreTexturesResident), reinterpret_cast<void**>(&real::glAreTexturesResident), reinterpret_cast<void*>(&hook_glAreTexturesResident), false },
-    { "glPrioritizeTextures", reinterpret_cast<void**>(&glad_glPrioritizeTextures), reinterpret_cast<void**>(&real::glPrioritizeTextures), reinterpret_cast<void*>(&hook_glPrioritizeTextures), false },
-    { "glIndexub", reinterpret_cast<void**>(&glad_glIndexub), reinterpret_cast<void**>(&real::glIndexub), reinterpret_cast<void*>(&hook_glIndexub), false },
-    { "glIndexubv", reinterpret_cast<void**>(&glad_glIndexubv), reinterpret_cast<void**>(&real::glIndexubv), reinterpret_cast<void*>(&hook_glIndexubv), false },
-    { "glPopClientAttrib", reinterpret_cast<void**>(&glad_glPopClientAttrib), reinterpret_cast<void**>(&real::glPopClientAttrib), reinterpret_cast<void*>(&hook_glPopClientAttrib), false },
-    { "glPushClientAttrib", reinterpret_cast<void**>(&glad_glPushClientAttrib), reinterpret_cast<void**>(&real::glPushClientAttrib), reinterpret_cast<void*>(&hook_glPushClientAttrib), false },
-    { "glDrawRangeElements", reinterpret_cast<void**>(&glad_glDrawRangeElements), reinterpret_cast<void**>(&real::glDrawRangeElements), reinterpret_cast<void*>(&hook_glDrawRangeElements), false },
-    { "glTexImage3D", reinterpret_cast<void**>(&glad_glTexImage3D), reinterpret_cast<void**>(&real::glTexImage3D), reinterpret_cast<void*>(&hook_glTexImage3D), false },
-    { "glTexSubImage3D", reinterpret_cast<void**>(&glad_glTexSubImage3D), reinterpret_cast<void**>(&real::glTexSubImage3D), reinterpret_cast<void*>(&hook_glTexSubImage3D), false },
-    { "glCopyTexSubImage3D", reinterpret_cast<void**>(&glad_glCopyTexSubImage3D), reinterpret_cast<void**>(&real::glCopyTexSubImage3D), reinterpret_cast<void*>(&hook_glCopyTexSubImage3D), false },
-    { "glActiveTexture", reinterpret_cast<void**>(&glad_glActiveTexture), reinterpret_cast<void**>(&real::glActiveTexture), reinterpret_cast<void*>(&hook_glActiveTexture), false },
-    { "glSampleCoverage", reinterpret_cast<void**>(&glad_glSampleCoverage), reinterpret_cast<void**>(&real::glSampleCoverage), reinterpret_cast<void*>(&hook_glSampleCoverage), false },
-    { "glCompressedTexImage3D", reinterpret_cast<void**>(&glad_glCompressedTexImage3D), reinterpret_cast<void**>(&real::glCompressedTexImage3D), reinterpret_cast<void*>(&hook_glCompressedTexImage3D), false },
-    { "glCompressedTexImage2D", reinterpret_cast<void**>(&glad_glCompressedTexImage2D), reinterpret_cast<void**>(&real::glCompressedTexImage2D), reinterpret_cast<void*>(&hook_glCompressedTexImage2D), false },
-    { "glCompressedTexImage1D", reinterpret_cast<void**>(&glad_glCompressedTexImage1D), reinterpret_cast<void**>(&real::glCompressedTexImage1D), reinterpret_cast<void*>(&hook_glCompressedTexImage1D), false },
-    { "glCompressedTexSubImage3D", reinterpret_cast<void**>(&glad_glCompressedTexSubImage3D), reinterpret_cast<void**>(&real::glCompressedTexSubImage3D), reinterpret_cast<void*>(&hook_glCompressedTexSubImage3D), false },
-    { "glCompressedTexSubImage2D", reinterpret_cast<void**>(&glad_glCompressedTexSubImage2D), reinterpret_cast<void**>(&real::glCompressedTexSubImage2D), reinterpret_cast<void*>(&hook_glCompressedTexSubImage2D), false },
-    { "glCompressedTexSubImage1D", reinterpret_cast<void**>(&glad_glCompressedTexSubImage1D), reinterpret_cast<void**>(&real::glCompressedTexSubImage1D), reinterpret_cast<void*>(&hook_glCompressedTexSubImage1D), false },
-    { "glClientActiveTexture", reinterpret_cast<void**>(&glad_glClientActiveTexture), reinterpret_cast<void**>(&real::glClientActiveTexture), reinterpret_cast<void*>(&hook_glClientActiveTexture), false },
-    { "glMultiTexCoord1d", reinterpret_cast<void**>(&glad_glMultiTexCoord1d), reinterpret_cast<void**>(&real::glMultiTexCoord1d), reinterpret_cast<void*>(&hook_glMultiTexCoord1d), false },
-    { "glMultiTexCoord1dv", reinterpret_cast<void**>(&glad_glMultiTexCoord1dv), reinterpret_cast<void**>(&real::glMultiTexCoord1dv), reinterpret_cast<void*>(&hook_glMultiTexCoord1dv), false },
-    { "glMultiTexCoord1f", reinterpret_cast<void**>(&glad_glMultiTexCoord1f), reinterpret_cast<void**>(&real::glMultiTexCoord1f), reinterpret_cast<void*>(&hook_glMultiTexCoord1f), false },
-    { "glMultiTexCoord1fv", reinterpret_cast<void**>(&glad_glMultiTexCoord1fv), reinterpret_cast<void**>(&real::glMultiTexCoord1fv), reinterpret_cast<void*>(&hook_glMultiTexCoord1fv), false },
-    { "glMultiTexCoord1i", reinterpret_cast<void**>(&glad_glMultiTexCoord1i), reinterpret_cast<void**>(&real::glMultiTexCoord1i), reinterpret_cast<void*>(&hook_glMultiTexCoord1i), false },
-    { "glMultiTexCoord1iv", reinterpret_cast<void**>(&glad_glMultiTexCoord1iv), reinterpret_cast<void**>(&real::glMultiTexCoord1iv), reinterpret_cast<void*>(&hook_glMultiTexCoord1iv), false },
-    { "glMultiTexCoord1s", reinterpret_cast<void**>(&glad_glMultiTexCoord1s), reinterpret_cast<void**>(&real::glMultiTexCoord1s), reinterpret_cast<void*>(&hook_glMultiTexCoord1s), false },
-    { "glMultiTexCoord1sv", reinterpret_cast<void**>(&glad_glMultiTexCoord1sv), reinterpret_cast<void**>(&real::glMultiTexCoord1sv), reinterpret_cast<void*>(&hook_glMultiTexCoord1sv), false },
-    { "glMultiTexCoord2d", reinterpret_cast<void**>(&glad_glMultiTexCoord2d), reinterpret_cast<void**>(&real::glMultiTexCoord2d), reinterpret_cast<void*>(&hook_glMultiTexCoord2d), false },
-    { "glMultiTexCoord2dv", reinterpret_cast<void**>(&glad_glMultiTexCoord2dv), reinterpret_cast<void**>(&real::glMultiTexCoord2dv), reinterpret_cast<void*>(&hook_glMultiTexCoord2dv), false },
-    { "glMultiTexCoord2f", reinterpret_cast<void**>(&glad_glMultiTexCoord2f), reinterpret_cast<void**>(&real::glMultiTexCoord2f), reinterpret_cast<void*>(&hook_glMultiTexCoord2f), false },
-    { "glMultiTexCoord2fv", reinterpret_cast<void**>(&glad_glMultiTexCoord2fv), reinterpret_cast<void**>(&real::glMultiTexCoord2fv), reinterpret_cast<void*>(&hook_glMultiTexCoord2fv), false },
-    { "glMultiTexCoord2i", reinterpret_cast<void**>(&glad_glMultiTexCoord2i), reinterpret_cast<void**>(&real::glMultiTexCoord2i), reinterpret_cast<void*>(&hook_glMultiTexCoord2i), false },
-    { "glMultiTexCoord2iv", reinterpret_cast<void**>(&glad_glMultiTexCoord2iv), reinterpret_cast<void**>(&real::glMultiTexCoord2iv), reinterpret_cast<void*>(&hook_glMultiTexCoord2iv), false },
-    { "glMultiTexCoord2s", reinterpret_cast<void**>(&glad_glMultiTexCoord2s), reinterpret_cast<void**>(&real::glMultiTexCoord2s), reinterpret_cast<void*>(&hook_glMultiTexCoord2s), false },
-    { "glMultiTexCoord2sv", reinterpret_cast<void**>(&glad_glMultiTexCoord2sv), reinterpret_cast<void**>(&real::glMultiTexCoord2sv), reinterpret_cast<void*>(&hook_glMultiTexCoord2sv), false },
-    { "glMultiTexCoord3d", reinterpret_cast<void**>(&glad_glMultiTexCoord3d), reinterpret_cast<void**>(&real::glMultiTexCoord3d), reinterpret_cast<void*>(&hook_glMultiTexCoord3d), false },
-    { "glMultiTexCoord3dv", reinterpret_cast<void**>(&glad_glMultiTexCoord3dv), reinterpret_cast<void**>(&real::glMultiTexCoord3dv), reinterpret_cast<void*>(&hook_glMultiTexCoord3dv), false },
-    { "glMultiTexCoord3f", reinterpret_cast<void**>(&glad_glMultiTexCoord3f), reinterpret_cast<void**>(&real::glMultiTexCoord3f), reinterpret_cast<void*>(&hook_glMultiTexCoord3f), false },
-    { "glMultiTexCoord3fv", reinterpret_cast<void**>(&glad_glMultiTexCoord3fv), reinterpret_cast<void**>(&real::glMultiTexCoord3fv), reinterpret_cast<void*>(&hook_glMultiTexCoord3fv), false },
-    { "glMultiTexCoord3i", reinterpret_cast<void**>(&glad_glMultiTexCoord3i), reinterpret_cast<void**>(&real::glMultiTexCoord3i), reinterpret_cast<void*>(&hook_glMultiTexCoord3i), false },
-    { "glMultiTexCoord3iv", reinterpret_cast<void**>(&glad_glMultiTexCoord3iv), reinterpret_cast<void**>(&real::glMultiTexCoord3iv), reinterpret_cast<void*>(&hook_glMultiTexCoord3iv), false },
-    { "glMultiTexCoord3s", reinterpret_cast<void**>(&glad_glMultiTexCoord3s), reinterpret_cast<void**>(&real::glMultiTexCoord3s), reinterpret_cast<void*>(&hook_glMultiTexCoord3s), false },
-    { "glMultiTexCoord3sv", reinterpret_cast<void**>(&glad_glMultiTexCoord3sv), reinterpret_cast<void**>(&real::glMultiTexCoord3sv), reinterpret_cast<void*>(&hook_glMultiTexCoord3sv), false },
-    { "glMultiTexCoord4d", reinterpret_cast<void**>(&glad_glMultiTexCoord4d), reinterpret_cast<void**>(&real::glMultiTexCoord4d), reinterpret_cast<void*>(&hook_glMultiTexCoord4d), false },
-    { "glMultiTexCoord4dv", reinterpret_cast<void**>(&glad_glMultiTexCoord4dv), reinterpret_cast<void**>(&real::glMultiTexCoord4dv), reinterpret_cast<void*>(&hook_glMultiTexCoord4dv), false },
-    { "glMultiTexCoord4f", reinterpret_cast<void**>(&glad_glMultiTexCoord4f), reinterpret_cast<void**>(&real::glMultiTexCoord4f), reinterpret_cast<void*>(&hook_glMultiTexCoord4f), false },
-    { "glMultiTexCoord4fv", reinterpret_cast<void**>(&glad_glMultiTexCoord4fv), reinterpret_cast<void**>(&real::glMultiTexCoord4fv), reinterpret_cast<void*>(&hook_glMultiTexCoord4fv), false },
-    { "glMultiTexCoord4i", reinterpret_cast<void**>(&glad_glMultiTexCoord4i), reinterpret_cast<void**>(&real::glMultiTexCoord4i), reinterpret_cast<void*>(&hook_glMultiTexCoord4i), false },
-    { "glMultiTexCoord4iv", reinterpret_cast<void**>(&glad_glMultiTexCoord4iv), reinterpret_cast<void**>(&real::glMultiTexCoord4iv), reinterpret_cast<void*>(&hook_glMultiTexCoord4iv), false },
-    { "glMultiTexCoord4s", reinterpret_cast<void**>(&glad_glMultiTexCoord4s), reinterpret_cast<void**>(&real::glMultiTexCoord4s), reinterpret_cast<void*>(&hook_glMultiTexCoord4s), false },
-    { "glMultiTexCoord4sv", reinterpret_cast<void**>(&glad_glMultiTexCoord4sv), reinterpret_cast<void**>(&real::glMultiTexCoord4sv), reinterpret_cast<void*>(&hook_glMultiTexCoord4sv), false },
-    { "glLoadTransposeMatrixf", reinterpret_cast<void**>(&glad_glLoadTransposeMatrixf), reinterpret_cast<void**>(&real::glLoadTransposeMatrixf), reinterpret_cast<void*>(&hook_glLoadTransposeMatrixf), false },
-    { "glLoadTransposeMatrixd", reinterpret_cast<void**>(&glad_glLoadTransposeMatrixd), reinterpret_cast<void**>(&real::glLoadTransposeMatrixd), reinterpret_cast<void*>(&hook_glLoadTransposeMatrixd), false },
-    { "glMultTransposeMatrixf", reinterpret_cast<void**>(&glad_glMultTransposeMatrixf), reinterpret_cast<void**>(&real::glMultTransposeMatrixf), reinterpret_cast<void*>(&hook_glMultTransposeMatrixf), false },
-    { "glMultTransposeMatrixd", reinterpret_cast<void**>(&glad_glMultTransposeMatrixd), reinterpret_cast<void**>(&real::glMultTransposeMatrixd), reinterpret_cast<void*>(&hook_glMultTransposeMatrixd), false },
-    { "glBlendFuncSeparate", reinterpret_cast<void**>(&glad_glBlendFuncSeparate), reinterpret_cast<void**>(&real::glBlendFuncSeparate), reinterpret_cast<void*>(&hook_glBlendFuncSeparate), false },
-    { "glMultiDrawArrays", reinterpret_cast<void**>(&glad_glMultiDrawArrays), reinterpret_cast<void**>(&real::glMultiDrawArrays), reinterpret_cast<void*>(&hook_glMultiDrawArrays), false },
-    { "glMultiDrawElements", reinterpret_cast<void**>(&glad_glMultiDrawElements), reinterpret_cast<void**>(&real::glMultiDrawElements), reinterpret_cast<void*>(&hook_glMultiDrawElements), false },
-    { "glPointParameterf", reinterpret_cast<void**>(&glad_glPointParameterf), reinterpret_cast<void**>(&real::glPointParameterf), reinterpret_cast<void*>(&hook_glPointParameterf), false },
-    { "glPointParameterfv", reinterpret_cast<void**>(&glad_glPointParameterfv), reinterpret_cast<void**>(&real::glPointParameterfv), reinterpret_cast<void*>(&hook_glPointParameterfv), false },
-    { "glPointParameteri", reinterpret_cast<void**>(&glad_glPointParameteri), reinterpret_cast<void**>(&real::glPointParameteri), reinterpret_cast<void*>(&hook_glPointParameteri), false },
-    { "glPointParameteriv", reinterpret_cast<void**>(&glad_glPointParameteriv), reinterpret_cast<void**>(&real::glPointParameteriv), reinterpret_cast<void*>(&hook_glPointParameteriv), false },
-    { "glFogCoordf", reinterpret_cast<void**>(&glad_glFogCoordf), reinterpret_cast<void**>(&real::glFogCoordf), reinterpret_cast<void*>(&hook_glFogCoordf), false },
-    { "glFogCoordfv", reinterpret_cast<void**>(&glad_glFogCoordfv), reinterpret_cast<void**>(&real::glFogCoordfv), reinterpret_cast<void*>(&hook_glFogCoordfv), false },
-    { "glFogCoordd", reinterpret_cast<void**>(&glad_glFogCoordd), reinterpret_cast<void**>(&real::glFogCoordd), reinterpret_cast<void*>(&hook_glFogCoordd), false },
-    { "glFogCoorddv", reinterpret_cast<void**>(&glad_glFogCoorddv), reinterpret_cast<void**>(&real::glFogCoorddv), reinterpret_cast<void*>(&hook_glFogCoorddv), false },
-    { "glFogCoordPointer", reinterpret_cast<void**>(&glad_glFogCoordPointer), reinterpret_cast<void**>(&real::glFogCoordPointer), reinterpret_cast<void*>(&hook_glFogCoordPointer), false },
-    { "glSecondaryColor3b", reinterpret_cast<void**>(&glad_glSecondaryColor3b), reinterpret_cast<void**>(&real::glSecondaryColor3b), reinterpret_cast<void*>(&hook_glSecondaryColor3b), false },
-    { "glSecondaryColor3bv", reinterpret_cast<void**>(&glad_glSecondaryColor3bv), reinterpret_cast<void**>(&real::glSecondaryColor3bv), reinterpret_cast<void*>(&hook_glSecondaryColor3bv), false },
-    { "glSecondaryColor3d", reinterpret_cast<void**>(&glad_glSecondaryColor3d), reinterpret_cast<void**>(&real::glSecondaryColor3d), reinterpret_cast<void*>(&hook_glSecondaryColor3d), false },
-    { "glSecondaryColor3dv", reinterpret_cast<void**>(&glad_glSecondaryColor3dv), reinterpret_cast<void**>(&real::glSecondaryColor3dv), reinterpret_cast<void*>(&hook_glSecondaryColor3dv), false },
-    { "glSecondaryColor3f", reinterpret_cast<void**>(&glad_glSecondaryColor3f), reinterpret_cast<void**>(&real::glSecondaryColor3f), reinterpret_cast<void*>(&hook_glSecondaryColor3f), false },
-    { "glSecondaryColor3fv", reinterpret_cast<void**>(&glad_glSecondaryColor3fv), reinterpret_cast<void**>(&real::glSecondaryColor3fv), reinterpret_cast<void*>(&hook_glSecondaryColor3fv), false },
-    { "glSecondaryColor3i", reinterpret_cast<void**>(&glad_glSecondaryColor3i), reinterpret_cast<void**>(&real::glSecondaryColor3i), reinterpret_cast<void*>(&hook_glSecondaryColor3i), false },
-    { "glSecondaryColor3iv", reinterpret_cast<void**>(&glad_glSecondaryColor3iv), reinterpret_cast<void**>(&real::glSecondaryColor3iv), reinterpret_cast<void*>(&hook_glSecondaryColor3iv), false },
-    { "glSecondaryColor3s", reinterpret_cast<void**>(&glad_glSecondaryColor3s), reinterpret_cast<void**>(&real::glSecondaryColor3s), reinterpret_cast<void*>(&hook_glSecondaryColor3s), false },
-    { "glSecondaryColor3sv", reinterpret_cast<void**>(&glad_glSecondaryColor3sv), reinterpret_cast<void**>(&real::glSecondaryColor3sv), reinterpret_cast<void*>(&hook_glSecondaryColor3sv), false },
-    { "glSecondaryColor3ub", reinterpret_cast<void**>(&glad_glSecondaryColor3ub), reinterpret_cast<void**>(&real::glSecondaryColor3ub), reinterpret_cast<void*>(&hook_glSecondaryColor3ub), false },
-    { "glSecondaryColor3ubv", reinterpret_cast<void**>(&glad_glSecondaryColor3ubv), reinterpret_cast<void**>(&real::glSecondaryColor3ubv), reinterpret_cast<void*>(&hook_glSecondaryColor3ubv), false },
-    { "glSecondaryColor3ui", reinterpret_cast<void**>(&glad_glSecondaryColor3ui), reinterpret_cast<void**>(&real::glSecondaryColor3ui), reinterpret_cast<void*>(&hook_glSecondaryColor3ui), false },
-    { "glSecondaryColor3uiv", reinterpret_cast<void**>(&glad_glSecondaryColor3uiv), reinterpret_cast<void**>(&real::glSecondaryColor3uiv), reinterpret_cast<void*>(&hook_glSecondaryColor3uiv), false },
-    { "glSecondaryColor3us", reinterpret_cast<void**>(&glad_glSecondaryColor3us), reinterpret_cast<void**>(&real::glSecondaryColor3us), reinterpret_cast<void*>(&hook_glSecondaryColor3us), false },
-    { "glSecondaryColor3usv", reinterpret_cast<void**>(&glad_glSecondaryColor3usv), reinterpret_cast<void**>(&real::glSecondaryColor3usv), reinterpret_cast<void*>(&hook_glSecondaryColor3usv), false },
-    { "glSecondaryColorPointer", reinterpret_cast<void**>(&glad_glSecondaryColorPointer), reinterpret_cast<void**>(&real::glSecondaryColorPointer), reinterpret_cast<void*>(&hook_glSecondaryColorPointer), false },
-    { "glWindowPos2d", reinterpret_cast<void**>(&glad_glWindowPos2d), reinterpret_cast<void**>(&real::glWindowPos2d), reinterpret_cast<void*>(&hook_glWindowPos2d), false },
-    { "glWindowPos2dv", reinterpret_cast<void**>(&glad_glWindowPos2dv), reinterpret_cast<void**>(&real::glWindowPos2dv), reinterpret_cast<void*>(&hook_glWindowPos2dv), false },
-    { "glWindowPos2f", reinterpret_cast<void**>(&glad_glWindowPos2f), reinterpret_cast<void**>(&real::glWindowPos2f), reinterpret_cast<void*>(&hook_glWindowPos2f), false },
-    { "glWindowPos2fv", reinterpret_cast<void**>(&glad_glWindowPos2fv), reinterpret_cast<void**>(&real::glWindowPos2fv), reinterpret_cast<void*>(&hook_glWindowPos2fv), false },
-    { "glWindowPos2i", reinterpret_cast<void**>(&glad_glWindowPos2i), reinterpret_cast<void**>(&real::glWindowPos2i), reinterpret_cast<void*>(&hook_glWindowPos2i), false },
-    { "glWindowPos2iv", reinterpret_cast<void**>(&glad_glWindowPos2iv), reinterpret_cast<void**>(&real::glWindowPos2iv), reinterpret_cast<void*>(&hook_glWindowPos2iv), false },
-    { "glWindowPos2s", reinterpret_cast<void**>(&glad_glWindowPos2s), reinterpret_cast<void**>(&real::glWindowPos2s), reinterpret_cast<void*>(&hook_glWindowPos2s), false },
-    { "glWindowPos2sv", reinterpret_cast<void**>(&glad_glWindowPos2sv), reinterpret_cast<void**>(&real::glWindowPos2sv), reinterpret_cast<void*>(&hook_glWindowPos2sv), false },
-    { "glWindowPos3d", reinterpret_cast<void**>(&glad_glWindowPos3d), reinterpret_cast<void**>(&real::glWindowPos3d), reinterpret_cast<void*>(&hook_glWindowPos3d), false },
-    { "glWindowPos3dv", reinterpret_cast<void**>(&glad_glWindowPos3dv), reinterpret_cast<void**>(&real::glWindowPos3dv), reinterpret_cast<void*>(&hook_glWindowPos3dv), false },
-    { "glWindowPos3f", reinterpret_cast<void**>(&glad_glWindowPos3f), reinterpret_cast<void**>(&real::glWindowPos3f), reinterpret_cast<void*>(&hook_glWindowPos3f), false },
-    { "glWindowPos3fv", reinterpret_cast<void**>(&glad_glWindowPos3fv), reinterpret_cast<void**>(&real::glWindowPos3fv), reinterpret_cast<void*>(&hook_glWindowPos3fv), false },
-    { "glWindowPos3i", reinterpret_cast<void**>(&glad_glWindowPos3i), reinterpret_cast<void**>(&real::glWindowPos3i), reinterpret_cast<void*>(&hook_glWindowPos3i), false },
-    { "glWindowPos3iv", reinterpret_cast<void**>(&glad_glWindowPos3iv), reinterpret_cast<void**>(&real::glWindowPos3iv), reinterpret_cast<void*>(&hook_glWindowPos3iv), false },
-    { "glWindowPos3s", reinterpret_cast<void**>(&glad_glWindowPos3s), reinterpret_cast<void**>(&real::glWindowPos3s), reinterpret_cast<void*>(&hook_glWindowPos3s), false },
-    { "glWindowPos3sv", reinterpret_cast<void**>(&glad_glWindowPos3sv), reinterpret_cast<void**>(&real::glWindowPos3sv), reinterpret_cast<void*>(&hook_glWindowPos3sv), false },
-    { "glBlendColor", reinterpret_cast<void**>(&glad_glBlendColor), reinterpret_cast<void**>(&real::glBlendColor), reinterpret_cast<void*>(&hook_glBlendColor), false },
-    { "glBlendEquation", reinterpret_cast<void**>(&glad_glBlendEquation), reinterpret_cast<void**>(&real::glBlendEquation), reinterpret_cast<void*>(&hook_glBlendEquation), false },
-    { "glGenQueries", reinterpret_cast<void**>(&glad_glGenQueries), reinterpret_cast<void**>(&real::glGenQueries), reinterpret_cast<void*>(&hook_glGenQueries), false },
-    { "glDeleteQueries", reinterpret_cast<void**>(&glad_glDeleteQueries), reinterpret_cast<void**>(&real::glDeleteQueries), reinterpret_cast<void*>(&hook_glDeleteQueries), false },
-    { "glBindBuffer", reinterpret_cast<void**>(&glad_glBindBuffer), reinterpret_cast<void**>(&real::glBindBuffer), reinterpret_cast<void*>(&hook_glBindBuffer), false },
-    { "glDeleteBuffers", reinterpret_cast<void**>(&glad_glDeleteBuffers), reinterpret_cast<void**>(&real::glDeleteBuffers), reinterpret_cast<void*>(&hook_glDeleteBuffers), false },
-    { "glGenBuffers", reinterpret_cast<void**>(&glad_glGenBuffers), reinterpret_cast<void**>(&real::glGenBuffers), reinterpret_cast<void*>(&hook_glGenBuffers), false },
-    { "glBufferData", reinterpret_cast<void**>(&glad_glBufferData), reinterpret_cast<void**>(&real::glBufferData), reinterpret_cast<void*>(&hook_glBufferData), false },
-    { "glBufferSubData", reinterpret_cast<void**>(&glad_glBufferSubData), reinterpret_cast<void**>(&real::glBufferSubData), reinterpret_cast<void*>(&hook_glBufferSubData), false },
-    { "glMapBuffer", reinterpret_cast<void**>(&glad_glMapBuffer), reinterpret_cast<void**>(&real::glMapBuffer), reinterpret_cast<void*>(&hook_glMapBuffer), false },
-    { "glUnmapBuffer", reinterpret_cast<void**>(&glad_glUnmapBuffer), reinterpret_cast<void**>(&real::glUnmapBuffer), reinterpret_cast<void*>(&hook_glUnmapBuffer), false },
-    { "glBlendEquationSeparate", reinterpret_cast<void**>(&glad_glBlendEquationSeparate), reinterpret_cast<void**>(&real::glBlendEquationSeparate), reinterpret_cast<void*>(&hook_glBlendEquationSeparate), false },
-    { "glDrawBuffers", reinterpret_cast<void**>(&glad_glDrawBuffers), reinterpret_cast<void**>(&real::glDrawBuffers), reinterpret_cast<void*>(&hook_glDrawBuffers), false },
-    { "glStencilOpSeparate", reinterpret_cast<void**>(&glad_glStencilOpSeparate), reinterpret_cast<void**>(&real::glStencilOpSeparate), reinterpret_cast<void*>(&hook_glStencilOpSeparate), false },
-    { "glStencilFuncSeparate", reinterpret_cast<void**>(&glad_glStencilFuncSeparate), reinterpret_cast<void**>(&real::glStencilFuncSeparate), reinterpret_cast<void*>(&hook_glStencilFuncSeparate), false },
-    { "glStencilMaskSeparate", reinterpret_cast<void**>(&glad_glStencilMaskSeparate), reinterpret_cast<void**>(&real::glStencilMaskSeparate), reinterpret_cast<void*>(&hook_glStencilMaskSeparate), false },
-    { "glAttachShader", reinterpret_cast<void**>(&glad_glAttachShader), reinterpret_cast<void**>(&real::glAttachShader), reinterpret_cast<void*>(&hook_glAttachShader), true },
-    { "glBindAttribLocation", reinterpret_cast<void**>(&glad_glBindAttribLocation), reinterpret_cast<void**>(&real::glBindAttribLocation), reinterpret_cast<void*>(&hook_glBindAttribLocation), false },
-    { "glCompileShader", reinterpret_cast<void**>(&glad_glCompileShader), reinterpret_cast<void**>(&real::glCompileShader), reinterpret_cast<void*>(&hook_glCompileShader), false },
-    { "glCreateProgram", reinterpret_cast<void**>(&glad_glCreateProgram), reinterpret_cast<void**>(&real::glCreateProgram), reinterpret_cast<void*>(&hook_glCreateProgram), false },
-    { "glCreateShader", reinterpret_cast<void**>(&glad_glCreateShader), reinterpret_cast<void**>(&real::glCreateShader), reinterpret_cast<void*>(&hook_glCreateShader), true },
-    { "glDeleteProgram", reinterpret_cast<void**>(&glad_glDeleteProgram), reinterpret_cast<void**>(&real::glDeleteProgram), reinterpret_cast<void*>(&hook_glDeleteProgram), false },
-    { "glDeleteShader", reinterpret_cast<void**>(&glad_glDeleteShader), reinterpret_cast<void**>(&real::glDeleteShader), reinterpret_cast<void*>(&hook_glDeleteShader), false },
-    { "glDetachShader", reinterpret_cast<void**>(&glad_glDetachShader), reinterpret_cast<void**>(&real::glDetachShader), reinterpret_cast<void*>(&hook_glDetachShader), false },
-    { "glDisableVertexAttribArray", reinterpret_cast<void**>(&glad_glDisableVertexAttribArray), reinterpret_cast<void**>(&real::glDisableVertexAttribArray), reinterpret_cast<void*>(&hook_glDisableVertexAttribArray), false },
-    { "glEnableVertexAttribArray", reinterpret_cast<void**>(&glad_glEnableVertexAttribArray), reinterpret_cast<void**>(&real::glEnableVertexAttribArray), reinterpret_cast<void*>(&hook_glEnableVertexAttribArray), false },
-    { "glLinkProgram", reinterpret_cast<void**>(&glad_glLinkProgram), reinterpret_cast<void**>(&real::glLinkProgram), reinterpret_cast<void*>(&hook_glLinkProgram), false },
-    { "glShaderSource", reinterpret_cast<void**>(&glad_glShaderSource), reinterpret_cast<void**>(&real::glShaderSource), reinterpret_cast<void*>(&hook_glShaderSource), true },
-    { "glUseProgram", reinterpret_cast<void**>(&glad_glUseProgram), reinterpret_cast<void**>(&real::glUseProgram), reinterpret_cast<void*>(&hook_glUseProgram), false },
-    { "glUniform1f", reinterpret_cast<void**>(&glad_glUniform1f), reinterpret_cast<void**>(&real::glUniform1f), reinterpret_cast<void*>(&hook_glUniform1f), false },
-    { "glUniform2f", reinterpret_cast<void**>(&glad_glUniform2f), reinterpret_cast<void**>(&real::glUniform2f), reinterpret_cast<void*>(&hook_glUniform2f), false },
-    { "glUniform3f", reinterpret_cast<void**>(&glad_glUniform3f), reinterpret_cast<void**>(&real::glUniform3f), reinterpret_cast<void*>(&hook_glUniform3f), false },
-    { "glUniform4f", reinterpret_cast<void**>(&glad_glUniform4f), reinterpret_cast<void**>(&real::glUniform4f), reinterpret_cast<void*>(&hook_glUniform4f), false },
-    { "glUniform1i", reinterpret_cast<void**>(&glad_glUniform1i), reinterpret_cast<void**>(&real::glUniform1i), reinterpret_cast<void*>(&hook_glUniform1i), false },
-    { "glUniform2i", reinterpret_cast<void**>(&glad_glUniform2i), reinterpret_cast<void**>(&real::glUniform2i), reinterpret_cast<void*>(&hook_glUniform2i), false },
-    { "glUniform3i", reinterpret_cast<void**>(&glad_glUniform3i), reinterpret_cast<void**>(&real::glUniform3i), reinterpret_cast<void*>(&hook_glUniform3i), false },
-    { "glUniform4i", reinterpret_cast<void**>(&glad_glUniform4i), reinterpret_cast<void**>(&real::glUniform4i), reinterpret_cast<void*>(&hook_glUniform4i), false },
-    { "glUniform1fv", reinterpret_cast<void**>(&glad_glUniform1fv), reinterpret_cast<void**>(&real::glUniform1fv), reinterpret_cast<void*>(&hook_glUniform1fv), false },
-    { "glUniform2fv", reinterpret_cast<void**>(&glad_glUniform2fv), reinterpret_cast<void**>(&real::glUniform2fv), reinterpret_cast<void*>(&hook_glUniform2fv), false },
-    { "glUniform3fv", reinterpret_cast<void**>(&glad_glUniform3fv), reinterpret_cast<void**>(&real::glUniform3fv), reinterpret_cast<void*>(&hook_glUniform3fv), false },
-    { "glUniform4fv", reinterpret_cast<void**>(&glad_glUniform4fv), reinterpret_cast<void**>(&real::glUniform4fv), reinterpret_cast<void*>(&hook_glUniform4fv), false },
-    { "glUniform1iv", reinterpret_cast<void**>(&glad_glUniform1iv), reinterpret_cast<void**>(&real::glUniform1iv), reinterpret_cast<void*>(&hook_glUniform1iv), false },
-    { "glUniform2iv", reinterpret_cast<void**>(&glad_glUniform2iv), reinterpret_cast<void**>(&real::glUniform2iv), reinterpret_cast<void*>(&hook_glUniform2iv), false },
-    { "glUniform3iv", reinterpret_cast<void**>(&glad_glUniform3iv), reinterpret_cast<void**>(&real::glUniform3iv), reinterpret_cast<void*>(&hook_glUniform3iv), false },
-    { "glUniform4iv", reinterpret_cast<void**>(&glad_glUniform4iv), reinterpret_cast<void**>(&real::glUniform4iv), reinterpret_cast<void*>(&hook_glUniform4iv), false },
-    { "glUniformMatrix2fv", reinterpret_cast<void**>(&glad_glUniformMatrix2fv), reinterpret_cast<void**>(&real::glUniformMatrix2fv), reinterpret_cast<void*>(&hook_glUniformMatrix2fv), false },
-    { "glUniformMatrix3fv", reinterpret_cast<void**>(&glad_glUniformMatrix3fv), reinterpret_cast<void**>(&real::glUniformMatrix3fv), reinterpret_cast<void*>(&hook_glUniformMatrix3fv), false },
-    { "glUniformMatrix4fv", reinterpret_cast<void**>(&glad_glUniformMatrix4fv), reinterpret_cast<void**>(&real::glUniformMatrix4fv), reinterpret_cast<void*>(&hook_glUniformMatrix4fv), false },
-    { "glVertexAttrib1d", reinterpret_cast<void**>(&glad_glVertexAttrib1d), reinterpret_cast<void**>(&real::glVertexAttrib1d), reinterpret_cast<void*>(&hook_glVertexAttrib1d), false },
-    { "glVertexAttrib1dv", reinterpret_cast<void**>(&glad_glVertexAttrib1dv), reinterpret_cast<void**>(&real::glVertexAttrib1dv), reinterpret_cast<void*>(&hook_glVertexAttrib1dv), false },
-    { "glVertexAttrib1f", reinterpret_cast<void**>(&glad_glVertexAttrib1f), reinterpret_cast<void**>(&real::glVertexAttrib1f), reinterpret_cast<void*>(&hook_glVertexAttrib1f), false },
-    { "glVertexAttrib1fv", reinterpret_cast<void**>(&glad_glVertexAttrib1fv), reinterpret_cast<void**>(&real::glVertexAttrib1fv), reinterpret_cast<void*>(&hook_glVertexAttrib1fv), false },
-    { "glVertexAttrib1s", reinterpret_cast<void**>(&glad_glVertexAttrib1s), reinterpret_cast<void**>(&real::glVertexAttrib1s), reinterpret_cast<void*>(&hook_glVertexAttrib1s), false },
-    { "glVertexAttrib1sv", reinterpret_cast<void**>(&glad_glVertexAttrib1sv), reinterpret_cast<void**>(&real::glVertexAttrib1sv), reinterpret_cast<void*>(&hook_glVertexAttrib1sv), false },
-    { "glVertexAttrib2d", reinterpret_cast<void**>(&glad_glVertexAttrib2d), reinterpret_cast<void**>(&real::glVertexAttrib2d), reinterpret_cast<void*>(&hook_glVertexAttrib2d), false },
-    { "glVertexAttrib2dv", reinterpret_cast<void**>(&glad_glVertexAttrib2dv), reinterpret_cast<void**>(&real::glVertexAttrib2dv), reinterpret_cast<void*>(&hook_glVertexAttrib2dv), false },
-    { "glVertexAttrib2f", reinterpret_cast<void**>(&glad_glVertexAttrib2f), reinterpret_cast<void**>(&real::glVertexAttrib2f), reinterpret_cast<void*>(&hook_glVertexAttrib2f), false },
-    { "glVertexAttrib2fv", reinterpret_cast<void**>(&glad_glVertexAttrib2fv), reinterpret_cast<void**>(&real::glVertexAttrib2fv), reinterpret_cast<void*>(&hook_glVertexAttrib2fv), false },
-    { "glVertexAttrib2s", reinterpret_cast<void**>(&glad_glVertexAttrib2s), reinterpret_cast<void**>(&real::glVertexAttrib2s), reinterpret_cast<void*>(&hook_glVertexAttrib2s), false },
-    { "glVertexAttrib2sv", reinterpret_cast<void**>(&glad_glVertexAttrib2sv), reinterpret_cast<void**>(&real::glVertexAttrib2sv), reinterpret_cast<void*>(&hook_glVertexAttrib2sv), false },
-    { "glVertexAttrib3d", reinterpret_cast<void**>(&glad_glVertexAttrib3d), reinterpret_cast<void**>(&real::glVertexAttrib3d), reinterpret_cast<void*>(&hook_glVertexAttrib3d), false },
-    { "glVertexAttrib3dv", reinterpret_cast<void**>(&glad_glVertexAttrib3dv), reinterpret_cast<void**>(&real::glVertexAttrib3dv), reinterpret_cast<void*>(&hook_glVertexAttrib3dv), false },
-    { "glVertexAttrib3f", reinterpret_cast<void**>(&glad_glVertexAttrib3f), reinterpret_cast<void**>(&real::glVertexAttrib3f), reinterpret_cast<void*>(&hook_glVertexAttrib3f), false },
-    { "glVertexAttrib3fv", reinterpret_cast<void**>(&glad_glVertexAttrib3fv), reinterpret_cast<void**>(&real::glVertexAttrib3fv), reinterpret_cast<void*>(&hook_glVertexAttrib3fv), false },
-    { "glVertexAttrib3s", reinterpret_cast<void**>(&glad_glVertexAttrib3s), reinterpret_cast<void**>(&real::glVertexAttrib3s), reinterpret_cast<void*>(&hook_glVertexAttrib3s), false },
-    { "glVertexAttrib3sv", reinterpret_cast<void**>(&glad_glVertexAttrib3sv), reinterpret_cast<void**>(&real::glVertexAttrib3sv), reinterpret_cast<void*>(&hook_glVertexAttrib3sv), false },
-    { "glVertexAttrib4Nbv", reinterpret_cast<void**>(&glad_glVertexAttrib4Nbv), reinterpret_cast<void**>(&real::glVertexAttrib4Nbv), reinterpret_cast<void*>(&hook_glVertexAttrib4Nbv), false },
-    { "glVertexAttrib4Niv", reinterpret_cast<void**>(&glad_glVertexAttrib4Niv), reinterpret_cast<void**>(&real::glVertexAttrib4Niv), reinterpret_cast<void*>(&hook_glVertexAttrib4Niv), false },
-    { "glVertexAttrib4Nsv", reinterpret_cast<void**>(&glad_glVertexAttrib4Nsv), reinterpret_cast<void**>(&real::glVertexAttrib4Nsv), reinterpret_cast<void*>(&hook_glVertexAttrib4Nsv), false },
-    { "glVertexAttrib4Nub", reinterpret_cast<void**>(&glad_glVertexAttrib4Nub), reinterpret_cast<void**>(&real::glVertexAttrib4Nub), reinterpret_cast<void*>(&hook_glVertexAttrib4Nub), false },
-    { "glVertexAttrib4Nubv", reinterpret_cast<void**>(&glad_glVertexAttrib4Nubv), reinterpret_cast<void**>(&real::glVertexAttrib4Nubv), reinterpret_cast<void*>(&hook_glVertexAttrib4Nubv), false },
-    { "glVertexAttrib4Nuiv", reinterpret_cast<void**>(&glad_glVertexAttrib4Nuiv), reinterpret_cast<void**>(&real::glVertexAttrib4Nuiv), reinterpret_cast<void*>(&hook_glVertexAttrib4Nuiv), false },
-    { "glVertexAttrib4Nusv", reinterpret_cast<void**>(&glad_glVertexAttrib4Nusv), reinterpret_cast<void**>(&real::glVertexAttrib4Nusv), reinterpret_cast<void*>(&hook_glVertexAttrib4Nusv), false },
-    { "glVertexAttrib4bv", reinterpret_cast<void**>(&glad_glVertexAttrib4bv), reinterpret_cast<void**>(&real::glVertexAttrib4bv), reinterpret_cast<void*>(&hook_glVertexAttrib4bv), false },
-    { "glVertexAttrib4d", reinterpret_cast<void**>(&glad_glVertexAttrib4d), reinterpret_cast<void**>(&real::glVertexAttrib4d), reinterpret_cast<void*>(&hook_glVertexAttrib4d), false },
-    { "glVertexAttrib4dv", reinterpret_cast<void**>(&glad_glVertexAttrib4dv), reinterpret_cast<void**>(&real::glVertexAttrib4dv), reinterpret_cast<void*>(&hook_glVertexAttrib4dv), false },
-    { "glVertexAttrib4f", reinterpret_cast<void**>(&glad_glVertexAttrib4f), reinterpret_cast<void**>(&real::glVertexAttrib4f), reinterpret_cast<void*>(&hook_glVertexAttrib4f), false },
-    { "glVertexAttrib4fv", reinterpret_cast<void**>(&glad_glVertexAttrib4fv), reinterpret_cast<void**>(&real::glVertexAttrib4fv), reinterpret_cast<void*>(&hook_glVertexAttrib4fv), false },
-    { "glVertexAttrib4iv", reinterpret_cast<void**>(&glad_glVertexAttrib4iv), reinterpret_cast<void**>(&real::glVertexAttrib4iv), reinterpret_cast<void*>(&hook_glVertexAttrib4iv), false },
-    { "glVertexAttrib4s", reinterpret_cast<void**>(&glad_glVertexAttrib4s), reinterpret_cast<void**>(&real::glVertexAttrib4s), reinterpret_cast<void*>(&hook_glVertexAttrib4s), false },
-    { "glVertexAttrib4sv", reinterpret_cast<void**>(&glad_glVertexAttrib4sv), reinterpret_cast<void**>(&real::glVertexAttrib4sv), reinterpret_cast<void*>(&hook_glVertexAttrib4sv), false },
-    { "glVertexAttrib4ubv", reinterpret_cast<void**>(&glad_glVertexAttrib4ubv), reinterpret_cast<void**>(&real::glVertexAttrib4ubv), reinterpret_cast<void*>(&hook_glVertexAttrib4ubv), false },
-    { "glVertexAttrib4uiv", reinterpret_cast<void**>(&glad_glVertexAttrib4uiv), reinterpret_cast<void**>(&real::glVertexAttrib4uiv), reinterpret_cast<void*>(&hook_glVertexAttrib4uiv), false },
-    { "glVertexAttrib4usv", reinterpret_cast<void**>(&glad_glVertexAttrib4usv), reinterpret_cast<void**>(&real::glVertexAttrib4usv), reinterpret_cast<void*>(&hook_glVertexAttrib4usv), false },
-    { "glVertexAttribPointer", reinterpret_cast<void**>(&glad_glVertexAttribPointer), reinterpret_cast<void**>(&real::glVertexAttribPointer), reinterpret_cast<void*>(&hook_glVertexAttribPointer), false },
-    { "glUniformMatrix2x3fv", reinterpret_cast<void**>(&glad_glUniformMatrix2x3fv), reinterpret_cast<void**>(&real::glUniformMatrix2x3fv), reinterpret_cast<void*>(&hook_glUniformMatrix2x3fv), false },
-    { "glUniformMatrix3x2fv", reinterpret_cast<void**>(&glad_glUniformMatrix3x2fv), reinterpret_cast<void**>(&real::glUniformMatrix3x2fv), reinterpret_cast<void*>(&hook_glUniformMatrix3x2fv), false },
-    { "glUniformMatrix2x4fv", reinterpret_cast<void**>(&glad_glUniformMatrix2x4fv), reinterpret_cast<void**>(&real::glUniformMatrix2x4fv), reinterpret_cast<void*>(&hook_glUniformMatrix2x4fv), false },
-    { "glUniformMatrix4x2fv", reinterpret_cast<void**>(&glad_glUniformMatrix4x2fv), reinterpret_cast<void**>(&real::glUniformMatrix4x2fv), reinterpret_cast<void*>(&hook_glUniformMatrix4x2fv), false },
-    { "glUniformMatrix3x4fv", reinterpret_cast<void**>(&glad_glUniformMatrix3x4fv), reinterpret_cast<void**>(&real::glUniformMatrix3x4fv), reinterpret_cast<void*>(&hook_glUniformMatrix3x4fv), false },
-    { "glUniformMatrix4x3fv", reinterpret_cast<void**>(&glad_glUniformMatrix4x3fv), reinterpret_cast<void**>(&real::glUniformMatrix4x3fv), reinterpret_cast<void*>(&hook_glUniformMatrix4x3fv), false },
-    { "glColorMaski", reinterpret_cast<void**>(&glad_glColorMaski), reinterpret_cast<void**>(&real::glColorMaski), reinterpret_cast<void*>(&hook_glColorMaski), false },
-    { "glEnablei", reinterpret_cast<void**>(&glad_glEnablei), reinterpret_cast<void**>(&real::glEnablei), reinterpret_cast<void*>(&hook_glEnablei), false },
-    { "glDisablei", reinterpret_cast<void**>(&glad_glDisablei), reinterpret_cast<void**>(&real::glDisablei), reinterpret_cast<void*>(&hook_glDisablei), false },
-    { "glBeginTransformFeedback", reinterpret_cast<void**>(&glad_glBeginTransformFeedback), reinterpret_cast<void**>(&real::glBeginTransformFeedback), reinterpret_cast<void*>(&hook_glBeginTransformFeedback), false },
-    { "glEndTransformFeedback", reinterpret_cast<void**>(&glad_glEndTransformFeedback), reinterpret_cast<void**>(&real::glEndTransformFeedback), reinterpret_cast<void*>(&hook_glEndTransformFeedback), false },
-    { "glBindBufferRange", reinterpret_cast<void**>(&glad_glBindBufferRange), reinterpret_cast<void**>(&real::glBindBufferRange), reinterpret_cast<void*>(&hook_glBindBufferRange), false },
-    { "glBindBufferBase", reinterpret_cast<void**>(&glad_glBindBufferBase), reinterpret_cast<void**>(&real::glBindBufferBase), reinterpret_cast<void*>(&hook_glBindBufferBase), false },
-    { "glTransformFeedbackVaryings", reinterpret_cast<void**>(&glad_glTransformFeedbackVaryings), reinterpret_cast<void**>(&real::glTransformFeedbackVaryings), reinterpret_cast<void*>(&hook_glTransformFeedbackVaryings), false },
-    { "glClampColor", reinterpret_cast<void**>(&glad_glClampColor), reinterpret_cast<void**>(&real::glClampColor), reinterpret_cast<void*>(&hook_glClampColor), false },
-    { "glBeginConditionalRender", reinterpret_cast<void**>(&glad_glBeginConditionalRender), reinterpret_cast<void**>(&real::glBeginConditionalRender), reinterpret_cast<void*>(&hook_glBeginConditionalRender), false },
-    { "glEndConditionalRender", reinterpret_cast<void**>(&glad_glEndConditionalRender), reinterpret_cast<void**>(&real::glEndConditionalRender), reinterpret_cast<void*>(&hook_glEndConditionalRender), false },
-    { "glVertexAttribIPointer", reinterpret_cast<void**>(&glad_glVertexAttribIPointer), reinterpret_cast<void**>(&real::glVertexAttribIPointer), reinterpret_cast<void*>(&hook_glVertexAttribIPointer), false },
-    { "glVertexAttribI1i", reinterpret_cast<void**>(&glad_glVertexAttribI1i), reinterpret_cast<void**>(&real::glVertexAttribI1i), reinterpret_cast<void*>(&hook_glVertexAttribI1i), false },
-    { "glVertexAttribI2i", reinterpret_cast<void**>(&glad_glVertexAttribI2i), reinterpret_cast<void**>(&real::glVertexAttribI2i), reinterpret_cast<void*>(&hook_glVertexAttribI2i), false },
-    { "glVertexAttribI3i", reinterpret_cast<void**>(&glad_glVertexAttribI3i), reinterpret_cast<void**>(&real::glVertexAttribI3i), reinterpret_cast<void*>(&hook_glVertexAttribI3i), false },
-    { "glVertexAttribI4i", reinterpret_cast<void**>(&glad_glVertexAttribI4i), reinterpret_cast<void**>(&real::glVertexAttribI4i), reinterpret_cast<void*>(&hook_glVertexAttribI4i), false },
-    { "glVertexAttribI1ui", reinterpret_cast<void**>(&glad_glVertexAttribI1ui), reinterpret_cast<void**>(&real::glVertexAttribI1ui), reinterpret_cast<void*>(&hook_glVertexAttribI1ui), false },
-    { "glVertexAttribI2ui", reinterpret_cast<void**>(&glad_glVertexAttribI2ui), reinterpret_cast<void**>(&real::glVertexAttribI2ui), reinterpret_cast<void*>(&hook_glVertexAttribI2ui), false },
-    { "glVertexAttribI3ui", reinterpret_cast<void**>(&glad_glVertexAttribI3ui), reinterpret_cast<void**>(&real::glVertexAttribI3ui), reinterpret_cast<void*>(&hook_glVertexAttribI3ui), false },
-    { "glVertexAttribI4ui", reinterpret_cast<void**>(&glad_glVertexAttribI4ui), reinterpret_cast<void**>(&real::glVertexAttribI4ui), reinterpret_cast<void*>(&hook_glVertexAttribI4ui), false },
-    { "glVertexAttribI1iv", reinterpret_cast<void**>(&glad_glVertexAttribI1iv), reinterpret_cast<void**>(&real::glVertexAttribI1iv), reinterpret_cast<void*>(&hook_glVertexAttribI1iv), false },
-    { "glVertexAttribI2iv", reinterpret_cast<void**>(&glad_glVertexAttribI2iv), reinterpret_cast<void**>(&real::glVertexAttribI2iv), reinterpret_cast<void*>(&hook_glVertexAttribI2iv), false },
-    { "glVertexAttribI3iv", reinterpret_cast<void**>(&glad_glVertexAttribI3iv), reinterpret_cast<void**>(&real::glVertexAttribI3iv), reinterpret_cast<void*>(&hook_glVertexAttribI3iv), false },
-    { "glVertexAttribI4iv", reinterpret_cast<void**>(&glad_glVertexAttribI4iv), reinterpret_cast<void**>(&real::glVertexAttribI4iv), reinterpret_cast<void*>(&hook_glVertexAttribI4iv), false },
-    { "glVertexAttribI1uiv", reinterpret_cast<void**>(&glad_glVertexAttribI1uiv), reinterpret_cast<void**>(&real::glVertexAttribI1uiv), reinterpret_cast<void*>(&hook_glVertexAttribI1uiv), false },
-    { "glVertexAttribI2uiv", reinterpret_cast<void**>(&glad_glVertexAttribI2uiv), reinterpret_cast<void**>(&real::glVertexAttribI2uiv), reinterpret_cast<void*>(&hook_glVertexAttribI2uiv), false },
-    { "glVertexAttribI3uiv", reinterpret_cast<void**>(&glad_glVertexAttribI3uiv), reinterpret_cast<void**>(&real::glVertexAttribI3uiv), reinterpret_cast<void*>(&hook_glVertexAttribI3uiv), false },
-    { "glVertexAttribI4uiv", reinterpret_cast<void**>(&glad_glVertexAttribI4uiv), reinterpret_cast<void**>(&real::glVertexAttribI4uiv), reinterpret_cast<void*>(&hook_glVertexAttribI4uiv), false },
-    { "glVertexAttribI4bv", reinterpret_cast<void**>(&glad_glVertexAttribI4bv), reinterpret_cast<void**>(&real::glVertexAttribI4bv), reinterpret_cast<void*>(&hook_glVertexAttribI4bv), false },
-    { "glVertexAttribI4sv", reinterpret_cast<void**>(&glad_glVertexAttribI4sv), reinterpret_cast<void**>(&real::glVertexAttribI4sv), reinterpret_cast<void*>(&hook_glVertexAttribI4sv), false },
-    { "glVertexAttribI4ubv", reinterpret_cast<void**>(&glad_glVertexAttribI4ubv), reinterpret_cast<void**>(&real::glVertexAttribI4ubv), reinterpret_cast<void*>(&hook_glVertexAttribI4ubv), false },
-    { "glVertexAttribI4usv", reinterpret_cast<void**>(&glad_glVertexAttribI4usv), reinterpret_cast<void**>(&real::glVertexAttribI4usv), reinterpret_cast<void*>(&hook_glVertexAttribI4usv), false },
-    { "glBindFragDataLocation", reinterpret_cast<void**>(&glad_glBindFragDataLocation), reinterpret_cast<void**>(&real::glBindFragDataLocation), reinterpret_cast<void*>(&hook_glBindFragDataLocation), false },
-    { "glUniform1ui", reinterpret_cast<void**>(&glad_glUniform1ui), reinterpret_cast<void**>(&real::glUniform1ui), reinterpret_cast<void*>(&hook_glUniform1ui), false },
-    { "glUniform2ui", reinterpret_cast<void**>(&glad_glUniform2ui), reinterpret_cast<void**>(&real::glUniform2ui), reinterpret_cast<void*>(&hook_glUniform2ui), false },
-    { "glUniform3ui", reinterpret_cast<void**>(&glad_glUniform3ui), reinterpret_cast<void**>(&real::glUniform3ui), reinterpret_cast<void*>(&hook_glUniform3ui), false },
-    { "glUniform4ui", reinterpret_cast<void**>(&glad_glUniform4ui), reinterpret_cast<void**>(&real::glUniform4ui), reinterpret_cast<void*>(&hook_glUniform4ui), false },
-    { "glUniform1uiv", reinterpret_cast<void**>(&glad_glUniform1uiv), reinterpret_cast<void**>(&real::glUniform1uiv), reinterpret_cast<void*>(&hook_glUniform1uiv), false },
-    { "glUniform2uiv", reinterpret_cast<void**>(&glad_glUniform2uiv), reinterpret_cast<void**>(&real::glUniform2uiv), reinterpret_cast<void*>(&hook_glUniform2uiv), false },
-    { "glUniform3uiv", reinterpret_cast<void**>(&glad_glUniform3uiv), reinterpret_cast<void**>(&real::glUniform3uiv), reinterpret_cast<void*>(&hook_glUniform3uiv), false },
-    { "glUniform4uiv", reinterpret_cast<void**>(&glad_glUniform4uiv), reinterpret_cast<void**>(&real::glUniform4uiv), reinterpret_cast<void*>(&hook_glUniform4uiv), false },
-    { "glTexParameterIiv", reinterpret_cast<void**>(&glad_glTexParameterIiv), reinterpret_cast<void**>(&real::glTexParameterIiv), reinterpret_cast<void*>(&hook_glTexParameterIiv), false },
-    { "glTexParameterIuiv", reinterpret_cast<void**>(&glad_glTexParameterIuiv), reinterpret_cast<void**>(&real::glTexParameterIuiv), reinterpret_cast<void*>(&hook_glTexParameterIuiv), false },
-    { "glClearBufferiv", reinterpret_cast<void**>(&glad_glClearBufferiv), reinterpret_cast<void**>(&real::glClearBufferiv), reinterpret_cast<void*>(&hook_glClearBufferiv), false },
-    { "glClearBufferuiv", reinterpret_cast<void**>(&glad_glClearBufferuiv), reinterpret_cast<void**>(&real::glClearBufferuiv), reinterpret_cast<void*>(&hook_glClearBufferuiv), false },
-    { "glClearBufferfv", reinterpret_cast<void**>(&glad_glClearBufferfv), reinterpret_cast<void**>(&real::glClearBufferfv), reinterpret_cast<void*>(&hook_glClearBufferfv), false },
-    { "glClearBufferfi", reinterpret_cast<void**>(&glad_glClearBufferfi), reinterpret_cast<void**>(&real::glClearBufferfi), reinterpret_cast<void*>(&hook_glClearBufferfi), false },
-    { "glBindRenderbuffer", reinterpret_cast<void**>(&glad_glBindRenderbuffer), reinterpret_cast<void**>(&real::glBindRenderbuffer), reinterpret_cast<void*>(&hook_glBindRenderbuffer), false },
-    { "glDeleteRenderbuffers", reinterpret_cast<void**>(&glad_glDeleteRenderbuffers), reinterpret_cast<void**>(&real::glDeleteRenderbuffers), reinterpret_cast<void*>(&hook_glDeleteRenderbuffers), false },
-    { "glGenRenderbuffers", reinterpret_cast<void**>(&glad_glGenRenderbuffers), reinterpret_cast<void**>(&real::glGenRenderbuffers), reinterpret_cast<void*>(&hook_glGenRenderbuffers), false },
-    { "glRenderbufferStorage", reinterpret_cast<void**>(&glad_glRenderbufferStorage), reinterpret_cast<void**>(&real::glRenderbufferStorage), reinterpret_cast<void*>(&hook_glRenderbufferStorage), false },
-    { "glBindFramebuffer", reinterpret_cast<void**>(&glad_glBindFramebuffer), reinterpret_cast<void**>(&real::glBindFramebuffer), reinterpret_cast<void*>(&hook_glBindFramebuffer), false },
-    { "glDeleteFramebuffers", reinterpret_cast<void**>(&glad_glDeleteFramebuffers), reinterpret_cast<void**>(&real::glDeleteFramebuffers), reinterpret_cast<void*>(&hook_glDeleteFramebuffers), false },
-    { "glGenFramebuffers", reinterpret_cast<void**>(&glad_glGenFramebuffers), reinterpret_cast<void**>(&real::glGenFramebuffers), reinterpret_cast<void*>(&hook_glGenFramebuffers), false },
-    { "glFramebufferTexture1D", reinterpret_cast<void**>(&glad_glFramebufferTexture1D), reinterpret_cast<void**>(&real::glFramebufferTexture1D), reinterpret_cast<void*>(&hook_glFramebufferTexture1D), false },
-    { "glFramebufferTexture2D", reinterpret_cast<void**>(&glad_glFramebufferTexture2D), reinterpret_cast<void**>(&real::glFramebufferTexture2D), reinterpret_cast<void*>(&hook_glFramebufferTexture2D), false },
-    { "glFramebufferTexture3D", reinterpret_cast<void**>(&glad_glFramebufferTexture3D), reinterpret_cast<void**>(&real::glFramebufferTexture3D), reinterpret_cast<void*>(&hook_glFramebufferTexture3D), false },
-    { "glFramebufferRenderbuffer", reinterpret_cast<void**>(&glad_glFramebufferRenderbuffer), reinterpret_cast<void**>(&real::glFramebufferRenderbuffer), reinterpret_cast<void*>(&hook_glFramebufferRenderbuffer), false },
-    { "glGenerateMipmap", reinterpret_cast<void**>(&glad_glGenerateMipmap), reinterpret_cast<void**>(&real::glGenerateMipmap), reinterpret_cast<void*>(&hook_glGenerateMipmap), false },
-    { "glBlitFramebuffer", reinterpret_cast<void**>(&glad_glBlitFramebuffer), reinterpret_cast<void**>(&real::glBlitFramebuffer), reinterpret_cast<void*>(&hook_glBlitFramebuffer), false },
-    { "glRenderbufferStorageMultisample", reinterpret_cast<void**>(&glad_glRenderbufferStorageMultisample), reinterpret_cast<void**>(&real::glRenderbufferStorageMultisample), reinterpret_cast<void*>(&hook_glRenderbufferStorageMultisample), false },
-    { "glFramebufferTextureLayer", reinterpret_cast<void**>(&glad_glFramebufferTextureLayer), reinterpret_cast<void**>(&real::glFramebufferTextureLayer), reinterpret_cast<void*>(&hook_glFramebufferTextureLayer), false },
-    { "glMapBufferRange", reinterpret_cast<void**>(&glad_glMapBufferRange), reinterpret_cast<void**>(&real::glMapBufferRange), reinterpret_cast<void*>(&hook_glMapBufferRange), false },
-    { "glBindVertexArray", reinterpret_cast<void**>(&glad_glBindVertexArray), reinterpret_cast<void**>(&real::glBindVertexArray), reinterpret_cast<void*>(&hook_glBindVertexArray), false },
-    { "glDeleteVertexArrays", reinterpret_cast<void**>(&glad_glDeleteVertexArrays), reinterpret_cast<void**>(&real::glDeleteVertexArrays), reinterpret_cast<void*>(&hook_glDeleteVertexArrays), false },
-    { "glGenVertexArrays", reinterpret_cast<void**>(&glad_glGenVertexArrays), reinterpret_cast<void**>(&real::glGenVertexArrays), reinterpret_cast<void*>(&hook_glGenVertexArrays), false },
-    { "glDrawArraysInstanced", reinterpret_cast<void**>(&glad_glDrawArraysInstanced), reinterpret_cast<void**>(&real::glDrawArraysInstanced), reinterpret_cast<void*>(&hook_glDrawArraysInstanced), false },
-    { "glDrawElementsInstanced", reinterpret_cast<void**>(&glad_glDrawElementsInstanced), reinterpret_cast<void**>(&real::glDrawElementsInstanced), reinterpret_cast<void*>(&hook_glDrawElementsInstanced), false },
-    { "glTexBuffer", reinterpret_cast<void**>(&glad_glTexBuffer), reinterpret_cast<void**>(&real::glTexBuffer), reinterpret_cast<void*>(&hook_glTexBuffer), false },
-    { "glPrimitiveRestartIndex", reinterpret_cast<void**>(&glad_glPrimitiveRestartIndex), reinterpret_cast<void**>(&real::glPrimitiveRestartIndex), reinterpret_cast<void*>(&hook_glPrimitiveRestartIndex), false },
-    { "glCopyBufferSubData", reinterpret_cast<void**>(&glad_glCopyBufferSubData), reinterpret_cast<void**>(&real::glCopyBufferSubData), reinterpret_cast<void*>(&hook_glCopyBufferSubData), false },
-    { "glUniformBlockBinding", reinterpret_cast<void**>(&glad_glUniformBlockBinding), reinterpret_cast<void**>(&real::glUniformBlockBinding), reinterpret_cast<void*>(&hook_glUniformBlockBinding), false },
-    { "glDrawElementsBaseVertex", reinterpret_cast<void**>(&glad_glDrawElementsBaseVertex), reinterpret_cast<void**>(&real::glDrawElementsBaseVertex), reinterpret_cast<void*>(&hook_glDrawElementsBaseVertex), false },
-    { "glDrawRangeElementsBaseVertex", reinterpret_cast<void**>(&glad_glDrawRangeElementsBaseVertex), reinterpret_cast<void**>(&real::glDrawRangeElementsBaseVertex), reinterpret_cast<void*>(&hook_glDrawRangeElementsBaseVertex), false },
-    { "glDrawElementsInstancedBaseVertex", reinterpret_cast<void**>(&glad_glDrawElementsInstancedBaseVertex), reinterpret_cast<void**>(&real::glDrawElementsInstancedBaseVertex), reinterpret_cast<void*>(&hook_glDrawElementsInstancedBaseVertex), false },
-    { "glMultiDrawElementsBaseVertex", reinterpret_cast<void**>(&glad_glMultiDrawElementsBaseVertex), reinterpret_cast<void**>(&real::glMultiDrawElementsBaseVertex), reinterpret_cast<void*>(&hook_glMultiDrawElementsBaseVertex), false },
-    { "glProvokingVertex", reinterpret_cast<void**>(&glad_glProvokingVertex), reinterpret_cast<void**>(&real::glProvokingVertex), reinterpret_cast<void*>(&hook_glProvokingVertex), false },
-    { "glFramebufferTexture", reinterpret_cast<void**>(&glad_glFramebufferTexture), reinterpret_cast<void**>(&real::glFramebufferTexture), reinterpret_cast<void*>(&hook_glFramebufferTexture), false },
-    { "glTexImage2DMultisample", reinterpret_cast<void**>(&glad_glTexImage2DMultisample), reinterpret_cast<void**>(&real::glTexImage2DMultisample), reinterpret_cast<void*>(&hook_glTexImage2DMultisample), false },
-    { "glTexImage3DMultisample", reinterpret_cast<void**>(&glad_glTexImage3DMultisample), reinterpret_cast<void**>(&real::glTexImage3DMultisample), reinterpret_cast<void*>(&hook_glTexImage3DMultisample), false },
-    { "glSampleMaski", reinterpret_cast<void**>(&glad_glSampleMaski), reinterpret_cast<void**>(&real::glSampleMaski), reinterpret_cast<void*>(&hook_glSampleMaski), false },
-    { "glBindFragDataLocationIndexed", reinterpret_cast<void**>(&glad_glBindFragDataLocationIndexed), reinterpret_cast<void**>(&real::glBindFragDataLocationIndexed), reinterpret_cast<void*>(&hook_glBindFragDataLocationIndexed), false },
-    { "glGenSamplers", reinterpret_cast<void**>(&glad_glGenSamplers), reinterpret_cast<void**>(&real::glGenSamplers), reinterpret_cast<void*>(&hook_glGenSamplers), false },
-    { "glDeleteSamplers", reinterpret_cast<void**>(&glad_glDeleteSamplers), reinterpret_cast<void**>(&real::glDeleteSamplers), reinterpret_cast<void*>(&hook_glDeleteSamplers), false },
-    { "glBindSampler", reinterpret_cast<void**>(&glad_glBindSampler), reinterpret_cast<void**>(&real::glBindSampler), reinterpret_cast<void*>(&hook_glBindSampler), false },
-    { "glSamplerParameteri", reinterpret_cast<void**>(&glad_glSamplerParameteri), reinterpret_cast<void**>(&real::glSamplerParameteri), reinterpret_cast<void*>(&hook_glSamplerParameteri), false },
-    { "glSamplerParameteriv", reinterpret_cast<void**>(&glad_glSamplerParameteriv), reinterpret_cast<void**>(&real::glSamplerParameteriv), reinterpret_cast<void*>(&hook_glSamplerParameteriv), false },
-    { "glSamplerParameterf", reinterpret_cast<void**>(&glad_glSamplerParameterf), reinterpret_cast<void**>(&real::glSamplerParameterf), reinterpret_cast<void*>(&hook_glSamplerParameterf), false },
-    { "glSamplerParameterfv", reinterpret_cast<void**>(&glad_glSamplerParameterfv), reinterpret_cast<void**>(&real::glSamplerParameterfv), reinterpret_cast<void*>(&hook_glSamplerParameterfv), false },
-    { "glSamplerParameterIiv", reinterpret_cast<void**>(&glad_glSamplerParameterIiv), reinterpret_cast<void**>(&real::glSamplerParameterIiv), reinterpret_cast<void*>(&hook_glSamplerParameterIiv), false },
-    { "glSamplerParameterIuiv", reinterpret_cast<void**>(&glad_glSamplerParameterIuiv), reinterpret_cast<void**>(&real::glSamplerParameterIuiv), reinterpret_cast<void*>(&hook_glSamplerParameterIuiv), false },
-    { "glVertexAttribDivisor", reinterpret_cast<void**>(&glad_glVertexAttribDivisor), reinterpret_cast<void**>(&real::glVertexAttribDivisor), reinterpret_cast<void*>(&hook_glVertexAttribDivisor), false },
-    { "glVertexAttribP1ui", reinterpret_cast<void**>(&glad_glVertexAttribP1ui), reinterpret_cast<void**>(&real::glVertexAttribP1ui), reinterpret_cast<void*>(&hook_glVertexAttribP1ui), false },
-    { "glVertexAttribP1uiv", reinterpret_cast<void**>(&glad_glVertexAttribP1uiv), reinterpret_cast<void**>(&real::glVertexAttribP1uiv), reinterpret_cast<void*>(&hook_glVertexAttribP1uiv), false },
-    { "glVertexAttribP2ui", reinterpret_cast<void**>(&glad_glVertexAttribP2ui), reinterpret_cast<void**>(&real::glVertexAttribP2ui), reinterpret_cast<void*>(&hook_glVertexAttribP2ui), false },
-    { "glVertexAttribP2uiv", reinterpret_cast<void**>(&glad_glVertexAttribP2uiv), reinterpret_cast<void**>(&real::glVertexAttribP2uiv), reinterpret_cast<void*>(&hook_glVertexAttribP2uiv), false },
-    { "glVertexAttribP3ui", reinterpret_cast<void**>(&glad_glVertexAttribP3ui), reinterpret_cast<void**>(&real::glVertexAttribP3ui), reinterpret_cast<void*>(&hook_glVertexAttribP3ui), false },
-    { "glVertexAttribP3uiv", reinterpret_cast<void**>(&glad_glVertexAttribP3uiv), reinterpret_cast<void**>(&real::glVertexAttribP3uiv), reinterpret_cast<void*>(&hook_glVertexAttribP3uiv), false },
-    { "glVertexAttribP4ui", reinterpret_cast<void**>(&glad_glVertexAttribP4ui), reinterpret_cast<void**>(&real::glVertexAttribP4ui), reinterpret_cast<void*>(&hook_glVertexAttribP4ui), false },
-    { "glVertexAttribP4uiv", reinterpret_cast<void**>(&glad_glVertexAttribP4uiv), reinterpret_cast<void**>(&real::glVertexAttribP4uiv), reinterpret_cast<void*>(&hook_glVertexAttribP4uiv), false },
-    { "glVertexP2ui", reinterpret_cast<void**>(&glad_glVertexP2ui), reinterpret_cast<void**>(&real::glVertexP2ui), reinterpret_cast<void*>(&hook_glVertexP2ui), false },
-    { "glVertexP2uiv", reinterpret_cast<void**>(&glad_glVertexP2uiv), reinterpret_cast<void**>(&real::glVertexP2uiv), reinterpret_cast<void*>(&hook_glVertexP2uiv), false },
-    { "glVertexP3ui", reinterpret_cast<void**>(&glad_glVertexP3ui), reinterpret_cast<void**>(&real::glVertexP3ui), reinterpret_cast<void*>(&hook_glVertexP3ui), false },
-    { "glVertexP3uiv", reinterpret_cast<void**>(&glad_glVertexP3uiv), reinterpret_cast<void**>(&real::glVertexP3uiv), reinterpret_cast<void*>(&hook_glVertexP3uiv), false },
-    { "glVertexP4ui", reinterpret_cast<void**>(&glad_glVertexP4ui), reinterpret_cast<void**>(&real::glVertexP4ui), reinterpret_cast<void*>(&hook_glVertexP4ui), false },
-    { "glVertexP4uiv", reinterpret_cast<void**>(&glad_glVertexP4uiv), reinterpret_cast<void**>(&real::glVertexP4uiv), reinterpret_cast<void*>(&hook_glVertexP4uiv), false },
-    { "glTexCoordP1ui", reinterpret_cast<void**>(&glad_glTexCoordP1ui), reinterpret_cast<void**>(&real::glTexCoordP1ui), reinterpret_cast<void*>(&hook_glTexCoordP1ui), false },
-    { "glTexCoordP1uiv", reinterpret_cast<void**>(&glad_glTexCoordP1uiv), reinterpret_cast<void**>(&real::glTexCoordP1uiv), reinterpret_cast<void*>(&hook_glTexCoordP1uiv), false },
-    { "glTexCoordP2ui", reinterpret_cast<void**>(&glad_glTexCoordP2ui), reinterpret_cast<void**>(&real::glTexCoordP2ui), reinterpret_cast<void*>(&hook_glTexCoordP2ui), false },
-    { "glTexCoordP2uiv", reinterpret_cast<void**>(&glad_glTexCoordP2uiv), reinterpret_cast<void**>(&real::glTexCoordP2uiv), reinterpret_cast<void*>(&hook_glTexCoordP2uiv), false },
-    { "glTexCoordP3ui", reinterpret_cast<void**>(&glad_glTexCoordP3ui), reinterpret_cast<void**>(&real::glTexCoordP3ui), reinterpret_cast<void*>(&hook_glTexCoordP3ui), false },
-    { "glTexCoordP3uiv", reinterpret_cast<void**>(&glad_glTexCoordP3uiv), reinterpret_cast<void**>(&real::glTexCoordP3uiv), reinterpret_cast<void*>(&hook_glTexCoordP3uiv), false },
-    { "glTexCoordP4ui", reinterpret_cast<void**>(&glad_glTexCoordP4ui), reinterpret_cast<void**>(&real::glTexCoordP4ui), reinterpret_cast<void*>(&hook_glTexCoordP4ui), false },
-    { "glTexCoordP4uiv", reinterpret_cast<void**>(&glad_glTexCoordP4uiv), reinterpret_cast<void**>(&real::glTexCoordP4uiv), reinterpret_cast<void*>(&hook_glTexCoordP4uiv), false },
-    { "glMultiTexCoordP1ui", reinterpret_cast<void**>(&glad_glMultiTexCoordP1ui), reinterpret_cast<void**>(&real::glMultiTexCoordP1ui), reinterpret_cast<void*>(&hook_glMultiTexCoordP1ui), false },
-    { "glMultiTexCoordP1uiv", reinterpret_cast<void**>(&glad_glMultiTexCoordP1uiv), reinterpret_cast<void**>(&real::glMultiTexCoordP1uiv), reinterpret_cast<void*>(&hook_glMultiTexCoordP1uiv), false },
-    { "glMultiTexCoordP2ui", reinterpret_cast<void**>(&glad_glMultiTexCoordP2ui), reinterpret_cast<void**>(&real::glMultiTexCoordP2ui), reinterpret_cast<void*>(&hook_glMultiTexCoordP2ui), false },
-    { "glMultiTexCoordP2uiv", reinterpret_cast<void**>(&glad_glMultiTexCoordP2uiv), reinterpret_cast<void**>(&real::glMultiTexCoordP2uiv), reinterpret_cast<void*>(&hook_glMultiTexCoordP2uiv), false },
-    { "glMultiTexCoordP3ui", reinterpret_cast<void**>(&glad_glMultiTexCoordP3ui), reinterpret_cast<void**>(&real::glMultiTexCoordP3ui), reinterpret_cast<void*>(&hook_glMultiTexCoordP3ui), false },
-    { "glMultiTexCoordP3uiv", reinterpret_cast<void**>(&glad_glMultiTexCoordP3uiv), reinterpret_cast<void**>(&real::glMultiTexCoordP3uiv), reinterpret_cast<void*>(&hook_glMultiTexCoordP3uiv), false },
-    { "glMultiTexCoordP4ui", reinterpret_cast<void**>(&glad_glMultiTexCoordP4ui), reinterpret_cast<void**>(&real::glMultiTexCoordP4ui), reinterpret_cast<void*>(&hook_glMultiTexCoordP4ui), false },
-    { "glMultiTexCoordP4uiv", reinterpret_cast<void**>(&glad_glMultiTexCoordP4uiv), reinterpret_cast<void**>(&real::glMultiTexCoordP4uiv), reinterpret_cast<void*>(&hook_glMultiTexCoordP4uiv), false },
-    { "glNormalP3ui", reinterpret_cast<void**>(&glad_glNormalP3ui), reinterpret_cast<void**>(&real::glNormalP3ui), reinterpret_cast<void*>(&hook_glNormalP3ui), false },
-    { "glNormalP3uiv", reinterpret_cast<void**>(&glad_glNormalP3uiv), reinterpret_cast<void**>(&real::glNormalP3uiv), reinterpret_cast<void*>(&hook_glNormalP3uiv), false },
-    { "glColorP3ui", reinterpret_cast<void**>(&glad_glColorP3ui), reinterpret_cast<void**>(&real::glColorP3ui), reinterpret_cast<void*>(&hook_glColorP3ui), false },
-    { "glColorP3uiv", reinterpret_cast<void**>(&glad_glColorP3uiv), reinterpret_cast<void**>(&real::glColorP3uiv), reinterpret_cast<void*>(&hook_glColorP3uiv), false },
-    { "glColorP4ui", reinterpret_cast<void**>(&glad_glColorP4ui), reinterpret_cast<void**>(&real::glColorP4ui), reinterpret_cast<void*>(&hook_glColorP4ui), false },
-    { "glColorP4uiv", reinterpret_cast<void**>(&glad_glColorP4uiv), reinterpret_cast<void**>(&real::glColorP4uiv), reinterpret_cast<void*>(&hook_glColorP4uiv), false },
-    { "glSecondaryColorP3ui", reinterpret_cast<void**>(&glad_glSecondaryColorP3ui), reinterpret_cast<void**>(&real::glSecondaryColorP3ui), reinterpret_cast<void*>(&hook_glSecondaryColorP3ui), false },
-    { "glSecondaryColorP3uiv", reinterpret_cast<void**>(&glad_glSecondaryColorP3uiv), reinterpret_cast<void**>(&real::glSecondaryColorP3uiv), reinterpret_cast<void*>(&hook_glSecondaryColorP3uiv), false },
-    { "glMinSampleShading", reinterpret_cast<void**>(&glad_glMinSampleShading), reinterpret_cast<void**>(&real::glMinSampleShading), reinterpret_cast<void*>(&hook_glMinSampleShading), false },
-    { "glBlendEquationi", reinterpret_cast<void**>(&glad_glBlendEquationi), reinterpret_cast<void**>(&real::glBlendEquationi), reinterpret_cast<void*>(&hook_glBlendEquationi), false },
-    { "glBlendEquationSeparatei", reinterpret_cast<void**>(&glad_glBlendEquationSeparatei), reinterpret_cast<void**>(&real::glBlendEquationSeparatei), reinterpret_cast<void*>(&hook_glBlendEquationSeparatei), false },
-    { "glBlendFunci", reinterpret_cast<void**>(&glad_glBlendFunci), reinterpret_cast<void**>(&real::glBlendFunci), reinterpret_cast<void*>(&hook_glBlendFunci), false },
-    { "glBlendFuncSeparatei", reinterpret_cast<void**>(&glad_glBlendFuncSeparatei), reinterpret_cast<void**>(&real::glBlendFuncSeparatei), reinterpret_cast<void*>(&hook_glBlendFuncSeparatei), false },
-    { "glDrawArraysIndirect", reinterpret_cast<void**>(&glad_glDrawArraysIndirect), reinterpret_cast<void**>(&real::glDrawArraysIndirect), reinterpret_cast<void*>(&hook_glDrawArraysIndirect), false },
-    { "glDrawElementsIndirect", reinterpret_cast<void**>(&glad_glDrawElementsIndirect), reinterpret_cast<void**>(&real::glDrawElementsIndirect), reinterpret_cast<void*>(&hook_glDrawElementsIndirect), false },
-    { "glUniform1d", reinterpret_cast<void**>(&glad_glUniform1d), reinterpret_cast<void**>(&real::glUniform1d), reinterpret_cast<void*>(&hook_glUniform1d), false },
-    { "glUniform2d", reinterpret_cast<void**>(&glad_glUniform2d), reinterpret_cast<void**>(&real::glUniform2d), reinterpret_cast<void*>(&hook_glUniform2d), false },
-    { "glUniform3d", reinterpret_cast<void**>(&glad_glUniform3d), reinterpret_cast<void**>(&real::glUniform3d), reinterpret_cast<void*>(&hook_glUniform3d), false },
-    { "glUniform4d", reinterpret_cast<void**>(&glad_glUniform4d), reinterpret_cast<void**>(&real::glUniform4d), reinterpret_cast<void*>(&hook_glUniform4d), false },
-    { "glUniform1dv", reinterpret_cast<void**>(&glad_glUniform1dv), reinterpret_cast<void**>(&real::glUniform1dv), reinterpret_cast<void*>(&hook_glUniform1dv), false },
-    { "glUniform2dv", reinterpret_cast<void**>(&glad_glUniform2dv), reinterpret_cast<void**>(&real::glUniform2dv), reinterpret_cast<void*>(&hook_glUniform2dv), false },
-    { "glUniform3dv", reinterpret_cast<void**>(&glad_glUniform3dv), reinterpret_cast<void**>(&real::glUniform3dv), reinterpret_cast<void*>(&hook_glUniform3dv), false },
-    { "glUniform4dv", reinterpret_cast<void**>(&glad_glUniform4dv), reinterpret_cast<void**>(&real::glUniform4dv), reinterpret_cast<void*>(&hook_glUniform4dv), false },
-    { "glUniformMatrix2dv", reinterpret_cast<void**>(&glad_glUniformMatrix2dv), reinterpret_cast<void**>(&real::glUniformMatrix2dv), reinterpret_cast<void*>(&hook_glUniformMatrix2dv), false },
-    { "glUniformMatrix3dv", reinterpret_cast<void**>(&glad_glUniformMatrix3dv), reinterpret_cast<void**>(&real::glUniformMatrix3dv), reinterpret_cast<void*>(&hook_glUniformMatrix3dv), false },
-    { "glUniformMatrix4dv", reinterpret_cast<void**>(&glad_glUniformMatrix4dv), reinterpret_cast<void**>(&real::glUniformMatrix4dv), reinterpret_cast<void*>(&hook_glUniformMatrix4dv), false },
-    { "glUniformMatrix2x3dv", reinterpret_cast<void**>(&glad_glUniformMatrix2x3dv), reinterpret_cast<void**>(&real::glUniformMatrix2x3dv), reinterpret_cast<void*>(&hook_glUniformMatrix2x3dv), false },
-    { "glUniformMatrix2x4dv", reinterpret_cast<void**>(&glad_glUniformMatrix2x4dv), reinterpret_cast<void**>(&real::glUniformMatrix2x4dv), reinterpret_cast<void*>(&hook_glUniformMatrix2x4dv), false },
-    { "glUniformMatrix3x2dv", reinterpret_cast<void**>(&glad_glUniformMatrix3x2dv), reinterpret_cast<void**>(&real::glUniformMatrix3x2dv), reinterpret_cast<void*>(&hook_glUniformMatrix3x2dv), false },
-    { "glUniformMatrix3x4dv", reinterpret_cast<void**>(&glad_glUniformMatrix3x4dv), reinterpret_cast<void**>(&real::glUniformMatrix3x4dv), reinterpret_cast<void*>(&hook_glUniformMatrix3x4dv), false },
-    { "glUniformMatrix4x2dv", reinterpret_cast<void**>(&glad_glUniformMatrix4x2dv), reinterpret_cast<void**>(&real::glUniformMatrix4x2dv), reinterpret_cast<void*>(&hook_glUniformMatrix4x2dv), false },
-    { "glUniformMatrix4x3dv", reinterpret_cast<void**>(&glad_glUniformMatrix4x3dv), reinterpret_cast<void**>(&real::glUniformMatrix4x3dv), reinterpret_cast<void*>(&hook_glUniformMatrix4x3dv), false },
-    { "glUniformSubroutinesuiv", reinterpret_cast<void**>(&glad_glUniformSubroutinesuiv), reinterpret_cast<void**>(&real::glUniformSubroutinesuiv), reinterpret_cast<void*>(&hook_glUniformSubroutinesuiv), false },
-    { "glPatchParameteri", reinterpret_cast<void**>(&glad_glPatchParameteri), reinterpret_cast<void**>(&real::glPatchParameteri), reinterpret_cast<void*>(&hook_glPatchParameteri), false },
-    { "glPatchParameterfv", reinterpret_cast<void**>(&glad_glPatchParameterfv), reinterpret_cast<void**>(&real::glPatchParameterfv), reinterpret_cast<void*>(&hook_glPatchParameterfv), false },
-    { "glBindTransformFeedback", reinterpret_cast<void**>(&glad_glBindTransformFeedback), reinterpret_cast<void**>(&real::glBindTransformFeedback), reinterpret_cast<void*>(&hook_glBindTransformFeedback), false },
-    { "glDeleteTransformFeedbacks", reinterpret_cast<void**>(&glad_glDeleteTransformFeedbacks), reinterpret_cast<void**>(&real::glDeleteTransformFeedbacks), reinterpret_cast<void*>(&hook_glDeleteTransformFeedbacks), false },
-    { "glGenTransformFeedbacks", reinterpret_cast<void**>(&glad_glGenTransformFeedbacks), reinterpret_cast<void**>(&real::glGenTransformFeedbacks), reinterpret_cast<void*>(&hook_glGenTransformFeedbacks), false },
-    { "glPauseTransformFeedback", reinterpret_cast<void**>(&glad_glPauseTransformFeedback), reinterpret_cast<void**>(&real::glPauseTransformFeedback), reinterpret_cast<void*>(&hook_glPauseTransformFeedback), false },
-    { "glResumeTransformFeedback", reinterpret_cast<void**>(&glad_glResumeTransformFeedback), reinterpret_cast<void**>(&real::glResumeTransformFeedback), reinterpret_cast<void*>(&hook_glResumeTransformFeedback), false },
-    { "glDrawTransformFeedback", reinterpret_cast<void**>(&glad_glDrawTransformFeedback), reinterpret_cast<void**>(&real::glDrawTransformFeedback), reinterpret_cast<void*>(&hook_glDrawTransformFeedback), false },
-    { "glDrawTransformFeedbackStream", reinterpret_cast<void**>(&glad_glDrawTransformFeedbackStream), reinterpret_cast<void**>(&real::glDrawTransformFeedbackStream), reinterpret_cast<void*>(&hook_glDrawTransformFeedbackStream), false },
-    { "glShaderBinary", reinterpret_cast<void**>(&glad_glShaderBinary), reinterpret_cast<void**>(&real::glShaderBinary), reinterpret_cast<void*>(&hook_glShaderBinary), false },
-    { "glDepthRangef", reinterpret_cast<void**>(&glad_glDepthRangef), reinterpret_cast<void**>(&real::glDepthRangef), reinterpret_cast<void*>(&hook_glDepthRangef), false },
-    { "glClearDepthf", reinterpret_cast<void**>(&glad_glClearDepthf), reinterpret_cast<void**>(&real::glClearDepthf), reinterpret_cast<void*>(&hook_glClearDepthf), false },
-    { "glProgramBinary", reinterpret_cast<void**>(&glad_glProgramBinary), reinterpret_cast<void**>(&real::glProgramBinary), reinterpret_cast<void*>(&hook_glProgramBinary), false },
-    { "glProgramParameteri", reinterpret_cast<void**>(&glad_glProgramParameteri), reinterpret_cast<void**>(&real::glProgramParameteri), reinterpret_cast<void*>(&hook_glProgramParameteri), false },
-    { "glUseProgramStages", reinterpret_cast<void**>(&glad_glUseProgramStages), reinterpret_cast<void**>(&real::glUseProgramStages), reinterpret_cast<void*>(&hook_glUseProgramStages), false },
-    { "glActiveShaderProgram", reinterpret_cast<void**>(&glad_glActiveShaderProgram), reinterpret_cast<void**>(&real::glActiveShaderProgram), reinterpret_cast<void*>(&hook_glActiveShaderProgram), false },
-    { "glCreateShaderProgramv", reinterpret_cast<void**>(&glad_glCreateShaderProgramv), reinterpret_cast<void**>(&real::glCreateShaderProgramv), reinterpret_cast<void*>(&hook_glCreateShaderProgramv), false },
-    { "glBindProgramPipeline", reinterpret_cast<void**>(&glad_glBindProgramPipeline), reinterpret_cast<void**>(&real::glBindProgramPipeline), reinterpret_cast<void*>(&hook_glBindProgramPipeline), false },
-    { "glDeleteProgramPipelines", reinterpret_cast<void**>(&glad_glDeleteProgramPipelines), reinterpret_cast<void**>(&real::glDeleteProgramPipelines), reinterpret_cast<void*>(&hook_glDeleteProgramPipelines), false },
-    { "glGenProgramPipelines", reinterpret_cast<void**>(&glad_glGenProgramPipelines), reinterpret_cast<void**>(&real::glGenProgramPipelines), reinterpret_cast<void*>(&hook_glGenProgramPipelines), false },
-    { "glProgramUniform1i", reinterpret_cast<void**>(&glad_glProgramUniform1i), reinterpret_cast<void**>(&real::glProgramUniform1i), reinterpret_cast<void*>(&hook_glProgramUniform1i), false },
-    { "glProgramUniform1iv", reinterpret_cast<void**>(&glad_glProgramUniform1iv), reinterpret_cast<void**>(&real::glProgramUniform1iv), reinterpret_cast<void*>(&hook_glProgramUniform1iv), false },
-    { "glProgramUniform1f", reinterpret_cast<void**>(&glad_glProgramUniform1f), reinterpret_cast<void**>(&real::glProgramUniform1f), reinterpret_cast<void*>(&hook_glProgramUniform1f), false },
-    { "glProgramUniform1fv", reinterpret_cast<void**>(&glad_glProgramUniform1fv), reinterpret_cast<void**>(&real::glProgramUniform1fv), reinterpret_cast<void*>(&hook_glProgramUniform1fv), false },
-    { "glProgramUniform1d", reinterpret_cast<void**>(&glad_glProgramUniform1d), reinterpret_cast<void**>(&real::glProgramUniform1d), reinterpret_cast<void*>(&hook_glProgramUniform1d), false },
-    { "glProgramUniform1dv", reinterpret_cast<void**>(&glad_glProgramUniform1dv), reinterpret_cast<void**>(&real::glProgramUniform1dv), reinterpret_cast<void*>(&hook_glProgramUniform1dv), false },
-    { "glProgramUniform1ui", reinterpret_cast<void**>(&glad_glProgramUniform1ui), reinterpret_cast<void**>(&real::glProgramUniform1ui), reinterpret_cast<void*>(&hook_glProgramUniform1ui), false },
-    { "glProgramUniform1uiv", reinterpret_cast<void**>(&glad_glProgramUniform1uiv), reinterpret_cast<void**>(&real::glProgramUniform1uiv), reinterpret_cast<void*>(&hook_glProgramUniform1uiv), false },
-    { "glProgramUniform2i", reinterpret_cast<void**>(&glad_glProgramUniform2i), reinterpret_cast<void**>(&real::glProgramUniform2i), reinterpret_cast<void*>(&hook_glProgramUniform2i), false },
-    { "glProgramUniform2iv", reinterpret_cast<void**>(&glad_glProgramUniform2iv), reinterpret_cast<void**>(&real::glProgramUniform2iv), reinterpret_cast<void*>(&hook_glProgramUniform2iv), false },
-    { "glProgramUniform2f", reinterpret_cast<void**>(&glad_glProgramUniform2f), reinterpret_cast<void**>(&real::glProgramUniform2f), reinterpret_cast<void*>(&hook_glProgramUniform2f), false },
-    { "glProgramUniform2fv", reinterpret_cast<void**>(&glad_glProgramUniform2fv), reinterpret_cast<void**>(&real::glProgramUniform2fv), reinterpret_cast<void*>(&hook_glProgramUniform2fv), false },
-    { "glProgramUniform2d", reinterpret_cast<void**>(&glad_glProgramUniform2d), reinterpret_cast<void**>(&real::glProgramUniform2d), reinterpret_cast<void*>(&hook_glProgramUniform2d), false },
-    { "glProgramUniform2dv", reinterpret_cast<void**>(&glad_glProgramUniform2dv), reinterpret_cast<void**>(&real::glProgramUniform2dv), reinterpret_cast<void*>(&hook_glProgramUniform2dv), false },
-    { "glProgramUniform2ui", reinterpret_cast<void**>(&glad_glProgramUniform2ui), reinterpret_cast<void**>(&real::glProgramUniform2ui), reinterpret_cast<void*>(&hook_glProgramUniform2ui), false },
-    { "glProgramUniform2uiv", reinterpret_cast<void**>(&glad_glProgramUniform2uiv), reinterpret_cast<void**>(&real::glProgramUniform2uiv), reinterpret_cast<void*>(&hook_glProgramUniform2uiv), false },
-    { "glProgramUniform3i", reinterpret_cast<void**>(&glad_glProgramUniform3i), reinterpret_cast<void**>(&real::glProgramUniform3i), reinterpret_cast<void*>(&hook_glProgramUniform3i), false },
-    { "glProgramUniform3iv", reinterpret_cast<void**>(&glad_glProgramUniform3iv), reinterpret_cast<void**>(&real::glProgramUniform3iv), reinterpret_cast<void*>(&hook_glProgramUniform3iv), false },
-    { "glProgramUniform3f", reinterpret_cast<void**>(&glad_glProgramUniform3f), reinterpret_cast<void**>(&real::glProgramUniform3f), reinterpret_cast<void*>(&hook_glProgramUniform3f), false },
-    { "glProgramUniform3fv", reinterpret_cast<void**>(&glad_glProgramUniform3fv), reinterpret_cast<void**>(&real::glProgramUniform3fv), reinterpret_cast<void*>(&hook_glProgramUniform3fv), false },
-    { "glProgramUniform3d", reinterpret_cast<void**>(&glad_glProgramUniform3d), reinterpret_cast<void**>(&real::glProgramUniform3d), reinterpret_cast<void*>(&hook_glProgramUniform3d), false },
-    { "glProgramUniform3dv", reinterpret_cast<void**>(&glad_glProgramUniform3dv), reinterpret_cast<void**>(&real::glProgramUniform3dv), reinterpret_cast<void*>(&hook_glProgramUniform3dv), false },
-    { "glProgramUniform3ui", reinterpret_cast<void**>(&glad_glProgramUniform3ui), reinterpret_cast<void**>(&real::glProgramUniform3ui), reinterpret_cast<void*>(&hook_glProgramUniform3ui), false },
-    { "glProgramUniform3uiv", reinterpret_cast<void**>(&glad_glProgramUniform3uiv), reinterpret_cast<void**>(&real::glProgramUniform3uiv), reinterpret_cast<void*>(&hook_glProgramUniform3uiv), false },
-    { "glProgramUniform4i", reinterpret_cast<void**>(&glad_glProgramUniform4i), reinterpret_cast<void**>(&real::glProgramUniform4i), reinterpret_cast<void*>(&hook_glProgramUniform4i), false },
-    { "glProgramUniform4iv", reinterpret_cast<void**>(&glad_glProgramUniform4iv), reinterpret_cast<void**>(&real::glProgramUniform4iv), reinterpret_cast<void*>(&hook_glProgramUniform4iv), false },
-    { "glProgramUniform4f", reinterpret_cast<void**>(&glad_glProgramUniform4f), reinterpret_cast<void**>(&real::glProgramUniform4f), reinterpret_cast<void*>(&hook_glProgramUniform4f), false },
-    { "glProgramUniform4fv", reinterpret_cast<void**>(&glad_glProgramUniform4fv), reinterpret_cast<void**>(&real::glProgramUniform4fv), reinterpret_cast<void*>(&hook_glProgramUniform4fv), false },
-    { "glProgramUniform4d", reinterpret_cast<void**>(&glad_glProgramUniform4d), reinterpret_cast<void**>(&real::glProgramUniform4d), reinterpret_cast<void*>(&hook_glProgramUniform4d), false },
-    { "glProgramUniform4dv", reinterpret_cast<void**>(&glad_glProgramUniform4dv), reinterpret_cast<void**>(&real::glProgramUniform4dv), reinterpret_cast<void*>(&hook_glProgramUniform4dv), false },
-    { "glProgramUniform4ui", reinterpret_cast<void**>(&glad_glProgramUniform4ui), reinterpret_cast<void**>(&real::glProgramUniform4ui), reinterpret_cast<void*>(&hook_glProgramUniform4ui), false },
-    { "glProgramUniform4uiv", reinterpret_cast<void**>(&glad_glProgramUniform4uiv), reinterpret_cast<void**>(&real::glProgramUniform4uiv), reinterpret_cast<void*>(&hook_glProgramUniform4uiv), false },
-    { "glProgramUniformMatrix2fv", reinterpret_cast<void**>(&glad_glProgramUniformMatrix2fv), reinterpret_cast<void**>(&real::glProgramUniformMatrix2fv), reinterpret_cast<void*>(&hook_glProgramUniformMatrix2fv), false },
-    { "glProgramUniformMatrix3fv", reinterpret_cast<void**>(&glad_glProgramUniformMatrix3fv), reinterpret_cast<void**>(&real::glProgramUniformMatrix3fv), reinterpret_cast<void*>(&hook_glProgramUniformMatrix3fv), false },
-    { "glProgramUniformMatrix4fv", reinterpret_cast<void**>(&glad_glProgramUniformMatrix4fv), reinterpret_cast<void**>(&real::glProgramUniformMatrix4fv), reinterpret_cast<void*>(&hook_glProgramUniformMatrix4fv), false },
-    { "glProgramUniformMatrix2dv", reinterpret_cast<void**>(&glad_glProgramUniformMatrix2dv), reinterpret_cast<void**>(&real::glProgramUniformMatrix2dv), reinterpret_cast<void*>(&hook_glProgramUniformMatrix2dv), false },
-    { "glProgramUniformMatrix3dv", reinterpret_cast<void**>(&glad_glProgramUniformMatrix3dv), reinterpret_cast<void**>(&real::glProgramUniformMatrix3dv), reinterpret_cast<void*>(&hook_glProgramUniformMatrix3dv), false },
-    { "glProgramUniformMatrix4dv", reinterpret_cast<void**>(&glad_glProgramUniformMatrix4dv), reinterpret_cast<void**>(&real::glProgramUniformMatrix4dv), reinterpret_cast<void*>(&hook_glProgramUniformMatrix4dv), false },
-    { "glProgramUniformMatrix2x3fv", reinterpret_cast<void**>(&glad_glProgramUniformMatrix2x3fv), reinterpret_cast<void**>(&real::glProgramUniformMatrix2x3fv), reinterpret_cast<void*>(&hook_glProgramUniformMatrix2x3fv), false },
-    { "glProgramUniformMatrix3x2fv", reinterpret_cast<void**>(&glad_glProgramUniformMatrix3x2fv), reinterpret_cast<void**>(&real::glProgramUniformMatrix3x2fv), reinterpret_cast<void*>(&hook_glProgramUniformMatrix3x2fv), false },
-    { "glProgramUniformMatrix2x4fv", reinterpret_cast<void**>(&glad_glProgramUniformMatrix2x4fv), reinterpret_cast<void**>(&real::glProgramUniformMatrix2x4fv), reinterpret_cast<void*>(&hook_glProgramUniformMatrix2x4fv), false },
-    { "glProgramUniformMatrix4x2fv", reinterpret_cast<void**>(&glad_glProgramUniformMatrix4x2fv), reinterpret_cast<void**>(&real::glProgramUniformMatrix4x2fv), reinterpret_cast<void*>(&hook_glProgramUniformMatrix4x2fv), false },
-    { "glProgramUniformMatrix3x4fv", reinterpret_cast<void**>(&glad_glProgramUniformMatrix3x4fv), reinterpret_cast<void**>(&real::glProgramUniformMatrix3x4fv), reinterpret_cast<void*>(&hook_glProgramUniformMatrix3x4fv), false },
-    { "glProgramUniformMatrix4x3fv", reinterpret_cast<void**>(&glad_glProgramUniformMatrix4x3fv), reinterpret_cast<void**>(&real::glProgramUniformMatrix4x3fv), reinterpret_cast<void*>(&hook_glProgramUniformMatrix4x3fv), false },
-    { "glProgramUniformMatrix2x3dv", reinterpret_cast<void**>(&glad_glProgramUniformMatrix2x3dv), reinterpret_cast<void**>(&real::glProgramUniformMatrix2x3dv), reinterpret_cast<void*>(&hook_glProgramUniformMatrix2x3dv), false },
-    { "glProgramUniformMatrix3x2dv", reinterpret_cast<void**>(&glad_glProgramUniformMatrix3x2dv), reinterpret_cast<void**>(&real::glProgramUniformMatrix3x2dv), reinterpret_cast<void*>(&hook_glProgramUniformMatrix3x2dv), false },
-    { "glProgramUniformMatrix2x4dv", reinterpret_cast<void**>(&glad_glProgramUniformMatrix2x4dv), reinterpret_cast<void**>(&real::glProgramUniformMatrix2x4dv), reinterpret_cast<void*>(&hook_glProgramUniformMatrix2x4dv), false },
-    { "glProgramUniformMatrix4x2dv", reinterpret_cast<void**>(&glad_glProgramUniformMatrix4x2dv), reinterpret_cast<void**>(&real::glProgramUniformMatrix4x2dv), reinterpret_cast<void*>(&hook_glProgramUniformMatrix4x2dv), false },
-    { "glProgramUniformMatrix3x4dv", reinterpret_cast<void**>(&glad_glProgramUniformMatrix3x4dv), reinterpret_cast<void**>(&real::glProgramUniformMatrix3x4dv), reinterpret_cast<void*>(&hook_glProgramUniformMatrix3x4dv), false },
-    { "glProgramUniformMatrix4x3dv", reinterpret_cast<void**>(&glad_glProgramUniformMatrix4x3dv), reinterpret_cast<void**>(&real::glProgramUniformMatrix4x3dv), reinterpret_cast<void*>(&hook_glProgramUniformMatrix4x3dv), false },
-    { "glVertexAttribL1d", reinterpret_cast<void**>(&glad_glVertexAttribL1d), reinterpret_cast<void**>(&real::glVertexAttribL1d), reinterpret_cast<void*>(&hook_glVertexAttribL1d), false },
-    { "glVertexAttribL2d", reinterpret_cast<void**>(&glad_glVertexAttribL2d), reinterpret_cast<void**>(&real::glVertexAttribL2d), reinterpret_cast<void*>(&hook_glVertexAttribL2d), false },
-    { "glVertexAttribL3d", reinterpret_cast<void**>(&glad_glVertexAttribL3d), reinterpret_cast<void**>(&real::glVertexAttribL3d), reinterpret_cast<void*>(&hook_glVertexAttribL3d), false },
-    { "glVertexAttribL4d", reinterpret_cast<void**>(&glad_glVertexAttribL4d), reinterpret_cast<void**>(&real::glVertexAttribL4d), reinterpret_cast<void*>(&hook_glVertexAttribL4d), false },
-    { "glVertexAttribL1dv", reinterpret_cast<void**>(&glad_glVertexAttribL1dv), reinterpret_cast<void**>(&real::glVertexAttribL1dv), reinterpret_cast<void*>(&hook_glVertexAttribL1dv), false },
-    { "glVertexAttribL2dv", reinterpret_cast<void**>(&glad_glVertexAttribL2dv), reinterpret_cast<void**>(&real::glVertexAttribL2dv), reinterpret_cast<void*>(&hook_glVertexAttribL2dv), false },
-    { "glVertexAttribL3dv", reinterpret_cast<void**>(&glad_glVertexAttribL3dv), reinterpret_cast<void**>(&real::glVertexAttribL3dv), reinterpret_cast<void*>(&hook_glVertexAttribL3dv), false },
-    { "glVertexAttribL4dv", reinterpret_cast<void**>(&glad_glVertexAttribL4dv), reinterpret_cast<void**>(&real::glVertexAttribL4dv), reinterpret_cast<void*>(&hook_glVertexAttribL4dv), false },
-    { "glVertexAttribLPointer", reinterpret_cast<void**>(&glad_glVertexAttribLPointer), reinterpret_cast<void**>(&real::glVertexAttribLPointer), reinterpret_cast<void*>(&hook_glVertexAttribLPointer), false },
-    { "glViewportArrayv", reinterpret_cast<void**>(&glad_glViewportArrayv), reinterpret_cast<void**>(&real::glViewportArrayv), reinterpret_cast<void*>(&hook_glViewportArrayv), false },
-    { "glViewportIndexedf", reinterpret_cast<void**>(&glad_glViewportIndexedf), reinterpret_cast<void**>(&real::glViewportIndexedf), reinterpret_cast<void*>(&hook_glViewportIndexedf), false },
-    { "glViewportIndexedfv", reinterpret_cast<void**>(&glad_glViewportIndexedfv), reinterpret_cast<void**>(&real::glViewportIndexedfv), reinterpret_cast<void*>(&hook_glViewportIndexedfv), false },
-    { "glScissorArrayv", reinterpret_cast<void**>(&glad_glScissorArrayv), reinterpret_cast<void**>(&real::glScissorArrayv), reinterpret_cast<void*>(&hook_glScissorArrayv), false },
-    { "glScissorIndexed", reinterpret_cast<void**>(&glad_glScissorIndexed), reinterpret_cast<void**>(&real::glScissorIndexed), reinterpret_cast<void*>(&hook_glScissorIndexed), false },
-    { "glScissorIndexedv", reinterpret_cast<void**>(&glad_glScissorIndexedv), reinterpret_cast<void**>(&real::glScissorIndexedv), reinterpret_cast<void*>(&hook_glScissorIndexedv), false },
-    { "glDepthRangeArrayv", reinterpret_cast<void**>(&glad_glDepthRangeArrayv), reinterpret_cast<void**>(&real::glDepthRangeArrayv), reinterpret_cast<void*>(&hook_glDepthRangeArrayv), false },
-    { "glDepthRangeIndexed", reinterpret_cast<void**>(&glad_glDepthRangeIndexed), reinterpret_cast<void**>(&real::glDepthRangeIndexed), reinterpret_cast<void*>(&hook_glDepthRangeIndexed), false },
-    { "glDrawArraysInstancedBaseInstance", reinterpret_cast<void**>(&glad_glDrawArraysInstancedBaseInstance), reinterpret_cast<void**>(&real::glDrawArraysInstancedBaseInstance), reinterpret_cast<void*>(&hook_glDrawArraysInstancedBaseInstance), false },
-    { "glDrawElementsInstancedBaseInstance", reinterpret_cast<void**>(&glad_glDrawElementsInstancedBaseInstance), reinterpret_cast<void**>(&real::glDrawElementsInstancedBaseInstance), reinterpret_cast<void*>(&hook_glDrawElementsInstancedBaseInstance), false },
-    { "glDrawElementsInstancedBaseVertexBaseInstance", reinterpret_cast<void**>(&glad_glDrawElementsInstancedBaseVertexBaseInstance), reinterpret_cast<void**>(&real::glDrawElementsInstancedBaseVertexBaseInstance), reinterpret_cast<void*>(&hook_glDrawElementsInstancedBaseVertexBaseInstance), false },
-    { "glBindImageTexture", reinterpret_cast<void**>(&glad_glBindImageTexture), reinterpret_cast<void**>(&real::glBindImageTexture), reinterpret_cast<void*>(&hook_glBindImageTexture), false },
-    { "glMemoryBarrier", reinterpret_cast<void**>(&glad_glMemoryBarrier), reinterpret_cast<void**>(&real::glMemoryBarrier), reinterpret_cast<void*>(&hook_glMemoryBarrier), false },
-    { "glTexStorage1D", reinterpret_cast<void**>(&glad_glTexStorage1D), reinterpret_cast<void**>(&real::glTexStorage1D), reinterpret_cast<void*>(&hook_glTexStorage1D), false },
-    { "glTexStorage2D", reinterpret_cast<void**>(&glad_glTexStorage2D), reinterpret_cast<void**>(&real::glTexStorage2D), reinterpret_cast<void*>(&hook_glTexStorage2D), false },
-    { "glTexStorage3D", reinterpret_cast<void**>(&glad_glTexStorage3D), reinterpret_cast<void**>(&real::glTexStorage3D), reinterpret_cast<void*>(&hook_glTexStorage3D), false },
-    { "glDrawTransformFeedbackInstanced", reinterpret_cast<void**>(&glad_glDrawTransformFeedbackInstanced), reinterpret_cast<void**>(&real::glDrawTransformFeedbackInstanced), reinterpret_cast<void*>(&hook_glDrawTransformFeedbackInstanced), false },
-    { "glDrawTransformFeedbackStreamInstanced", reinterpret_cast<void**>(&glad_glDrawTransformFeedbackStreamInstanced), reinterpret_cast<void**>(&real::glDrawTransformFeedbackStreamInstanced), reinterpret_cast<void*>(&hook_glDrawTransformFeedbackStreamInstanced), false },
-    { "glClearBufferData", reinterpret_cast<void**>(&glad_glClearBufferData), reinterpret_cast<void**>(&real::glClearBufferData), reinterpret_cast<void*>(&hook_glClearBufferData), false },
-    { "glClearBufferSubData", reinterpret_cast<void**>(&glad_glClearBufferSubData), reinterpret_cast<void**>(&real::glClearBufferSubData), reinterpret_cast<void*>(&hook_glClearBufferSubData), false },
-    { "glDispatchCompute", reinterpret_cast<void**>(&glad_glDispatchCompute), reinterpret_cast<void**>(&real::glDispatchCompute), reinterpret_cast<void*>(&hook_glDispatchCompute), false },
-    { "glDispatchComputeIndirect", reinterpret_cast<void**>(&glad_glDispatchComputeIndirect), reinterpret_cast<void**>(&real::glDispatchComputeIndirect), reinterpret_cast<void*>(&hook_glDispatchComputeIndirect), false },
-    { "glCopyImageSubData", reinterpret_cast<void**>(&glad_glCopyImageSubData), reinterpret_cast<void**>(&real::glCopyImageSubData), reinterpret_cast<void*>(&hook_glCopyImageSubData), false },
-    { "glFramebufferParameteri", reinterpret_cast<void**>(&glad_glFramebufferParameteri), reinterpret_cast<void**>(&real::glFramebufferParameteri), reinterpret_cast<void*>(&hook_glFramebufferParameteri), false },
-    { "glInvalidateTexSubImage", reinterpret_cast<void**>(&glad_glInvalidateTexSubImage), reinterpret_cast<void**>(&real::glInvalidateTexSubImage), reinterpret_cast<void*>(&hook_glInvalidateTexSubImage), false },
-    { "glInvalidateTexImage", reinterpret_cast<void**>(&glad_glInvalidateTexImage), reinterpret_cast<void**>(&real::glInvalidateTexImage), reinterpret_cast<void*>(&hook_glInvalidateTexImage), false },
-    { "glInvalidateBufferSubData", reinterpret_cast<void**>(&glad_glInvalidateBufferSubData), reinterpret_cast<void**>(&real::glInvalidateBufferSubData), reinterpret_cast<void*>(&hook_glInvalidateBufferSubData), false },
-    { "glInvalidateBufferData", reinterpret_cast<void**>(&glad_glInvalidateBufferData), reinterpret_cast<void**>(&real::glInvalidateBufferData), reinterpret_cast<void*>(&hook_glInvalidateBufferData), false },
-    { "glInvalidateFramebuffer", reinterpret_cast<void**>(&glad_glInvalidateFramebuffer), reinterpret_cast<void**>(&real::glInvalidateFramebuffer), reinterpret_cast<void*>(&hook_glInvalidateFramebuffer), false },
-    { "glInvalidateSubFramebuffer", reinterpret_cast<void**>(&glad_glInvalidateSubFramebuffer), reinterpret_cast<void**>(&real::glInvalidateSubFramebuffer), reinterpret_cast<void*>(&hook_glInvalidateSubFramebuffer), false },
-    { "glMultiDrawArraysIndirect", reinterpret_cast<void**>(&glad_glMultiDrawArraysIndirect), reinterpret_cast<void**>(&real::glMultiDrawArraysIndirect), reinterpret_cast<void*>(&hook_glMultiDrawArraysIndirect), false },
-    { "glMultiDrawElementsIndirect", reinterpret_cast<void**>(&glad_glMultiDrawElementsIndirect), reinterpret_cast<void**>(&real::glMultiDrawElementsIndirect), reinterpret_cast<void*>(&hook_glMultiDrawElementsIndirect), false },
-    { "glShaderStorageBlockBinding", reinterpret_cast<void**>(&glad_glShaderStorageBlockBinding), reinterpret_cast<void**>(&real::glShaderStorageBlockBinding), reinterpret_cast<void*>(&hook_glShaderStorageBlockBinding), false },
-    { "glTexBufferRange", reinterpret_cast<void**>(&glad_glTexBufferRange), reinterpret_cast<void**>(&real::glTexBufferRange), reinterpret_cast<void*>(&hook_glTexBufferRange), false },
-    { "glTexStorage2DMultisample", reinterpret_cast<void**>(&glad_glTexStorage2DMultisample), reinterpret_cast<void**>(&real::glTexStorage2DMultisample), reinterpret_cast<void*>(&hook_glTexStorage2DMultisample), false },
-    { "glTexStorage3DMultisample", reinterpret_cast<void**>(&glad_glTexStorage3DMultisample), reinterpret_cast<void**>(&real::glTexStorage3DMultisample), reinterpret_cast<void*>(&hook_glTexStorage3DMultisample), false },
-    { "glTextureView", reinterpret_cast<void**>(&glad_glTextureView), reinterpret_cast<void**>(&real::glTextureView), reinterpret_cast<void*>(&hook_glTextureView), false },
-    { "glBindVertexBuffer", reinterpret_cast<void**>(&glad_glBindVertexBuffer), reinterpret_cast<void**>(&real::glBindVertexBuffer), reinterpret_cast<void*>(&hook_glBindVertexBuffer), false },
-    { "glVertexAttribFormat", reinterpret_cast<void**>(&glad_glVertexAttribFormat), reinterpret_cast<void**>(&real::glVertexAttribFormat), reinterpret_cast<void*>(&hook_glVertexAttribFormat), false },
-    { "glVertexAttribIFormat", reinterpret_cast<void**>(&glad_glVertexAttribIFormat), reinterpret_cast<void**>(&real::glVertexAttribIFormat), reinterpret_cast<void*>(&hook_glVertexAttribIFormat), false },
-    { "glVertexAttribLFormat", reinterpret_cast<void**>(&glad_glVertexAttribLFormat), reinterpret_cast<void**>(&real::glVertexAttribLFormat), reinterpret_cast<void*>(&hook_glVertexAttribLFormat), false },
-    { "glVertexAttribBinding", reinterpret_cast<void**>(&glad_glVertexAttribBinding), reinterpret_cast<void**>(&real::glVertexAttribBinding), reinterpret_cast<void*>(&hook_glVertexAttribBinding), false },
-    { "glVertexBindingDivisor", reinterpret_cast<void**>(&glad_glVertexBindingDivisor), reinterpret_cast<void**>(&real::glVertexBindingDivisor), reinterpret_cast<void*>(&hook_glVertexBindingDivisor), false },
-    { "glPushDebugGroup", reinterpret_cast<void**>(&glad_glPushDebugGroup), reinterpret_cast<void**>(&real::glPushDebugGroup), reinterpret_cast<void*>(&hook_glPushDebugGroup), false },
-    { "glPopDebugGroup", reinterpret_cast<void**>(&glad_glPopDebugGroup), reinterpret_cast<void**>(&real::glPopDebugGroup), reinterpret_cast<void*>(&hook_glPopDebugGroup), false },
-    { "glObjectLabel", reinterpret_cast<void**>(&glad_glObjectLabel), reinterpret_cast<void**>(&real::glObjectLabel), reinterpret_cast<void*>(&hook_glObjectLabel), true },
-    { "glBufferStorage", reinterpret_cast<void**>(&glad_glBufferStorage), reinterpret_cast<void**>(&real::glBufferStorage), reinterpret_cast<void*>(&hook_glBufferStorage), false },
-    { "glClearTexImage", reinterpret_cast<void**>(&glad_glClearTexImage), reinterpret_cast<void**>(&real::glClearTexImage), reinterpret_cast<void*>(&hook_glClearTexImage), false },
-    { "glClearTexSubImage", reinterpret_cast<void**>(&glad_glClearTexSubImage), reinterpret_cast<void**>(&real::glClearTexSubImage), reinterpret_cast<void*>(&hook_glClearTexSubImage), false },
-    { "glBindBuffersBase", reinterpret_cast<void**>(&glad_glBindBuffersBase), reinterpret_cast<void**>(&real::glBindBuffersBase), reinterpret_cast<void*>(&hook_glBindBuffersBase), false },
-    { "glBindBuffersRange", reinterpret_cast<void**>(&glad_glBindBuffersRange), reinterpret_cast<void**>(&real::glBindBuffersRange), reinterpret_cast<void*>(&hook_glBindBuffersRange), false },
-    { "glBindTextures", reinterpret_cast<void**>(&glad_glBindTextures), reinterpret_cast<void**>(&real::glBindTextures), reinterpret_cast<void*>(&hook_glBindTextures), false },
-    { "glBindSamplers", reinterpret_cast<void**>(&glad_glBindSamplers), reinterpret_cast<void**>(&real::glBindSamplers), reinterpret_cast<void*>(&hook_glBindSamplers), false },
-    { "glBindImageTextures", reinterpret_cast<void**>(&glad_glBindImageTextures), reinterpret_cast<void**>(&real::glBindImageTextures), reinterpret_cast<void*>(&hook_glBindImageTextures), false },
-    { "glBindVertexBuffers", reinterpret_cast<void**>(&glad_glBindVertexBuffers), reinterpret_cast<void**>(&real::glBindVertexBuffers), reinterpret_cast<void*>(&hook_glBindVertexBuffers), false },
-    { "glClipControl", reinterpret_cast<void**>(&glad_glClipControl), reinterpret_cast<void**>(&real::glClipControl), reinterpret_cast<void*>(&hook_glClipControl), false },
-    { "glCreateTransformFeedbacks", reinterpret_cast<void**>(&glad_glCreateTransformFeedbacks), reinterpret_cast<void**>(&real::glCreateTransformFeedbacks), reinterpret_cast<void*>(&hook_glCreateTransformFeedbacks), false },
-    { "glTransformFeedbackBufferBase", reinterpret_cast<void**>(&glad_glTransformFeedbackBufferBase), reinterpret_cast<void**>(&real::glTransformFeedbackBufferBase), reinterpret_cast<void*>(&hook_glTransformFeedbackBufferBase), false },
-    { "glTransformFeedbackBufferRange", reinterpret_cast<void**>(&glad_glTransformFeedbackBufferRange), reinterpret_cast<void**>(&real::glTransformFeedbackBufferRange), reinterpret_cast<void*>(&hook_glTransformFeedbackBufferRange), false },
-    { "glCreateBuffers", reinterpret_cast<void**>(&glad_glCreateBuffers), reinterpret_cast<void**>(&real::glCreateBuffers), reinterpret_cast<void*>(&hook_glCreateBuffers), false },
-    { "glNamedBufferStorage", reinterpret_cast<void**>(&glad_glNamedBufferStorage), reinterpret_cast<void**>(&real::glNamedBufferStorage), reinterpret_cast<void*>(&hook_glNamedBufferStorage), false },
-    { "glNamedBufferData", reinterpret_cast<void**>(&glad_glNamedBufferData), reinterpret_cast<void**>(&real::glNamedBufferData), reinterpret_cast<void*>(&hook_glNamedBufferData), false },
-    { "glNamedBufferSubData", reinterpret_cast<void**>(&glad_glNamedBufferSubData), reinterpret_cast<void**>(&real::glNamedBufferSubData), reinterpret_cast<void*>(&hook_glNamedBufferSubData), false },
-    { "glCopyNamedBufferSubData", reinterpret_cast<void**>(&glad_glCopyNamedBufferSubData), reinterpret_cast<void**>(&real::glCopyNamedBufferSubData), reinterpret_cast<void*>(&hook_glCopyNamedBufferSubData), false },
-    { "glClearNamedBufferData", reinterpret_cast<void**>(&glad_glClearNamedBufferData), reinterpret_cast<void**>(&real::glClearNamedBufferData), reinterpret_cast<void*>(&hook_glClearNamedBufferData), false },
-    { "glClearNamedBufferSubData", reinterpret_cast<void**>(&glad_glClearNamedBufferSubData), reinterpret_cast<void**>(&real::glClearNamedBufferSubData), reinterpret_cast<void*>(&hook_glClearNamedBufferSubData), false },
-    { "glMapNamedBuffer", reinterpret_cast<void**>(&glad_glMapNamedBuffer), reinterpret_cast<void**>(&real::glMapNamedBuffer), reinterpret_cast<void*>(&hook_glMapNamedBuffer), false },
-    { "glMapNamedBufferRange", reinterpret_cast<void**>(&glad_glMapNamedBufferRange), reinterpret_cast<void**>(&real::glMapNamedBufferRange), reinterpret_cast<void*>(&hook_glMapNamedBufferRange), false },
-    { "glUnmapNamedBuffer", reinterpret_cast<void**>(&glad_glUnmapNamedBuffer), reinterpret_cast<void**>(&real::glUnmapNamedBuffer), reinterpret_cast<void*>(&hook_glUnmapNamedBuffer), false },
-    { "glFlushMappedNamedBufferRange", reinterpret_cast<void**>(&glad_glFlushMappedNamedBufferRange), reinterpret_cast<void**>(&real::glFlushMappedNamedBufferRange), reinterpret_cast<void*>(&hook_glFlushMappedNamedBufferRange), false },
-    { "glCreateFramebuffers", reinterpret_cast<void**>(&glad_glCreateFramebuffers), reinterpret_cast<void**>(&real::glCreateFramebuffers), reinterpret_cast<void*>(&hook_glCreateFramebuffers), false },
-    { "glNamedFramebufferRenderbuffer", reinterpret_cast<void**>(&glad_glNamedFramebufferRenderbuffer), reinterpret_cast<void**>(&real::glNamedFramebufferRenderbuffer), reinterpret_cast<void*>(&hook_glNamedFramebufferRenderbuffer), false },
-    { "glNamedFramebufferParameteri", reinterpret_cast<void**>(&glad_glNamedFramebufferParameteri), reinterpret_cast<void**>(&real::glNamedFramebufferParameteri), reinterpret_cast<void*>(&hook_glNamedFramebufferParameteri), false },
-    { "glNamedFramebufferTexture", reinterpret_cast<void**>(&glad_glNamedFramebufferTexture), reinterpret_cast<void**>(&real::glNamedFramebufferTexture), reinterpret_cast<void*>(&hook_glNamedFramebufferTexture), false },
-    { "glNamedFramebufferTextureLayer", reinterpret_cast<void**>(&glad_glNamedFramebufferTextureLayer), reinterpret_cast<void**>(&real::glNamedFramebufferTextureLayer), reinterpret_cast<void*>(&hook_glNamedFramebufferTextureLayer), false },
-    { "glNamedFramebufferDrawBuffer", reinterpret_cast<void**>(&glad_glNamedFramebufferDrawBuffer), reinterpret_cast<void**>(&real::glNamedFramebufferDrawBuffer), reinterpret_cast<void*>(&hook_glNamedFramebufferDrawBuffer), false },
-    { "glNamedFramebufferDrawBuffers", reinterpret_cast<void**>(&glad_glNamedFramebufferDrawBuffers), reinterpret_cast<void**>(&real::glNamedFramebufferDrawBuffers), reinterpret_cast<void*>(&hook_glNamedFramebufferDrawBuffers), false },
-    { "glNamedFramebufferReadBuffer", reinterpret_cast<void**>(&glad_glNamedFramebufferReadBuffer), reinterpret_cast<void**>(&real::glNamedFramebufferReadBuffer), reinterpret_cast<void*>(&hook_glNamedFramebufferReadBuffer), false },
-    { "glInvalidateNamedFramebufferData", reinterpret_cast<void**>(&glad_glInvalidateNamedFramebufferData), reinterpret_cast<void**>(&real::glInvalidateNamedFramebufferData), reinterpret_cast<void*>(&hook_glInvalidateNamedFramebufferData), false },
-    { "glInvalidateNamedFramebufferSubData", reinterpret_cast<void**>(&glad_glInvalidateNamedFramebufferSubData), reinterpret_cast<void**>(&real::glInvalidateNamedFramebufferSubData), reinterpret_cast<void*>(&hook_glInvalidateNamedFramebufferSubData), false },
-    { "glClearNamedFramebufferiv", reinterpret_cast<void**>(&glad_glClearNamedFramebufferiv), reinterpret_cast<void**>(&real::glClearNamedFramebufferiv), reinterpret_cast<void*>(&hook_glClearNamedFramebufferiv), false },
-    { "glClearNamedFramebufferuiv", reinterpret_cast<void**>(&glad_glClearNamedFramebufferuiv), reinterpret_cast<void**>(&real::glClearNamedFramebufferuiv), reinterpret_cast<void*>(&hook_glClearNamedFramebufferuiv), false },
-    { "glClearNamedFramebufferfv", reinterpret_cast<void**>(&glad_glClearNamedFramebufferfv), reinterpret_cast<void**>(&real::glClearNamedFramebufferfv), reinterpret_cast<void*>(&hook_glClearNamedFramebufferfv), false },
-    { "glClearNamedFramebufferfi", reinterpret_cast<void**>(&glad_glClearNamedFramebufferfi), reinterpret_cast<void**>(&real::glClearNamedFramebufferfi), reinterpret_cast<void*>(&hook_glClearNamedFramebufferfi), false },
-    { "glBlitNamedFramebuffer", reinterpret_cast<void**>(&glad_glBlitNamedFramebuffer), reinterpret_cast<void**>(&real::glBlitNamedFramebuffer), reinterpret_cast<void*>(&hook_glBlitNamedFramebuffer), false },
-    { "glCheckNamedFramebufferStatus", reinterpret_cast<void**>(&glad_glCheckNamedFramebufferStatus), reinterpret_cast<void**>(&real::glCheckNamedFramebufferStatus), reinterpret_cast<void*>(&hook_glCheckNamedFramebufferStatus), false },
-    { "glCreateRenderbuffers", reinterpret_cast<void**>(&glad_glCreateRenderbuffers), reinterpret_cast<void**>(&real::glCreateRenderbuffers), reinterpret_cast<void*>(&hook_glCreateRenderbuffers), false },
-    { "glNamedRenderbufferStorage", reinterpret_cast<void**>(&glad_glNamedRenderbufferStorage), reinterpret_cast<void**>(&real::glNamedRenderbufferStorage), reinterpret_cast<void*>(&hook_glNamedRenderbufferStorage), false },
-    { "glNamedRenderbufferStorageMultisample", reinterpret_cast<void**>(&glad_glNamedRenderbufferStorageMultisample), reinterpret_cast<void**>(&real::glNamedRenderbufferStorageMultisample), reinterpret_cast<void*>(&hook_glNamedRenderbufferStorageMultisample), false },
-    { "glCreateTextures", reinterpret_cast<void**>(&glad_glCreateTextures), reinterpret_cast<void**>(&real::glCreateTextures), reinterpret_cast<void*>(&hook_glCreateTextures), false },
-    { "glTextureBuffer", reinterpret_cast<void**>(&glad_glTextureBuffer), reinterpret_cast<void**>(&real::glTextureBuffer), reinterpret_cast<void*>(&hook_glTextureBuffer), false },
-    { "glTextureBufferRange", reinterpret_cast<void**>(&glad_glTextureBufferRange), reinterpret_cast<void**>(&real::glTextureBufferRange), reinterpret_cast<void*>(&hook_glTextureBufferRange), false },
-    { "glTextureStorage1D", reinterpret_cast<void**>(&glad_glTextureStorage1D), reinterpret_cast<void**>(&real::glTextureStorage1D), reinterpret_cast<void*>(&hook_glTextureStorage1D), false },
-    { "glTextureStorage2D", reinterpret_cast<void**>(&glad_glTextureStorage2D), reinterpret_cast<void**>(&real::glTextureStorage2D), reinterpret_cast<void*>(&hook_glTextureStorage2D), false },
-    { "glTextureStorage3D", reinterpret_cast<void**>(&glad_glTextureStorage3D), reinterpret_cast<void**>(&real::glTextureStorage3D), reinterpret_cast<void*>(&hook_glTextureStorage3D), false },
-    { "glTextureStorage2DMultisample", reinterpret_cast<void**>(&glad_glTextureStorage2DMultisample), reinterpret_cast<void**>(&real::glTextureStorage2DMultisample), reinterpret_cast<void*>(&hook_glTextureStorage2DMultisample), false },
-    { "glTextureStorage3DMultisample", reinterpret_cast<void**>(&glad_glTextureStorage3DMultisample), reinterpret_cast<void**>(&real::glTextureStorage3DMultisample), reinterpret_cast<void*>(&hook_glTextureStorage3DMultisample), false },
-    { "glTextureSubImage1D", reinterpret_cast<void**>(&glad_glTextureSubImage1D), reinterpret_cast<void**>(&real::glTextureSubImage1D), reinterpret_cast<void*>(&hook_glTextureSubImage1D), false },
-    { "glTextureSubImage2D", reinterpret_cast<void**>(&glad_glTextureSubImage2D), reinterpret_cast<void**>(&real::glTextureSubImage2D), reinterpret_cast<void*>(&hook_glTextureSubImage2D), false },
-    { "glTextureSubImage3D", reinterpret_cast<void**>(&glad_glTextureSubImage3D), reinterpret_cast<void**>(&real::glTextureSubImage3D), reinterpret_cast<void*>(&hook_glTextureSubImage3D), false },
-    { "glCompressedTextureSubImage1D", reinterpret_cast<void**>(&glad_glCompressedTextureSubImage1D), reinterpret_cast<void**>(&real::glCompressedTextureSubImage1D), reinterpret_cast<void*>(&hook_glCompressedTextureSubImage1D), false },
-    { "glCompressedTextureSubImage2D", reinterpret_cast<void**>(&glad_glCompressedTextureSubImage2D), reinterpret_cast<void**>(&real::glCompressedTextureSubImage2D), reinterpret_cast<void*>(&hook_glCompressedTextureSubImage2D), false },
-    { "glCompressedTextureSubImage3D", reinterpret_cast<void**>(&glad_glCompressedTextureSubImage3D), reinterpret_cast<void**>(&real::glCompressedTextureSubImage3D), reinterpret_cast<void*>(&hook_glCompressedTextureSubImage3D), false },
-    { "glCopyTextureSubImage1D", reinterpret_cast<void**>(&glad_glCopyTextureSubImage1D), reinterpret_cast<void**>(&real::glCopyTextureSubImage1D), reinterpret_cast<void*>(&hook_glCopyTextureSubImage1D), false },
-    { "glCopyTextureSubImage2D", reinterpret_cast<void**>(&glad_glCopyTextureSubImage2D), reinterpret_cast<void**>(&real::glCopyTextureSubImage2D), reinterpret_cast<void*>(&hook_glCopyTextureSubImage2D), false },
-    { "glCopyTextureSubImage3D", reinterpret_cast<void**>(&glad_glCopyTextureSubImage3D), reinterpret_cast<void**>(&real::glCopyTextureSubImage3D), reinterpret_cast<void*>(&hook_glCopyTextureSubImage3D), false },
-    { "glTextureParameterf", reinterpret_cast<void**>(&glad_glTextureParameterf), reinterpret_cast<void**>(&real::glTextureParameterf), reinterpret_cast<void*>(&hook_glTextureParameterf), false },
-    { "glTextureParameterfv", reinterpret_cast<void**>(&glad_glTextureParameterfv), reinterpret_cast<void**>(&real::glTextureParameterfv), reinterpret_cast<void*>(&hook_glTextureParameterfv), false },
-    { "glTextureParameteri", reinterpret_cast<void**>(&glad_glTextureParameteri), reinterpret_cast<void**>(&real::glTextureParameteri), reinterpret_cast<void*>(&hook_glTextureParameteri), false },
-    { "glTextureParameterIiv", reinterpret_cast<void**>(&glad_glTextureParameterIiv), reinterpret_cast<void**>(&real::glTextureParameterIiv), reinterpret_cast<void*>(&hook_glTextureParameterIiv), false },
-    { "glTextureParameterIuiv", reinterpret_cast<void**>(&glad_glTextureParameterIuiv), reinterpret_cast<void**>(&real::glTextureParameterIuiv), reinterpret_cast<void*>(&hook_glTextureParameterIuiv), false },
-    { "glTextureParameteriv", reinterpret_cast<void**>(&glad_glTextureParameteriv), reinterpret_cast<void**>(&real::glTextureParameteriv), reinterpret_cast<void*>(&hook_glTextureParameteriv), false },
-    { "glGenerateTextureMipmap", reinterpret_cast<void**>(&glad_glGenerateTextureMipmap), reinterpret_cast<void**>(&real::glGenerateTextureMipmap), reinterpret_cast<void*>(&hook_glGenerateTextureMipmap), false },
-    { "glBindTextureUnit", reinterpret_cast<void**>(&glad_glBindTextureUnit), reinterpret_cast<void**>(&real::glBindTextureUnit), reinterpret_cast<void*>(&hook_glBindTextureUnit), false },
-    { "glCreateVertexArrays", reinterpret_cast<void**>(&glad_glCreateVertexArrays), reinterpret_cast<void**>(&real::glCreateVertexArrays), reinterpret_cast<void*>(&hook_glCreateVertexArrays), false },
-    { "glDisableVertexArrayAttrib", reinterpret_cast<void**>(&glad_glDisableVertexArrayAttrib), reinterpret_cast<void**>(&real::glDisableVertexArrayAttrib), reinterpret_cast<void*>(&hook_glDisableVertexArrayAttrib), false },
-    { "glEnableVertexArrayAttrib", reinterpret_cast<void**>(&glad_glEnableVertexArrayAttrib), reinterpret_cast<void**>(&real::glEnableVertexArrayAttrib), reinterpret_cast<void*>(&hook_glEnableVertexArrayAttrib), false },
-    { "glVertexArrayElementBuffer", reinterpret_cast<void**>(&glad_glVertexArrayElementBuffer), reinterpret_cast<void**>(&real::glVertexArrayElementBuffer), reinterpret_cast<void*>(&hook_glVertexArrayElementBuffer), false },
-    { "glVertexArrayVertexBuffer", reinterpret_cast<void**>(&glad_glVertexArrayVertexBuffer), reinterpret_cast<void**>(&real::glVertexArrayVertexBuffer), reinterpret_cast<void*>(&hook_glVertexArrayVertexBuffer), false },
-    { "glVertexArrayVertexBuffers", reinterpret_cast<void**>(&glad_glVertexArrayVertexBuffers), reinterpret_cast<void**>(&real::glVertexArrayVertexBuffers), reinterpret_cast<void*>(&hook_glVertexArrayVertexBuffers), false },
-    { "glVertexArrayAttribBinding", reinterpret_cast<void**>(&glad_glVertexArrayAttribBinding), reinterpret_cast<void**>(&real::glVertexArrayAttribBinding), reinterpret_cast<void*>(&hook_glVertexArrayAttribBinding), false },
-    { "glVertexArrayAttribFormat", reinterpret_cast<void**>(&glad_glVertexArrayAttribFormat), reinterpret_cast<void**>(&real::glVertexArrayAttribFormat), reinterpret_cast<void*>(&hook_glVertexArrayAttribFormat), false },
-    { "glVertexArrayAttribIFormat", reinterpret_cast<void**>(&glad_glVertexArrayAttribIFormat), reinterpret_cast<void**>(&real::glVertexArrayAttribIFormat), reinterpret_cast<void*>(&hook_glVertexArrayAttribIFormat), false },
-    { "glVertexArrayAttribLFormat", reinterpret_cast<void**>(&glad_glVertexArrayAttribLFormat), reinterpret_cast<void**>(&real::glVertexArrayAttribLFormat), reinterpret_cast<void*>(&hook_glVertexArrayAttribLFormat), false },
-    { "glVertexArrayBindingDivisor", reinterpret_cast<void**>(&glad_glVertexArrayBindingDivisor), reinterpret_cast<void**>(&real::glVertexArrayBindingDivisor), reinterpret_cast<void*>(&hook_glVertexArrayBindingDivisor), false },
-    { "glCreateSamplers", reinterpret_cast<void**>(&glad_glCreateSamplers), reinterpret_cast<void**>(&real::glCreateSamplers), reinterpret_cast<void*>(&hook_glCreateSamplers), false },
-    { "glCreateProgramPipelines", reinterpret_cast<void**>(&glad_glCreateProgramPipelines), reinterpret_cast<void**>(&real::glCreateProgramPipelines), reinterpret_cast<void*>(&hook_glCreateProgramPipelines), false },
-    { "glCreateQueries", reinterpret_cast<void**>(&glad_glCreateQueries), reinterpret_cast<void**>(&real::glCreateQueries), reinterpret_cast<void*>(&hook_glCreateQueries), false },
-    { "glMemoryBarrierByRegion", reinterpret_cast<void**>(&glad_glMemoryBarrierByRegion), reinterpret_cast<void**>(&real::glMemoryBarrierByRegion), reinterpret_cast<void*>(&hook_glMemoryBarrierByRegion), false },
-    { "glTextureBarrier", reinterpret_cast<void**>(&glad_glTextureBarrier), reinterpret_cast<void**>(&real::glTextureBarrier), reinterpret_cast<void*>(&hook_glTextureBarrier), false },
-    { "glSpecializeShader", reinterpret_cast<void**>(&glad_glSpecializeShader), reinterpret_cast<void**>(&real::glSpecializeShader), reinterpret_cast<void*>(&hook_glSpecializeShader), false },
-    { "glMultiDrawArraysIndirectCount", reinterpret_cast<void**>(&glad_glMultiDrawArraysIndirectCount), reinterpret_cast<void**>(&real::glMultiDrawArraysIndirectCount), reinterpret_cast<void*>(&hook_glMultiDrawArraysIndirectCount), false },
-    { "glMultiDrawElementsIndirectCount", reinterpret_cast<void**>(&glad_glMultiDrawElementsIndirectCount), reinterpret_cast<void**>(&real::glMultiDrawElementsIndirectCount), reinterpret_cast<void*>(&hook_glMultiDrawElementsIndirectCount), false },
-    { "glPolygonOffsetClamp", reinterpret_cast<void**>(&glad_glPolygonOffsetClamp), reinterpret_cast<void**>(&real::glPolygonOffsetClamp), reinterpret_cast<void*>(&hook_glPolygonOffsetClamp), false },
-    { "glClipPlanef", reinterpret_cast<void**>(&glad_glClipPlanef), reinterpret_cast<void**>(&real::glClipPlanef), reinterpret_cast<void*>(&hook_glClipPlanef), false },
-    { "glFrustumf", reinterpret_cast<void**>(&glad_glFrustumf), reinterpret_cast<void**>(&real::glFrustumf), reinterpret_cast<void*>(&hook_glFrustumf), false },
-    { "glOrthof", reinterpret_cast<void**>(&glad_glOrthof), reinterpret_cast<void**>(&real::glOrthof), reinterpret_cast<void*>(&hook_glOrthof), false },
-    { "glAlphaFuncx", reinterpret_cast<void**>(&glad_glAlphaFuncx), reinterpret_cast<void**>(&real::glAlphaFuncx), reinterpret_cast<void*>(&hook_glAlphaFuncx), false },
-    { "glClearColorx", reinterpret_cast<void**>(&glad_glClearColorx), reinterpret_cast<void**>(&real::glClearColorx), reinterpret_cast<void*>(&hook_glClearColorx), false },
-    { "glClearDepthx", reinterpret_cast<void**>(&glad_glClearDepthx), reinterpret_cast<void**>(&real::glClearDepthx), reinterpret_cast<void*>(&hook_glClearDepthx), false },
-    { "glClipPlanex", reinterpret_cast<void**>(&glad_glClipPlanex), reinterpret_cast<void**>(&real::glClipPlanex), reinterpret_cast<void*>(&hook_glClipPlanex), false },
-    { "glColor4x", reinterpret_cast<void**>(&glad_glColor4x), reinterpret_cast<void**>(&real::glColor4x), reinterpret_cast<void*>(&hook_glColor4x), false },
-    { "glDepthRangex", reinterpret_cast<void**>(&glad_glDepthRangex), reinterpret_cast<void**>(&real::glDepthRangex), reinterpret_cast<void*>(&hook_glDepthRangex), false },
-    { "glFogx", reinterpret_cast<void**>(&glad_glFogx), reinterpret_cast<void**>(&real::glFogx), reinterpret_cast<void*>(&hook_glFogx), false },
-    { "glFogxv", reinterpret_cast<void**>(&glad_glFogxv), reinterpret_cast<void**>(&real::glFogxv), reinterpret_cast<void*>(&hook_glFogxv), false },
-    { "glFrustumx", reinterpret_cast<void**>(&glad_glFrustumx), reinterpret_cast<void**>(&real::glFrustumx), reinterpret_cast<void*>(&hook_glFrustumx), false },
-    { "glLightModelx", reinterpret_cast<void**>(&glad_glLightModelx), reinterpret_cast<void**>(&real::glLightModelx), reinterpret_cast<void*>(&hook_glLightModelx), false },
-    { "glLightModelxv", reinterpret_cast<void**>(&glad_glLightModelxv), reinterpret_cast<void**>(&real::glLightModelxv), reinterpret_cast<void*>(&hook_glLightModelxv), false },
-    { "glLightx", reinterpret_cast<void**>(&glad_glLightx), reinterpret_cast<void**>(&real::glLightx), reinterpret_cast<void*>(&hook_glLightx), false },
-    { "glLightxv", reinterpret_cast<void**>(&glad_glLightxv), reinterpret_cast<void**>(&real::glLightxv), reinterpret_cast<void*>(&hook_glLightxv), false },
-    { "glLineWidthx", reinterpret_cast<void**>(&glad_glLineWidthx), reinterpret_cast<void**>(&real::glLineWidthx), reinterpret_cast<void*>(&hook_glLineWidthx), false },
-    { "glLoadMatrixx", reinterpret_cast<void**>(&glad_glLoadMatrixx), reinterpret_cast<void**>(&real::glLoadMatrixx), reinterpret_cast<void*>(&hook_glLoadMatrixx), false },
-    { "glMaterialx", reinterpret_cast<void**>(&glad_glMaterialx), reinterpret_cast<void**>(&real::glMaterialx), reinterpret_cast<void*>(&hook_glMaterialx), false },
-    { "glMaterialxv", reinterpret_cast<void**>(&glad_glMaterialxv), reinterpret_cast<void**>(&real::glMaterialxv), reinterpret_cast<void*>(&hook_glMaterialxv), false },
-    { "glMultMatrixx", reinterpret_cast<void**>(&glad_glMultMatrixx), reinterpret_cast<void**>(&real::glMultMatrixx), reinterpret_cast<void*>(&hook_glMultMatrixx), false },
-    { "glMultiTexCoord4x", reinterpret_cast<void**>(&glad_glMultiTexCoord4x), reinterpret_cast<void**>(&real::glMultiTexCoord4x), reinterpret_cast<void*>(&hook_glMultiTexCoord4x), false },
-    { "glNormal3x", reinterpret_cast<void**>(&glad_glNormal3x), reinterpret_cast<void**>(&real::glNormal3x), reinterpret_cast<void*>(&hook_glNormal3x), false },
-    { "glOrthox", reinterpret_cast<void**>(&glad_glOrthox), reinterpret_cast<void**>(&real::glOrthox), reinterpret_cast<void*>(&hook_glOrthox), false },
-    { "glPointParameterx", reinterpret_cast<void**>(&glad_glPointParameterx), reinterpret_cast<void**>(&real::glPointParameterx), reinterpret_cast<void*>(&hook_glPointParameterx), false },
-    { "glPointParameterxv", reinterpret_cast<void**>(&glad_glPointParameterxv), reinterpret_cast<void**>(&real::glPointParameterxv), reinterpret_cast<void*>(&hook_glPointParameterxv), false },
-    { "glPointSizex", reinterpret_cast<void**>(&glad_glPointSizex), reinterpret_cast<void**>(&real::glPointSizex), reinterpret_cast<void*>(&hook_glPointSizex), false },
-    { "glPolygonOffsetx", reinterpret_cast<void**>(&glad_glPolygonOffsetx), reinterpret_cast<void**>(&real::glPolygonOffsetx), reinterpret_cast<void*>(&hook_glPolygonOffsetx), false },
-    { "glRotatex", reinterpret_cast<void**>(&glad_glRotatex), reinterpret_cast<void**>(&real::glRotatex), reinterpret_cast<void*>(&hook_glRotatex), false },
-    { "glSampleCoveragex", reinterpret_cast<void**>(&glad_glSampleCoveragex), reinterpret_cast<void**>(&real::glSampleCoveragex), reinterpret_cast<void*>(&hook_glSampleCoveragex), false },
-    { "glScalex", reinterpret_cast<void**>(&glad_glScalex), reinterpret_cast<void**>(&real::glScalex), reinterpret_cast<void*>(&hook_glScalex), false },
-    { "glTexEnvx", reinterpret_cast<void**>(&glad_glTexEnvx), reinterpret_cast<void**>(&real::glTexEnvx), reinterpret_cast<void*>(&hook_glTexEnvx), false },
-    { "glTexEnvxv", reinterpret_cast<void**>(&glad_glTexEnvxv), reinterpret_cast<void**>(&real::glTexEnvxv), reinterpret_cast<void*>(&hook_glTexEnvxv), false },
-    { "glTexParameterx", reinterpret_cast<void**>(&glad_glTexParameterx), reinterpret_cast<void**>(&real::glTexParameterx), reinterpret_cast<void*>(&hook_glTexParameterx), false },
-    { "glTexParameterxv", reinterpret_cast<void**>(&glad_glTexParameterxv), reinterpret_cast<void**>(&real::glTexParameterxv), reinterpret_cast<void*>(&hook_glTexParameterxv), false },
-    { "glTranslatex", reinterpret_cast<void**>(&glad_glTranslatex), reinterpret_cast<void**>(&real::glTranslatex), reinterpret_cast<void*>(&hook_glTranslatex), false },
-    { "glBlendBarrier", reinterpret_cast<void**>(&glad_glBlendBarrier), reinterpret_cast<void**>(&real::glBlendBarrier), reinterpret_cast<void*>(&hook_glBlendBarrier), false },
-    { "glPrimitiveBoundingBox", reinterpret_cast<void**>(&glad_glPrimitiveBoundingBox), reinterpret_cast<void**>(&real::glPrimitiveBoundingBox), reinterpret_cast<void*>(&hook_glPrimitiveBoundingBox), false },
+    { "glCullFace", reinterpret_cast<void**>(&glad_glCullFace), reinterpret_cast<void**>(&real::glCullFace), reinterpret_cast<void*>(&hook_glCullFace), reinterpret_cast<void*>(&forward_glCullFace), false },
+    { "glFrontFace", reinterpret_cast<void**>(&glad_glFrontFace), reinterpret_cast<void**>(&real::glFrontFace), reinterpret_cast<void*>(&hook_glFrontFace), reinterpret_cast<void*>(&forward_glFrontFace), false },
+    { "glLineWidth", reinterpret_cast<void**>(&glad_glLineWidth), reinterpret_cast<void**>(&real::glLineWidth), reinterpret_cast<void*>(&hook_glLineWidth), reinterpret_cast<void*>(&forward_glLineWidth), false },
+    { "glPointSize", reinterpret_cast<void**>(&glad_glPointSize), reinterpret_cast<void**>(&real::glPointSize), reinterpret_cast<void*>(&hook_glPointSize), reinterpret_cast<void*>(&forward_glPointSize), false },
+    { "glPolygonMode", reinterpret_cast<void**>(&glad_glPolygonMode), reinterpret_cast<void**>(&real::glPolygonMode), reinterpret_cast<void*>(&hook_glPolygonMode), reinterpret_cast<void*>(&forward_glPolygonMode), false },
+    { "glScissor", reinterpret_cast<void**>(&glad_glScissor), reinterpret_cast<void**>(&real::glScissor), reinterpret_cast<void*>(&hook_glScissor), reinterpret_cast<void*>(&forward_glScissor), false },
+    { "glTexParameterf", reinterpret_cast<void**>(&glad_glTexParameterf), reinterpret_cast<void**>(&real::glTexParameterf), reinterpret_cast<void*>(&hook_glTexParameterf), reinterpret_cast<void*>(&forward_glTexParameterf), false },
+    { "glTexParameterfv", reinterpret_cast<void**>(&glad_glTexParameterfv), reinterpret_cast<void**>(&real::glTexParameterfv), reinterpret_cast<void*>(&hook_glTexParameterfv), reinterpret_cast<void*>(&forward_glTexParameterfv), false },
+    { "glTexParameteri", reinterpret_cast<void**>(&glad_glTexParameteri), reinterpret_cast<void**>(&real::glTexParameteri), reinterpret_cast<void*>(&hook_glTexParameteri), reinterpret_cast<void*>(&forward_glTexParameteri), false },
+    { "glTexParameteriv", reinterpret_cast<void**>(&glad_glTexParameteriv), reinterpret_cast<void**>(&real::glTexParameteriv), reinterpret_cast<void*>(&hook_glTexParameteriv), reinterpret_cast<void*>(&forward_glTexParameteriv), false },
+    { "glTexImage1D", reinterpret_cast<void**>(&glad_glTexImage1D), reinterpret_cast<void**>(&real::glTexImage1D), reinterpret_cast<void*>(&hook_glTexImage1D), reinterpret_cast<void*>(&forward_glTexImage1D), false },
+    { "glTexImage2D", reinterpret_cast<void**>(&glad_glTexImage2D), reinterpret_cast<void**>(&real::glTexImage2D), reinterpret_cast<void*>(&hook_glTexImage2D), reinterpret_cast<void*>(&forward_glTexImage2D), false },
+    { "glDrawBuffer", reinterpret_cast<void**>(&glad_glDrawBuffer), reinterpret_cast<void**>(&real::glDrawBuffer), reinterpret_cast<void*>(&hook_glDrawBuffer), reinterpret_cast<void*>(&forward_glDrawBuffer), false },
+    { "glClear", reinterpret_cast<void**>(&glad_glClear), reinterpret_cast<void**>(&real::glClear), reinterpret_cast<void*>(&hook_glClear), reinterpret_cast<void*>(&forward_glClear), false },
+    { "glClearColor", reinterpret_cast<void**>(&glad_glClearColor), reinterpret_cast<void**>(&real::glClearColor), reinterpret_cast<void*>(&hook_glClearColor), reinterpret_cast<void*>(&forward_glClearColor), false },
+    { "glClearStencil", reinterpret_cast<void**>(&glad_glClearStencil), reinterpret_cast<void**>(&real::glClearStencil), reinterpret_cast<void*>(&hook_glClearStencil), reinterpret_cast<void*>(&forward_glClearStencil), false },
+    { "glClearDepth", reinterpret_cast<void**>(&glad_glClearDepth), reinterpret_cast<void**>(&real::glClearDepth), reinterpret_cast<void*>(&hook_glClearDepth), reinterpret_cast<void*>(&forward_glClearDepth), false },
+    { "glStencilMask", reinterpret_cast<void**>(&glad_glStencilMask), reinterpret_cast<void**>(&real::glStencilMask), reinterpret_cast<void*>(&hook_glStencilMask), reinterpret_cast<void*>(&forward_glStencilMask), false },
+    { "glColorMask", reinterpret_cast<void**>(&glad_glColorMask), reinterpret_cast<void**>(&real::glColorMask), reinterpret_cast<void*>(&hook_glColorMask), reinterpret_cast<void*>(&forward_glColorMask), false },
+    { "glDepthMask", reinterpret_cast<void**>(&glad_glDepthMask), reinterpret_cast<void**>(&real::glDepthMask), reinterpret_cast<void*>(&hook_glDepthMask), reinterpret_cast<void*>(&forward_glDepthMask), false },
+    { "glDisable", reinterpret_cast<void**>(&glad_glDisable), reinterpret_cast<void**>(&real::glDisable), reinterpret_cast<void*>(&hook_glDisable), reinterpret_cast<void*>(&forward_glDisable), false },
+    { "glEnable", reinterpret_cast<void**>(&glad_glEnable), reinterpret_cast<void**>(&real::glEnable), reinterpret_cast<void*>(&hook_glEnable), reinterpret_cast<void*>(&forward_glEnable), false },
+    { "glFinish", reinterpret_cast<void**>(&glad_glFinish), reinterpret_cast<void**>(&real::glFinish), reinterpret_cast<void*>(&hook_glFinish), reinterpret_cast<void*>(&forward_glFinish), false },
+    { "glFlush", reinterpret_cast<void**>(&glad_glFlush), reinterpret_cast<void**>(&real::glFlush), reinterpret_cast<void*>(&hook_glFlush), reinterpret_cast<void*>(&forward_glFlush), false },
+    { "glBlendFunc", reinterpret_cast<void**>(&glad_glBlendFunc), reinterpret_cast<void**>(&real::glBlendFunc), reinterpret_cast<void*>(&hook_glBlendFunc), reinterpret_cast<void*>(&forward_glBlendFunc), false },
+    { "glLogicOp", reinterpret_cast<void**>(&glad_glLogicOp), reinterpret_cast<void**>(&real::glLogicOp), reinterpret_cast<void*>(&hook_glLogicOp), reinterpret_cast<void*>(&forward_glLogicOp), false },
+    { "glStencilFunc", reinterpret_cast<void**>(&glad_glStencilFunc), reinterpret_cast<void**>(&real::glStencilFunc), reinterpret_cast<void*>(&hook_glStencilFunc), reinterpret_cast<void*>(&forward_glStencilFunc), false },
+    { "glStencilOp", reinterpret_cast<void**>(&glad_glStencilOp), reinterpret_cast<void**>(&real::glStencilOp), reinterpret_cast<void*>(&hook_glStencilOp), reinterpret_cast<void*>(&forward_glStencilOp), false },
+    { "glDepthFunc", reinterpret_cast<void**>(&glad_glDepthFunc), reinterpret_cast<void**>(&real::glDepthFunc), reinterpret_cast<void*>(&hook_glDepthFunc), reinterpret_cast<void*>(&forward_glDepthFunc), false },
+    { "glPixelStoref", reinterpret_cast<void**>(&glad_glPixelStoref), reinterpret_cast<void**>(&real::glPixelStoref), reinterpret_cast<void*>(&hook_glPixelStoref), reinterpret_cast<void*>(&forward_glPixelStoref), false },
+    { "glPixelStorei", reinterpret_cast<void**>(&glad_glPixelStorei), reinterpret_cast<void**>(&real::glPixelStorei), reinterpret_cast<void*>(&hook_glPixelStorei), reinterpret_cast<void*>(&forward_glPixelStorei), false },
+    { "glReadBuffer", reinterpret_cast<void**>(&glad_glReadBuffer), reinterpret_cast<void**>(&real::glReadBuffer), reinterpret_cast<void*>(&hook_glReadBuffer), reinterpret_cast<void*>(&forward_glReadBuffer), false },
+    { "glDepthRange", reinterpret_cast<void**>(&glad_glDepthRange), reinterpret_cast<void**>(&real::glDepthRange), reinterpret_cast<void*>(&hook_glDepthRange), reinterpret_cast<void*>(&forward_glDepthRange), false },
+    { "glViewport", reinterpret_cast<void**>(&glad_glViewport), reinterpret_cast<void**>(&real::glViewport), reinterpret_cast<void*>(&hook_glViewport), reinterpret_cast<void*>(&forward_glViewport), false },
+    { "glNewList", reinterpret_cast<void**>(&glad_glNewList), reinterpret_cast<void**>(&real::glNewList), reinterpret_cast<void*>(&hook_glNewList), reinterpret_cast<void*>(&forward_glNewList), false },
+    { "glEndList", reinterpret_cast<void**>(&glad_glEndList), reinterpret_cast<void**>(&real::glEndList), reinterpret_cast<void*>(&hook_glEndList), reinterpret_cast<void*>(&forward_glEndList), false },
+    { "glCallList", reinterpret_cast<void**>(&glad_glCallList), reinterpret_cast<void**>(&real::glCallList), reinterpret_cast<void*>(&hook_glCallList), reinterpret_cast<void*>(&forward_glCallList), false },
+    { "glCallLists", reinterpret_cast<void**>(&glad_glCallLists), reinterpret_cast<void**>(&real::glCallLists), reinterpret_cast<void*>(&hook_glCallLists), reinterpret_cast<void*>(&forward_glCallLists), false },
+    { "glDeleteLists", reinterpret_cast<void**>(&glad_glDeleteLists), reinterpret_cast<void**>(&real::glDeleteLists), reinterpret_cast<void*>(&hook_glDeleteLists), reinterpret_cast<void*>(&forward_glDeleteLists), false },
+    { "glGenLists", reinterpret_cast<void**>(&glad_glGenLists), reinterpret_cast<void**>(&real::glGenLists), reinterpret_cast<void*>(&hook_glGenLists), reinterpret_cast<void*>(&forward_glGenLists), false },
+    { "glListBase", reinterpret_cast<void**>(&glad_glListBase), reinterpret_cast<void**>(&real::glListBase), reinterpret_cast<void*>(&hook_glListBase), reinterpret_cast<void*>(&forward_glListBase), false },
+    { "glBegin", reinterpret_cast<void**>(&glad_glBegin), reinterpret_cast<void**>(&real::glBegin), reinterpret_cast<void*>(&hook_glBegin), reinterpret_cast<void*>(&forward_glBegin), false },
+    { "glBitmap", reinterpret_cast<void**>(&glad_glBitmap), reinterpret_cast<void**>(&real::glBitmap), reinterpret_cast<void*>(&hook_glBitmap), reinterpret_cast<void*>(&forward_glBitmap), false },
+    { "glColor3b", reinterpret_cast<void**>(&glad_glColor3b), reinterpret_cast<void**>(&real::glColor3b), reinterpret_cast<void*>(&hook_glColor3b), reinterpret_cast<void*>(&forward_glColor3b), false },
+    { "glColor3bv", reinterpret_cast<void**>(&glad_glColor3bv), reinterpret_cast<void**>(&real::glColor3bv), reinterpret_cast<void*>(&hook_glColor3bv), reinterpret_cast<void*>(&forward_glColor3bv), false },
+    { "glColor3d", reinterpret_cast<void**>(&glad_glColor3d), reinterpret_cast<void**>(&real::glColor3d), reinterpret_cast<void*>(&hook_glColor3d), reinterpret_cast<void*>(&forward_glColor3d), false },
+    { "glColor3dv", reinterpret_cast<void**>(&glad_glColor3dv), reinterpret_cast<void**>(&real::glColor3dv), reinterpret_cast<void*>(&hook_glColor3dv), reinterpret_cast<void*>(&forward_glColor3dv), false },
+    { "glColor3f", reinterpret_cast<void**>(&glad_glColor3f), reinterpret_cast<void**>(&real::glColor3f), reinterpret_cast<void*>(&hook_glColor3f), reinterpret_cast<void*>(&forward_glColor3f), false },
+    { "glColor3fv", reinterpret_cast<void**>(&glad_glColor3fv), reinterpret_cast<void**>(&real::glColor3fv), reinterpret_cast<void*>(&hook_glColor3fv), reinterpret_cast<void*>(&forward_glColor3fv), false },
+    { "glColor3i", reinterpret_cast<void**>(&glad_glColor3i), reinterpret_cast<void**>(&real::glColor3i), reinterpret_cast<void*>(&hook_glColor3i), reinterpret_cast<void*>(&forward_glColor3i), false },
+    { "glColor3iv", reinterpret_cast<void**>(&glad_glColor3iv), reinterpret_cast<void**>(&real::glColor3iv), reinterpret_cast<void*>(&hook_glColor3iv), reinterpret_cast<void*>(&forward_glColor3iv), false },
+    { "glColor3s", reinterpret_cast<void**>(&glad_glColor3s), reinterpret_cast<void**>(&real::glColor3s), reinterpret_cast<void*>(&hook_glColor3s), reinterpret_cast<void*>(&forward_glColor3s), false },
+    { "glColor3sv", reinterpret_cast<void**>(&glad_glColor3sv), reinterpret_cast<void**>(&real::glColor3sv), reinterpret_cast<void*>(&hook_glColor3sv), reinterpret_cast<void*>(&forward_glColor3sv), false },
+    { "glColor3ub", reinterpret_cast<void**>(&glad_glColor3ub), reinterpret_cast<void**>(&real::glColor3ub), reinterpret_cast<void*>(&hook_glColor3ub), reinterpret_cast<void*>(&forward_glColor3ub), false },
+    { "glColor3ubv", reinterpret_cast<void**>(&glad_glColor3ubv), reinterpret_cast<void**>(&real::glColor3ubv), reinterpret_cast<void*>(&hook_glColor3ubv), reinterpret_cast<void*>(&forward_glColor3ubv), false },
+    { "glColor3ui", reinterpret_cast<void**>(&glad_glColor3ui), reinterpret_cast<void**>(&real::glColor3ui), reinterpret_cast<void*>(&hook_glColor3ui), reinterpret_cast<void*>(&forward_glColor3ui), false },
+    { "glColor3uiv", reinterpret_cast<void**>(&glad_glColor3uiv), reinterpret_cast<void**>(&real::glColor3uiv), reinterpret_cast<void*>(&hook_glColor3uiv), reinterpret_cast<void*>(&forward_glColor3uiv), false },
+    { "glColor3us", reinterpret_cast<void**>(&glad_glColor3us), reinterpret_cast<void**>(&real::glColor3us), reinterpret_cast<void*>(&hook_glColor3us), reinterpret_cast<void*>(&forward_glColor3us), false },
+    { "glColor3usv", reinterpret_cast<void**>(&glad_glColor3usv), reinterpret_cast<void**>(&real::glColor3usv), reinterpret_cast<void*>(&hook_glColor3usv), reinterpret_cast<void*>(&forward_glColor3usv), false },
+    { "glColor4b", reinterpret_cast<void**>(&glad_glColor4b), reinterpret_cast<void**>(&real::glColor4b), reinterpret_cast<void*>(&hook_glColor4b), reinterpret_cast<void*>(&forward_glColor4b), false },
+    { "glColor4bv", reinterpret_cast<void**>(&glad_glColor4bv), reinterpret_cast<void**>(&real::glColor4bv), reinterpret_cast<void*>(&hook_glColor4bv), reinterpret_cast<void*>(&forward_glColor4bv), false },
+    { "glColor4d", reinterpret_cast<void**>(&glad_glColor4d), reinterpret_cast<void**>(&real::glColor4d), reinterpret_cast<void*>(&hook_glColor4d), reinterpret_cast<void*>(&forward_glColor4d), false },
+    { "glColor4dv", reinterpret_cast<void**>(&glad_glColor4dv), reinterpret_cast<void**>(&real::glColor4dv), reinterpret_cast<void*>(&hook_glColor4dv), reinterpret_cast<void*>(&forward_glColor4dv), false },
+    { "glColor4f", reinterpret_cast<void**>(&glad_glColor4f), reinterpret_cast<void**>(&real::glColor4f), reinterpret_cast<void*>(&hook_glColor4f), reinterpret_cast<void*>(&forward_glColor4f), false },
+    { "glColor4fv", reinterpret_cast<void**>(&glad_glColor4fv), reinterpret_cast<void**>(&real::glColor4fv), reinterpret_cast<void*>(&hook_glColor4fv), reinterpret_cast<void*>(&forward_glColor4fv), false },
+    { "glColor4i", reinterpret_cast<void**>(&glad_glColor4i), reinterpret_cast<void**>(&real::glColor4i), reinterpret_cast<void*>(&hook_glColor4i), reinterpret_cast<void*>(&forward_glColor4i), false },
+    { "glColor4iv", reinterpret_cast<void**>(&glad_glColor4iv), reinterpret_cast<void**>(&real::glColor4iv), reinterpret_cast<void*>(&hook_glColor4iv), reinterpret_cast<void*>(&forward_glColor4iv), false },
+    { "glColor4s", reinterpret_cast<void**>(&glad_glColor4s), reinterpret_cast<void**>(&real::glColor4s), reinterpret_cast<void*>(&hook_glColor4s), reinterpret_cast<void*>(&forward_glColor4s), false },
+    { "glColor4sv", reinterpret_cast<void**>(&glad_glColor4sv), reinterpret_cast<void**>(&real::glColor4sv), reinterpret_cast<void*>(&hook_glColor4sv), reinterpret_cast<void*>(&forward_glColor4sv), false },
+    { "glColor4ub", reinterpret_cast<void**>(&glad_glColor4ub), reinterpret_cast<void**>(&real::glColor4ub), reinterpret_cast<void*>(&hook_glColor4ub), reinterpret_cast<void*>(&forward_glColor4ub), false },
+    { "glColor4ubv", reinterpret_cast<void**>(&glad_glColor4ubv), reinterpret_cast<void**>(&real::glColor4ubv), reinterpret_cast<void*>(&hook_glColor4ubv), reinterpret_cast<void*>(&forward_glColor4ubv), false },
+    { "glColor4ui", reinterpret_cast<void**>(&glad_glColor4ui), reinterpret_cast<void**>(&real::glColor4ui), reinterpret_cast<void*>(&hook_glColor4ui), reinterpret_cast<void*>(&forward_glColor4ui), false },
+    { "glColor4uiv", reinterpret_cast<void**>(&glad_glColor4uiv), reinterpret_cast<void**>(&real::glColor4uiv), reinterpret_cast<void*>(&hook_glColor4uiv), reinterpret_cast<void*>(&forward_glColor4uiv), false },
+    { "glColor4us", reinterpret_cast<void**>(&glad_glColor4us), reinterpret_cast<void**>(&real::glColor4us), reinterpret_cast<void*>(&hook_glColor4us), reinterpret_cast<void*>(&forward_glColor4us), false },
+    { "glColor4usv", reinterpret_cast<void**>(&glad_glColor4usv), reinterpret_cast<void**>(&real::glColor4usv), reinterpret_cast<void*>(&hook_glColor4usv), reinterpret_cast<void*>(&forward_glColor4usv), false },
+    { "glEdgeFlag", reinterpret_cast<void**>(&glad_glEdgeFlag), reinterpret_cast<void**>(&real::glEdgeFlag), reinterpret_cast<void*>(&hook_glEdgeFlag), reinterpret_cast<void*>(&forward_glEdgeFlag), false },
+    { "glEdgeFlagv", reinterpret_cast<void**>(&glad_glEdgeFlagv), reinterpret_cast<void**>(&real::glEdgeFlagv), reinterpret_cast<void*>(&hook_glEdgeFlagv), reinterpret_cast<void*>(&forward_glEdgeFlagv), false },
+    { "glEnd", reinterpret_cast<void**>(&glad_glEnd), reinterpret_cast<void**>(&real::glEnd), reinterpret_cast<void*>(&hook_glEnd), reinterpret_cast<void*>(&forward_glEnd), false },
+    { "glIndexd", reinterpret_cast<void**>(&glad_glIndexd), reinterpret_cast<void**>(&real::glIndexd), reinterpret_cast<void*>(&hook_glIndexd), reinterpret_cast<void*>(&forward_glIndexd), false },
+    { "glIndexdv", reinterpret_cast<void**>(&glad_glIndexdv), reinterpret_cast<void**>(&real::glIndexdv), reinterpret_cast<void*>(&hook_glIndexdv), reinterpret_cast<void*>(&forward_glIndexdv), false },
+    { "glIndexf", reinterpret_cast<void**>(&glad_glIndexf), reinterpret_cast<void**>(&real::glIndexf), reinterpret_cast<void*>(&hook_glIndexf), reinterpret_cast<void*>(&forward_glIndexf), false },
+    { "glIndexfv", reinterpret_cast<void**>(&glad_glIndexfv), reinterpret_cast<void**>(&real::glIndexfv), reinterpret_cast<void*>(&hook_glIndexfv), reinterpret_cast<void*>(&forward_glIndexfv), false },
+    { "glIndexi", reinterpret_cast<void**>(&glad_glIndexi), reinterpret_cast<void**>(&real::glIndexi), reinterpret_cast<void*>(&hook_glIndexi), reinterpret_cast<void*>(&forward_glIndexi), false },
+    { "glIndexiv", reinterpret_cast<void**>(&glad_glIndexiv), reinterpret_cast<void**>(&real::glIndexiv), reinterpret_cast<void*>(&hook_glIndexiv), reinterpret_cast<void*>(&forward_glIndexiv), false },
+    { "glIndexs", reinterpret_cast<void**>(&glad_glIndexs), reinterpret_cast<void**>(&real::glIndexs), reinterpret_cast<void*>(&hook_glIndexs), reinterpret_cast<void*>(&forward_glIndexs), false },
+    { "glIndexsv", reinterpret_cast<void**>(&glad_glIndexsv), reinterpret_cast<void**>(&real::glIndexsv), reinterpret_cast<void*>(&hook_glIndexsv), reinterpret_cast<void*>(&forward_glIndexsv), false },
+    { "glNormal3b", reinterpret_cast<void**>(&glad_glNormal3b), reinterpret_cast<void**>(&real::glNormal3b), reinterpret_cast<void*>(&hook_glNormal3b), reinterpret_cast<void*>(&forward_glNormal3b), false },
+    { "glNormal3bv", reinterpret_cast<void**>(&glad_glNormal3bv), reinterpret_cast<void**>(&real::glNormal3bv), reinterpret_cast<void*>(&hook_glNormal3bv), reinterpret_cast<void*>(&forward_glNormal3bv), false },
+    { "glNormal3d", reinterpret_cast<void**>(&glad_glNormal3d), reinterpret_cast<void**>(&real::glNormal3d), reinterpret_cast<void*>(&hook_glNormal3d), reinterpret_cast<void*>(&forward_glNormal3d), false },
+    { "glNormal3dv", reinterpret_cast<void**>(&glad_glNormal3dv), reinterpret_cast<void**>(&real::glNormal3dv), reinterpret_cast<void*>(&hook_glNormal3dv), reinterpret_cast<void*>(&forward_glNormal3dv), false },
+    { "glNormal3f", reinterpret_cast<void**>(&glad_glNormal3f), reinterpret_cast<void**>(&real::glNormal3f), reinterpret_cast<void*>(&hook_glNormal3f), reinterpret_cast<void*>(&forward_glNormal3f), false },
+    { "glNormal3fv", reinterpret_cast<void**>(&glad_glNormal3fv), reinterpret_cast<void**>(&real::glNormal3fv), reinterpret_cast<void*>(&hook_glNormal3fv), reinterpret_cast<void*>(&forward_glNormal3fv), false },
+    { "glNormal3i", reinterpret_cast<void**>(&glad_glNormal3i), reinterpret_cast<void**>(&real::glNormal3i), reinterpret_cast<void*>(&hook_glNormal3i), reinterpret_cast<void*>(&forward_glNormal3i), false },
+    { "glNormal3iv", reinterpret_cast<void**>(&glad_glNormal3iv), reinterpret_cast<void**>(&real::glNormal3iv), reinterpret_cast<void*>(&hook_glNormal3iv), reinterpret_cast<void*>(&forward_glNormal3iv), false },
+    { "glNormal3s", reinterpret_cast<void**>(&glad_glNormal3s), reinterpret_cast<void**>(&real::glNormal3s), reinterpret_cast<void*>(&hook_glNormal3s), reinterpret_cast<void*>(&forward_glNormal3s), false },
+    { "glNormal3sv", reinterpret_cast<void**>(&glad_glNormal3sv), reinterpret_cast<void**>(&real::glNormal3sv), reinterpret_cast<void*>(&hook_glNormal3sv), reinterpret_cast<void*>(&forward_glNormal3sv), false },
+    { "glRasterPos2d", reinterpret_cast<void**>(&glad_glRasterPos2d), reinterpret_cast<void**>(&real::glRasterPos2d), reinterpret_cast<void*>(&hook_glRasterPos2d), reinterpret_cast<void*>(&forward_glRasterPos2d), false },
+    { "glRasterPos2dv", reinterpret_cast<void**>(&glad_glRasterPos2dv), reinterpret_cast<void**>(&real::glRasterPos2dv), reinterpret_cast<void*>(&hook_glRasterPos2dv), reinterpret_cast<void*>(&forward_glRasterPos2dv), false },
+    { "glRasterPos2f", reinterpret_cast<void**>(&glad_glRasterPos2f), reinterpret_cast<void**>(&real::glRasterPos2f), reinterpret_cast<void*>(&hook_glRasterPos2f), reinterpret_cast<void*>(&forward_glRasterPos2f), false },
+    { "glRasterPos2fv", reinterpret_cast<void**>(&glad_glRasterPos2fv), reinterpret_cast<void**>(&real::glRasterPos2fv), reinterpret_cast<void*>(&hook_glRasterPos2fv), reinterpret_cast<void*>(&forward_glRasterPos2fv), false },
+    { "glRasterPos2i", reinterpret_cast<void**>(&glad_glRasterPos2i), reinterpret_cast<void**>(&real::glRasterPos2i), reinterpret_cast<void*>(&hook_glRasterPos2i), reinterpret_cast<void*>(&forward_glRasterPos2i), false },
+    { "glRasterPos2iv", reinterpret_cast<void**>(&glad_glRasterPos2iv), reinterpret_cast<void**>(&real::glRasterPos2iv), reinterpret_cast<void*>(&hook_glRasterPos2iv), reinterpret_cast<void*>(&forward_glRasterPos2iv), false },
+    { "glRasterPos2s", reinterpret_cast<void**>(&glad_glRasterPos2s), reinterpret_cast<void**>(&real::glRasterPos2s), reinterpret_cast<void*>(&hook_glRasterPos2s), reinterpret_cast<void*>(&forward_glRasterPos2s), false },
+    { "glRasterPos2sv", reinterpret_cast<void**>(&glad_glRasterPos2sv), reinterpret_cast<void**>(&real::glRasterPos2sv), reinterpret_cast<void*>(&hook_glRasterPos2sv), reinterpret_cast<void*>(&forward_glRasterPos2sv), false },
+    { "glRasterPos3d", reinterpret_cast<void**>(&glad_glRasterPos3d), reinterpret_cast<void**>(&real::glRasterPos3d), reinterpret_cast<void*>(&hook_glRasterPos3d), reinterpret_cast<void*>(&forward_glRasterPos3d), false },
+    { "glRasterPos3dv", reinterpret_cast<void**>(&glad_glRasterPos3dv), reinterpret_cast<void**>(&real::glRasterPos3dv), reinterpret_cast<void*>(&hook_glRasterPos3dv), reinterpret_cast<void*>(&forward_glRasterPos3dv), false },
+    { "glRasterPos3f", reinterpret_cast<void**>(&glad_glRasterPos3f), reinterpret_cast<void**>(&real::glRasterPos3f), reinterpret_cast<void*>(&hook_glRasterPos3f), reinterpret_cast<void*>(&forward_glRasterPos3f), false },
+    { "glRasterPos3fv", reinterpret_cast<void**>(&glad_glRasterPos3fv), reinterpret_cast<void**>(&real::glRasterPos3fv), reinterpret_cast<void*>(&hook_glRasterPos3fv), reinterpret_cast<void*>(&forward_glRasterPos3fv), false },
+    { "glRasterPos3i", reinterpret_cast<void**>(&glad_glRasterPos3i), reinterpret_cast<void**>(&real::glRasterPos3i), reinterpret_cast<void*>(&hook_glRasterPos3i), reinterpret_cast<void*>(&forward_glRasterPos3i), false },
+    { "glRasterPos3iv", reinterpret_cast<void**>(&glad_glRasterPos3iv), reinterpret_cast<void**>(&real::glRasterPos3iv), reinterpret_cast<void*>(&hook_glRasterPos3iv), reinterpret_cast<void*>(&forward_glRasterPos3iv), false },
+    { "glRasterPos3s", reinterpret_cast<void**>(&glad_glRasterPos3s), reinterpret_cast<void**>(&real::glRasterPos3s), reinterpret_cast<void*>(&hook_glRasterPos3s), reinterpret_cast<void*>(&forward_glRasterPos3s), false },
+    { "glRasterPos3sv", reinterpret_cast<void**>(&glad_glRasterPos3sv), reinterpret_cast<void**>(&real::glRasterPos3sv), reinterpret_cast<void*>(&hook_glRasterPos3sv), reinterpret_cast<void*>(&forward_glRasterPos3sv), false },
+    { "glRasterPos4d", reinterpret_cast<void**>(&glad_glRasterPos4d), reinterpret_cast<void**>(&real::glRasterPos4d), reinterpret_cast<void*>(&hook_glRasterPos4d), reinterpret_cast<void*>(&forward_glRasterPos4d), false },
+    { "glRasterPos4dv", reinterpret_cast<void**>(&glad_glRasterPos4dv), reinterpret_cast<void**>(&real::glRasterPos4dv), reinterpret_cast<void*>(&hook_glRasterPos4dv), reinterpret_cast<void*>(&forward_glRasterPos4dv), false },
+    { "glRasterPos4f", reinterpret_cast<void**>(&glad_glRasterPos4f), reinterpret_cast<void**>(&real::glRasterPos4f), reinterpret_cast<void*>(&hook_glRasterPos4f), reinterpret_cast<void*>(&forward_glRasterPos4f), false },
+    { "glRasterPos4fv", reinterpret_cast<void**>(&glad_glRasterPos4fv), reinterpret_cast<void**>(&real::glRasterPos4fv), reinterpret_cast<void*>(&hook_glRasterPos4fv), reinterpret_cast<void*>(&forward_glRasterPos4fv), false },
+    { "glRasterPos4i", reinterpret_cast<void**>(&glad_glRasterPos4i), reinterpret_cast<void**>(&real::glRasterPos4i), reinterpret_cast<void*>(&hook_glRasterPos4i), reinterpret_cast<void*>(&forward_glRasterPos4i), false },
+    { "glRasterPos4iv", reinterpret_cast<void**>(&glad_glRasterPos4iv), reinterpret_cast<void**>(&real::glRasterPos4iv), reinterpret_cast<void*>(&hook_glRasterPos4iv), reinterpret_cast<void*>(&forward_glRasterPos4iv), false },
+    { "glRasterPos4s", reinterpret_cast<void**>(&glad_glRasterPos4s), reinterpret_cast<void**>(&real::glRasterPos4s), reinterpret_cast<void*>(&hook_glRasterPos4s), reinterpret_cast<void*>(&forward_glRasterPos4s), false },
+    { "glRasterPos4sv", reinterpret_cast<void**>(&glad_glRasterPos4sv), reinterpret_cast<void**>(&real::glRasterPos4sv), reinterpret_cast<void*>(&hook_glRasterPos4sv), reinterpret_cast<void*>(&forward_glRasterPos4sv), false },
+    { "glRectd", reinterpret_cast<void**>(&glad_glRectd), reinterpret_cast<void**>(&real::glRectd), reinterpret_cast<void*>(&hook_glRectd), reinterpret_cast<void*>(&forward_glRectd), false },
+    { "glRectdv", reinterpret_cast<void**>(&glad_glRectdv), reinterpret_cast<void**>(&real::glRectdv), reinterpret_cast<void*>(&hook_glRectdv), reinterpret_cast<void*>(&forward_glRectdv), false },
+    { "glRectf", reinterpret_cast<void**>(&glad_glRectf), reinterpret_cast<void**>(&real::glRectf), reinterpret_cast<void*>(&hook_glRectf), reinterpret_cast<void*>(&forward_glRectf), false },
+    { "glRectfv", reinterpret_cast<void**>(&glad_glRectfv), reinterpret_cast<void**>(&real::glRectfv), reinterpret_cast<void*>(&hook_glRectfv), reinterpret_cast<void*>(&forward_glRectfv), false },
+    { "glRecti", reinterpret_cast<void**>(&glad_glRecti), reinterpret_cast<void**>(&real::glRecti), reinterpret_cast<void*>(&hook_glRecti), reinterpret_cast<void*>(&forward_glRecti), false },
+    { "glRectiv", reinterpret_cast<void**>(&glad_glRectiv), reinterpret_cast<void**>(&real::glRectiv), reinterpret_cast<void*>(&hook_glRectiv), reinterpret_cast<void*>(&forward_glRectiv), false },
+    { "glRects", reinterpret_cast<void**>(&glad_glRects), reinterpret_cast<void**>(&real::glRects), reinterpret_cast<void*>(&hook_glRects), reinterpret_cast<void*>(&forward_glRects), false },
+    { "glRectsv", reinterpret_cast<void**>(&glad_glRectsv), reinterpret_cast<void**>(&real::glRectsv), reinterpret_cast<void*>(&hook_glRectsv), reinterpret_cast<void*>(&forward_glRectsv), false },
+    { "glTexCoord1d", reinterpret_cast<void**>(&glad_glTexCoord1d), reinterpret_cast<void**>(&real::glTexCoord1d), reinterpret_cast<void*>(&hook_glTexCoord1d), reinterpret_cast<void*>(&forward_glTexCoord1d), false },
+    { "glTexCoord1dv", reinterpret_cast<void**>(&glad_glTexCoord1dv), reinterpret_cast<void**>(&real::glTexCoord1dv), reinterpret_cast<void*>(&hook_glTexCoord1dv), reinterpret_cast<void*>(&forward_glTexCoord1dv), false },
+    { "glTexCoord1f", reinterpret_cast<void**>(&glad_glTexCoord1f), reinterpret_cast<void**>(&real::glTexCoord1f), reinterpret_cast<void*>(&hook_glTexCoord1f), reinterpret_cast<void*>(&forward_glTexCoord1f), false },
+    { "glTexCoord1fv", reinterpret_cast<void**>(&glad_glTexCoord1fv), reinterpret_cast<void**>(&real::glTexCoord1fv), reinterpret_cast<void*>(&hook_glTexCoord1fv), reinterpret_cast<void*>(&forward_glTexCoord1fv), false },
+    { "glTexCoord1i", reinterpret_cast<void**>(&glad_glTexCoord1i), reinterpret_cast<void**>(&real::glTexCoord1i), reinterpret_cast<void*>(&hook_glTexCoord1i), reinterpret_cast<void*>(&forward_glTexCoord1i), false },
+    { "glTexCoord1iv", reinterpret_cast<void**>(&glad_glTexCoord1iv), reinterpret_cast<void**>(&real::glTexCoord1iv), reinterpret_cast<void*>(&hook_glTexCoord1iv), reinterpret_cast<void*>(&forward_glTexCoord1iv), false },
+    { "glTexCoord1s", reinterpret_cast<void**>(&glad_glTexCoord1s), reinterpret_cast<void**>(&real::glTexCoord1s), reinterpret_cast<void*>(&hook_glTexCoord1s), reinterpret_cast<void*>(&forward_glTexCoord1s), false },
+    { "glTexCoord1sv", reinterpret_cast<void**>(&glad_glTexCoord1sv), reinterpret_cast<void**>(&real::glTexCoord1sv), reinterpret_cast<void*>(&hook_glTexCoord1sv), reinterpret_cast<void*>(&forward_glTexCoord1sv), false },
+    { "glTexCoord2d", reinterpret_cast<void**>(&glad_glTexCoord2d), reinterpret_cast<void**>(&real::glTexCoord2d), reinterpret_cast<void*>(&hook_glTexCoord2d), reinterpret_cast<void*>(&forward_glTexCoord2d), false },
+    { "glTexCoord2dv", reinterpret_cast<void**>(&glad_glTexCoord2dv), reinterpret_cast<void**>(&real::glTexCoord2dv), reinterpret_cast<void*>(&hook_glTexCoord2dv), reinterpret_cast<void*>(&forward_glTexCoord2dv), false },
+    { "glTexCoord2f", reinterpret_cast<void**>(&glad_glTexCoord2f), reinterpret_cast<void**>(&real::glTexCoord2f), reinterpret_cast<void*>(&hook_glTexCoord2f), reinterpret_cast<void*>(&forward_glTexCoord2f), false },
+    { "glTexCoord2fv", reinterpret_cast<void**>(&glad_glTexCoord2fv), reinterpret_cast<void**>(&real::glTexCoord2fv), reinterpret_cast<void*>(&hook_glTexCoord2fv), reinterpret_cast<void*>(&forward_glTexCoord2fv), false },
+    { "glTexCoord2i", reinterpret_cast<void**>(&glad_glTexCoord2i), reinterpret_cast<void**>(&real::glTexCoord2i), reinterpret_cast<void*>(&hook_glTexCoord2i), reinterpret_cast<void*>(&forward_glTexCoord2i), false },
+    { "glTexCoord2iv", reinterpret_cast<void**>(&glad_glTexCoord2iv), reinterpret_cast<void**>(&real::glTexCoord2iv), reinterpret_cast<void*>(&hook_glTexCoord2iv), reinterpret_cast<void*>(&forward_glTexCoord2iv), false },
+    { "glTexCoord2s", reinterpret_cast<void**>(&glad_glTexCoord2s), reinterpret_cast<void**>(&real::glTexCoord2s), reinterpret_cast<void*>(&hook_glTexCoord2s), reinterpret_cast<void*>(&forward_glTexCoord2s), false },
+    { "glTexCoord2sv", reinterpret_cast<void**>(&glad_glTexCoord2sv), reinterpret_cast<void**>(&real::glTexCoord2sv), reinterpret_cast<void*>(&hook_glTexCoord2sv), reinterpret_cast<void*>(&forward_glTexCoord2sv), false },
+    { "glTexCoord3d", reinterpret_cast<void**>(&glad_glTexCoord3d), reinterpret_cast<void**>(&real::glTexCoord3d), reinterpret_cast<void*>(&hook_glTexCoord3d), reinterpret_cast<void*>(&forward_glTexCoord3d), false },
+    { "glTexCoord3dv", reinterpret_cast<void**>(&glad_glTexCoord3dv), reinterpret_cast<void**>(&real::glTexCoord3dv), reinterpret_cast<void*>(&hook_glTexCoord3dv), reinterpret_cast<void*>(&forward_glTexCoord3dv), false },
+    { "glTexCoord3f", reinterpret_cast<void**>(&glad_glTexCoord3f), reinterpret_cast<void**>(&real::glTexCoord3f), reinterpret_cast<void*>(&hook_glTexCoord3f), reinterpret_cast<void*>(&forward_glTexCoord3f), false },
+    { "glTexCoord3fv", reinterpret_cast<void**>(&glad_glTexCoord3fv), reinterpret_cast<void**>(&real::glTexCoord3fv), reinterpret_cast<void*>(&hook_glTexCoord3fv), reinterpret_cast<void*>(&forward_glTexCoord3fv), false },
+    { "glTexCoord3i", reinterpret_cast<void**>(&glad_glTexCoord3i), reinterpret_cast<void**>(&real::glTexCoord3i), reinterpret_cast<void*>(&hook_glTexCoord3i), reinterpret_cast<void*>(&forward_glTexCoord3i), false },
+    { "glTexCoord3iv", reinterpret_cast<void**>(&glad_glTexCoord3iv), reinterpret_cast<void**>(&real::glTexCoord3iv), reinterpret_cast<void*>(&hook_glTexCoord3iv), reinterpret_cast<void*>(&forward_glTexCoord3iv), false },
+    { "glTexCoord3s", reinterpret_cast<void**>(&glad_glTexCoord3s), reinterpret_cast<void**>(&real::glTexCoord3s), reinterpret_cast<void*>(&hook_glTexCoord3s), reinterpret_cast<void*>(&forward_glTexCoord3s), false },
+    { "glTexCoord3sv", reinterpret_cast<void**>(&glad_glTexCoord3sv), reinterpret_cast<void**>(&real::glTexCoord3sv), reinterpret_cast<void*>(&hook_glTexCoord3sv), reinterpret_cast<void*>(&forward_glTexCoord3sv), false },
+    { "glTexCoord4d", reinterpret_cast<void**>(&glad_glTexCoord4d), reinterpret_cast<void**>(&real::glTexCoord4d), reinterpret_cast<void*>(&hook_glTexCoord4d), reinterpret_cast<void*>(&forward_glTexCoord4d), false },
+    { "glTexCoord4dv", reinterpret_cast<void**>(&glad_glTexCoord4dv), reinterpret_cast<void**>(&real::glTexCoord4dv), reinterpret_cast<void*>(&hook_glTexCoord4dv), reinterpret_cast<void*>(&forward_glTexCoord4dv), false },
+    { "glTexCoord4f", reinterpret_cast<void**>(&glad_glTexCoord4f), reinterpret_cast<void**>(&real::glTexCoord4f), reinterpret_cast<void*>(&hook_glTexCoord4f), reinterpret_cast<void*>(&forward_glTexCoord4f), false },
+    { "glTexCoord4fv", reinterpret_cast<void**>(&glad_glTexCoord4fv), reinterpret_cast<void**>(&real::glTexCoord4fv), reinterpret_cast<void*>(&hook_glTexCoord4fv), reinterpret_cast<void*>(&forward_glTexCoord4fv), false },
+    { "glTexCoord4i", reinterpret_cast<void**>(&glad_glTexCoord4i), reinterpret_cast<void**>(&real::glTexCoord4i), reinterpret_cast<void*>(&hook_glTexCoord4i), reinterpret_cast<void*>(&forward_glTexCoord4i), false },
+    { "glTexCoord4iv", reinterpret_cast<void**>(&glad_glTexCoord4iv), reinterpret_cast<void**>(&real::glTexCoord4iv), reinterpret_cast<void*>(&hook_glTexCoord4iv), reinterpret_cast<void*>(&forward_glTexCoord4iv), false },
+    { "glTexCoord4s", reinterpret_cast<void**>(&glad_glTexCoord4s), reinterpret_cast<void**>(&real::glTexCoord4s), reinterpret_cast<void*>(&hook_glTexCoord4s), reinterpret_cast<void*>(&forward_glTexCoord4s), false },
+    { "glTexCoord4sv", reinterpret_cast<void**>(&glad_glTexCoord4sv), reinterpret_cast<void**>(&real::glTexCoord4sv), reinterpret_cast<void*>(&hook_glTexCoord4sv), reinterpret_cast<void*>(&forward_glTexCoord4sv), false },
+    { "glVertex2d", reinterpret_cast<void**>(&glad_glVertex2d), reinterpret_cast<void**>(&real::glVertex2d), reinterpret_cast<void*>(&hook_glVertex2d), reinterpret_cast<void*>(&forward_glVertex2d), false },
+    { "glVertex2dv", reinterpret_cast<void**>(&glad_glVertex2dv), reinterpret_cast<void**>(&real::glVertex2dv), reinterpret_cast<void*>(&hook_glVertex2dv), reinterpret_cast<void*>(&forward_glVertex2dv), false },
+    { "glVertex2f", reinterpret_cast<void**>(&glad_glVertex2f), reinterpret_cast<void**>(&real::glVertex2f), reinterpret_cast<void*>(&hook_glVertex2f), reinterpret_cast<void*>(&forward_glVertex2f), false },
+    { "glVertex2fv", reinterpret_cast<void**>(&glad_glVertex2fv), reinterpret_cast<void**>(&real::glVertex2fv), reinterpret_cast<void*>(&hook_glVertex2fv), reinterpret_cast<void*>(&forward_glVertex2fv), false },
+    { "glVertex2i", reinterpret_cast<void**>(&glad_glVertex2i), reinterpret_cast<void**>(&real::glVertex2i), reinterpret_cast<void*>(&hook_glVertex2i), reinterpret_cast<void*>(&forward_glVertex2i), false },
+    { "glVertex2iv", reinterpret_cast<void**>(&glad_glVertex2iv), reinterpret_cast<void**>(&real::glVertex2iv), reinterpret_cast<void*>(&hook_glVertex2iv), reinterpret_cast<void*>(&forward_glVertex2iv), false },
+    { "glVertex2s", reinterpret_cast<void**>(&glad_glVertex2s), reinterpret_cast<void**>(&real::glVertex2s), reinterpret_cast<void*>(&hook_glVertex2s), reinterpret_cast<void*>(&forward_glVertex2s), false },
+    { "glVertex2sv", reinterpret_cast<void**>(&glad_glVertex2sv), reinterpret_cast<void**>(&real::glVertex2sv), reinterpret_cast<void*>(&hook_glVertex2sv), reinterpret_cast<void*>(&forward_glVertex2sv), false },
+    { "glVertex3d", reinterpret_cast<void**>(&glad_glVertex3d), reinterpret_cast<void**>(&real::glVertex3d), reinterpret_cast<void*>(&hook_glVertex3d), reinterpret_cast<void*>(&forward_glVertex3d), false },
+    { "glVertex3dv", reinterpret_cast<void**>(&glad_glVertex3dv), reinterpret_cast<void**>(&real::glVertex3dv), reinterpret_cast<void*>(&hook_glVertex3dv), reinterpret_cast<void*>(&forward_glVertex3dv), false },
+    { "glVertex3f", reinterpret_cast<void**>(&glad_glVertex3f), reinterpret_cast<void**>(&real::glVertex3f), reinterpret_cast<void*>(&hook_glVertex3f), reinterpret_cast<void*>(&forward_glVertex3f), false },
+    { "glVertex3fv", reinterpret_cast<void**>(&glad_glVertex3fv), reinterpret_cast<void**>(&real::glVertex3fv), reinterpret_cast<void*>(&hook_glVertex3fv), reinterpret_cast<void*>(&forward_glVertex3fv), false },
+    { "glVertex3i", reinterpret_cast<void**>(&glad_glVertex3i), reinterpret_cast<void**>(&real::glVertex3i), reinterpret_cast<void*>(&hook_glVertex3i), reinterpret_cast<void*>(&forward_glVertex3i), false },
+    { "glVertex3iv", reinterpret_cast<void**>(&glad_glVertex3iv), reinterpret_cast<void**>(&real::glVertex3iv), reinterpret_cast<void*>(&hook_glVertex3iv), reinterpret_cast<void*>(&forward_glVertex3iv), false },
+    { "glVertex3s", reinterpret_cast<void**>(&glad_glVertex3s), reinterpret_cast<void**>(&real::glVertex3s), reinterpret_cast<void*>(&hook_glVertex3s), reinterpret_cast<void*>(&forward_glVertex3s), false },
+    { "glVertex3sv", reinterpret_cast<void**>(&glad_glVertex3sv), reinterpret_cast<void**>(&real::glVertex3sv), reinterpret_cast<void*>(&hook_glVertex3sv), reinterpret_cast<void*>(&forward_glVertex3sv), false },
+    { "glVertex4d", reinterpret_cast<void**>(&glad_glVertex4d), reinterpret_cast<void**>(&real::glVertex4d), reinterpret_cast<void*>(&hook_glVertex4d), reinterpret_cast<void*>(&forward_glVertex4d), false },
+    { "glVertex4dv", reinterpret_cast<void**>(&glad_glVertex4dv), reinterpret_cast<void**>(&real::glVertex4dv), reinterpret_cast<void*>(&hook_glVertex4dv), reinterpret_cast<void*>(&forward_glVertex4dv), false },
+    { "glVertex4f", reinterpret_cast<void**>(&glad_glVertex4f), reinterpret_cast<void**>(&real::glVertex4f), reinterpret_cast<void*>(&hook_glVertex4f), reinterpret_cast<void*>(&forward_glVertex4f), false },
+    { "glVertex4fv", reinterpret_cast<void**>(&glad_glVertex4fv), reinterpret_cast<void**>(&real::glVertex4fv), reinterpret_cast<void*>(&hook_glVertex4fv), reinterpret_cast<void*>(&forward_glVertex4fv), false },
+    { "glVertex4i", reinterpret_cast<void**>(&glad_glVertex4i), reinterpret_cast<void**>(&real::glVertex4i), reinterpret_cast<void*>(&hook_glVertex4i), reinterpret_cast<void*>(&forward_glVertex4i), false },
+    { "glVertex4iv", reinterpret_cast<void**>(&glad_glVertex4iv), reinterpret_cast<void**>(&real::glVertex4iv), reinterpret_cast<void*>(&hook_glVertex4iv), reinterpret_cast<void*>(&forward_glVertex4iv), false },
+    { "glVertex4s", reinterpret_cast<void**>(&glad_glVertex4s), reinterpret_cast<void**>(&real::glVertex4s), reinterpret_cast<void*>(&hook_glVertex4s), reinterpret_cast<void*>(&forward_glVertex4s), false },
+    { "glVertex4sv", reinterpret_cast<void**>(&glad_glVertex4sv), reinterpret_cast<void**>(&real::glVertex4sv), reinterpret_cast<void*>(&hook_glVertex4sv), reinterpret_cast<void*>(&forward_glVertex4sv), false },
+    { "glClipPlane", reinterpret_cast<void**>(&glad_glClipPlane), reinterpret_cast<void**>(&real::glClipPlane), reinterpret_cast<void*>(&hook_glClipPlane), reinterpret_cast<void*>(&forward_glClipPlane), false },
+    { "glColorMaterial", reinterpret_cast<void**>(&glad_glColorMaterial), reinterpret_cast<void**>(&real::glColorMaterial), reinterpret_cast<void*>(&hook_glColorMaterial), reinterpret_cast<void*>(&forward_glColorMaterial), false },
+    { "glFogf", reinterpret_cast<void**>(&glad_glFogf), reinterpret_cast<void**>(&real::glFogf), reinterpret_cast<void*>(&hook_glFogf), reinterpret_cast<void*>(&forward_glFogf), false },
+    { "glFogfv", reinterpret_cast<void**>(&glad_glFogfv), reinterpret_cast<void**>(&real::glFogfv), reinterpret_cast<void*>(&hook_glFogfv), reinterpret_cast<void*>(&forward_glFogfv), false },
+    { "glFogi", reinterpret_cast<void**>(&glad_glFogi), reinterpret_cast<void**>(&real::glFogi), reinterpret_cast<void*>(&hook_glFogi), reinterpret_cast<void*>(&forward_glFogi), false },
+    { "glFogiv", reinterpret_cast<void**>(&glad_glFogiv), reinterpret_cast<void**>(&real::glFogiv), reinterpret_cast<void*>(&hook_glFogiv), reinterpret_cast<void*>(&forward_glFogiv), false },
+    { "glLightf", reinterpret_cast<void**>(&glad_glLightf), reinterpret_cast<void**>(&real::glLightf), reinterpret_cast<void*>(&hook_glLightf), reinterpret_cast<void*>(&forward_glLightf), false },
+    { "glLightfv", reinterpret_cast<void**>(&glad_glLightfv), reinterpret_cast<void**>(&real::glLightfv), reinterpret_cast<void*>(&hook_glLightfv), reinterpret_cast<void*>(&forward_glLightfv), false },
+    { "glLighti", reinterpret_cast<void**>(&glad_glLighti), reinterpret_cast<void**>(&real::glLighti), reinterpret_cast<void*>(&hook_glLighti), reinterpret_cast<void*>(&forward_glLighti), false },
+    { "glLightiv", reinterpret_cast<void**>(&glad_glLightiv), reinterpret_cast<void**>(&real::glLightiv), reinterpret_cast<void*>(&hook_glLightiv), reinterpret_cast<void*>(&forward_glLightiv), false },
+    { "glLightModelf", reinterpret_cast<void**>(&glad_glLightModelf), reinterpret_cast<void**>(&real::glLightModelf), reinterpret_cast<void*>(&hook_glLightModelf), reinterpret_cast<void*>(&forward_glLightModelf), false },
+    { "glLightModelfv", reinterpret_cast<void**>(&glad_glLightModelfv), reinterpret_cast<void**>(&real::glLightModelfv), reinterpret_cast<void*>(&hook_glLightModelfv), reinterpret_cast<void*>(&forward_glLightModelfv), false },
+    { "glLightModeli", reinterpret_cast<void**>(&glad_glLightModeli), reinterpret_cast<void**>(&real::glLightModeli), reinterpret_cast<void*>(&hook_glLightModeli), reinterpret_cast<void*>(&forward_glLightModeli), false },
+    { "glLightModeliv", reinterpret_cast<void**>(&glad_glLightModeliv), reinterpret_cast<void**>(&real::glLightModeliv), reinterpret_cast<void*>(&hook_glLightModeliv), reinterpret_cast<void*>(&forward_glLightModeliv), false },
+    { "glLineStipple", reinterpret_cast<void**>(&glad_glLineStipple), reinterpret_cast<void**>(&real::glLineStipple), reinterpret_cast<void*>(&hook_glLineStipple), reinterpret_cast<void*>(&forward_glLineStipple), false },
+    { "glMaterialf", reinterpret_cast<void**>(&glad_glMaterialf), reinterpret_cast<void**>(&real::glMaterialf), reinterpret_cast<void*>(&hook_glMaterialf), reinterpret_cast<void*>(&forward_glMaterialf), false },
+    { "glMaterialfv", reinterpret_cast<void**>(&glad_glMaterialfv), reinterpret_cast<void**>(&real::glMaterialfv), reinterpret_cast<void*>(&hook_glMaterialfv), reinterpret_cast<void*>(&forward_glMaterialfv), false },
+    { "glMateriali", reinterpret_cast<void**>(&glad_glMateriali), reinterpret_cast<void**>(&real::glMateriali), reinterpret_cast<void*>(&hook_glMateriali), reinterpret_cast<void*>(&forward_glMateriali), false },
+    { "glMaterialiv", reinterpret_cast<void**>(&glad_glMaterialiv), reinterpret_cast<void**>(&real::glMaterialiv), reinterpret_cast<void*>(&hook_glMaterialiv), reinterpret_cast<void*>(&forward_glMaterialiv), false },
+    { "glPolygonStipple", reinterpret_cast<void**>(&glad_glPolygonStipple), reinterpret_cast<void**>(&real::glPolygonStipple), reinterpret_cast<void*>(&hook_glPolygonStipple), reinterpret_cast<void*>(&forward_glPolygonStipple), false },
+    { "glShadeModel", reinterpret_cast<void**>(&glad_glShadeModel), reinterpret_cast<void**>(&real::glShadeModel), reinterpret_cast<void*>(&hook_glShadeModel), reinterpret_cast<void*>(&forward_glShadeModel), false },
+    { "glTexEnvf", reinterpret_cast<void**>(&glad_glTexEnvf), reinterpret_cast<void**>(&real::glTexEnvf), reinterpret_cast<void*>(&hook_glTexEnvf), reinterpret_cast<void*>(&forward_glTexEnvf), false },
+    { "glTexEnvfv", reinterpret_cast<void**>(&glad_glTexEnvfv), reinterpret_cast<void**>(&real::glTexEnvfv), reinterpret_cast<void*>(&hook_glTexEnvfv), reinterpret_cast<void*>(&forward_glTexEnvfv), false },
+    { "glTexEnvi", reinterpret_cast<void**>(&glad_glTexEnvi), reinterpret_cast<void**>(&real::glTexEnvi), reinterpret_cast<void*>(&hook_glTexEnvi), reinterpret_cast<void*>(&forward_glTexEnvi), false },
+    { "glTexEnviv", reinterpret_cast<void**>(&glad_glTexEnviv), reinterpret_cast<void**>(&real::glTexEnviv), reinterpret_cast<void*>(&hook_glTexEnviv), reinterpret_cast<void*>(&forward_glTexEnviv), false },
+    { "glTexGend", reinterpret_cast<void**>(&glad_glTexGend), reinterpret_cast<void**>(&real::glTexGend), reinterpret_cast<void*>(&hook_glTexGend), reinterpret_cast<void*>(&forward_glTexGend), false },
+    { "glTexGendv", reinterpret_cast<void**>(&glad_glTexGendv), reinterpret_cast<void**>(&real::glTexGendv), reinterpret_cast<void*>(&hook_glTexGendv), reinterpret_cast<void*>(&forward_glTexGendv), false },
+    { "glTexGenf", reinterpret_cast<void**>(&glad_glTexGenf), reinterpret_cast<void**>(&real::glTexGenf), reinterpret_cast<void*>(&hook_glTexGenf), reinterpret_cast<void*>(&forward_glTexGenf), false },
+    { "glTexGenfv", reinterpret_cast<void**>(&glad_glTexGenfv), reinterpret_cast<void**>(&real::glTexGenfv), reinterpret_cast<void*>(&hook_glTexGenfv), reinterpret_cast<void*>(&forward_glTexGenfv), false },
+    { "glTexGeni", reinterpret_cast<void**>(&glad_glTexGeni), reinterpret_cast<void**>(&real::glTexGeni), reinterpret_cast<void*>(&hook_glTexGeni), reinterpret_cast<void*>(&forward_glTexGeni), false },
+    { "glTexGeniv", reinterpret_cast<void**>(&glad_glTexGeniv), reinterpret_cast<void**>(&real::glTexGeniv), reinterpret_cast<void*>(&hook_glTexGeniv), reinterpret_cast<void*>(&forward_glTexGeniv), false },
+    { "glFeedbackBuffer", reinterpret_cast<void**>(&glad_glFeedbackBuffer), reinterpret_cast<void**>(&real::glFeedbackBuffer), reinterpret_cast<void*>(&hook_glFeedbackBuffer), reinterpret_cast<void*>(&forward_glFeedbackBuffer), false },
+    { "glSelectBuffer", reinterpret_cast<void**>(&glad_glSelectBuffer), reinterpret_cast<void**>(&real::glSelectBuffer), reinterpret_cast<void*>(&hook_glSelectBuffer), reinterpret_cast<void*>(&forward_glSelectBuffer), false },
+    { "glRenderMode", reinterpret_cast<void**>(&glad_glRenderMode), reinterpret_cast<void**>(&real::glRenderMode), reinterpret_cast<void*>(&hook_glRenderMode), reinterpret_cast<void*>(&forward_glRenderMode), false },
+    { "glInitNames", reinterpret_cast<void**>(&glad_glInitNames), reinterpret_cast<void**>(&real::glInitNames), reinterpret_cast<void*>(&hook_glInitNames), reinterpret_cast<void*>(&forward_glInitNames), false },
+    { "glLoadName", reinterpret_cast<void**>(&glad_glLoadName), reinterpret_cast<void**>(&real::glLoadName), reinterpret_cast<void*>(&hook_glLoadName), reinterpret_cast<void*>(&forward_glLoadName), false },
+    { "glPassThrough", reinterpret_cast<void**>(&glad_glPassThrough), reinterpret_cast<void**>(&real::glPassThrough), reinterpret_cast<void*>(&hook_glPassThrough), reinterpret_cast<void*>(&forward_glPassThrough), false },
+    { "glPopName", reinterpret_cast<void**>(&glad_glPopName), reinterpret_cast<void**>(&real::glPopName), reinterpret_cast<void*>(&hook_glPopName), reinterpret_cast<void*>(&forward_glPopName), false },
+    { "glPushName", reinterpret_cast<void**>(&glad_glPushName), reinterpret_cast<void**>(&real::glPushName), reinterpret_cast<void*>(&hook_glPushName), reinterpret_cast<void*>(&forward_glPushName), false },
+    { "glClearAccum", reinterpret_cast<void**>(&glad_glClearAccum), reinterpret_cast<void**>(&real::glClearAccum), reinterpret_cast<void*>(&hook_glClearAccum), reinterpret_cast<void*>(&forward_glClearAccum), false },
+    { "glClearIndex", reinterpret_cast<void**>(&glad_glClearIndex), reinterpret_cast<void**>(&real::glClearIndex), reinterpret_cast<void*>(&hook_glClearIndex), reinterpret_cast<void*>(&forward_glClearIndex), false },
+    { "glIndexMask", reinterpret_cast<void**>(&glad_glIndexMask), reinterpret_cast<void**>(&real::glIndexMask), reinterpret_cast<void*>(&hook_glIndexMask), reinterpret_cast<void*>(&forward_glIndexMask), false },
+    { "glAccum", reinterpret_cast<void**>(&glad_glAccum), reinterpret_cast<void**>(&real::glAccum), reinterpret_cast<void*>(&hook_glAccum), reinterpret_cast<void*>(&forward_glAccum), false },
+    { "glPopAttrib", reinterpret_cast<void**>(&glad_glPopAttrib), reinterpret_cast<void**>(&real::glPopAttrib), reinterpret_cast<void*>(&hook_glPopAttrib), reinterpret_cast<void*>(&forward_glPopAttrib), false },
+    { "glPushAttrib", reinterpret_cast<void**>(&glad_glPushAttrib), reinterpret_cast<void**>(&real::glPushAttrib), reinterpret_cast<void*>(&hook_glPushAttrib), reinterpret_cast<void*>(&forward_glPushAttrib), false },
+    { "glMap1d", reinterpret_cast<void**>(&glad_glMap1d), reinterpret_cast<void**>(&real::glMap1d), reinterpret_cast<void*>(&hook_glMap1d), reinterpret_cast<void*>(&forward_glMap1d), false },
+    { "glMap1f", reinterpret_cast<void**>(&glad_glMap1f), reinterpret_cast<void**>(&real::glMap1f), reinterpret_cast<void*>(&hook_glMap1f), reinterpret_cast<void*>(&forward_glMap1f), false },
+    { "glMap2d", reinterpret_cast<void**>(&glad_glMap2d), reinterpret_cast<void**>(&real::glMap2d), reinterpret_cast<void*>(&hook_glMap2d), reinterpret_cast<void*>(&forward_glMap2d), false },
+    { "glMap2f", reinterpret_cast<void**>(&glad_glMap2f), reinterpret_cast<void**>(&real::glMap2f), reinterpret_cast<void*>(&hook_glMap2f), reinterpret_cast<void*>(&forward_glMap2f), false },
+    { "glMapGrid1d", reinterpret_cast<void**>(&glad_glMapGrid1d), reinterpret_cast<void**>(&real::glMapGrid1d), reinterpret_cast<void*>(&hook_glMapGrid1d), reinterpret_cast<void*>(&forward_glMapGrid1d), false },
+    { "glMapGrid1f", reinterpret_cast<void**>(&glad_glMapGrid1f), reinterpret_cast<void**>(&real::glMapGrid1f), reinterpret_cast<void*>(&hook_glMapGrid1f), reinterpret_cast<void*>(&forward_glMapGrid1f), false },
+    { "glMapGrid2d", reinterpret_cast<void**>(&glad_glMapGrid2d), reinterpret_cast<void**>(&real::glMapGrid2d), reinterpret_cast<void*>(&hook_glMapGrid2d), reinterpret_cast<void*>(&forward_glMapGrid2d), false },
+    { "glMapGrid2f", reinterpret_cast<void**>(&glad_glMapGrid2f), reinterpret_cast<void**>(&real::glMapGrid2f), reinterpret_cast<void*>(&hook_glMapGrid2f), reinterpret_cast<void*>(&forward_glMapGrid2f), false },
+    { "glEvalCoord1d", reinterpret_cast<void**>(&glad_glEvalCoord1d), reinterpret_cast<void**>(&real::glEvalCoord1d), reinterpret_cast<void*>(&hook_glEvalCoord1d), reinterpret_cast<void*>(&forward_glEvalCoord1d), false },
+    { "glEvalCoord1dv", reinterpret_cast<void**>(&glad_glEvalCoord1dv), reinterpret_cast<void**>(&real::glEvalCoord1dv), reinterpret_cast<void*>(&hook_glEvalCoord1dv), reinterpret_cast<void*>(&forward_glEvalCoord1dv), false },
+    { "glEvalCoord1f", reinterpret_cast<void**>(&glad_glEvalCoord1f), reinterpret_cast<void**>(&real::glEvalCoord1f), reinterpret_cast<void*>(&hook_glEvalCoord1f), reinterpret_cast<void*>(&forward_glEvalCoord1f), false },
+    { "glEvalCoord1fv", reinterpret_cast<void**>(&glad_glEvalCoord1fv), reinterpret_cast<void**>(&real::glEvalCoord1fv), reinterpret_cast<void*>(&hook_glEvalCoord1fv), reinterpret_cast<void*>(&forward_glEvalCoord1fv), false },
+    { "glEvalCoord2d", reinterpret_cast<void**>(&glad_glEvalCoord2d), reinterpret_cast<void**>(&real::glEvalCoord2d), reinterpret_cast<void*>(&hook_glEvalCoord2d), reinterpret_cast<void*>(&forward_glEvalCoord2d), false },
+    { "glEvalCoord2dv", reinterpret_cast<void**>(&glad_glEvalCoord2dv), reinterpret_cast<void**>(&real::glEvalCoord2dv), reinterpret_cast<void*>(&hook_glEvalCoord2dv), reinterpret_cast<void*>(&forward_glEvalCoord2dv), false },
+    { "glEvalCoord2f", reinterpret_cast<void**>(&glad_glEvalCoord2f), reinterpret_cast<void**>(&real::glEvalCoord2f), reinterpret_cast<void*>(&hook_glEvalCoord2f), reinterpret_cast<void*>(&forward_glEvalCoord2f), false },
+    { "glEvalCoord2fv", reinterpret_cast<void**>(&glad_glEvalCoord2fv), reinterpret_cast<void**>(&real::glEvalCoord2fv), reinterpret_cast<void*>(&hook_glEvalCoord2fv), reinterpret_cast<void*>(&forward_glEvalCoord2fv), false },
+    { "glEvalMesh1", reinterpret_cast<void**>(&glad_glEvalMesh1), reinterpret_cast<void**>(&real::glEvalMesh1), reinterpret_cast<void*>(&hook_glEvalMesh1), reinterpret_cast<void*>(&forward_glEvalMesh1), false },
+    { "glEvalPoint1", reinterpret_cast<void**>(&glad_glEvalPoint1), reinterpret_cast<void**>(&real::glEvalPoint1), reinterpret_cast<void*>(&hook_glEvalPoint1), reinterpret_cast<void*>(&forward_glEvalPoint1), false },
+    { "glEvalMesh2", reinterpret_cast<void**>(&glad_glEvalMesh2), reinterpret_cast<void**>(&real::glEvalMesh2), reinterpret_cast<void*>(&hook_glEvalMesh2), reinterpret_cast<void*>(&forward_glEvalMesh2), false },
+    { "glEvalPoint2", reinterpret_cast<void**>(&glad_glEvalPoint2), reinterpret_cast<void**>(&real::glEvalPoint2), reinterpret_cast<void*>(&hook_glEvalPoint2), reinterpret_cast<void*>(&forward_glEvalPoint2), false },
+    { "glAlphaFunc", reinterpret_cast<void**>(&glad_glAlphaFunc), reinterpret_cast<void**>(&real::glAlphaFunc), reinterpret_cast<void*>(&hook_glAlphaFunc), reinterpret_cast<void*>(&forward_glAlphaFunc), false },
+    { "glPixelZoom", reinterpret_cast<void**>(&glad_glPixelZoom), reinterpret_cast<void**>(&real::glPixelZoom), reinterpret_cast<void*>(&hook_glPixelZoom), reinterpret_cast<void*>(&forward_glPixelZoom), false },
+    { "glPixelTransferf", reinterpret_cast<void**>(&glad_glPixelTransferf), reinterpret_cast<void**>(&real::glPixelTransferf), reinterpret_cast<void*>(&hook_glPixelTransferf), reinterpret_cast<void*>(&forward_glPixelTransferf), false },
+    { "glPixelTransferi", reinterpret_cast<void**>(&glad_glPixelTransferi), reinterpret_cast<void**>(&real::glPixelTransferi), reinterpret_cast<void*>(&hook_glPixelTransferi), reinterpret_cast<void*>(&forward_glPixelTransferi), false },
+    { "glPixelMapfv", reinterpret_cast<void**>(&glad_glPixelMapfv), reinterpret_cast<void**>(&real::glPixelMapfv), reinterpret_cast<void*>(&hook_glPixelMapfv), reinterpret_cast<void*>(&forward_glPixelMapfv), false },
+    { "glPixelMapuiv", reinterpret_cast<void**>(&glad_glPixelMapuiv), reinterpret_cast<void**>(&real::glPixelMapuiv), reinterpret_cast<void*>(&hook_glPixelMapuiv), reinterpret_cast<void*>(&forward_glPixelMapuiv), false },
+    { "glPixelMapusv", reinterpret_cast<void**>(&glad_glPixelMapusv), reinterpret_cast<void**>(&real::glPixelMapusv), reinterpret_cast<void*>(&hook_glPixelMapusv), reinterpret_cast<void*>(&forward_glPixelMapusv), false },
+    { "glCopyPixels", reinterpret_cast<void**>(&glad_glCopyPixels), reinterpret_cast<void**>(&real::glCopyPixels), reinterpret_cast<void*>(&hook_glCopyPixels), reinterpret_cast<void*>(&forward_glCopyPixels), false },
+    { "glDrawPixels", reinterpret_cast<void**>(&glad_glDrawPixels), reinterpret_cast<void**>(&real::glDrawPixels), reinterpret_cast<void*>(&hook_glDrawPixels), reinterpret_cast<void*>(&forward_glDrawPixels), false },
+    { "glFrustum", reinterpret_cast<void**>(&glad_glFrustum), reinterpret_cast<void**>(&real::glFrustum), reinterpret_cast<void*>(&hook_glFrustum), reinterpret_cast<void*>(&forward_glFrustum), false },
+    { "glLoadIdentity", reinterpret_cast<void**>(&glad_glLoadIdentity), reinterpret_cast<void**>(&real::glLoadIdentity), reinterpret_cast<void*>(&hook_glLoadIdentity), reinterpret_cast<void*>(&forward_glLoadIdentity), false },
+    { "glLoadMatrixf", reinterpret_cast<void**>(&glad_glLoadMatrixf), reinterpret_cast<void**>(&real::glLoadMatrixf), reinterpret_cast<void*>(&hook_glLoadMatrixf), reinterpret_cast<void*>(&forward_glLoadMatrixf), false },
+    { "glLoadMatrixd", reinterpret_cast<void**>(&glad_glLoadMatrixd), reinterpret_cast<void**>(&real::glLoadMatrixd), reinterpret_cast<void*>(&hook_glLoadMatrixd), reinterpret_cast<void*>(&forward_glLoadMatrixd), false },
+    { "glMatrixMode", reinterpret_cast<void**>(&glad_glMatrixMode), reinterpret_cast<void**>(&real::glMatrixMode), reinterpret_cast<void*>(&hook_glMatrixMode), reinterpret_cast<void*>(&forward_glMatrixMode), false },
+    { "glMultMatrixf", reinterpret_cast<void**>(&glad_glMultMatrixf), reinterpret_cast<void**>(&real::glMultMatrixf), reinterpret_cast<void*>(&hook_glMultMatrixf), reinterpret_cast<void*>(&forward_glMultMatrixf), false },
+    { "glMultMatrixd", reinterpret_cast<void**>(&glad_glMultMatrixd), reinterpret_cast<void**>(&real::glMultMatrixd), reinterpret_cast<void*>(&hook_glMultMatrixd), reinterpret_cast<void*>(&forward_glMultMatrixd), false },
+    { "glOrtho", reinterpret_cast<void**>(&glad_glOrtho), reinterpret_cast<void**>(&real::glOrtho), reinterpret_cast<void*>(&hook_glOrtho), reinterpret_cast<void*>(&forward_glOrtho), false },
+    { "glPopMatrix", reinterpret_cast<void**>(&glad_glPopMatrix), reinterpret_cast<void**>(&real::glPopMatrix), reinterpret_cast<void*>(&hook_glPopMatrix), reinterpret_cast<void*>(&forward_glPopMatrix), false },
+    { "glPushMatrix", reinterpret_cast<void**>(&glad_glPushMatrix), reinterpret_cast<void**>(&real::glPushMatrix), reinterpret_cast<void*>(&hook_glPushMatrix), reinterpret_cast<void*>(&forward_glPushMatrix), false },
+    { "glRotated", reinterpret_cast<void**>(&glad_glRotated), reinterpret_cast<void**>(&real::glRotated), reinterpret_cast<void*>(&hook_glRotated), reinterpret_cast<void*>(&forward_glRotated), false },
+    { "glRotatef", reinterpret_cast<void**>(&glad_glRotatef), reinterpret_cast<void**>(&real::glRotatef), reinterpret_cast<void*>(&hook_glRotatef), reinterpret_cast<void*>(&forward_glRotatef), false },
+    { "glScaled", reinterpret_cast<void**>(&glad_glScaled), reinterpret_cast<void**>(&real::glScaled), reinterpret_cast<void*>(&hook_glScaled), reinterpret_cast<void*>(&forward_glScaled), false },
+    { "glScalef", reinterpret_cast<void**>(&glad_glScalef), reinterpret_cast<void**>(&real::glScalef), reinterpret_cast<void*>(&hook_glScalef), reinterpret_cast<void*>(&forward_glScalef), false },
+    { "glTranslated", reinterpret_cast<void**>(&glad_glTranslated), reinterpret_cast<void**>(&real::glTranslated), reinterpret_cast<void*>(&hook_glTranslated), reinterpret_cast<void*>(&forward_glTranslated), false },
+    { "glTranslatef", reinterpret_cast<void**>(&glad_glTranslatef), reinterpret_cast<void**>(&real::glTranslatef), reinterpret_cast<void*>(&hook_glTranslatef), reinterpret_cast<void*>(&forward_glTranslatef), false },
+    { "glDrawArrays", reinterpret_cast<void**>(&glad_glDrawArrays), reinterpret_cast<void**>(&real::glDrawArrays), reinterpret_cast<void*>(&hook_glDrawArrays), reinterpret_cast<void*>(&forward_glDrawArrays), false },
+    { "glDrawElements", reinterpret_cast<void**>(&glad_glDrawElements), reinterpret_cast<void**>(&real::glDrawElements), reinterpret_cast<void*>(&hook_glDrawElements), reinterpret_cast<void*>(&forward_glDrawElements), false },
+    { "glPolygonOffset", reinterpret_cast<void**>(&glad_glPolygonOffset), reinterpret_cast<void**>(&real::glPolygonOffset), reinterpret_cast<void*>(&hook_glPolygonOffset), reinterpret_cast<void*>(&forward_glPolygonOffset), false },
+    { "glCopyTexImage1D", reinterpret_cast<void**>(&glad_glCopyTexImage1D), reinterpret_cast<void**>(&real::glCopyTexImage1D), reinterpret_cast<void*>(&hook_glCopyTexImage1D), reinterpret_cast<void*>(&forward_glCopyTexImage1D), false },
+    { "glCopyTexImage2D", reinterpret_cast<void**>(&glad_glCopyTexImage2D), reinterpret_cast<void**>(&real::glCopyTexImage2D), reinterpret_cast<void*>(&hook_glCopyTexImage2D), reinterpret_cast<void*>(&forward_glCopyTexImage2D), false },
+    { "glCopyTexSubImage1D", reinterpret_cast<void**>(&glad_glCopyTexSubImage1D), reinterpret_cast<void**>(&real::glCopyTexSubImage1D), reinterpret_cast<void*>(&hook_glCopyTexSubImage1D), reinterpret_cast<void*>(&forward_glCopyTexSubImage1D), false },
+    { "glCopyTexSubImage2D", reinterpret_cast<void**>(&glad_glCopyTexSubImage2D), reinterpret_cast<void**>(&real::glCopyTexSubImage2D), reinterpret_cast<void*>(&hook_glCopyTexSubImage2D), reinterpret_cast<void*>(&forward_glCopyTexSubImage2D), false },
+    { "glTexSubImage1D", reinterpret_cast<void**>(&glad_glTexSubImage1D), reinterpret_cast<void**>(&real::glTexSubImage1D), reinterpret_cast<void*>(&hook_glTexSubImage1D), reinterpret_cast<void*>(&forward_glTexSubImage1D), false },
+    { "glTexSubImage2D", reinterpret_cast<void**>(&glad_glTexSubImage2D), reinterpret_cast<void**>(&real::glTexSubImage2D), reinterpret_cast<void*>(&hook_glTexSubImage2D), reinterpret_cast<void*>(&forward_glTexSubImage2D), false },
+    { "glBindTexture", reinterpret_cast<void**>(&glad_glBindTexture), reinterpret_cast<void**>(&real::glBindTexture), reinterpret_cast<void*>(&hook_glBindTexture), reinterpret_cast<void*>(&forward_glBindTexture), false },
+    { "glDeleteTextures", reinterpret_cast<void**>(&glad_glDeleteTextures), reinterpret_cast<void**>(&real::glDeleteTextures), reinterpret_cast<void*>(&hook_glDeleteTextures), reinterpret_cast<void*>(&forward_glDeleteTextures), false },
+    { "glGenTextures", reinterpret_cast<void**>(&glad_glGenTextures), reinterpret_cast<void**>(&real::glGenTextures), reinterpret_cast<void*>(&hook_glGenTextures), reinterpret_cast<void*>(&forward_glGenTextures), false },
+    { "glArrayElement", reinterpret_cast<void**>(&glad_glArrayElement), reinterpret_cast<void**>(&real::glArrayElement), reinterpret_cast<void*>(&hook_glArrayElement), reinterpret_cast<void*>(&forward_glArrayElement), false },
+    { "glColorPointer", reinterpret_cast<void**>(&glad_glColorPointer), reinterpret_cast<void**>(&real::glColorPointer), reinterpret_cast<void*>(&hook_glColorPointer), reinterpret_cast<void*>(&forward_glColorPointer), false },
+    { "glDisableClientState", reinterpret_cast<void**>(&glad_glDisableClientState), reinterpret_cast<void**>(&real::glDisableClientState), reinterpret_cast<void*>(&hook_glDisableClientState), reinterpret_cast<void*>(&forward_glDisableClientState), false },
+    { "glEdgeFlagPointer", reinterpret_cast<void**>(&glad_glEdgeFlagPointer), reinterpret_cast<void**>(&real::glEdgeFlagPointer), reinterpret_cast<void*>(&hook_glEdgeFlagPointer), reinterpret_cast<void*>(&forward_glEdgeFlagPointer), false },
+    { "glEnableClientState", reinterpret_cast<void**>(&glad_glEnableClientState), reinterpret_cast<void**>(&real::glEnableClientState), reinterpret_cast<void*>(&hook_glEnableClientState), reinterpret_cast<void*>(&forward_glEnableClientState), false },
+    { "glIndexPointer", reinterpret_cast<void**>(&glad_glIndexPointer), reinterpret_cast<void**>(&real::glIndexPointer), reinterpret_cast<void*>(&hook_glIndexPointer), reinterpret_cast<void*>(&forward_glIndexPointer), false },
+    { "glInterleavedArrays", reinterpret_cast<void**>(&glad_glInterleavedArrays), reinterpret_cast<void**>(&real::glInterleavedArrays), reinterpret_cast<void*>(&hook_glInterleavedArrays), reinterpret_cast<void*>(&forward_glInterleavedArrays), false },
+    { "glNormalPointer", reinterpret_cast<void**>(&glad_glNormalPointer), reinterpret_cast<void**>(&real::glNormalPointer), reinterpret_cast<void*>(&hook_glNormalPointer), reinterpret_cast<void*>(&forward_glNormalPointer), false },
+    { "glTexCoordPointer", reinterpret_cast<void**>(&glad_glTexCoordPointer), reinterpret_cast<void**>(&real::glTexCoordPointer), reinterpret_cast<void*>(&hook_glTexCoordPointer), reinterpret_cast<void*>(&forward_glTexCoordPointer), false },
+    { "glVertexPointer", reinterpret_cast<void**>(&glad_glVertexPointer), reinterpret_cast<void**>(&real::glVertexPointer), reinterpret_cast<void*>(&hook_glVertexPointer), reinterpret_cast<void*>(&forward_glVertexPointer), false },
+    { "glAreTexturesResident", reinterpret_cast<void**>(&glad_glAreTexturesResident), reinterpret_cast<void**>(&real::glAreTexturesResident), reinterpret_cast<void*>(&hook_glAreTexturesResident), reinterpret_cast<void*>(&forward_glAreTexturesResident), false },
+    { "glPrioritizeTextures", reinterpret_cast<void**>(&glad_glPrioritizeTextures), reinterpret_cast<void**>(&real::glPrioritizeTextures), reinterpret_cast<void*>(&hook_glPrioritizeTextures), reinterpret_cast<void*>(&forward_glPrioritizeTextures), false },
+    { "glIndexub", reinterpret_cast<void**>(&glad_glIndexub), reinterpret_cast<void**>(&real::glIndexub), reinterpret_cast<void*>(&hook_glIndexub), reinterpret_cast<void*>(&forward_glIndexub), false },
+    { "glIndexubv", reinterpret_cast<void**>(&glad_glIndexubv), reinterpret_cast<void**>(&real::glIndexubv), reinterpret_cast<void*>(&hook_glIndexubv), reinterpret_cast<void*>(&forward_glIndexubv), false },
+    { "glPopClientAttrib", reinterpret_cast<void**>(&glad_glPopClientAttrib), reinterpret_cast<void**>(&real::glPopClientAttrib), reinterpret_cast<void*>(&hook_glPopClientAttrib), reinterpret_cast<void*>(&forward_glPopClientAttrib), false },
+    { "glPushClientAttrib", reinterpret_cast<void**>(&glad_glPushClientAttrib), reinterpret_cast<void**>(&real::glPushClientAttrib), reinterpret_cast<void*>(&hook_glPushClientAttrib), reinterpret_cast<void*>(&forward_glPushClientAttrib), false },
+    { "glDrawRangeElements", reinterpret_cast<void**>(&glad_glDrawRangeElements), reinterpret_cast<void**>(&real::glDrawRangeElements), reinterpret_cast<void*>(&hook_glDrawRangeElements), reinterpret_cast<void*>(&forward_glDrawRangeElements), false },
+    { "glTexImage3D", reinterpret_cast<void**>(&glad_glTexImage3D), reinterpret_cast<void**>(&real::glTexImage3D), reinterpret_cast<void*>(&hook_glTexImage3D), reinterpret_cast<void*>(&forward_glTexImage3D), false },
+    { "glTexSubImage3D", reinterpret_cast<void**>(&glad_glTexSubImage3D), reinterpret_cast<void**>(&real::glTexSubImage3D), reinterpret_cast<void*>(&hook_glTexSubImage3D), reinterpret_cast<void*>(&forward_glTexSubImage3D), false },
+    { "glCopyTexSubImage3D", reinterpret_cast<void**>(&glad_glCopyTexSubImage3D), reinterpret_cast<void**>(&real::glCopyTexSubImage3D), reinterpret_cast<void*>(&hook_glCopyTexSubImage3D), reinterpret_cast<void*>(&forward_glCopyTexSubImage3D), false },
+    { "glActiveTexture", reinterpret_cast<void**>(&glad_glActiveTexture), reinterpret_cast<void**>(&real::glActiveTexture), reinterpret_cast<void*>(&hook_glActiveTexture), reinterpret_cast<void*>(&forward_glActiveTexture), false },
+    { "glSampleCoverage", reinterpret_cast<void**>(&glad_glSampleCoverage), reinterpret_cast<void**>(&real::glSampleCoverage), reinterpret_cast<void*>(&hook_glSampleCoverage), reinterpret_cast<void*>(&forward_glSampleCoverage), false },
+    { "glCompressedTexImage3D", reinterpret_cast<void**>(&glad_glCompressedTexImage3D), reinterpret_cast<void**>(&real::glCompressedTexImage3D), reinterpret_cast<void*>(&hook_glCompressedTexImage3D), reinterpret_cast<void*>(&forward_glCompressedTexImage3D), false },
+    { "glCompressedTexImage2D", reinterpret_cast<void**>(&glad_glCompressedTexImage2D), reinterpret_cast<void**>(&real::glCompressedTexImage2D), reinterpret_cast<void*>(&hook_glCompressedTexImage2D), reinterpret_cast<void*>(&forward_glCompressedTexImage2D), false },
+    { "glCompressedTexImage1D", reinterpret_cast<void**>(&glad_glCompressedTexImage1D), reinterpret_cast<void**>(&real::glCompressedTexImage1D), reinterpret_cast<void*>(&hook_glCompressedTexImage1D), reinterpret_cast<void*>(&forward_glCompressedTexImage1D), false },
+    { "glCompressedTexSubImage3D", reinterpret_cast<void**>(&glad_glCompressedTexSubImage3D), reinterpret_cast<void**>(&real::glCompressedTexSubImage3D), reinterpret_cast<void*>(&hook_glCompressedTexSubImage3D), reinterpret_cast<void*>(&forward_glCompressedTexSubImage3D), false },
+    { "glCompressedTexSubImage2D", reinterpret_cast<void**>(&glad_glCompressedTexSubImage2D), reinterpret_cast<void**>(&real::glCompressedTexSubImage2D), reinterpret_cast<void*>(&hook_glCompressedTexSubImage2D), reinterpret_cast<void*>(&forward_glCompressedTexSubImage2D), false },
+    { "glCompressedTexSubImage1D", reinterpret_cast<void**>(&glad_glCompressedTexSubImage1D), reinterpret_cast<void**>(&real::glCompressedTexSubImage1D), reinterpret_cast<void*>(&hook_glCompressedTexSubImage1D), reinterpret_cast<void*>(&forward_glCompressedTexSubImage1D), false },
+    { "glClientActiveTexture", reinterpret_cast<void**>(&glad_glClientActiveTexture), reinterpret_cast<void**>(&real::glClientActiveTexture), reinterpret_cast<void*>(&hook_glClientActiveTexture), reinterpret_cast<void*>(&forward_glClientActiveTexture), false },
+    { "glMultiTexCoord1d", reinterpret_cast<void**>(&glad_glMultiTexCoord1d), reinterpret_cast<void**>(&real::glMultiTexCoord1d), reinterpret_cast<void*>(&hook_glMultiTexCoord1d), reinterpret_cast<void*>(&forward_glMultiTexCoord1d), false },
+    { "glMultiTexCoord1dv", reinterpret_cast<void**>(&glad_glMultiTexCoord1dv), reinterpret_cast<void**>(&real::glMultiTexCoord1dv), reinterpret_cast<void*>(&hook_glMultiTexCoord1dv), reinterpret_cast<void*>(&forward_glMultiTexCoord1dv), false },
+    { "glMultiTexCoord1f", reinterpret_cast<void**>(&glad_glMultiTexCoord1f), reinterpret_cast<void**>(&real::glMultiTexCoord1f), reinterpret_cast<void*>(&hook_glMultiTexCoord1f), reinterpret_cast<void*>(&forward_glMultiTexCoord1f), false },
+    { "glMultiTexCoord1fv", reinterpret_cast<void**>(&glad_glMultiTexCoord1fv), reinterpret_cast<void**>(&real::glMultiTexCoord1fv), reinterpret_cast<void*>(&hook_glMultiTexCoord1fv), reinterpret_cast<void*>(&forward_glMultiTexCoord1fv), false },
+    { "glMultiTexCoord1i", reinterpret_cast<void**>(&glad_glMultiTexCoord1i), reinterpret_cast<void**>(&real::glMultiTexCoord1i), reinterpret_cast<void*>(&hook_glMultiTexCoord1i), reinterpret_cast<void*>(&forward_glMultiTexCoord1i), false },
+    { "glMultiTexCoord1iv", reinterpret_cast<void**>(&glad_glMultiTexCoord1iv), reinterpret_cast<void**>(&real::glMultiTexCoord1iv), reinterpret_cast<void*>(&hook_glMultiTexCoord1iv), reinterpret_cast<void*>(&forward_glMultiTexCoord1iv), false },
+    { "glMultiTexCoord1s", reinterpret_cast<void**>(&glad_glMultiTexCoord1s), reinterpret_cast<void**>(&real::glMultiTexCoord1s), reinterpret_cast<void*>(&hook_glMultiTexCoord1s), reinterpret_cast<void*>(&forward_glMultiTexCoord1s), false },
+    { "glMultiTexCoord1sv", reinterpret_cast<void**>(&glad_glMultiTexCoord1sv), reinterpret_cast<void**>(&real::glMultiTexCoord1sv), reinterpret_cast<void*>(&hook_glMultiTexCoord1sv), reinterpret_cast<void*>(&forward_glMultiTexCoord1sv), false },
+    { "glMultiTexCoord2d", reinterpret_cast<void**>(&glad_glMultiTexCoord2d), reinterpret_cast<void**>(&real::glMultiTexCoord2d), reinterpret_cast<void*>(&hook_glMultiTexCoord2d), reinterpret_cast<void*>(&forward_glMultiTexCoord2d), false },
+    { "glMultiTexCoord2dv", reinterpret_cast<void**>(&glad_glMultiTexCoord2dv), reinterpret_cast<void**>(&real::glMultiTexCoord2dv), reinterpret_cast<void*>(&hook_glMultiTexCoord2dv), reinterpret_cast<void*>(&forward_glMultiTexCoord2dv), false },
+    { "glMultiTexCoord2f", reinterpret_cast<void**>(&glad_glMultiTexCoord2f), reinterpret_cast<void**>(&real::glMultiTexCoord2f), reinterpret_cast<void*>(&hook_glMultiTexCoord2f), reinterpret_cast<void*>(&forward_glMultiTexCoord2f), false },
+    { "glMultiTexCoord2fv", reinterpret_cast<void**>(&glad_glMultiTexCoord2fv), reinterpret_cast<void**>(&real::glMultiTexCoord2fv), reinterpret_cast<void*>(&hook_glMultiTexCoord2fv), reinterpret_cast<void*>(&forward_glMultiTexCoord2fv), false },
+    { "glMultiTexCoord2i", reinterpret_cast<void**>(&glad_glMultiTexCoord2i), reinterpret_cast<void**>(&real::glMultiTexCoord2i), reinterpret_cast<void*>(&hook_glMultiTexCoord2i), reinterpret_cast<void*>(&forward_glMultiTexCoord2i), false },
+    { "glMultiTexCoord2iv", reinterpret_cast<void**>(&glad_glMultiTexCoord2iv), reinterpret_cast<void**>(&real::glMultiTexCoord2iv), reinterpret_cast<void*>(&hook_glMultiTexCoord2iv), reinterpret_cast<void*>(&forward_glMultiTexCoord2iv), false },
+    { "glMultiTexCoord2s", reinterpret_cast<void**>(&glad_glMultiTexCoord2s), reinterpret_cast<void**>(&real::glMultiTexCoord2s), reinterpret_cast<void*>(&hook_glMultiTexCoord2s), reinterpret_cast<void*>(&forward_glMultiTexCoord2s), false },
+    { "glMultiTexCoord2sv", reinterpret_cast<void**>(&glad_glMultiTexCoord2sv), reinterpret_cast<void**>(&real::glMultiTexCoord2sv), reinterpret_cast<void*>(&hook_glMultiTexCoord2sv), reinterpret_cast<void*>(&forward_glMultiTexCoord2sv), false },
+    { "glMultiTexCoord3d", reinterpret_cast<void**>(&glad_glMultiTexCoord3d), reinterpret_cast<void**>(&real::glMultiTexCoord3d), reinterpret_cast<void*>(&hook_glMultiTexCoord3d), reinterpret_cast<void*>(&forward_glMultiTexCoord3d), false },
+    { "glMultiTexCoord3dv", reinterpret_cast<void**>(&glad_glMultiTexCoord3dv), reinterpret_cast<void**>(&real::glMultiTexCoord3dv), reinterpret_cast<void*>(&hook_glMultiTexCoord3dv), reinterpret_cast<void*>(&forward_glMultiTexCoord3dv), false },
+    { "glMultiTexCoord3f", reinterpret_cast<void**>(&glad_glMultiTexCoord3f), reinterpret_cast<void**>(&real::glMultiTexCoord3f), reinterpret_cast<void*>(&hook_glMultiTexCoord3f), reinterpret_cast<void*>(&forward_glMultiTexCoord3f), false },
+    { "glMultiTexCoord3fv", reinterpret_cast<void**>(&glad_glMultiTexCoord3fv), reinterpret_cast<void**>(&real::glMultiTexCoord3fv), reinterpret_cast<void*>(&hook_glMultiTexCoord3fv), reinterpret_cast<void*>(&forward_glMultiTexCoord3fv), false },
+    { "glMultiTexCoord3i", reinterpret_cast<void**>(&glad_glMultiTexCoord3i), reinterpret_cast<void**>(&real::glMultiTexCoord3i), reinterpret_cast<void*>(&hook_glMultiTexCoord3i), reinterpret_cast<void*>(&forward_glMultiTexCoord3i), false },
+    { "glMultiTexCoord3iv", reinterpret_cast<void**>(&glad_glMultiTexCoord3iv), reinterpret_cast<void**>(&real::glMultiTexCoord3iv), reinterpret_cast<void*>(&hook_glMultiTexCoord3iv), reinterpret_cast<void*>(&forward_glMultiTexCoord3iv), false },
+    { "glMultiTexCoord3s", reinterpret_cast<void**>(&glad_glMultiTexCoord3s), reinterpret_cast<void**>(&real::glMultiTexCoord3s), reinterpret_cast<void*>(&hook_glMultiTexCoord3s), reinterpret_cast<void*>(&forward_glMultiTexCoord3s), false },
+    { "glMultiTexCoord3sv", reinterpret_cast<void**>(&glad_glMultiTexCoord3sv), reinterpret_cast<void**>(&real::glMultiTexCoord3sv), reinterpret_cast<void*>(&hook_glMultiTexCoord3sv), reinterpret_cast<void*>(&forward_glMultiTexCoord3sv), false },
+    { "glMultiTexCoord4d", reinterpret_cast<void**>(&glad_glMultiTexCoord4d), reinterpret_cast<void**>(&real::glMultiTexCoord4d), reinterpret_cast<void*>(&hook_glMultiTexCoord4d), reinterpret_cast<void*>(&forward_glMultiTexCoord4d), false },
+    { "glMultiTexCoord4dv", reinterpret_cast<void**>(&glad_glMultiTexCoord4dv), reinterpret_cast<void**>(&real::glMultiTexCoord4dv), reinterpret_cast<void*>(&hook_glMultiTexCoord4dv), reinterpret_cast<void*>(&forward_glMultiTexCoord4dv), false },
+    { "glMultiTexCoord4f", reinterpret_cast<void**>(&glad_glMultiTexCoord4f), reinterpret_cast<void**>(&real::glMultiTexCoord4f), reinterpret_cast<void*>(&hook_glMultiTexCoord4f), reinterpret_cast<void*>(&forward_glMultiTexCoord4f), false },
+    { "glMultiTexCoord4fv", reinterpret_cast<void**>(&glad_glMultiTexCoord4fv), reinterpret_cast<void**>(&real::glMultiTexCoord4fv), reinterpret_cast<void*>(&hook_glMultiTexCoord4fv), reinterpret_cast<void*>(&forward_glMultiTexCoord4fv), false },
+    { "glMultiTexCoord4i", reinterpret_cast<void**>(&glad_glMultiTexCoord4i), reinterpret_cast<void**>(&real::glMultiTexCoord4i), reinterpret_cast<void*>(&hook_glMultiTexCoord4i), reinterpret_cast<void*>(&forward_glMultiTexCoord4i), false },
+    { "glMultiTexCoord4iv", reinterpret_cast<void**>(&glad_glMultiTexCoord4iv), reinterpret_cast<void**>(&real::glMultiTexCoord4iv), reinterpret_cast<void*>(&hook_glMultiTexCoord4iv), reinterpret_cast<void*>(&forward_glMultiTexCoord4iv), false },
+    { "glMultiTexCoord4s", reinterpret_cast<void**>(&glad_glMultiTexCoord4s), reinterpret_cast<void**>(&real::glMultiTexCoord4s), reinterpret_cast<void*>(&hook_glMultiTexCoord4s), reinterpret_cast<void*>(&forward_glMultiTexCoord4s), false },
+    { "glMultiTexCoord4sv", reinterpret_cast<void**>(&glad_glMultiTexCoord4sv), reinterpret_cast<void**>(&real::glMultiTexCoord4sv), reinterpret_cast<void*>(&hook_glMultiTexCoord4sv), reinterpret_cast<void*>(&forward_glMultiTexCoord4sv), false },
+    { "glLoadTransposeMatrixf", reinterpret_cast<void**>(&glad_glLoadTransposeMatrixf), reinterpret_cast<void**>(&real::glLoadTransposeMatrixf), reinterpret_cast<void*>(&hook_glLoadTransposeMatrixf), reinterpret_cast<void*>(&forward_glLoadTransposeMatrixf), false },
+    { "glLoadTransposeMatrixd", reinterpret_cast<void**>(&glad_glLoadTransposeMatrixd), reinterpret_cast<void**>(&real::glLoadTransposeMatrixd), reinterpret_cast<void*>(&hook_glLoadTransposeMatrixd), reinterpret_cast<void*>(&forward_glLoadTransposeMatrixd), false },
+    { "glMultTransposeMatrixf", reinterpret_cast<void**>(&glad_glMultTransposeMatrixf), reinterpret_cast<void**>(&real::glMultTransposeMatrixf), reinterpret_cast<void*>(&hook_glMultTransposeMatrixf), reinterpret_cast<void*>(&forward_glMultTransposeMatrixf), false },
+    { "glMultTransposeMatrixd", reinterpret_cast<void**>(&glad_glMultTransposeMatrixd), reinterpret_cast<void**>(&real::glMultTransposeMatrixd), reinterpret_cast<void*>(&hook_glMultTransposeMatrixd), reinterpret_cast<void*>(&forward_glMultTransposeMatrixd), false },
+    { "glBlendFuncSeparate", reinterpret_cast<void**>(&glad_glBlendFuncSeparate), reinterpret_cast<void**>(&real::glBlendFuncSeparate), reinterpret_cast<void*>(&hook_glBlendFuncSeparate), reinterpret_cast<void*>(&forward_glBlendFuncSeparate), false },
+    { "glMultiDrawArrays", reinterpret_cast<void**>(&glad_glMultiDrawArrays), reinterpret_cast<void**>(&real::glMultiDrawArrays), reinterpret_cast<void*>(&hook_glMultiDrawArrays), reinterpret_cast<void*>(&forward_glMultiDrawArrays), false },
+    { "glMultiDrawElements", reinterpret_cast<void**>(&glad_glMultiDrawElements), reinterpret_cast<void**>(&real::glMultiDrawElements), reinterpret_cast<void*>(&hook_glMultiDrawElements), reinterpret_cast<void*>(&forward_glMultiDrawElements), false },
+    { "glPointParameterf", reinterpret_cast<void**>(&glad_glPointParameterf), reinterpret_cast<void**>(&real::glPointParameterf), reinterpret_cast<void*>(&hook_glPointParameterf), reinterpret_cast<void*>(&forward_glPointParameterf), false },
+    { "glPointParameterfv", reinterpret_cast<void**>(&glad_glPointParameterfv), reinterpret_cast<void**>(&real::glPointParameterfv), reinterpret_cast<void*>(&hook_glPointParameterfv), reinterpret_cast<void*>(&forward_glPointParameterfv), false },
+    { "glPointParameteri", reinterpret_cast<void**>(&glad_glPointParameteri), reinterpret_cast<void**>(&real::glPointParameteri), reinterpret_cast<void*>(&hook_glPointParameteri), reinterpret_cast<void*>(&forward_glPointParameteri), false },
+    { "glPointParameteriv", reinterpret_cast<void**>(&glad_glPointParameteriv), reinterpret_cast<void**>(&real::glPointParameteriv), reinterpret_cast<void*>(&hook_glPointParameteriv), reinterpret_cast<void*>(&forward_glPointParameteriv), false },
+    { "glFogCoordf", reinterpret_cast<void**>(&glad_glFogCoordf), reinterpret_cast<void**>(&real::glFogCoordf), reinterpret_cast<void*>(&hook_glFogCoordf), reinterpret_cast<void*>(&forward_glFogCoordf), false },
+    { "glFogCoordfv", reinterpret_cast<void**>(&glad_glFogCoordfv), reinterpret_cast<void**>(&real::glFogCoordfv), reinterpret_cast<void*>(&hook_glFogCoordfv), reinterpret_cast<void*>(&forward_glFogCoordfv), false },
+    { "glFogCoordd", reinterpret_cast<void**>(&glad_glFogCoordd), reinterpret_cast<void**>(&real::glFogCoordd), reinterpret_cast<void*>(&hook_glFogCoordd), reinterpret_cast<void*>(&forward_glFogCoordd), false },
+    { "glFogCoorddv", reinterpret_cast<void**>(&glad_glFogCoorddv), reinterpret_cast<void**>(&real::glFogCoorddv), reinterpret_cast<void*>(&hook_glFogCoorddv), reinterpret_cast<void*>(&forward_glFogCoorddv), false },
+    { "glFogCoordPointer", reinterpret_cast<void**>(&glad_glFogCoordPointer), reinterpret_cast<void**>(&real::glFogCoordPointer), reinterpret_cast<void*>(&hook_glFogCoordPointer), reinterpret_cast<void*>(&forward_glFogCoordPointer), false },
+    { "glSecondaryColor3b", reinterpret_cast<void**>(&glad_glSecondaryColor3b), reinterpret_cast<void**>(&real::glSecondaryColor3b), reinterpret_cast<void*>(&hook_glSecondaryColor3b), reinterpret_cast<void*>(&forward_glSecondaryColor3b), false },
+    { "glSecondaryColor3bv", reinterpret_cast<void**>(&glad_glSecondaryColor3bv), reinterpret_cast<void**>(&real::glSecondaryColor3bv), reinterpret_cast<void*>(&hook_glSecondaryColor3bv), reinterpret_cast<void*>(&forward_glSecondaryColor3bv), false },
+    { "glSecondaryColor3d", reinterpret_cast<void**>(&glad_glSecondaryColor3d), reinterpret_cast<void**>(&real::glSecondaryColor3d), reinterpret_cast<void*>(&hook_glSecondaryColor3d), reinterpret_cast<void*>(&forward_glSecondaryColor3d), false },
+    { "glSecondaryColor3dv", reinterpret_cast<void**>(&glad_glSecondaryColor3dv), reinterpret_cast<void**>(&real::glSecondaryColor3dv), reinterpret_cast<void*>(&hook_glSecondaryColor3dv), reinterpret_cast<void*>(&forward_glSecondaryColor3dv), false },
+    { "glSecondaryColor3f", reinterpret_cast<void**>(&glad_glSecondaryColor3f), reinterpret_cast<void**>(&real::glSecondaryColor3f), reinterpret_cast<void*>(&hook_glSecondaryColor3f), reinterpret_cast<void*>(&forward_glSecondaryColor3f), false },
+    { "glSecondaryColor3fv", reinterpret_cast<void**>(&glad_glSecondaryColor3fv), reinterpret_cast<void**>(&real::glSecondaryColor3fv), reinterpret_cast<void*>(&hook_glSecondaryColor3fv), reinterpret_cast<void*>(&forward_glSecondaryColor3fv), false },
+    { "glSecondaryColor3i", reinterpret_cast<void**>(&glad_glSecondaryColor3i), reinterpret_cast<void**>(&real::glSecondaryColor3i), reinterpret_cast<void*>(&hook_glSecondaryColor3i), reinterpret_cast<void*>(&forward_glSecondaryColor3i), false },
+    { "glSecondaryColor3iv", reinterpret_cast<void**>(&glad_glSecondaryColor3iv), reinterpret_cast<void**>(&real::glSecondaryColor3iv), reinterpret_cast<void*>(&hook_glSecondaryColor3iv), reinterpret_cast<void*>(&forward_glSecondaryColor3iv), false },
+    { "glSecondaryColor3s", reinterpret_cast<void**>(&glad_glSecondaryColor3s), reinterpret_cast<void**>(&real::glSecondaryColor3s), reinterpret_cast<void*>(&hook_glSecondaryColor3s), reinterpret_cast<void*>(&forward_glSecondaryColor3s), false },
+    { "glSecondaryColor3sv", reinterpret_cast<void**>(&glad_glSecondaryColor3sv), reinterpret_cast<void**>(&real::glSecondaryColor3sv), reinterpret_cast<void*>(&hook_glSecondaryColor3sv), reinterpret_cast<void*>(&forward_glSecondaryColor3sv), false },
+    { "glSecondaryColor3ub", reinterpret_cast<void**>(&glad_glSecondaryColor3ub), reinterpret_cast<void**>(&real::glSecondaryColor3ub), reinterpret_cast<void*>(&hook_glSecondaryColor3ub), reinterpret_cast<void*>(&forward_glSecondaryColor3ub), false },
+    { "glSecondaryColor3ubv", reinterpret_cast<void**>(&glad_glSecondaryColor3ubv), reinterpret_cast<void**>(&real::glSecondaryColor3ubv), reinterpret_cast<void*>(&hook_glSecondaryColor3ubv), reinterpret_cast<void*>(&forward_glSecondaryColor3ubv), false },
+    { "glSecondaryColor3ui", reinterpret_cast<void**>(&glad_glSecondaryColor3ui), reinterpret_cast<void**>(&real::glSecondaryColor3ui), reinterpret_cast<void*>(&hook_glSecondaryColor3ui), reinterpret_cast<void*>(&forward_glSecondaryColor3ui), false },
+    { "glSecondaryColor3uiv", reinterpret_cast<void**>(&glad_glSecondaryColor3uiv), reinterpret_cast<void**>(&real::glSecondaryColor3uiv), reinterpret_cast<void*>(&hook_glSecondaryColor3uiv), reinterpret_cast<void*>(&forward_glSecondaryColor3uiv), false },
+    { "glSecondaryColor3us", reinterpret_cast<void**>(&glad_glSecondaryColor3us), reinterpret_cast<void**>(&real::glSecondaryColor3us), reinterpret_cast<void*>(&hook_glSecondaryColor3us), reinterpret_cast<void*>(&forward_glSecondaryColor3us), false },
+    { "glSecondaryColor3usv", reinterpret_cast<void**>(&glad_glSecondaryColor3usv), reinterpret_cast<void**>(&real::glSecondaryColor3usv), reinterpret_cast<void*>(&hook_glSecondaryColor3usv), reinterpret_cast<void*>(&forward_glSecondaryColor3usv), false },
+    { "glSecondaryColorPointer", reinterpret_cast<void**>(&glad_glSecondaryColorPointer), reinterpret_cast<void**>(&real::glSecondaryColorPointer), reinterpret_cast<void*>(&hook_glSecondaryColorPointer), reinterpret_cast<void*>(&forward_glSecondaryColorPointer), false },
+    { "glWindowPos2d", reinterpret_cast<void**>(&glad_glWindowPos2d), reinterpret_cast<void**>(&real::glWindowPos2d), reinterpret_cast<void*>(&hook_glWindowPos2d), reinterpret_cast<void*>(&forward_glWindowPos2d), false },
+    { "glWindowPos2dv", reinterpret_cast<void**>(&glad_glWindowPos2dv), reinterpret_cast<void**>(&real::glWindowPos2dv), reinterpret_cast<void*>(&hook_glWindowPos2dv), reinterpret_cast<void*>(&forward_glWindowPos2dv), false },
+    { "glWindowPos2f", reinterpret_cast<void**>(&glad_glWindowPos2f), reinterpret_cast<void**>(&real::glWindowPos2f), reinterpret_cast<void*>(&hook_glWindowPos2f), reinterpret_cast<void*>(&forward_glWindowPos2f), false },
+    { "glWindowPos2fv", reinterpret_cast<void**>(&glad_glWindowPos2fv), reinterpret_cast<void**>(&real::glWindowPos2fv), reinterpret_cast<void*>(&hook_glWindowPos2fv), reinterpret_cast<void*>(&forward_glWindowPos2fv), false },
+    { "glWindowPos2i", reinterpret_cast<void**>(&glad_glWindowPos2i), reinterpret_cast<void**>(&real::glWindowPos2i), reinterpret_cast<void*>(&hook_glWindowPos2i), reinterpret_cast<void*>(&forward_glWindowPos2i), false },
+    { "glWindowPos2iv", reinterpret_cast<void**>(&glad_glWindowPos2iv), reinterpret_cast<void**>(&real::glWindowPos2iv), reinterpret_cast<void*>(&hook_glWindowPos2iv), reinterpret_cast<void*>(&forward_glWindowPos2iv), false },
+    { "glWindowPos2s", reinterpret_cast<void**>(&glad_glWindowPos2s), reinterpret_cast<void**>(&real::glWindowPos2s), reinterpret_cast<void*>(&hook_glWindowPos2s), reinterpret_cast<void*>(&forward_glWindowPos2s), false },
+    { "glWindowPos2sv", reinterpret_cast<void**>(&glad_glWindowPos2sv), reinterpret_cast<void**>(&real::glWindowPos2sv), reinterpret_cast<void*>(&hook_glWindowPos2sv), reinterpret_cast<void*>(&forward_glWindowPos2sv), false },
+    { "glWindowPos3d", reinterpret_cast<void**>(&glad_glWindowPos3d), reinterpret_cast<void**>(&real::glWindowPos3d), reinterpret_cast<void*>(&hook_glWindowPos3d), reinterpret_cast<void*>(&forward_glWindowPos3d), false },
+    { "glWindowPos3dv", reinterpret_cast<void**>(&glad_glWindowPos3dv), reinterpret_cast<void**>(&real::glWindowPos3dv), reinterpret_cast<void*>(&hook_glWindowPos3dv), reinterpret_cast<void*>(&forward_glWindowPos3dv), false },
+    { "glWindowPos3f", reinterpret_cast<void**>(&glad_glWindowPos3f), reinterpret_cast<void**>(&real::glWindowPos3f), reinterpret_cast<void*>(&hook_glWindowPos3f), reinterpret_cast<void*>(&forward_glWindowPos3f), false },
+    { "glWindowPos3fv", reinterpret_cast<void**>(&glad_glWindowPos3fv), reinterpret_cast<void**>(&real::glWindowPos3fv), reinterpret_cast<void*>(&hook_glWindowPos3fv), reinterpret_cast<void*>(&forward_glWindowPos3fv), false },
+    { "glWindowPos3i", reinterpret_cast<void**>(&glad_glWindowPos3i), reinterpret_cast<void**>(&real::glWindowPos3i), reinterpret_cast<void*>(&hook_glWindowPos3i), reinterpret_cast<void*>(&forward_glWindowPos3i), false },
+    { "glWindowPos3iv", reinterpret_cast<void**>(&glad_glWindowPos3iv), reinterpret_cast<void**>(&real::glWindowPos3iv), reinterpret_cast<void*>(&hook_glWindowPos3iv), reinterpret_cast<void*>(&forward_glWindowPos3iv), false },
+    { "glWindowPos3s", reinterpret_cast<void**>(&glad_glWindowPos3s), reinterpret_cast<void**>(&real::glWindowPos3s), reinterpret_cast<void*>(&hook_glWindowPos3s), reinterpret_cast<void*>(&forward_glWindowPos3s), false },
+    { "glWindowPos3sv", reinterpret_cast<void**>(&glad_glWindowPos3sv), reinterpret_cast<void**>(&real::glWindowPos3sv), reinterpret_cast<void*>(&hook_glWindowPos3sv), reinterpret_cast<void*>(&forward_glWindowPos3sv), false },
+    { "glBlendColor", reinterpret_cast<void**>(&glad_glBlendColor), reinterpret_cast<void**>(&real::glBlendColor), reinterpret_cast<void*>(&hook_glBlendColor), reinterpret_cast<void*>(&forward_glBlendColor), false },
+    { "glBlendEquation", reinterpret_cast<void**>(&glad_glBlendEquation), reinterpret_cast<void**>(&real::glBlendEquation), reinterpret_cast<void*>(&hook_glBlendEquation), reinterpret_cast<void*>(&forward_glBlendEquation), false },
+    { "glGenQueries", reinterpret_cast<void**>(&glad_glGenQueries), reinterpret_cast<void**>(&real::glGenQueries), reinterpret_cast<void*>(&hook_glGenQueries), reinterpret_cast<void*>(&forward_glGenQueries), false },
+    { "glDeleteQueries", reinterpret_cast<void**>(&glad_glDeleteQueries), reinterpret_cast<void**>(&real::glDeleteQueries), reinterpret_cast<void*>(&hook_glDeleteQueries), reinterpret_cast<void*>(&forward_glDeleteQueries), false },
+    { "glBindBuffer", reinterpret_cast<void**>(&glad_glBindBuffer), reinterpret_cast<void**>(&real::glBindBuffer), reinterpret_cast<void*>(&hook_glBindBuffer), reinterpret_cast<void*>(&forward_glBindBuffer), false },
+    { "glDeleteBuffers", reinterpret_cast<void**>(&glad_glDeleteBuffers), reinterpret_cast<void**>(&real::glDeleteBuffers), reinterpret_cast<void*>(&hook_glDeleteBuffers), reinterpret_cast<void*>(&forward_glDeleteBuffers), false },
+    { "glGenBuffers", reinterpret_cast<void**>(&glad_glGenBuffers), reinterpret_cast<void**>(&real::glGenBuffers), reinterpret_cast<void*>(&hook_glGenBuffers), reinterpret_cast<void*>(&forward_glGenBuffers), false },
+    { "glBufferData", reinterpret_cast<void**>(&glad_glBufferData), reinterpret_cast<void**>(&real::glBufferData), reinterpret_cast<void*>(&hook_glBufferData), reinterpret_cast<void*>(&forward_glBufferData), false },
+    { "glBufferSubData", reinterpret_cast<void**>(&glad_glBufferSubData), reinterpret_cast<void**>(&real::glBufferSubData), reinterpret_cast<void*>(&hook_glBufferSubData), reinterpret_cast<void*>(&forward_glBufferSubData), false },
+    { "glMapBuffer", reinterpret_cast<void**>(&glad_glMapBuffer), reinterpret_cast<void**>(&real::glMapBuffer), reinterpret_cast<void*>(&hook_glMapBuffer), reinterpret_cast<void*>(&forward_glMapBuffer), false },
+    { "glUnmapBuffer", reinterpret_cast<void**>(&glad_glUnmapBuffer), reinterpret_cast<void**>(&real::glUnmapBuffer), reinterpret_cast<void*>(&hook_glUnmapBuffer), reinterpret_cast<void*>(&forward_glUnmapBuffer), false },
+    { "glBlendEquationSeparate", reinterpret_cast<void**>(&glad_glBlendEquationSeparate), reinterpret_cast<void**>(&real::glBlendEquationSeparate), reinterpret_cast<void*>(&hook_glBlendEquationSeparate), reinterpret_cast<void*>(&forward_glBlendEquationSeparate), false },
+    { "glDrawBuffers", reinterpret_cast<void**>(&glad_glDrawBuffers), reinterpret_cast<void**>(&real::glDrawBuffers), reinterpret_cast<void*>(&hook_glDrawBuffers), reinterpret_cast<void*>(&forward_glDrawBuffers), false },
+    { "glStencilOpSeparate", reinterpret_cast<void**>(&glad_glStencilOpSeparate), reinterpret_cast<void**>(&real::glStencilOpSeparate), reinterpret_cast<void*>(&hook_glStencilOpSeparate), reinterpret_cast<void*>(&forward_glStencilOpSeparate), false },
+    { "glStencilFuncSeparate", reinterpret_cast<void**>(&glad_glStencilFuncSeparate), reinterpret_cast<void**>(&real::glStencilFuncSeparate), reinterpret_cast<void*>(&hook_glStencilFuncSeparate), reinterpret_cast<void*>(&forward_glStencilFuncSeparate), false },
+    { "glStencilMaskSeparate", reinterpret_cast<void**>(&glad_glStencilMaskSeparate), reinterpret_cast<void**>(&real::glStencilMaskSeparate), reinterpret_cast<void*>(&hook_glStencilMaskSeparate), reinterpret_cast<void*>(&forward_glStencilMaskSeparate), false },
+    { "glAttachShader", reinterpret_cast<void**>(&glad_glAttachShader), reinterpret_cast<void**>(&real::glAttachShader), reinterpret_cast<void*>(&hook_glAttachShader), reinterpret_cast<void*>(&forward_glAttachShader), true },
+    { "glBindAttribLocation", reinterpret_cast<void**>(&glad_glBindAttribLocation), reinterpret_cast<void**>(&real::glBindAttribLocation), reinterpret_cast<void*>(&hook_glBindAttribLocation), reinterpret_cast<void*>(&forward_glBindAttribLocation), false },
+    { "glCompileShader", reinterpret_cast<void**>(&glad_glCompileShader), reinterpret_cast<void**>(&real::glCompileShader), reinterpret_cast<void*>(&hook_glCompileShader), reinterpret_cast<void*>(&forward_glCompileShader), false },
+    { "glCreateProgram", reinterpret_cast<void**>(&glad_glCreateProgram), reinterpret_cast<void**>(&real::glCreateProgram), reinterpret_cast<void*>(&hook_glCreateProgram), reinterpret_cast<void*>(&forward_glCreateProgram), false },
+    { "glCreateShader", reinterpret_cast<void**>(&glad_glCreateShader), reinterpret_cast<void**>(&real::glCreateShader), reinterpret_cast<void*>(&hook_glCreateShader), reinterpret_cast<void*>(&forward_glCreateShader), true },
+    { "glDeleteProgram", reinterpret_cast<void**>(&glad_glDeleteProgram), reinterpret_cast<void**>(&real::glDeleteProgram), reinterpret_cast<void*>(&hook_glDeleteProgram), reinterpret_cast<void*>(&forward_glDeleteProgram), false },
+    { "glDeleteShader", reinterpret_cast<void**>(&glad_glDeleteShader), reinterpret_cast<void**>(&real::glDeleteShader), reinterpret_cast<void*>(&hook_glDeleteShader), reinterpret_cast<void*>(&forward_glDeleteShader), false },
+    { "glDetachShader", reinterpret_cast<void**>(&glad_glDetachShader), reinterpret_cast<void**>(&real::glDetachShader), reinterpret_cast<void*>(&hook_glDetachShader), reinterpret_cast<void*>(&forward_glDetachShader), false },
+    { "glDisableVertexAttribArray", reinterpret_cast<void**>(&glad_glDisableVertexAttribArray), reinterpret_cast<void**>(&real::glDisableVertexAttribArray), reinterpret_cast<void*>(&hook_glDisableVertexAttribArray), reinterpret_cast<void*>(&forward_glDisableVertexAttribArray), false },
+    { "glEnableVertexAttribArray", reinterpret_cast<void**>(&glad_glEnableVertexAttribArray), reinterpret_cast<void**>(&real::glEnableVertexAttribArray), reinterpret_cast<void*>(&hook_glEnableVertexAttribArray), reinterpret_cast<void*>(&forward_glEnableVertexAttribArray), false },
+    { "glLinkProgram", reinterpret_cast<void**>(&glad_glLinkProgram), reinterpret_cast<void**>(&real::glLinkProgram), reinterpret_cast<void*>(&hook_glLinkProgram), reinterpret_cast<void*>(&forward_glLinkProgram), false },
+    { "glShaderSource", reinterpret_cast<void**>(&glad_glShaderSource), reinterpret_cast<void**>(&real::glShaderSource), reinterpret_cast<void*>(&hook_glShaderSource), reinterpret_cast<void*>(&forward_glShaderSource), true },
+    { "glUseProgram", reinterpret_cast<void**>(&glad_glUseProgram), reinterpret_cast<void**>(&real::glUseProgram), reinterpret_cast<void*>(&hook_glUseProgram), reinterpret_cast<void*>(&forward_glUseProgram), false },
+    { "glUniform1f", reinterpret_cast<void**>(&glad_glUniform1f), reinterpret_cast<void**>(&real::glUniform1f), reinterpret_cast<void*>(&hook_glUniform1f), reinterpret_cast<void*>(&forward_glUniform1f), false },
+    { "glUniform2f", reinterpret_cast<void**>(&glad_glUniform2f), reinterpret_cast<void**>(&real::glUniform2f), reinterpret_cast<void*>(&hook_glUniform2f), reinterpret_cast<void*>(&forward_glUniform2f), false },
+    { "glUniform3f", reinterpret_cast<void**>(&glad_glUniform3f), reinterpret_cast<void**>(&real::glUniform3f), reinterpret_cast<void*>(&hook_glUniform3f), reinterpret_cast<void*>(&forward_glUniform3f), false },
+    { "glUniform4f", reinterpret_cast<void**>(&glad_glUniform4f), reinterpret_cast<void**>(&real::glUniform4f), reinterpret_cast<void*>(&hook_glUniform4f), reinterpret_cast<void*>(&forward_glUniform4f), false },
+    { "glUniform1i", reinterpret_cast<void**>(&glad_glUniform1i), reinterpret_cast<void**>(&real::glUniform1i), reinterpret_cast<void*>(&hook_glUniform1i), reinterpret_cast<void*>(&forward_glUniform1i), false },
+    { "glUniform2i", reinterpret_cast<void**>(&glad_glUniform2i), reinterpret_cast<void**>(&real::glUniform2i), reinterpret_cast<void*>(&hook_glUniform2i), reinterpret_cast<void*>(&forward_glUniform2i), false },
+    { "glUniform3i", reinterpret_cast<void**>(&glad_glUniform3i), reinterpret_cast<void**>(&real::glUniform3i), reinterpret_cast<void*>(&hook_glUniform3i), reinterpret_cast<void*>(&forward_glUniform3i), false },
+    { "glUniform4i", reinterpret_cast<void**>(&glad_glUniform4i), reinterpret_cast<void**>(&real::glUniform4i), reinterpret_cast<void*>(&hook_glUniform4i), reinterpret_cast<void*>(&forward_glUniform4i), false },
+    { "glUniform1fv", reinterpret_cast<void**>(&glad_glUniform1fv), reinterpret_cast<void**>(&real::glUniform1fv), reinterpret_cast<void*>(&hook_glUniform1fv), reinterpret_cast<void*>(&forward_glUniform1fv), false },
+    { "glUniform2fv", reinterpret_cast<void**>(&glad_glUniform2fv), reinterpret_cast<void**>(&real::glUniform2fv), reinterpret_cast<void*>(&hook_glUniform2fv), reinterpret_cast<void*>(&forward_glUniform2fv), false },
+    { "glUniform3fv", reinterpret_cast<void**>(&glad_glUniform3fv), reinterpret_cast<void**>(&real::glUniform3fv), reinterpret_cast<void*>(&hook_glUniform3fv), reinterpret_cast<void*>(&forward_glUniform3fv), false },
+    { "glUniform4fv", reinterpret_cast<void**>(&glad_glUniform4fv), reinterpret_cast<void**>(&real::glUniform4fv), reinterpret_cast<void*>(&hook_glUniform4fv), reinterpret_cast<void*>(&forward_glUniform4fv), false },
+    { "glUniform1iv", reinterpret_cast<void**>(&glad_glUniform1iv), reinterpret_cast<void**>(&real::glUniform1iv), reinterpret_cast<void*>(&hook_glUniform1iv), reinterpret_cast<void*>(&forward_glUniform1iv), false },
+    { "glUniform2iv", reinterpret_cast<void**>(&glad_glUniform2iv), reinterpret_cast<void**>(&real::glUniform2iv), reinterpret_cast<void*>(&hook_glUniform2iv), reinterpret_cast<void*>(&forward_glUniform2iv), false },
+    { "glUniform3iv", reinterpret_cast<void**>(&glad_glUniform3iv), reinterpret_cast<void**>(&real::glUniform3iv), reinterpret_cast<void*>(&hook_glUniform3iv), reinterpret_cast<void*>(&forward_glUniform3iv), false },
+    { "glUniform4iv", reinterpret_cast<void**>(&glad_glUniform4iv), reinterpret_cast<void**>(&real::glUniform4iv), reinterpret_cast<void*>(&hook_glUniform4iv), reinterpret_cast<void*>(&forward_glUniform4iv), false },
+    { "glUniformMatrix2fv", reinterpret_cast<void**>(&glad_glUniformMatrix2fv), reinterpret_cast<void**>(&real::glUniformMatrix2fv), reinterpret_cast<void*>(&hook_glUniformMatrix2fv), reinterpret_cast<void*>(&forward_glUniformMatrix2fv), false },
+    { "glUniformMatrix3fv", reinterpret_cast<void**>(&glad_glUniformMatrix3fv), reinterpret_cast<void**>(&real::glUniformMatrix3fv), reinterpret_cast<void*>(&hook_glUniformMatrix3fv), reinterpret_cast<void*>(&forward_glUniformMatrix3fv), false },
+    { "glUniformMatrix4fv", reinterpret_cast<void**>(&glad_glUniformMatrix4fv), reinterpret_cast<void**>(&real::glUniformMatrix4fv), reinterpret_cast<void*>(&hook_glUniformMatrix4fv), reinterpret_cast<void*>(&forward_glUniformMatrix4fv), false },
+    { "glVertexAttrib1d", reinterpret_cast<void**>(&glad_glVertexAttrib1d), reinterpret_cast<void**>(&real::glVertexAttrib1d), reinterpret_cast<void*>(&hook_glVertexAttrib1d), reinterpret_cast<void*>(&forward_glVertexAttrib1d), false },
+    { "glVertexAttrib1dv", reinterpret_cast<void**>(&glad_glVertexAttrib1dv), reinterpret_cast<void**>(&real::glVertexAttrib1dv), reinterpret_cast<void*>(&hook_glVertexAttrib1dv), reinterpret_cast<void*>(&forward_glVertexAttrib1dv), false },
+    { "glVertexAttrib1f", reinterpret_cast<void**>(&glad_glVertexAttrib1f), reinterpret_cast<void**>(&real::glVertexAttrib1f), reinterpret_cast<void*>(&hook_glVertexAttrib1f), reinterpret_cast<void*>(&forward_glVertexAttrib1f), false },
+    { "glVertexAttrib1fv", reinterpret_cast<void**>(&glad_glVertexAttrib1fv), reinterpret_cast<void**>(&real::glVertexAttrib1fv), reinterpret_cast<void*>(&hook_glVertexAttrib1fv), reinterpret_cast<void*>(&forward_glVertexAttrib1fv), false },
+    { "glVertexAttrib1s", reinterpret_cast<void**>(&glad_glVertexAttrib1s), reinterpret_cast<void**>(&real::glVertexAttrib1s), reinterpret_cast<void*>(&hook_glVertexAttrib1s), reinterpret_cast<void*>(&forward_glVertexAttrib1s), false },
+    { "glVertexAttrib1sv", reinterpret_cast<void**>(&glad_glVertexAttrib1sv), reinterpret_cast<void**>(&real::glVertexAttrib1sv), reinterpret_cast<void*>(&hook_glVertexAttrib1sv), reinterpret_cast<void*>(&forward_glVertexAttrib1sv), false },
+    { "glVertexAttrib2d", reinterpret_cast<void**>(&glad_glVertexAttrib2d), reinterpret_cast<void**>(&real::glVertexAttrib2d), reinterpret_cast<void*>(&hook_glVertexAttrib2d), reinterpret_cast<void*>(&forward_glVertexAttrib2d), false },
+    { "glVertexAttrib2dv", reinterpret_cast<void**>(&glad_glVertexAttrib2dv), reinterpret_cast<void**>(&real::glVertexAttrib2dv), reinterpret_cast<void*>(&hook_glVertexAttrib2dv), reinterpret_cast<void*>(&forward_glVertexAttrib2dv), false },
+    { "glVertexAttrib2f", reinterpret_cast<void**>(&glad_glVertexAttrib2f), reinterpret_cast<void**>(&real::glVertexAttrib2f), reinterpret_cast<void*>(&hook_glVertexAttrib2f), reinterpret_cast<void*>(&forward_glVertexAttrib2f), false },
+    { "glVertexAttrib2fv", reinterpret_cast<void**>(&glad_glVertexAttrib2fv), reinterpret_cast<void**>(&real::glVertexAttrib2fv), reinterpret_cast<void*>(&hook_glVertexAttrib2fv), reinterpret_cast<void*>(&forward_glVertexAttrib2fv), false },
+    { "glVertexAttrib2s", reinterpret_cast<void**>(&glad_glVertexAttrib2s), reinterpret_cast<void**>(&real::glVertexAttrib2s), reinterpret_cast<void*>(&hook_glVertexAttrib2s), reinterpret_cast<void*>(&forward_glVertexAttrib2s), false },
+    { "glVertexAttrib2sv", reinterpret_cast<void**>(&glad_glVertexAttrib2sv), reinterpret_cast<void**>(&real::glVertexAttrib2sv), reinterpret_cast<void*>(&hook_glVertexAttrib2sv), reinterpret_cast<void*>(&forward_glVertexAttrib2sv), false },
+    { "glVertexAttrib3d", reinterpret_cast<void**>(&glad_glVertexAttrib3d), reinterpret_cast<void**>(&real::glVertexAttrib3d), reinterpret_cast<void*>(&hook_glVertexAttrib3d), reinterpret_cast<void*>(&forward_glVertexAttrib3d), false },
+    { "glVertexAttrib3dv", reinterpret_cast<void**>(&glad_glVertexAttrib3dv), reinterpret_cast<void**>(&real::glVertexAttrib3dv), reinterpret_cast<void*>(&hook_glVertexAttrib3dv), reinterpret_cast<void*>(&forward_glVertexAttrib3dv), false },
+    { "glVertexAttrib3f", reinterpret_cast<void**>(&glad_glVertexAttrib3f), reinterpret_cast<void**>(&real::glVertexAttrib3f), reinterpret_cast<void*>(&hook_glVertexAttrib3f), reinterpret_cast<void*>(&forward_glVertexAttrib3f), false },
+    { "glVertexAttrib3fv", reinterpret_cast<void**>(&glad_glVertexAttrib3fv), reinterpret_cast<void**>(&real::glVertexAttrib3fv), reinterpret_cast<void*>(&hook_glVertexAttrib3fv), reinterpret_cast<void*>(&forward_glVertexAttrib3fv), false },
+    { "glVertexAttrib3s", reinterpret_cast<void**>(&glad_glVertexAttrib3s), reinterpret_cast<void**>(&real::glVertexAttrib3s), reinterpret_cast<void*>(&hook_glVertexAttrib3s), reinterpret_cast<void*>(&forward_glVertexAttrib3s), false },
+    { "glVertexAttrib3sv", reinterpret_cast<void**>(&glad_glVertexAttrib3sv), reinterpret_cast<void**>(&real::glVertexAttrib3sv), reinterpret_cast<void*>(&hook_glVertexAttrib3sv), reinterpret_cast<void*>(&forward_glVertexAttrib3sv), false },
+    { "glVertexAttrib4Nbv", reinterpret_cast<void**>(&glad_glVertexAttrib4Nbv), reinterpret_cast<void**>(&real::glVertexAttrib4Nbv), reinterpret_cast<void*>(&hook_glVertexAttrib4Nbv), reinterpret_cast<void*>(&forward_glVertexAttrib4Nbv), false },
+    { "glVertexAttrib4Niv", reinterpret_cast<void**>(&glad_glVertexAttrib4Niv), reinterpret_cast<void**>(&real::glVertexAttrib4Niv), reinterpret_cast<void*>(&hook_glVertexAttrib4Niv), reinterpret_cast<void*>(&forward_glVertexAttrib4Niv), false },
+    { "glVertexAttrib4Nsv", reinterpret_cast<void**>(&glad_glVertexAttrib4Nsv), reinterpret_cast<void**>(&real::glVertexAttrib4Nsv), reinterpret_cast<void*>(&hook_glVertexAttrib4Nsv), reinterpret_cast<void*>(&forward_glVertexAttrib4Nsv), false },
+    { "glVertexAttrib4Nub", reinterpret_cast<void**>(&glad_glVertexAttrib4Nub), reinterpret_cast<void**>(&real::glVertexAttrib4Nub), reinterpret_cast<void*>(&hook_glVertexAttrib4Nub), reinterpret_cast<void*>(&forward_glVertexAttrib4Nub), false },
+    { "glVertexAttrib4Nubv", reinterpret_cast<void**>(&glad_glVertexAttrib4Nubv), reinterpret_cast<void**>(&real::glVertexAttrib4Nubv), reinterpret_cast<void*>(&hook_glVertexAttrib4Nubv), reinterpret_cast<void*>(&forward_glVertexAttrib4Nubv), false },
+    { "glVertexAttrib4Nuiv", reinterpret_cast<void**>(&glad_glVertexAttrib4Nuiv), reinterpret_cast<void**>(&real::glVertexAttrib4Nuiv), reinterpret_cast<void*>(&hook_glVertexAttrib4Nuiv), reinterpret_cast<void*>(&forward_glVertexAttrib4Nuiv), false },
+    { "glVertexAttrib4Nusv", reinterpret_cast<void**>(&glad_glVertexAttrib4Nusv), reinterpret_cast<void**>(&real::glVertexAttrib4Nusv), reinterpret_cast<void*>(&hook_glVertexAttrib4Nusv), reinterpret_cast<void*>(&forward_glVertexAttrib4Nusv), false },
+    { "glVertexAttrib4bv", reinterpret_cast<void**>(&glad_glVertexAttrib4bv), reinterpret_cast<void**>(&real::glVertexAttrib4bv), reinterpret_cast<void*>(&hook_glVertexAttrib4bv), reinterpret_cast<void*>(&forward_glVertexAttrib4bv), false },
+    { "glVertexAttrib4d", reinterpret_cast<void**>(&glad_glVertexAttrib4d), reinterpret_cast<void**>(&real::glVertexAttrib4d), reinterpret_cast<void*>(&hook_glVertexAttrib4d), reinterpret_cast<void*>(&forward_glVertexAttrib4d), false },
+    { "glVertexAttrib4dv", reinterpret_cast<void**>(&glad_glVertexAttrib4dv), reinterpret_cast<void**>(&real::glVertexAttrib4dv), reinterpret_cast<void*>(&hook_glVertexAttrib4dv), reinterpret_cast<void*>(&forward_glVertexAttrib4dv), false },
+    { "glVertexAttrib4f", reinterpret_cast<void**>(&glad_glVertexAttrib4f), reinterpret_cast<void**>(&real::glVertexAttrib4f), reinterpret_cast<void*>(&hook_glVertexAttrib4f), reinterpret_cast<void*>(&forward_glVertexAttrib4f), false },
+    { "glVertexAttrib4fv", reinterpret_cast<void**>(&glad_glVertexAttrib4fv), reinterpret_cast<void**>(&real::glVertexAttrib4fv), reinterpret_cast<void*>(&hook_glVertexAttrib4fv), reinterpret_cast<void*>(&forward_glVertexAttrib4fv), false },
+    { "glVertexAttrib4iv", reinterpret_cast<void**>(&glad_glVertexAttrib4iv), reinterpret_cast<void**>(&real::glVertexAttrib4iv), reinterpret_cast<void*>(&hook_glVertexAttrib4iv), reinterpret_cast<void*>(&forward_glVertexAttrib4iv), false },
+    { "glVertexAttrib4s", reinterpret_cast<void**>(&glad_glVertexAttrib4s), reinterpret_cast<void**>(&real::glVertexAttrib4s), reinterpret_cast<void*>(&hook_glVertexAttrib4s), reinterpret_cast<void*>(&forward_glVertexAttrib4s), false },
+    { "glVertexAttrib4sv", reinterpret_cast<void**>(&glad_glVertexAttrib4sv), reinterpret_cast<void**>(&real::glVertexAttrib4sv), reinterpret_cast<void*>(&hook_glVertexAttrib4sv), reinterpret_cast<void*>(&forward_glVertexAttrib4sv), false },
+    { "glVertexAttrib4ubv", reinterpret_cast<void**>(&glad_glVertexAttrib4ubv), reinterpret_cast<void**>(&real::glVertexAttrib4ubv), reinterpret_cast<void*>(&hook_glVertexAttrib4ubv), reinterpret_cast<void*>(&forward_glVertexAttrib4ubv), false },
+    { "glVertexAttrib4uiv", reinterpret_cast<void**>(&glad_glVertexAttrib4uiv), reinterpret_cast<void**>(&real::glVertexAttrib4uiv), reinterpret_cast<void*>(&hook_glVertexAttrib4uiv), reinterpret_cast<void*>(&forward_glVertexAttrib4uiv), false },
+    { "glVertexAttrib4usv", reinterpret_cast<void**>(&glad_glVertexAttrib4usv), reinterpret_cast<void**>(&real::glVertexAttrib4usv), reinterpret_cast<void*>(&hook_glVertexAttrib4usv), reinterpret_cast<void*>(&forward_glVertexAttrib4usv), false },
+    { "glVertexAttribPointer", reinterpret_cast<void**>(&glad_glVertexAttribPointer), reinterpret_cast<void**>(&real::glVertexAttribPointer), reinterpret_cast<void*>(&hook_glVertexAttribPointer), reinterpret_cast<void*>(&forward_glVertexAttribPointer), false },
+    { "glUniformMatrix2x3fv", reinterpret_cast<void**>(&glad_glUniformMatrix2x3fv), reinterpret_cast<void**>(&real::glUniformMatrix2x3fv), reinterpret_cast<void*>(&hook_glUniformMatrix2x3fv), reinterpret_cast<void*>(&forward_glUniformMatrix2x3fv), false },
+    { "glUniformMatrix3x2fv", reinterpret_cast<void**>(&glad_glUniformMatrix3x2fv), reinterpret_cast<void**>(&real::glUniformMatrix3x2fv), reinterpret_cast<void*>(&hook_glUniformMatrix3x2fv), reinterpret_cast<void*>(&forward_glUniformMatrix3x2fv), false },
+    { "glUniformMatrix2x4fv", reinterpret_cast<void**>(&glad_glUniformMatrix2x4fv), reinterpret_cast<void**>(&real::glUniformMatrix2x4fv), reinterpret_cast<void*>(&hook_glUniformMatrix2x4fv), reinterpret_cast<void*>(&forward_glUniformMatrix2x4fv), false },
+    { "glUniformMatrix4x2fv", reinterpret_cast<void**>(&glad_glUniformMatrix4x2fv), reinterpret_cast<void**>(&real::glUniformMatrix4x2fv), reinterpret_cast<void*>(&hook_glUniformMatrix4x2fv), reinterpret_cast<void*>(&forward_glUniformMatrix4x2fv), false },
+    { "glUniformMatrix3x4fv", reinterpret_cast<void**>(&glad_glUniformMatrix3x4fv), reinterpret_cast<void**>(&real::glUniformMatrix3x4fv), reinterpret_cast<void*>(&hook_glUniformMatrix3x4fv), reinterpret_cast<void*>(&forward_glUniformMatrix3x4fv), false },
+    { "glUniformMatrix4x3fv", reinterpret_cast<void**>(&glad_glUniformMatrix4x3fv), reinterpret_cast<void**>(&real::glUniformMatrix4x3fv), reinterpret_cast<void*>(&hook_glUniformMatrix4x3fv), reinterpret_cast<void*>(&forward_glUniformMatrix4x3fv), false },
+    { "glColorMaski", reinterpret_cast<void**>(&glad_glColorMaski), reinterpret_cast<void**>(&real::glColorMaski), reinterpret_cast<void*>(&hook_glColorMaski), reinterpret_cast<void*>(&forward_glColorMaski), false },
+    { "glEnablei", reinterpret_cast<void**>(&glad_glEnablei), reinterpret_cast<void**>(&real::glEnablei), reinterpret_cast<void*>(&hook_glEnablei), reinterpret_cast<void*>(&forward_glEnablei), false },
+    { "glDisablei", reinterpret_cast<void**>(&glad_glDisablei), reinterpret_cast<void**>(&real::glDisablei), reinterpret_cast<void*>(&hook_glDisablei), reinterpret_cast<void*>(&forward_glDisablei), false },
+    { "glBeginTransformFeedback", reinterpret_cast<void**>(&glad_glBeginTransformFeedback), reinterpret_cast<void**>(&real::glBeginTransformFeedback), reinterpret_cast<void*>(&hook_glBeginTransformFeedback), reinterpret_cast<void*>(&forward_glBeginTransformFeedback), false },
+    { "glEndTransformFeedback", reinterpret_cast<void**>(&glad_glEndTransformFeedback), reinterpret_cast<void**>(&real::glEndTransformFeedback), reinterpret_cast<void*>(&hook_glEndTransformFeedback), reinterpret_cast<void*>(&forward_glEndTransformFeedback), false },
+    { "glBindBufferRange", reinterpret_cast<void**>(&glad_glBindBufferRange), reinterpret_cast<void**>(&real::glBindBufferRange), reinterpret_cast<void*>(&hook_glBindBufferRange), reinterpret_cast<void*>(&forward_glBindBufferRange), false },
+    { "glBindBufferBase", reinterpret_cast<void**>(&glad_glBindBufferBase), reinterpret_cast<void**>(&real::glBindBufferBase), reinterpret_cast<void*>(&hook_glBindBufferBase), reinterpret_cast<void*>(&forward_glBindBufferBase), false },
+    { "glTransformFeedbackVaryings", reinterpret_cast<void**>(&glad_glTransformFeedbackVaryings), reinterpret_cast<void**>(&real::glTransformFeedbackVaryings), reinterpret_cast<void*>(&hook_glTransformFeedbackVaryings), reinterpret_cast<void*>(&forward_glTransformFeedbackVaryings), false },
+    { "glClampColor", reinterpret_cast<void**>(&glad_glClampColor), reinterpret_cast<void**>(&real::glClampColor), reinterpret_cast<void*>(&hook_glClampColor), reinterpret_cast<void*>(&forward_glClampColor), false },
+    { "glBeginConditionalRender", reinterpret_cast<void**>(&glad_glBeginConditionalRender), reinterpret_cast<void**>(&real::glBeginConditionalRender), reinterpret_cast<void*>(&hook_glBeginConditionalRender), reinterpret_cast<void*>(&forward_glBeginConditionalRender), false },
+    { "glEndConditionalRender", reinterpret_cast<void**>(&glad_glEndConditionalRender), reinterpret_cast<void**>(&real::glEndConditionalRender), reinterpret_cast<void*>(&hook_glEndConditionalRender), reinterpret_cast<void*>(&forward_glEndConditionalRender), false },
+    { "glVertexAttribIPointer", reinterpret_cast<void**>(&glad_glVertexAttribIPointer), reinterpret_cast<void**>(&real::glVertexAttribIPointer), reinterpret_cast<void*>(&hook_glVertexAttribIPointer), reinterpret_cast<void*>(&forward_glVertexAttribIPointer), false },
+    { "glVertexAttribI1i", reinterpret_cast<void**>(&glad_glVertexAttribI1i), reinterpret_cast<void**>(&real::glVertexAttribI1i), reinterpret_cast<void*>(&hook_glVertexAttribI1i), reinterpret_cast<void*>(&forward_glVertexAttribI1i), false },
+    { "glVertexAttribI2i", reinterpret_cast<void**>(&glad_glVertexAttribI2i), reinterpret_cast<void**>(&real::glVertexAttribI2i), reinterpret_cast<void*>(&hook_glVertexAttribI2i), reinterpret_cast<void*>(&forward_glVertexAttribI2i), false },
+    { "glVertexAttribI3i", reinterpret_cast<void**>(&glad_glVertexAttribI3i), reinterpret_cast<void**>(&real::glVertexAttribI3i), reinterpret_cast<void*>(&hook_glVertexAttribI3i), reinterpret_cast<void*>(&forward_glVertexAttribI3i), false },
+    { "glVertexAttribI4i", reinterpret_cast<void**>(&glad_glVertexAttribI4i), reinterpret_cast<void**>(&real::glVertexAttribI4i), reinterpret_cast<void*>(&hook_glVertexAttribI4i), reinterpret_cast<void*>(&forward_glVertexAttribI4i), false },
+    { "glVertexAttribI1ui", reinterpret_cast<void**>(&glad_glVertexAttribI1ui), reinterpret_cast<void**>(&real::glVertexAttribI1ui), reinterpret_cast<void*>(&hook_glVertexAttribI1ui), reinterpret_cast<void*>(&forward_glVertexAttribI1ui), false },
+    { "glVertexAttribI2ui", reinterpret_cast<void**>(&glad_glVertexAttribI2ui), reinterpret_cast<void**>(&real::glVertexAttribI2ui), reinterpret_cast<void*>(&hook_glVertexAttribI2ui), reinterpret_cast<void*>(&forward_glVertexAttribI2ui), false },
+    { "glVertexAttribI3ui", reinterpret_cast<void**>(&glad_glVertexAttribI3ui), reinterpret_cast<void**>(&real::glVertexAttribI3ui), reinterpret_cast<void*>(&hook_glVertexAttribI3ui), reinterpret_cast<void*>(&forward_glVertexAttribI3ui), false },
+    { "glVertexAttribI4ui", reinterpret_cast<void**>(&glad_glVertexAttribI4ui), reinterpret_cast<void**>(&real::glVertexAttribI4ui), reinterpret_cast<void*>(&hook_glVertexAttribI4ui), reinterpret_cast<void*>(&forward_glVertexAttribI4ui), false },
+    { "glVertexAttribI1iv", reinterpret_cast<void**>(&glad_glVertexAttribI1iv), reinterpret_cast<void**>(&real::glVertexAttribI1iv), reinterpret_cast<void*>(&hook_glVertexAttribI1iv), reinterpret_cast<void*>(&forward_glVertexAttribI1iv), false },
+    { "glVertexAttribI2iv", reinterpret_cast<void**>(&glad_glVertexAttribI2iv), reinterpret_cast<void**>(&real::glVertexAttribI2iv), reinterpret_cast<void*>(&hook_glVertexAttribI2iv), reinterpret_cast<void*>(&forward_glVertexAttribI2iv), false },
+    { "glVertexAttribI3iv", reinterpret_cast<void**>(&glad_glVertexAttribI3iv), reinterpret_cast<void**>(&real::glVertexAttribI3iv), reinterpret_cast<void*>(&hook_glVertexAttribI3iv), reinterpret_cast<void*>(&forward_glVertexAttribI3iv), false },
+    { "glVertexAttribI4iv", reinterpret_cast<void**>(&glad_glVertexAttribI4iv), reinterpret_cast<void**>(&real::glVertexAttribI4iv), reinterpret_cast<void*>(&hook_glVertexAttribI4iv), reinterpret_cast<void*>(&forward_glVertexAttribI4iv), false },
+    { "glVertexAttribI1uiv", reinterpret_cast<void**>(&glad_glVertexAttribI1uiv), reinterpret_cast<void**>(&real::glVertexAttribI1uiv), reinterpret_cast<void*>(&hook_glVertexAttribI1uiv), reinterpret_cast<void*>(&forward_glVertexAttribI1uiv), false },
+    { "glVertexAttribI2uiv", reinterpret_cast<void**>(&glad_glVertexAttribI2uiv), reinterpret_cast<void**>(&real::glVertexAttribI2uiv), reinterpret_cast<void*>(&hook_glVertexAttribI2uiv), reinterpret_cast<void*>(&forward_glVertexAttribI2uiv), false },
+    { "glVertexAttribI3uiv", reinterpret_cast<void**>(&glad_glVertexAttribI3uiv), reinterpret_cast<void**>(&real::glVertexAttribI3uiv), reinterpret_cast<void*>(&hook_glVertexAttribI3uiv), reinterpret_cast<void*>(&forward_glVertexAttribI3uiv), false },
+    { "glVertexAttribI4uiv", reinterpret_cast<void**>(&glad_glVertexAttribI4uiv), reinterpret_cast<void**>(&real::glVertexAttribI4uiv), reinterpret_cast<void*>(&hook_glVertexAttribI4uiv), reinterpret_cast<void*>(&forward_glVertexAttribI4uiv), false },
+    { "glVertexAttribI4bv", reinterpret_cast<void**>(&glad_glVertexAttribI4bv), reinterpret_cast<void**>(&real::glVertexAttribI4bv), reinterpret_cast<void*>(&hook_glVertexAttribI4bv), reinterpret_cast<void*>(&forward_glVertexAttribI4bv), false },
+    { "glVertexAttribI4sv", reinterpret_cast<void**>(&glad_glVertexAttribI4sv), reinterpret_cast<void**>(&real::glVertexAttribI4sv), reinterpret_cast<void*>(&hook_glVertexAttribI4sv), reinterpret_cast<void*>(&forward_glVertexAttribI4sv), false },
+    { "glVertexAttribI4ubv", reinterpret_cast<void**>(&glad_glVertexAttribI4ubv), reinterpret_cast<void**>(&real::glVertexAttribI4ubv), reinterpret_cast<void*>(&hook_glVertexAttribI4ubv), reinterpret_cast<void*>(&forward_glVertexAttribI4ubv), false },
+    { "glVertexAttribI4usv", reinterpret_cast<void**>(&glad_glVertexAttribI4usv), reinterpret_cast<void**>(&real::glVertexAttribI4usv), reinterpret_cast<void*>(&hook_glVertexAttribI4usv), reinterpret_cast<void*>(&forward_glVertexAttribI4usv), false },
+    { "glBindFragDataLocation", reinterpret_cast<void**>(&glad_glBindFragDataLocation), reinterpret_cast<void**>(&real::glBindFragDataLocation), reinterpret_cast<void*>(&hook_glBindFragDataLocation), reinterpret_cast<void*>(&forward_glBindFragDataLocation), false },
+    { "glUniform1ui", reinterpret_cast<void**>(&glad_glUniform1ui), reinterpret_cast<void**>(&real::glUniform1ui), reinterpret_cast<void*>(&hook_glUniform1ui), reinterpret_cast<void*>(&forward_glUniform1ui), false },
+    { "glUniform2ui", reinterpret_cast<void**>(&glad_glUniform2ui), reinterpret_cast<void**>(&real::glUniform2ui), reinterpret_cast<void*>(&hook_glUniform2ui), reinterpret_cast<void*>(&forward_glUniform2ui), false },
+    { "glUniform3ui", reinterpret_cast<void**>(&glad_glUniform3ui), reinterpret_cast<void**>(&real::glUniform3ui), reinterpret_cast<void*>(&hook_glUniform3ui), reinterpret_cast<void*>(&forward_glUniform3ui), false },
+    { "glUniform4ui", reinterpret_cast<void**>(&glad_glUniform4ui), reinterpret_cast<void**>(&real::glUniform4ui), reinterpret_cast<void*>(&hook_glUniform4ui), reinterpret_cast<void*>(&forward_glUniform4ui), false },
+    { "glUniform1uiv", reinterpret_cast<void**>(&glad_glUniform1uiv), reinterpret_cast<void**>(&real::glUniform1uiv), reinterpret_cast<void*>(&hook_glUniform1uiv), reinterpret_cast<void*>(&forward_glUniform1uiv), false },
+    { "glUniform2uiv", reinterpret_cast<void**>(&glad_glUniform2uiv), reinterpret_cast<void**>(&real::glUniform2uiv), reinterpret_cast<void*>(&hook_glUniform2uiv), reinterpret_cast<void*>(&forward_glUniform2uiv), false },
+    { "glUniform3uiv", reinterpret_cast<void**>(&glad_glUniform3uiv), reinterpret_cast<void**>(&real::glUniform3uiv), reinterpret_cast<void*>(&hook_glUniform3uiv), reinterpret_cast<void*>(&forward_glUniform3uiv), false },
+    { "glUniform4uiv", reinterpret_cast<void**>(&glad_glUniform4uiv), reinterpret_cast<void**>(&real::glUniform4uiv), reinterpret_cast<void*>(&hook_glUniform4uiv), reinterpret_cast<void*>(&forward_glUniform4uiv), false },
+    { "glTexParameterIiv", reinterpret_cast<void**>(&glad_glTexParameterIiv), reinterpret_cast<void**>(&real::glTexParameterIiv), reinterpret_cast<void*>(&hook_glTexParameterIiv), reinterpret_cast<void*>(&forward_glTexParameterIiv), false },
+    { "glTexParameterIuiv", reinterpret_cast<void**>(&glad_glTexParameterIuiv), reinterpret_cast<void**>(&real::glTexParameterIuiv), reinterpret_cast<void*>(&hook_glTexParameterIuiv), reinterpret_cast<void*>(&forward_glTexParameterIuiv), false },
+    { "glClearBufferiv", reinterpret_cast<void**>(&glad_glClearBufferiv), reinterpret_cast<void**>(&real::glClearBufferiv), reinterpret_cast<void*>(&hook_glClearBufferiv), reinterpret_cast<void*>(&forward_glClearBufferiv), false },
+    { "glClearBufferuiv", reinterpret_cast<void**>(&glad_glClearBufferuiv), reinterpret_cast<void**>(&real::glClearBufferuiv), reinterpret_cast<void*>(&hook_glClearBufferuiv), reinterpret_cast<void*>(&forward_glClearBufferuiv), false },
+    { "glClearBufferfv", reinterpret_cast<void**>(&glad_glClearBufferfv), reinterpret_cast<void**>(&real::glClearBufferfv), reinterpret_cast<void*>(&hook_glClearBufferfv), reinterpret_cast<void*>(&forward_glClearBufferfv), false },
+    { "glClearBufferfi", reinterpret_cast<void**>(&glad_glClearBufferfi), reinterpret_cast<void**>(&real::glClearBufferfi), reinterpret_cast<void*>(&hook_glClearBufferfi), reinterpret_cast<void*>(&forward_glClearBufferfi), false },
+    { "glBindRenderbuffer", reinterpret_cast<void**>(&glad_glBindRenderbuffer), reinterpret_cast<void**>(&real::glBindRenderbuffer), reinterpret_cast<void*>(&hook_glBindRenderbuffer), reinterpret_cast<void*>(&forward_glBindRenderbuffer), false },
+    { "glDeleteRenderbuffers", reinterpret_cast<void**>(&glad_glDeleteRenderbuffers), reinterpret_cast<void**>(&real::glDeleteRenderbuffers), reinterpret_cast<void*>(&hook_glDeleteRenderbuffers), reinterpret_cast<void*>(&forward_glDeleteRenderbuffers), false },
+    { "glGenRenderbuffers", reinterpret_cast<void**>(&glad_glGenRenderbuffers), reinterpret_cast<void**>(&real::glGenRenderbuffers), reinterpret_cast<void*>(&hook_glGenRenderbuffers), reinterpret_cast<void*>(&forward_glGenRenderbuffers), false },
+    { "glRenderbufferStorage", reinterpret_cast<void**>(&glad_glRenderbufferStorage), reinterpret_cast<void**>(&real::glRenderbufferStorage), reinterpret_cast<void*>(&hook_glRenderbufferStorage), reinterpret_cast<void*>(&forward_glRenderbufferStorage), false },
+    { "glBindFramebuffer", reinterpret_cast<void**>(&glad_glBindFramebuffer), reinterpret_cast<void**>(&real::glBindFramebuffer), reinterpret_cast<void*>(&hook_glBindFramebuffer), reinterpret_cast<void*>(&forward_glBindFramebuffer), false },
+    { "glDeleteFramebuffers", reinterpret_cast<void**>(&glad_glDeleteFramebuffers), reinterpret_cast<void**>(&real::glDeleteFramebuffers), reinterpret_cast<void*>(&hook_glDeleteFramebuffers), reinterpret_cast<void*>(&forward_glDeleteFramebuffers), false },
+    { "glGenFramebuffers", reinterpret_cast<void**>(&glad_glGenFramebuffers), reinterpret_cast<void**>(&real::glGenFramebuffers), reinterpret_cast<void*>(&hook_glGenFramebuffers), reinterpret_cast<void*>(&forward_glGenFramebuffers), false },
+    { "glFramebufferTexture1D", reinterpret_cast<void**>(&glad_glFramebufferTexture1D), reinterpret_cast<void**>(&real::glFramebufferTexture1D), reinterpret_cast<void*>(&hook_glFramebufferTexture1D), reinterpret_cast<void*>(&forward_glFramebufferTexture1D), false },
+    { "glFramebufferTexture2D", reinterpret_cast<void**>(&glad_glFramebufferTexture2D), reinterpret_cast<void**>(&real::glFramebufferTexture2D), reinterpret_cast<void*>(&hook_glFramebufferTexture2D), reinterpret_cast<void*>(&forward_glFramebufferTexture2D), false },
+    { "glFramebufferTexture3D", reinterpret_cast<void**>(&glad_glFramebufferTexture3D), reinterpret_cast<void**>(&real::glFramebufferTexture3D), reinterpret_cast<void*>(&hook_glFramebufferTexture3D), reinterpret_cast<void*>(&forward_glFramebufferTexture3D), false },
+    { "glFramebufferRenderbuffer", reinterpret_cast<void**>(&glad_glFramebufferRenderbuffer), reinterpret_cast<void**>(&real::glFramebufferRenderbuffer), reinterpret_cast<void*>(&hook_glFramebufferRenderbuffer), reinterpret_cast<void*>(&forward_glFramebufferRenderbuffer), false },
+    { "glGenerateMipmap", reinterpret_cast<void**>(&glad_glGenerateMipmap), reinterpret_cast<void**>(&real::glGenerateMipmap), reinterpret_cast<void*>(&hook_glGenerateMipmap), reinterpret_cast<void*>(&forward_glGenerateMipmap), false },
+    { "glBlitFramebuffer", reinterpret_cast<void**>(&glad_glBlitFramebuffer), reinterpret_cast<void**>(&real::glBlitFramebuffer), reinterpret_cast<void*>(&hook_glBlitFramebuffer), reinterpret_cast<void*>(&forward_glBlitFramebuffer), false },
+    { "glRenderbufferStorageMultisample", reinterpret_cast<void**>(&glad_glRenderbufferStorageMultisample), reinterpret_cast<void**>(&real::glRenderbufferStorageMultisample), reinterpret_cast<void*>(&hook_glRenderbufferStorageMultisample), reinterpret_cast<void*>(&forward_glRenderbufferStorageMultisample), false },
+    { "glFramebufferTextureLayer", reinterpret_cast<void**>(&glad_glFramebufferTextureLayer), reinterpret_cast<void**>(&real::glFramebufferTextureLayer), reinterpret_cast<void*>(&hook_glFramebufferTextureLayer), reinterpret_cast<void*>(&forward_glFramebufferTextureLayer), false },
+    { "glMapBufferRange", reinterpret_cast<void**>(&glad_glMapBufferRange), reinterpret_cast<void**>(&real::glMapBufferRange), reinterpret_cast<void*>(&hook_glMapBufferRange), reinterpret_cast<void*>(&forward_glMapBufferRange), false },
+    { "glBindVertexArray", reinterpret_cast<void**>(&glad_glBindVertexArray), reinterpret_cast<void**>(&real::glBindVertexArray), reinterpret_cast<void*>(&hook_glBindVertexArray), reinterpret_cast<void*>(&forward_glBindVertexArray), false },
+    { "glDeleteVertexArrays", reinterpret_cast<void**>(&glad_glDeleteVertexArrays), reinterpret_cast<void**>(&real::glDeleteVertexArrays), reinterpret_cast<void*>(&hook_glDeleteVertexArrays), reinterpret_cast<void*>(&forward_glDeleteVertexArrays), false },
+    { "glGenVertexArrays", reinterpret_cast<void**>(&glad_glGenVertexArrays), reinterpret_cast<void**>(&real::glGenVertexArrays), reinterpret_cast<void*>(&hook_glGenVertexArrays), reinterpret_cast<void*>(&forward_glGenVertexArrays), false },
+    { "glDrawArraysInstanced", reinterpret_cast<void**>(&glad_glDrawArraysInstanced), reinterpret_cast<void**>(&real::glDrawArraysInstanced), reinterpret_cast<void*>(&hook_glDrawArraysInstanced), reinterpret_cast<void*>(&forward_glDrawArraysInstanced), false },
+    { "glDrawElementsInstanced", reinterpret_cast<void**>(&glad_glDrawElementsInstanced), reinterpret_cast<void**>(&real::glDrawElementsInstanced), reinterpret_cast<void*>(&hook_glDrawElementsInstanced), reinterpret_cast<void*>(&forward_glDrawElementsInstanced), false },
+    { "glTexBuffer", reinterpret_cast<void**>(&glad_glTexBuffer), reinterpret_cast<void**>(&real::glTexBuffer), reinterpret_cast<void*>(&hook_glTexBuffer), reinterpret_cast<void*>(&forward_glTexBuffer), false },
+    { "glPrimitiveRestartIndex", reinterpret_cast<void**>(&glad_glPrimitiveRestartIndex), reinterpret_cast<void**>(&real::glPrimitiveRestartIndex), reinterpret_cast<void*>(&hook_glPrimitiveRestartIndex), reinterpret_cast<void*>(&forward_glPrimitiveRestartIndex), false },
+    { "glCopyBufferSubData", reinterpret_cast<void**>(&glad_glCopyBufferSubData), reinterpret_cast<void**>(&real::glCopyBufferSubData), reinterpret_cast<void*>(&hook_glCopyBufferSubData), reinterpret_cast<void*>(&forward_glCopyBufferSubData), false },
+    { "glUniformBlockBinding", reinterpret_cast<void**>(&glad_glUniformBlockBinding), reinterpret_cast<void**>(&real::glUniformBlockBinding), reinterpret_cast<void*>(&hook_glUniformBlockBinding), reinterpret_cast<void*>(&forward_glUniformBlockBinding), false },
+    { "glDrawElementsBaseVertex", reinterpret_cast<void**>(&glad_glDrawElementsBaseVertex), reinterpret_cast<void**>(&real::glDrawElementsBaseVertex), reinterpret_cast<void*>(&hook_glDrawElementsBaseVertex), reinterpret_cast<void*>(&forward_glDrawElementsBaseVertex), false },
+    { "glDrawRangeElementsBaseVertex", reinterpret_cast<void**>(&glad_glDrawRangeElementsBaseVertex), reinterpret_cast<void**>(&real::glDrawRangeElementsBaseVertex), reinterpret_cast<void*>(&hook_glDrawRangeElementsBaseVertex), reinterpret_cast<void*>(&forward_glDrawRangeElementsBaseVertex), false },
+    { "glDrawElementsInstancedBaseVertex", reinterpret_cast<void**>(&glad_glDrawElementsInstancedBaseVertex), reinterpret_cast<void**>(&real::glDrawElementsInstancedBaseVertex), reinterpret_cast<void*>(&hook_glDrawElementsInstancedBaseVertex), reinterpret_cast<void*>(&forward_glDrawElementsInstancedBaseVertex), false },
+    { "glMultiDrawElementsBaseVertex", reinterpret_cast<void**>(&glad_glMultiDrawElementsBaseVertex), reinterpret_cast<void**>(&real::glMultiDrawElementsBaseVertex), reinterpret_cast<void*>(&hook_glMultiDrawElementsBaseVertex), reinterpret_cast<void*>(&forward_glMultiDrawElementsBaseVertex), false },
+    { "glProvokingVertex", reinterpret_cast<void**>(&glad_glProvokingVertex), reinterpret_cast<void**>(&real::glProvokingVertex), reinterpret_cast<void*>(&hook_glProvokingVertex), reinterpret_cast<void*>(&forward_glProvokingVertex), false },
+    { "glFramebufferTexture", reinterpret_cast<void**>(&glad_glFramebufferTexture), reinterpret_cast<void**>(&real::glFramebufferTexture), reinterpret_cast<void*>(&hook_glFramebufferTexture), reinterpret_cast<void*>(&forward_glFramebufferTexture), false },
+    { "glTexImage2DMultisample", reinterpret_cast<void**>(&glad_glTexImage2DMultisample), reinterpret_cast<void**>(&real::glTexImage2DMultisample), reinterpret_cast<void*>(&hook_glTexImage2DMultisample), reinterpret_cast<void*>(&forward_glTexImage2DMultisample), false },
+    { "glTexImage3DMultisample", reinterpret_cast<void**>(&glad_glTexImage3DMultisample), reinterpret_cast<void**>(&real::glTexImage3DMultisample), reinterpret_cast<void*>(&hook_glTexImage3DMultisample), reinterpret_cast<void*>(&forward_glTexImage3DMultisample), false },
+    { "glSampleMaski", reinterpret_cast<void**>(&glad_glSampleMaski), reinterpret_cast<void**>(&real::glSampleMaski), reinterpret_cast<void*>(&hook_glSampleMaski), reinterpret_cast<void*>(&forward_glSampleMaski), false },
+    { "glBindFragDataLocationIndexed", reinterpret_cast<void**>(&glad_glBindFragDataLocationIndexed), reinterpret_cast<void**>(&real::glBindFragDataLocationIndexed), reinterpret_cast<void*>(&hook_glBindFragDataLocationIndexed), reinterpret_cast<void*>(&forward_glBindFragDataLocationIndexed), false },
+    { "glGenSamplers", reinterpret_cast<void**>(&glad_glGenSamplers), reinterpret_cast<void**>(&real::glGenSamplers), reinterpret_cast<void*>(&hook_glGenSamplers), reinterpret_cast<void*>(&forward_glGenSamplers), false },
+    { "glDeleteSamplers", reinterpret_cast<void**>(&glad_glDeleteSamplers), reinterpret_cast<void**>(&real::glDeleteSamplers), reinterpret_cast<void*>(&hook_glDeleteSamplers), reinterpret_cast<void*>(&forward_glDeleteSamplers), false },
+    { "glBindSampler", reinterpret_cast<void**>(&glad_glBindSampler), reinterpret_cast<void**>(&real::glBindSampler), reinterpret_cast<void*>(&hook_glBindSampler), reinterpret_cast<void*>(&forward_glBindSampler), false },
+    { "glSamplerParameteri", reinterpret_cast<void**>(&glad_glSamplerParameteri), reinterpret_cast<void**>(&real::glSamplerParameteri), reinterpret_cast<void*>(&hook_glSamplerParameteri), reinterpret_cast<void*>(&forward_glSamplerParameteri), false },
+    { "glSamplerParameteriv", reinterpret_cast<void**>(&glad_glSamplerParameteriv), reinterpret_cast<void**>(&real::glSamplerParameteriv), reinterpret_cast<void*>(&hook_glSamplerParameteriv), reinterpret_cast<void*>(&forward_glSamplerParameteriv), false },
+    { "glSamplerParameterf", reinterpret_cast<void**>(&glad_glSamplerParameterf), reinterpret_cast<void**>(&real::glSamplerParameterf), reinterpret_cast<void*>(&hook_glSamplerParameterf), reinterpret_cast<void*>(&forward_glSamplerParameterf), false },
+    { "glSamplerParameterfv", reinterpret_cast<void**>(&glad_glSamplerParameterfv), reinterpret_cast<void**>(&real::glSamplerParameterfv), reinterpret_cast<void*>(&hook_glSamplerParameterfv), reinterpret_cast<void*>(&forward_glSamplerParameterfv), false },
+    { "glSamplerParameterIiv", reinterpret_cast<void**>(&glad_glSamplerParameterIiv), reinterpret_cast<void**>(&real::glSamplerParameterIiv), reinterpret_cast<void*>(&hook_glSamplerParameterIiv), reinterpret_cast<void*>(&forward_glSamplerParameterIiv), false },
+    { "glSamplerParameterIuiv", reinterpret_cast<void**>(&glad_glSamplerParameterIuiv), reinterpret_cast<void**>(&real::glSamplerParameterIuiv), reinterpret_cast<void*>(&hook_glSamplerParameterIuiv), reinterpret_cast<void*>(&forward_glSamplerParameterIuiv), false },
+    { "glVertexAttribDivisor", reinterpret_cast<void**>(&glad_glVertexAttribDivisor), reinterpret_cast<void**>(&real::glVertexAttribDivisor), reinterpret_cast<void*>(&hook_glVertexAttribDivisor), reinterpret_cast<void*>(&forward_glVertexAttribDivisor), false },
+    { "glVertexAttribP1ui", reinterpret_cast<void**>(&glad_glVertexAttribP1ui), reinterpret_cast<void**>(&real::glVertexAttribP1ui), reinterpret_cast<void*>(&hook_glVertexAttribP1ui), reinterpret_cast<void*>(&forward_glVertexAttribP1ui), false },
+    { "glVertexAttribP1uiv", reinterpret_cast<void**>(&glad_glVertexAttribP1uiv), reinterpret_cast<void**>(&real::glVertexAttribP1uiv), reinterpret_cast<void*>(&hook_glVertexAttribP1uiv), reinterpret_cast<void*>(&forward_glVertexAttribP1uiv), false },
+    { "glVertexAttribP2ui", reinterpret_cast<void**>(&glad_glVertexAttribP2ui), reinterpret_cast<void**>(&real::glVertexAttribP2ui), reinterpret_cast<void*>(&hook_glVertexAttribP2ui), reinterpret_cast<void*>(&forward_glVertexAttribP2ui), false },
+    { "glVertexAttribP2uiv", reinterpret_cast<void**>(&glad_glVertexAttribP2uiv), reinterpret_cast<void**>(&real::glVertexAttribP2uiv), reinterpret_cast<void*>(&hook_glVertexAttribP2uiv), reinterpret_cast<void*>(&forward_glVertexAttribP2uiv), false },
+    { "glVertexAttribP3ui", reinterpret_cast<void**>(&glad_glVertexAttribP3ui), reinterpret_cast<void**>(&real::glVertexAttribP3ui), reinterpret_cast<void*>(&hook_glVertexAttribP3ui), reinterpret_cast<void*>(&forward_glVertexAttribP3ui), false },
+    { "glVertexAttribP3uiv", reinterpret_cast<void**>(&glad_glVertexAttribP3uiv), reinterpret_cast<void**>(&real::glVertexAttribP3uiv), reinterpret_cast<void*>(&hook_glVertexAttribP3uiv), reinterpret_cast<void*>(&forward_glVertexAttribP3uiv), false },
+    { "glVertexAttribP4ui", reinterpret_cast<void**>(&glad_glVertexAttribP4ui), reinterpret_cast<void**>(&real::glVertexAttribP4ui), reinterpret_cast<void*>(&hook_glVertexAttribP4ui), reinterpret_cast<void*>(&forward_glVertexAttribP4ui), false },
+    { "glVertexAttribP4uiv", reinterpret_cast<void**>(&glad_glVertexAttribP4uiv), reinterpret_cast<void**>(&real::glVertexAttribP4uiv), reinterpret_cast<void*>(&hook_glVertexAttribP4uiv), reinterpret_cast<void*>(&forward_glVertexAttribP4uiv), false },
+    { "glVertexP2ui", reinterpret_cast<void**>(&glad_glVertexP2ui), reinterpret_cast<void**>(&real::glVertexP2ui), reinterpret_cast<void*>(&hook_glVertexP2ui), reinterpret_cast<void*>(&forward_glVertexP2ui), false },
+    { "glVertexP2uiv", reinterpret_cast<void**>(&glad_glVertexP2uiv), reinterpret_cast<void**>(&real::glVertexP2uiv), reinterpret_cast<void*>(&hook_glVertexP2uiv), reinterpret_cast<void*>(&forward_glVertexP2uiv), false },
+    { "glVertexP3ui", reinterpret_cast<void**>(&glad_glVertexP3ui), reinterpret_cast<void**>(&real::glVertexP3ui), reinterpret_cast<void*>(&hook_glVertexP3ui), reinterpret_cast<void*>(&forward_glVertexP3ui), false },
+    { "glVertexP3uiv", reinterpret_cast<void**>(&glad_glVertexP3uiv), reinterpret_cast<void**>(&real::glVertexP3uiv), reinterpret_cast<void*>(&hook_glVertexP3uiv), reinterpret_cast<void*>(&forward_glVertexP3uiv), false },
+    { "glVertexP4ui", reinterpret_cast<void**>(&glad_glVertexP4ui), reinterpret_cast<void**>(&real::glVertexP4ui), reinterpret_cast<void*>(&hook_glVertexP4ui), reinterpret_cast<void*>(&forward_glVertexP4ui), false },
+    { "glVertexP4uiv", reinterpret_cast<void**>(&glad_glVertexP4uiv), reinterpret_cast<void**>(&real::glVertexP4uiv), reinterpret_cast<void*>(&hook_glVertexP4uiv), reinterpret_cast<void*>(&forward_glVertexP4uiv), false },
+    { "glTexCoordP1ui", reinterpret_cast<void**>(&glad_glTexCoordP1ui), reinterpret_cast<void**>(&real::glTexCoordP1ui), reinterpret_cast<void*>(&hook_glTexCoordP1ui), reinterpret_cast<void*>(&forward_glTexCoordP1ui), false },
+    { "glTexCoordP1uiv", reinterpret_cast<void**>(&glad_glTexCoordP1uiv), reinterpret_cast<void**>(&real::glTexCoordP1uiv), reinterpret_cast<void*>(&hook_glTexCoordP1uiv), reinterpret_cast<void*>(&forward_glTexCoordP1uiv), false },
+    { "glTexCoordP2ui", reinterpret_cast<void**>(&glad_glTexCoordP2ui), reinterpret_cast<void**>(&real::glTexCoordP2ui), reinterpret_cast<void*>(&hook_glTexCoordP2ui), reinterpret_cast<void*>(&forward_glTexCoordP2ui), false },
+    { "glTexCoordP2uiv", reinterpret_cast<void**>(&glad_glTexCoordP2uiv), reinterpret_cast<void**>(&real::glTexCoordP2uiv), reinterpret_cast<void*>(&hook_glTexCoordP2uiv), reinterpret_cast<void*>(&forward_glTexCoordP2uiv), false },
+    { "glTexCoordP3ui", reinterpret_cast<void**>(&glad_glTexCoordP3ui), reinterpret_cast<void**>(&real::glTexCoordP3ui), reinterpret_cast<void*>(&hook_glTexCoordP3ui), reinterpret_cast<void*>(&forward_glTexCoordP3ui), false },
+    { "glTexCoordP3uiv", reinterpret_cast<void**>(&glad_glTexCoordP3uiv), reinterpret_cast<void**>(&real::glTexCoordP3uiv), reinterpret_cast<void*>(&hook_glTexCoordP3uiv), reinterpret_cast<void*>(&forward_glTexCoordP3uiv), false },
+    { "glTexCoordP4ui", reinterpret_cast<void**>(&glad_glTexCoordP4ui), reinterpret_cast<void**>(&real::glTexCoordP4ui), reinterpret_cast<void*>(&hook_glTexCoordP4ui), reinterpret_cast<void*>(&forward_glTexCoordP4ui), false },
+    { "glTexCoordP4uiv", reinterpret_cast<void**>(&glad_glTexCoordP4uiv), reinterpret_cast<void**>(&real::glTexCoordP4uiv), reinterpret_cast<void*>(&hook_glTexCoordP4uiv), reinterpret_cast<void*>(&forward_glTexCoordP4uiv), false },
+    { "glMultiTexCoordP1ui", reinterpret_cast<void**>(&glad_glMultiTexCoordP1ui), reinterpret_cast<void**>(&real::glMultiTexCoordP1ui), reinterpret_cast<void*>(&hook_glMultiTexCoordP1ui), reinterpret_cast<void*>(&forward_glMultiTexCoordP1ui), false },
+    { "glMultiTexCoordP1uiv", reinterpret_cast<void**>(&glad_glMultiTexCoordP1uiv), reinterpret_cast<void**>(&real::glMultiTexCoordP1uiv), reinterpret_cast<void*>(&hook_glMultiTexCoordP1uiv), reinterpret_cast<void*>(&forward_glMultiTexCoordP1uiv), false },
+    { "glMultiTexCoordP2ui", reinterpret_cast<void**>(&glad_glMultiTexCoordP2ui), reinterpret_cast<void**>(&real::glMultiTexCoordP2ui), reinterpret_cast<void*>(&hook_glMultiTexCoordP2ui), reinterpret_cast<void*>(&forward_glMultiTexCoordP2ui), false },
+    { "glMultiTexCoordP2uiv", reinterpret_cast<void**>(&glad_glMultiTexCoordP2uiv), reinterpret_cast<void**>(&real::glMultiTexCoordP2uiv), reinterpret_cast<void*>(&hook_glMultiTexCoordP2uiv), reinterpret_cast<void*>(&forward_glMultiTexCoordP2uiv), false },
+    { "glMultiTexCoordP3ui", reinterpret_cast<void**>(&glad_glMultiTexCoordP3ui), reinterpret_cast<void**>(&real::glMultiTexCoordP3ui), reinterpret_cast<void*>(&hook_glMultiTexCoordP3ui), reinterpret_cast<void*>(&forward_glMultiTexCoordP3ui), false },
+    { "glMultiTexCoordP3uiv", reinterpret_cast<void**>(&glad_glMultiTexCoordP3uiv), reinterpret_cast<void**>(&real::glMultiTexCoordP3uiv), reinterpret_cast<void*>(&hook_glMultiTexCoordP3uiv), reinterpret_cast<void*>(&forward_glMultiTexCoordP3uiv), false },
+    { "glMultiTexCoordP4ui", reinterpret_cast<void**>(&glad_glMultiTexCoordP4ui), reinterpret_cast<void**>(&real::glMultiTexCoordP4ui), reinterpret_cast<void*>(&hook_glMultiTexCoordP4ui), reinterpret_cast<void*>(&forward_glMultiTexCoordP4ui), false },
+    { "glMultiTexCoordP4uiv", reinterpret_cast<void**>(&glad_glMultiTexCoordP4uiv), reinterpret_cast<void**>(&real::glMultiTexCoordP4uiv), reinterpret_cast<void*>(&hook_glMultiTexCoordP4uiv), reinterpret_cast<void*>(&forward_glMultiTexCoordP4uiv), false },
+    { "glNormalP3ui", reinterpret_cast<void**>(&glad_glNormalP3ui), reinterpret_cast<void**>(&real::glNormalP3ui), reinterpret_cast<void*>(&hook_glNormalP3ui), reinterpret_cast<void*>(&forward_glNormalP3ui), false },
+    { "glNormalP3uiv", reinterpret_cast<void**>(&glad_glNormalP3uiv), reinterpret_cast<void**>(&real::glNormalP3uiv), reinterpret_cast<void*>(&hook_glNormalP3uiv), reinterpret_cast<void*>(&forward_glNormalP3uiv), false },
+    { "glColorP3ui", reinterpret_cast<void**>(&glad_glColorP3ui), reinterpret_cast<void**>(&real::glColorP3ui), reinterpret_cast<void*>(&hook_glColorP3ui), reinterpret_cast<void*>(&forward_glColorP3ui), false },
+    { "glColorP3uiv", reinterpret_cast<void**>(&glad_glColorP3uiv), reinterpret_cast<void**>(&real::glColorP3uiv), reinterpret_cast<void*>(&hook_glColorP3uiv), reinterpret_cast<void*>(&forward_glColorP3uiv), false },
+    { "glColorP4ui", reinterpret_cast<void**>(&glad_glColorP4ui), reinterpret_cast<void**>(&real::glColorP4ui), reinterpret_cast<void*>(&hook_glColorP4ui), reinterpret_cast<void*>(&forward_glColorP4ui), false },
+    { "glColorP4uiv", reinterpret_cast<void**>(&glad_glColorP4uiv), reinterpret_cast<void**>(&real::glColorP4uiv), reinterpret_cast<void*>(&hook_glColorP4uiv), reinterpret_cast<void*>(&forward_glColorP4uiv), false },
+    { "glSecondaryColorP3ui", reinterpret_cast<void**>(&glad_glSecondaryColorP3ui), reinterpret_cast<void**>(&real::glSecondaryColorP3ui), reinterpret_cast<void*>(&hook_glSecondaryColorP3ui), reinterpret_cast<void*>(&forward_glSecondaryColorP3ui), false },
+    { "glSecondaryColorP3uiv", reinterpret_cast<void**>(&glad_glSecondaryColorP3uiv), reinterpret_cast<void**>(&real::glSecondaryColorP3uiv), reinterpret_cast<void*>(&hook_glSecondaryColorP3uiv), reinterpret_cast<void*>(&forward_glSecondaryColorP3uiv), false },
+    { "glMinSampleShading", reinterpret_cast<void**>(&glad_glMinSampleShading), reinterpret_cast<void**>(&real::glMinSampleShading), reinterpret_cast<void*>(&hook_glMinSampleShading), reinterpret_cast<void*>(&forward_glMinSampleShading), false },
+    { "glBlendEquationi", reinterpret_cast<void**>(&glad_glBlendEquationi), reinterpret_cast<void**>(&real::glBlendEquationi), reinterpret_cast<void*>(&hook_glBlendEquationi), reinterpret_cast<void*>(&forward_glBlendEquationi), false },
+    { "glBlendEquationSeparatei", reinterpret_cast<void**>(&glad_glBlendEquationSeparatei), reinterpret_cast<void**>(&real::glBlendEquationSeparatei), reinterpret_cast<void*>(&hook_glBlendEquationSeparatei), reinterpret_cast<void*>(&forward_glBlendEquationSeparatei), false },
+    { "glBlendFunci", reinterpret_cast<void**>(&glad_glBlendFunci), reinterpret_cast<void**>(&real::glBlendFunci), reinterpret_cast<void*>(&hook_glBlendFunci), reinterpret_cast<void*>(&forward_glBlendFunci), false },
+    { "glBlendFuncSeparatei", reinterpret_cast<void**>(&glad_glBlendFuncSeparatei), reinterpret_cast<void**>(&real::glBlendFuncSeparatei), reinterpret_cast<void*>(&hook_glBlendFuncSeparatei), reinterpret_cast<void*>(&forward_glBlendFuncSeparatei), false },
+    { "glDrawArraysIndirect", reinterpret_cast<void**>(&glad_glDrawArraysIndirect), reinterpret_cast<void**>(&real::glDrawArraysIndirect), reinterpret_cast<void*>(&hook_glDrawArraysIndirect), reinterpret_cast<void*>(&forward_glDrawArraysIndirect), false },
+    { "glDrawElementsIndirect", reinterpret_cast<void**>(&glad_glDrawElementsIndirect), reinterpret_cast<void**>(&real::glDrawElementsIndirect), reinterpret_cast<void*>(&hook_glDrawElementsIndirect), reinterpret_cast<void*>(&forward_glDrawElementsIndirect), false },
+    { "glUniform1d", reinterpret_cast<void**>(&glad_glUniform1d), reinterpret_cast<void**>(&real::glUniform1d), reinterpret_cast<void*>(&hook_glUniform1d), reinterpret_cast<void*>(&forward_glUniform1d), false },
+    { "glUniform2d", reinterpret_cast<void**>(&glad_glUniform2d), reinterpret_cast<void**>(&real::glUniform2d), reinterpret_cast<void*>(&hook_glUniform2d), reinterpret_cast<void*>(&forward_glUniform2d), false },
+    { "glUniform3d", reinterpret_cast<void**>(&glad_glUniform3d), reinterpret_cast<void**>(&real::glUniform3d), reinterpret_cast<void*>(&hook_glUniform3d), reinterpret_cast<void*>(&forward_glUniform3d), false },
+    { "glUniform4d", reinterpret_cast<void**>(&glad_glUniform4d), reinterpret_cast<void**>(&real::glUniform4d), reinterpret_cast<void*>(&hook_glUniform4d), reinterpret_cast<void*>(&forward_glUniform4d), false },
+    { "glUniform1dv", reinterpret_cast<void**>(&glad_glUniform1dv), reinterpret_cast<void**>(&real::glUniform1dv), reinterpret_cast<void*>(&hook_glUniform1dv), reinterpret_cast<void*>(&forward_glUniform1dv), false },
+    { "glUniform2dv", reinterpret_cast<void**>(&glad_glUniform2dv), reinterpret_cast<void**>(&real::glUniform2dv), reinterpret_cast<void*>(&hook_glUniform2dv), reinterpret_cast<void*>(&forward_glUniform2dv), false },
+    { "glUniform3dv", reinterpret_cast<void**>(&glad_glUniform3dv), reinterpret_cast<void**>(&real::glUniform3dv), reinterpret_cast<void*>(&hook_glUniform3dv), reinterpret_cast<void*>(&forward_glUniform3dv), false },
+    { "glUniform4dv", reinterpret_cast<void**>(&glad_glUniform4dv), reinterpret_cast<void**>(&real::glUniform4dv), reinterpret_cast<void*>(&hook_glUniform4dv), reinterpret_cast<void*>(&forward_glUniform4dv), false },
+    { "glUniformMatrix2dv", reinterpret_cast<void**>(&glad_glUniformMatrix2dv), reinterpret_cast<void**>(&real::glUniformMatrix2dv), reinterpret_cast<void*>(&hook_glUniformMatrix2dv), reinterpret_cast<void*>(&forward_glUniformMatrix2dv), false },
+    { "glUniformMatrix3dv", reinterpret_cast<void**>(&glad_glUniformMatrix3dv), reinterpret_cast<void**>(&real::glUniformMatrix3dv), reinterpret_cast<void*>(&hook_glUniformMatrix3dv), reinterpret_cast<void*>(&forward_glUniformMatrix3dv), false },
+    { "glUniformMatrix4dv", reinterpret_cast<void**>(&glad_glUniformMatrix4dv), reinterpret_cast<void**>(&real::glUniformMatrix4dv), reinterpret_cast<void*>(&hook_glUniformMatrix4dv), reinterpret_cast<void*>(&forward_glUniformMatrix4dv), false },
+    { "glUniformMatrix2x3dv", reinterpret_cast<void**>(&glad_glUniformMatrix2x3dv), reinterpret_cast<void**>(&real::glUniformMatrix2x3dv), reinterpret_cast<void*>(&hook_glUniformMatrix2x3dv), reinterpret_cast<void*>(&forward_glUniformMatrix2x3dv), false },
+    { "glUniformMatrix2x4dv", reinterpret_cast<void**>(&glad_glUniformMatrix2x4dv), reinterpret_cast<void**>(&real::glUniformMatrix2x4dv), reinterpret_cast<void*>(&hook_glUniformMatrix2x4dv), reinterpret_cast<void*>(&forward_glUniformMatrix2x4dv), false },
+    { "glUniformMatrix3x2dv", reinterpret_cast<void**>(&glad_glUniformMatrix3x2dv), reinterpret_cast<void**>(&real::glUniformMatrix3x2dv), reinterpret_cast<void*>(&hook_glUniformMatrix3x2dv), reinterpret_cast<void*>(&forward_glUniformMatrix3x2dv), false },
+    { "glUniformMatrix3x4dv", reinterpret_cast<void**>(&glad_glUniformMatrix3x4dv), reinterpret_cast<void**>(&real::glUniformMatrix3x4dv), reinterpret_cast<void*>(&hook_glUniformMatrix3x4dv), reinterpret_cast<void*>(&forward_glUniformMatrix3x4dv), false },
+    { "glUniformMatrix4x2dv", reinterpret_cast<void**>(&glad_glUniformMatrix4x2dv), reinterpret_cast<void**>(&real::glUniformMatrix4x2dv), reinterpret_cast<void*>(&hook_glUniformMatrix4x2dv), reinterpret_cast<void*>(&forward_glUniformMatrix4x2dv), false },
+    { "glUniformMatrix4x3dv", reinterpret_cast<void**>(&glad_glUniformMatrix4x3dv), reinterpret_cast<void**>(&real::glUniformMatrix4x3dv), reinterpret_cast<void*>(&hook_glUniformMatrix4x3dv), reinterpret_cast<void*>(&forward_glUniformMatrix4x3dv), false },
+    { "glUniformSubroutinesuiv", reinterpret_cast<void**>(&glad_glUniformSubroutinesuiv), reinterpret_cast<void**>(&real::glUniformSubroutinesuiv), reinterpret_cast<void*>(&hook_glUniformSubroutinesuiv), reinterpret_cast<void*>(&forward_glUniformSubroutinesuiv), false },
+    { "glPatchParameteri", reinterpret_cast<void**>(&glad_glPatchParameteri), reinterpret_cast<void**>(&real::glPatchParameteri), reinterpret_cast<void*>(&hook_glPatchParameteri), reinterpret_cast<void*>(&forward_glPatchParameteri), false },
+    { "glPatchParameterfv", reinterpret_cast<void**>(&glad_glPatchParameterfv), reinterpret_cast<void**>(&real::glPatchParameterfv), reinterpret_cast<void*>(&hook_glPatchParameterfv), reinterpret_cast<void*>(&forward_glPatchParameterfv), false },
+    { "glBindTransformFeedback", reinterpret_cast<void**>(&glad_glBindTransformFeedback), reinterpret_cast<void**>(&real::glBindTransformFeedback), reinterpret_cast<void*>(&hook_glBindTransformFeedback), reinterpret_cast<void*>(&forward_glBindTransformFeedback), false },
+    { "glDeleteTransformFeedbacks", reinterpret_cast<void**>(&glad_glDeleteTransformFeedbacks), reinterpret_cast<void**>(&real::glDeleteTransformFeedbacks), reinterpret_cast<void*>(&hook_glDeleteTransformFeedbacks), reinterpret_cast<void*>(&forward_glDeleteTransformFeedbacks), false },
+    { "glGenTransformFeedbacks", reinterpret_cast<void**>(&glad_glGenTransformFeedbacks), reinterpret_cast<void**>(&real::glGenTransformFeedbacks), reinterpret_cast<void*>(&hook_glGenTransformFeedbacks), reinterpret_cast<void*>(&forward_glGenTransformFeedbacks), false },
+    { "glPauseTransformFeedback", reinterpret_cast<void**>(&glad_glPauseTransformFeedback), reinterpret_cast<void**>(&real::glPauseTransformFeedback), reinterpret_cast<void*>(&hook_glPauseTransformFeedback), reinterpret_cast<void*>(&forward_glPauseTransformFeedback), false },
+    { "glResumeTransformFeedback", reinterpret_cast<void**>(&glad_glResumeTransformFeedback), reinterpret_cast<void**>(&real::glResumeTransformFeedback), reinterpret_cast<void*>(&hook_glResumeTransformFeedback), reinterpret_cast<void*>(&forward_glResumeTransformFeedback), false },
+    { "glDrawTransformFeedback", reinterpret_cast<void**>(&glad_glDrawTransformFeedback), reinterpret_cast<void**>(&real::glDrawTransformFeedback), reinterpret_cast<void*>(&hook_glDrawTransformFeedback), reinterpret_cast<void*>(&forward_glDrawTransformFeedback), false },
+    { "glDrawTransformFeedbackStream", reinterpret_cast<void**>(&glad_glDrawTransformFeedbackStream), reinterpret_cast<void**>(&real::glDrawTransformFeedbackStream), reinterpret_cast<void*>(&hook_glDrawTransformFeedbackStream), reinterpret_cast<void*>(&forward_glDrawTransformFeedbackStream), false },
+    { "glShaderBinary", reinterpret_cast<void**>(&glad_glShaderBinary), reinterpret_cast<void**>(&real::glShaderBinary), reinterpret_cast<void*>(&hook_glShaderBinary), reinterpret_cast<void*>(&forward_glShaderBinary), false },
+    { "glDepthRangef", reinterpret_cast<void**>(&glad_glDepthRangef), reinterpret_cast<void**>(&real::glDepthRangef), reinterpret_cast<void*>(&hook_glDepthRangef), reinterpret_cast<void*>(&forward_glDepthRangef), false },
+    { "glClearDepthf", reinterpret_cast<void**>(&glad_glClearDepthf), reinterpret_cast<void**>(&real::glClearDepthf), reinterpret_cast<void*>(&hook_glClearDepthf), reinterpret_cast<void*>(&forward_glClearDepthf), false },
+    { "glProgramBinary", reinterpret_cast<void**>(&glad_glProgramBinary), reinterpret_cast<void**>(&real::glProgramBinary), reinterpret_cast<void*>(&hook_glProgramBinary), reinterpret_cast<void*>(&forward_glProgramBinary), false },
+    { "glProgramParameteri", reinterpret_cast<void**>(&glad_glProgramParameteri), reinterpret_cast<void**>(&real::glProgramParameteri), reinterpret_cast<void*>(&hook_glProgramParameteri), reinterpret_cast<void*>(&forward_glProgramParameteri), false },
+    { "glUseProgramStages", reinterpret_cast<void**>(&glad_glUseProgramStages), reinterpret_cast<void**>(&real::glUseProgramStages), reinterpret_cast<void*>(&hook_glUseProgramStages), reinterpret_cast<void*>(&forward_glUseProgramStages), false },
+    { "glActiveShaderProgram", reinterpret_cast<void**>(&glad_glActiveShaderProgram), reinterpret_cast<void**>(&real::glActiveShaderProgram), reinterpret_cast<void*>(&hook_glActiveShaderProgram), reinterpret_cast<void*>(&forward_glActiveShaderProgram), false },
+    { "glCreateShaderProgramv", reinterpret_cast<void**>(&glad_glCreateShaderProgramv), reinterpret_cast<void**>(&real::glCreateShaderProgramv), reinterpret_cast<void*>(&hook_glCreateShaderProgramv), reinterpret_cast<void*>(&forward_glCreateShaderProgramv), false },
+    { "glBindProgramPipeline", reinterpret_cast<void**>(&glad_glBindProgramPipeline), reinterpret_cast<void**>(&real::glBindProgramPipeline), reinterpret_cast<void*>(&hook_glBindProgramPipeline), reinterpret_cast<void*>(&forward_glBindProgramPipeline), false },
+    { "glDeleteProgramPipelines", reinterpret_cast<void**>(&glad_glDeleteProgramPipelines), reinterpret_cast<void**>(&real::glDeleteProgramPipelines), reinterpret_cast<void*>(&hook_glDeleteProgramPipelines), reinterpret_cast<void*>(&forward_glDeleteProgramPipelines), false },
+    { "glGenProgramPipelines", reinterpret_cast<void**>(&glad_glGenProgramPipelines), reinterpret_cast<void**>(&real::glGenProgramPipelines), reinterpret_cast<void*>(&hook_glGenProgramPipelines), reinterpret_cast<void*>(&forward_glGenProgramPipelines), false },
+    { "glProgramUniform1i", reinterpret_cast<void**>(&glad_glProgramUniform1i), reinterpret_cast<void**>(&real::glProgramUniform1i), reinterpret_cast<void*>(&hook_glProgramUniform1i), reinterpret_cast<void*>(&forward_glProgramUniform1i), false },
+    { "glProgramUniform1iv", reinterpret_cast<void**>(&glad_glProgramUniform1iv), reinterpret_cast<void**>(&real::glProgramUniform1iv), reinterpret_cast<void*>(&hook_glProgramUniform1iv), reinterpret_cast<void*>(&forward_glProgramUniform1iv), false },
+    { "glProgramUniform1f", reinterpret_cast<void**>(&glad_glProgramUniform1f), reinterpret_cast<void**>(&real::glProgramUniform1f), reinterpret_cast<void*>(&hook_glProgramUniform1f), reinterpret_cast<void*>(&forward_glProgramUniform1f), false },
+    { "glProgramUniform1fv", reinterpret_cast<void**>(&glad_glProgramUniform1fv), reinterpret_cast<void**>(&real::glProgramUniform1fv), reinterpret_cast<void*>(&hook_glProgramUniform1fv), reinterpret_cast<void*>(&forward_glProgramUniform1fv), false },
+    { "glProgramUniform1d", reinterpret_cast<void**>(&glad_glProgramUniform1d), reinterpret_cast<void**>(&real::glProgramUniform1d), reinterpret_cast<void*>(&hook_glProgramUniform1d), reinterpret_cast<void*>(&forward_glProgramUniform1d), false },
+    { "glProgramUniform1dv", reinterpret_cast<void**>(&glad_glProgramUniform1dv), reinterpret_cast<void**>(&real::glProgramUniform1dv), reinterpret_cast<void*>(&hook_glProgramUniform1dv), reinterpret_cast<void*>(&forward_glProgramUniform1dv), false },
+    { "glProgramUniform1ui", reinterpret_cast<void**>(&glad_glProgramUniform1ui), reinterpret_cast<void**>(&real::glProgramUniform1ui), reinterpret_cast<void*>(&hook_glProgramUniform1ui), reinterpret_cast<void*>(&forward_glProgramUniform1ui), false },
+    { "glProgramUniform1uiv", reinterpret_cast<void**>(&glad_glProgramUniform1uiv), reinterpret_cast<void**>(&real::glProgramUniform1uiv), reinterpret_cast<void*>(&hook_glProgramUniform1uiv), reinterpret_cast<void*>(&forward_glProgramUniform1uiv), false },
+    { "glProgramUniform2i", reinterpret_cast<void**>(&glad_glProgramUniform2i), reinterpret_cast<void**>(&real::glProgramUniform2i), reinterpret_cast<void*>(&hook_glProgramUniform2i), reinterpret_cast<void*>(&forward_glProgramUniform2i), false },
+    { "glProgramUniform2iv", reinterpret_cast<void**>(&glad_glProgramUniform2iv), reinterpret_cast<void**>(&real::glProgramUniform2iv), reinterpret_cast<void*>(&hook_glProgramUniform2iv), reinterpret_cast<void*>(&forward_glProgramUniform2iv), false },
+    { "glProgramUniform2f", reinterpret_cast<void**>(&glad_glProgramUniform2f), reinterpret_cast<void**>(&real::glProgramUniform2f), reinterpret_cast<void*>(&hook_glProgramUniform2f), reinterpret_cast<void*>(&forward_glProgramUniform2f), false },
+    { "glProgramUniform2fv", reinterpret_cast<void**>(&glad_glProgramUniform2fv), reinterpret_cast<void**>(&real::glProgramUniform2fv), reinterpret_cast<void*>(&hook_glProgramUniform2fv), reinterpret_cast<void*>(&forward_glProgramUniform2fv), false },
+    { "glProgramUniform2d", reinterpret_cast<void**>(&glad_glProgramUniform2d), reinterpret_cast<void**>(&real::glProgramUniform2d), reinterpret_cast<void*>(&hook_glProgramUniform2d), reinterpret_cast<void*>(&forward_glProgramUniform2d), false },
+    { "glProgramUniform2dv", reinterpret_cast<void**>(&glad_glProgramUniform2dv), reinterpret_cast<void**>(&real::glProgramUniform2dv), reinterpret_cast<void*>(&hook_glProgramUniform2dv), reinterpret_cast<void*>(&forward_glProgramUniform2dv), false },
+    { "glProgramUniform2ui", reinterpret_cast<void**>(&glad_glProgramUniform2ui), reinterpret_cast<void**>(&real::glProgramUniform2ui), reinterpret_cast<void*>(&hook_glProgramUniform2ui), reinterpret_cast<void*>(&forward_glProgramUniform2ui), false },
+    { "glProgramUniform2uiv", reinterpret_cast<void**>(&glad_glProgramUniform2uiv), reinterpret_cast<void**>(&real::glProgramUniform2uiv), reinterpret_cast<void*>(&hook_glProgramUniform2uiv), reinterpret_cast<void*>(&forward_glProgramUniform2uiv), false },
+    { "glProgramUniform3i", reinterpret_cast<void**>(&glad_glProgramUniform3i), reinterpret_cast<void**>(&real::glProgramUniform3i), reinterpret_cast<void*>(&hook_glProgramUniform3i), reinterpret_cast<void*>(&forward_glProgramUniform3i), false },
+    { "glProgramUniform3iv", reinterpret_cast<void**>(&glad_glProgramUniform3iv), reinterpret_cast<void**>(&real::glProgramUniform3iv), reinterpret_cast<void*>(&hook_glProgramUniform3iv), reinterpret_cast<void*>(&forward_glProgramUniform3iv), false },
+    { "glProgramUniform3f", reinterpret_cast<void**>(&glad_glProgramUniform3f), reinterpret_cast<void**>(&real::glProgramUniform3f), reinterpret_cast<void*>(&hook_glProgramUniform3f), reinterpret_cast<void*>(&forward_glProgramUniform3f), false },
+    { "glProgramUniform3fv", reinterpret_cast<void**>(&glad_glProgramUniform3fv), reinterpret_cast<void**>(&real::glProgramUniform3fv), reinterpret_cast<void*>(&hook_glProgramUniform3fv), reinterpret_cast<void*>(&forward_glProgramUniform3fv), false },
+    { "glProgramUniform3d", reinterpret_cast<void**>(&glad_glProgramUniform3d), reinterpret_cast<void**>(&real::glProgramUniform3d), reinterpret_cast<void*>(&hook_glProgramUniform3d), reinterpret_cast<void*>(&forward_glProgramUniform3d), false },
+    { "glProgramUniform3dv", reinterpret_cast<void**>(&glad_glProgramUniform3dv), reinterpret_cast<void**>(&real::glProgramUniform3dv), reinterpret_cast<void*>(&hook_glProgramUniform3dv), reinterpret_cast<void*>(&forward_glProgramUniform3dv), false },
+    { "glProgramUniform3ui", reinterpret_cast<void**>(&glad_glProgramUniform3ui), reinterpret_cast<void**>(&real::glProgramUniform3ui), reinterpret_cast<void*>(&hook_glProgramUniform3ui), reinterpret_cast<void*>(&forward_glProgramUniform3ui), false },
+    { "glProgramUniform3uiv", reinterpret_cast<void**>(&glad_glProgramUniform3uiv), reinterpret_cast<void**>(&real::glProgramUniform3uiv), reinterpret_cast<void*>(&hook_glProgramUniform3uiv), reinterpret_cast<void*>(&forward_glProgramUniform3uiv), false },
+    { "glProgramUniform4i", reinterpret_cast<void**>(&glad_glProgramUniform4i), reinterpret_cast<void**>(&real::glProgramUniform4i), reinterpret_cast<void*>(&hook_glProgramUniform4i), reinterpret_cast<void*>(&forward_glProgramUniform4i), false },
+    { "glProgramUniform4iv", reinterpret_cast<void**>(&glad_glProgramUniform4iv), reinterpret_cast<void**>(&real::glProgramUniform4iv), reinterpret_cast<void*>(&hook_glProgramUniform4iv), reinterpret_cast<void*>(&forward_glProgramUniform4iv), false },
+    { "glProgramUniform4f", reinterpret_cast<void**>(&glad_glProgramUniform4f), reinterpret_cast<void**>(&real::glProgramUniform4f), reinterpret_cast<void*>(&hook_glProgramUniform4f), reinterpret_cast<void*>(&forward_glProgramUniform4f), false },
+    { "glProgramUniform4fv", reinterpret_cast<void**>(&glad_glProgramUniform4fv), reinterpret_cast<void**>(&real::glProgramUniform4fv), reinterpret_cast<void*>(&hook_glProgramUniform4fv), reinterpret_cast<void*>(&forward_glProgramUniform4fv), false },
+    { "glProgramUniform4d", reinterpret_cast<void**>(&glad_glProgramUniform4d), reinterpret_cast<void**>(&real::glProgramUniform4d), reinterpret_cast<void*>(&hook_glProgramUniform4d), reinterpret_cast<void*>(&forward_glProgramUniform4d), false },
+    { "glProgramUniform4dv", reinterpret_cast<void**>(&glad_glProgramUniform4dv), reinterpret_cast<void**>(&real::glProgramUniform4dv), reinterpret_cast<void*>(&hook_glProgramUniform4dv), reinterpret_cast<void*>(&forward_glProgramUniform4dv), false },
+    { "glProgramUniform4ui", reinterpret_cast<void**>(&glad_glProgramUniform4ui), reinterpret_cast<void**>(&real::glProgramUniform4ui), reinterpret_cast<void*>(&hook_glProgramUniform4ui), reinterpret_cast<void*>(&forward_glProgramUniform4ui), false },
+    { "glProgramUniform4uiv", reinterpret_cast<void**>(&glad_glProgramUniform4uiv), reinterpret_cast<void**>(&real::glProgramUniform4uiv), reinterpret_cast<void*>(&hook_glProgramUniform4uiv), reinterpret_cast<void*>(&forward_glProgramUniform4uiv), false },
+    { "glProgramUniformMatrix2fv", reinterpret_cast<void**>(&glad_glProgramUniformMatrix2fv), reinterpret_cast<void**>(&real::glProgramUniformMatrix2fv), reinterpret_cast<void*>(&hook_glProgramUniformMatrix2fv), reinterpret_cast<void*>(&forward_glProgramUniformMatrix2fv), false },
+    { "glProgramUniformMatrix3fv", reinterpret_cast<void**>(&glad_glProgramUniformMatrix3fv), reinterpret_cast<void**>(&real::glProgramUniformMatrix3fv), reinterpret_cast<void*>(&hook_glProgramUniformMatrix3fv), reinterpret_cast<void*>(&forward_glProgramUniformMatrix3fv), false },
+    { "glProgramUniformMatrix4fv", reinterpret_cast<void**>(&glad_glProgramUniformMatrix4fv), reinterpret_cast<void**>(&real::glProgramUniformMatrix4fv), reinterpret_cast<void*>(&hook_glProgramUniformMatrix4fv), reinterpret_cast<void*>(&forward_glProgramUniformMatrix4fv), false },
+    { "glProgramUniformMatrix2dv", reinterpret_cast<void**>(&glad_glProgramUniformMatrix2dv), reinterpret_cast<void**>(&real::glProgramUniformMatrix2dv), reinterpret_cast<void*>(&hook_glProgramUniformMatrix2dv), reinterpret_cast<void*>(&forward_glProgramUniformMatrix2dv), false },
+    { "glProgramUniformMatrix3dv", reinterpret_cast<void**>(&glad_glProgramUniformMatrix3dv), reinterpret_cast<void**>(&real::glProgramUniformMatrix3dv), reinterpret_cast<void*>(&hook_glProgramUniformMatrix3dv), reinterpret_cast<void*>(&forward_glProgramUniformMatrix3dv), false },
+    { "glProgramUniformMatrix4dv", reinterpret_cast<void**>(&glad_glProgramUniformMatrix4dv), reinterpret_cast<void**>(&real::glProgramUniformMatrix4dv), reinterpret_cast<void*>(&hook_glProgramUniformMatrix4dv), reinterpret_cast<void*>(&forward_glProgramUniformMatrix4dv), false },
+    { "glProgramUniformMatrix2x3fv", reinterpret_cast<void**>(&glad_glProgramUniformMatrix2x3fv), reinterpret_cast<void**>(&real::glProgramUniformMatrix2x3fv), reinterpret_cast<void*>(&hook_glProgramUniformMatrix2x3fv), reinterpret_cast<void*>(&forward_glProgramUniformMatrix2x3fv), false },
+    { "glProgramUniformMatrix3x2fv", reinterpret_cast<void**>(&glad_glProgramUniformMatrix3x2fv), reinterpret_cast<void**>(&real::glProgramUniformMatrix3x2fv), reinterpret_cast<void*>(&hook_glProgramUniformMatrix3x2fv), reinterpret_cast<void*>(&forward_glProgramUniformMatrix3x2fv), false },
+    { "glProgramUniformMatrix2x4fv", reinterpret_cast<void**>(&glad_glProgramUniformMatrix2x4fv), reinterpret_cast<void**>(&real::glProgramUniformMatrix2x4fv), reinterpret_cast<void*>(&hook_glProgramUniformMatrix2x4fv), reinterpret_cast<void*>(&forward_glProgramUniformMatrix2x4fv), false },
+    { "glProgramUniformMatrix4x2fv", reinterpret_cast<void**>(&glad_glProgramUniformMatrix4x2fv), reinterpret_cast<void**>(&real::glProgramUniformMatrix4x2fv), reinterpret_cast<void*>(&hook_glProgramUniformMatrix4x2fv), reinterpret_cast<void*>(&forward_glProgramUniformMatrix4x2fv), false },
+    { "glProgramUniformMatrix3x4fv", reinterpret_cast<void**>(&glad_glProgramUniformMatrix3x4fv), reinterpret_cast<void**>(&real::glProgramUniformMatrix3x4fv), reinterpret_cast<void*>(&hook_glProgramUniformMatrix3x4fv), reinterpret_cast<void*>(&forward_glProgramUniformMatrix3x4fv), false },
+    { "glProgramUniformMatrix4x3fv", reinterpret_cast<void**>(&glad_glProgramUniformMatrix4x3fv), reinterpret_cast<void**>(&real::glProgramUniformMatrix4x3fv), reinterpret_cast<void*>(&hook_glProgramUniformMatrix4x3fv), reinterpret_cast<void*>(&forward_glProgramUniformMatrix4x3fv), false },
+    { "glProgramUniformMatrix2x3dv", reinterpret_cast<void**>(&glad_glProgramUniformMatrix2x3dv), reinterpret_cast<void**>(&real::glProgramUniformMatrix2x3dv), reinterpret_cast<void*>(&hook_glProgramUniformMatrix2x3dv), reinterpret_cast<void*>(&forward_glProgramUniformMatrix2x3dv), false },
+    { "glProgramUniformMatrix3x2dv", reinterpret_cast<void**>(&glad_glProgramUniformMatrix3x2dv), reinterpret_cast<void**>(&real::glProgramUniformMatrix3x2dv), reinterpret_cast<void*>(&hook_glProgramUniformMatrix3x2dv), reinterpret_cast<void*>(&forward_glProgramUniformMatrix3x2dv), false },
+    { "glProgramUniformMatrix2x4dv", reinterpret_cast<void**>(&glad_glProgramUniformMatrix2x4dv), reinterpret_cast<void**>(&real::glProgramUniformMatrix2x4dv), reinterpret_cast<void*>(&hook_glProgramUniformMatrix2x4dv), reinterpret_cast<void*>(&forward_glProgramUniformMatrix2x4dv), false },
+    { "glProgramUniformMatrix4x2dv", reinterpret_cast<void**>(&glad_glProgramUniformMatrix4x2dv), reinterpret_cast<void**>(&real::glProgramUniformMatrix4x2dv), reinterpret_cast<void*>(&hook_glProgramUniformMatrix4x2dv), reinterpret_cast<void*>(&forward_glProgramUniformMatrix4x2dv), false },
+    { "glProgramUniformMatrix3x4dv", reinterpret_cast<void**>(&glad_glProgramUniformMatrix3x4dv), reinterpret_cast<void**>(&real::glProgramUniformMatrix3x4dv), reinterpret_cast<void*>(&hook_glProgramUniformMatrix3x4dv), reinterpret_cast<void*>(&forward_glProgramUniformMatrix3x4dv), false },
+    { "glProgramUniformMatrix4x3dv", reinterpret_cast<void**>(&glad_glProgramUniformMatrix4x3dv), reinterpret_cast<void**>(&real::glProgramUniformMatrix4x3dv), reinterpret_cast<void*>(&hook_glProgramUniformMatrix4x3dv), reinterpret_cast<void*>(&forward_glProgramUniformMatrix4x3dv), false },
+    { "glVertexAttribL1d", reinterpret_cast<void**>(&glad_glVertexAttribL1d), reinterpret_cast<void**>(&real::glVertexAttribL1d), reinterpret_cast<void*>(&hook_glVertexAttribL1d), reinterpret_cast<void*>(&forward_glVertexAttribL1d), false },
+    { "glVertexAttribL2d", reinterpret_cast<void**>(&glad_glVertexAttribL2d), reinterpret_cast<void**>(&real::glVertexAttribL2d), reinterpret_cast<void*>(&hook_glVertexAttribL2d), reinterpret_cast<void*>(&forward_glVertexAttribL2d), false },
+    { "glVertexAttribL3d", reinterpret_cast<void**>(&glad_glVertexAttribL3d), reinterpret_cast<void**>(&real::glVertexAttribL3d), reinterpret_cast<void*>(&hook_glVertexAttribL3d), reinterpret_cast<void*>(&forward_glVertexAttribL3d), false },
+    { "glVertexAttribL4d", reinterpret_cast<void**>(&glad_glVertexAttribL4d), reinterpret_cast<void**>(&real::glVertexAttribL4d), reinterpret_cast<void*>(&hook_glVertexAttribL4d), reinterpret_cast<void*>(&forward_glVertexAttribL4d), false },
+    { "glVertexAttribL1dv", reinterpret_cast<void**>(&glad_glVertexAttribL1dv), reinterpret_cast<void**>(&real::glVertexAttribL1dv), reinterpret_cast<void*>(&hook_glVertexAttribL1dv), reinterpret_cast<void*>(&forward_glVertexAttribL1dv), false },
+    { "glVertexAttribL2dv", reinterpret_cast<void**>(&glad_glVertexAttribL2dv), reinterpret_cast<void**>(&real::glVertexAttribL2dv), reinterpret_cast<void*>(&hook_glVertexAttribL2dv), reinterpret_cast<void*>(&forward_glVertexAttribL2dv), false },
+    { "glVertexAttribL3dv", reinterpret_cast<void**>(&glad_glVertexAttribL3dv), reinterpret_cast<void**>(&real::glVertexAttribL3dv), reinterpret_cast<void*>(&hook_glVertexAttribL3dv), reinterpret_cast<void*>(&forward_glVertexAttribL3dv), false },
+    { "glVertexAttribL4dv", reinterpret_cast<void**>(&glad_glVertexAttribL4dv), reinterpret_cast<void**>(&real::glVertexAttribL4dv), reinterpret_cast<void*>(&hook_glVertexAttribL4dv), reinterpret_cast<void*>(&forward_glVertexAttribL4dv), false },
+    { "glVertexAttribLPointer", reinterpret_cast<void**>(&glad_glVertexAttribLPointer), reinterpret_cast<void**>(&real::glVertexAttribLPointer), reinterpret_cast<void*>(&hook_glVertexAttribLPointer), reinterpret_cast<void*>(&forward_glVertexAttribLPointer), false },
+    { "glViewportArrayv", reinterpret_cast<void**>(&glad_glViewportArrayv), reinterpret_cast<void**>(&real::glViewportArrayv), reinterpret_cast<void*>(&hook_glViewportArrayv), reinterpret_cast<void*>(&forward_glViewportArrayv), false },
+    { "glViewportIndexedf", reinterpret_cast<void**>(&glad_glViewportIndexedf), reinterpret_cast<void**>(&real::glViewportIndexedf), reinterpret_cast<void*>(&hook_glViewportIndexedf), reinterpret_cast<void*>(&forward_glViewportIndexedf), false },
+    { "glViewportIndexedfv", reinterpret_cast<void**>(&glad_glViewportIndexedfv), reinterpret_cast<void**>(&real::glViewportIndexedfv), reinterpret_cast<void*>(&hook_glViewportIndexedfv), reinterpret_cast<void*>(&forward_glViewportIndexedfv), false },
+    { "glScissorArrayv", reinterpret_cast<void**>(&glad_glScissorArrayv), reinterpret_cast<void**>(&real::glScissorArrayv), reinterpret_cast<void*>(&hook_glScissorArrayv), reinterpret_cast<void*>(&forward_glScissorArrayv), false },
+    { "glScissorIndexed", reinterpret_cast<void**>(&glad_glScissorIndexed), reinterpret_cast<void**>(&real::glScissorIndexed), reinterpret_cast<void*>(&hook_glScissorIndexed), reinterpret_cast<void*>(&forward_glScissorIndexed), false },
+    { "glScissorIndexedv", reinterpret_cast<void**>(&glad_glScissorIndexedv), reinterpret_cast<void**>(&real::glScissorIndexedv), reinterpret_cast<void*>(&hook_glScissorIndexedv), reinterpret_cast<void*>(&forward_glScissorIndexedv), false },
+    { "glDepthRangeArrayv", reinterpret_cast<void**>(&glad_glDepthRangeArrayv), reinterpret_cast<void**>(&real::glDepthRangeArrayv), reinterpret_cast<void*>(&hook_glDepthRangeArrayv), reinterpret_cast<void*>(&forward_glDepthRangeArrayv), false },
+    { "glDepthRangeIndexed", reinterpret_cast<void**>(&glad_glDepthRangeIndexed), reinterpret_cast<void**>(&real::glDepthRangeIndexed), reinterpret_cast<void*>(&hook_glDepthRangeIndexed), reinterpret_cast<void*>(&forward_glDepthRangeIndexed), false },
+    { "glDrawArraysInstancedBaseInstance", reinterpret_cast<void**>(&glad_glDrawArraysInstancedBaseInstance), reinterpret_cast<void**>(&real::glDrawArraysInstancedBaseInstance), reinterpret_cast<void*>(&hook_glDrawArraysInstancedBaseInstance), reinterpret_cast<void*>(&forward_glDrawArraysInstancedBaseInstance), false },
+    { "glDrawElementsInstancedBaseInstance", reinterpret_cast<void**>(&glad_glDrawElementsInstancedBaseInstance), reinterpret_cast<void**>(&real::glDrawElementsInstancedBaseInstance), reinterpret_cast<void*>(&hook_glDrawElementsInstancedBaseInstance), reinterpret_cast<void*>(&forward_glDrawElementsInstancedBaseInstance), false },
+    { "glDrawElementsInstancedBaseVertexBaseInstance", reinterpret_cast<void**>(&glad_glDrawElementsInstancedBaseVertexBaseInstance), reinterpret_cast<void**>(&real::glDrawElementsInstancedBaseVertexBaseInstance), reinterpret_cast<void*>(&hook_glDrawElementsInstancedBaseVertexBaseInstance), reinterpret_cast<void*>(&forward_glDrawElementsInstancedBaseVertexBaseInstance), false },
+    { "glBindImageTexture", reinterpret_cast<void**>(&glad_glBindImageTexture), reinterpret_cast<void**>(&real::glBindImageTexture), reinterpret_cast<void*>(&hook_glBindImageTexture), reinterpret_cast<void*>(&forward_glBindImageTexture), false },
+    { "glMemoryBarrier", reinterpret_cast<void**>(&glad_glMemoryBarrier), reinterpret_cast<void**>(&real::glMemoryBarrier), reinterpret_cast<void*>(&hook_glMemoryBarrier), reinterpret_cast<void*>(&forward_glMemoryBarrier), false },
+    { "glTexStorage1D", reinterpret_cast<void**>(&glad_glTexStorage1D), reinterpret_cast<void**>(&real::glTexStorage1D), reinterpret_cast<void*>(&hook_glTexStorage1D), reinterpret_cast<void*>(&forward_glTexStorage1D), false },
+    { "glTexStorage2D", reinterpret_cast<void**>(&glad_glTexStorage2D), reinterpret_cast<void**>(&real::glTexStorage2D), reinterpret_cast<void*>(&hook_glTexStorage2D), reinterpret_cast<void*>(&forward_glTexStorage2D), false },
+    { "glTexStorage3D", reinterpret_cast<void**>(&glad_glTexStorage3D), reinterpret_cast<void**>(&real::glTexStorage3D), reinterpret_cast<void*>(&hook_glTexStorage3D), reinterpret_cast<void*>(&forward_glTexStorage3D), false },
+    { "glDrawTransformFeedbackInstanced", reinterpret_cast<void**>(&glad_glDrawTransformFeedbackInstanced), reinterpret_cast<void**>(&real::glDrawTransformFeedbackInstanced), reinterpret_cast<void*>(&hook_glDrawTransformFeedbackInstanced), reinterpret_cast<void*>(&forward_glDrawTransformFeedbackInstanced), false },
+    { "glDrawTransformFeedbackStreamInstanced", reinterpret_cast<void**>(&glad_glDrawTransformFeedbackStreamInstanced), reinterpret_cast<void**>(&real::glDrawTransformFeedbackStreamInstanced), reinterpret_cast<void*>(&hook_glDrawTransformFeedbackStreamInstanced), reinterpret_cast<void*>(&forward_glDrawTransformFeedbackStreamInstanced), false },
+    { "glClearBufferData", reinterpret_cast<void**>(&glad_glClearBufferData), reinterpret_cast<void**>(&real::glClearBufferData), reinterpret_cast<void*>(&hook_glClearBufferData), reinterpret_cast<void*>(&forward_glClearBufferData), false },
+    { "glClearBufferSubData", reinterpret_cast<void**>(&glad_glClearBufferSubData), reinterpret_cast<void**>(&real::glClearBufferSubData), reinterpret_cast<void*>(&hook_glClearBufferSubData), reinterpret_cast<void*>(&forward_glClearBufferSubData), false },
+    { "glDispatchCompute", reinterpret_cast<void**>(&glad_glDispatchCompute), reinterpret_cast<void**>(&real::glDispatchCompute), reinterpret_cast<void*>(&hook_glDispatchCompute), reinterpret_cast<void*>(&forward_glDispatchCompute), false },
+    { "glDispatchComputeIndirect", reinterpret_cast<void**>(&glad_glDispatchComputeIndirect), reinterpret_cast<void**>(&real::glDispatchComputeIndirect), reinterpret_cast<void*>(&hook_glDispatchComputeIndirect), reinterpret_cast<void*>(&forward_glDispatchComputeIndirect), false },
+    { "glCopyImageSubData", reinterpret_cast<void**>(&glad_glCopyImageSubData), reinterpret_cast<void**>(&real::glCopyImageSubData), reinterpret_cast<void*>(&hook_glCopyImageSubData), reinterpret_cast<void*>(&forward_glCopyImageSubData), false },
+    { "glFramebufferParameteri", reinterpret_cast<void**>(&glad_glFramebufferParameteri), reinterpret_cast<void**>(&real::glFramebufferParameteri), reinterpret_cast<void*>(&hook_glFramebufferParameteri), reinterpret_cast<void*>(&forward_glFramebufferParameteri), false },
+    { "glInvalidateTexSubImage", reinterpret_cast<void**>(&glad_glInvalidateTexSubImage), reinterpret_cast<void**>(&real::glInvalidateTexSubImage), reinterpret_cast<void*>(&hook_glInvalidateTexSubImage), reinterpret_cast<void*>(&forward_glInvalidateTexSubImage), false },
+    { "glInvalidateTexImage", reinterpret_cast<void**>(&glad_glInvalidateTexImage), reinterpret_cast<void**>(&real::glInvalidateTexImage), reinterpret_cast<void*>(&hook_glInvalidateTexImage), reinterpret_cast<void*>(&forward_glInvalidateTexImage), false },
+    { "glInvalidateBufferSubData", reinterpret_cast<void**>(&glad_glInvalidateBufferSubData), reinterpret_cast<void**>(&real::glInvalidateBufferSubData), reinterpret_cast<void*>(&hook_glInvalidateBufferSubData), reinterpret_cast<void*>(&forward_glInvalidateBufferSubData), false },
+    { "glInvalidateBufferData", reinterpret_cast<void**>(&glad_glInvalidateBufferData), reinterpret_cast<void**>(&real::glInvalidateBufferData), reinterpret_cast<void*>(&hook_glInvalidateBufferData), reinterpret_cast<void*>(&forward_glInvalidateBufferData), false },
+    { "glInvalidateFramebuffer", reinterpret_cast<void**>(&glad_glInvalidateFramebuffer), reinterpret_cast<void**>(&real::glInvalidateFramebuffer), reinterpret_cast<void*>(&hook_glInvalidateFramebuffer), reinterpret_cast<void*>(&forward_glInvalidateFramebuffer), false },
+    { "glInvalidateSubFramebuffer", reinterpret_cast<void**>(&glad_glInvalidateSubFramebuffer), reinterpret_cast<void**>(&real::glInvalidateSubFramebuffer), reinterpret_cast<void*>(&hook_glInvalidateSubFramebuffer), reinterpret_cast<void*>(&forward_glInvalidateSubFramebuffer), false },
+    { "glMultiDrawArraysIndirect", reinterpret_cast<void**>(&glad_glMultiDrawArraysIndirect), reinterpret_cast<void**>(&real::glMultiDrawArraysIndirect), reinterpret_cast<void*>(&hook_glMultiDrawArraysIndirect), reinterpret_cast<void*>(&forward_glMultiDrawArraysIndirect), false },
+    { "glMultiDrawElementsIndirect", reinterpret_cast<void**>(&glad_glMultiDrawElementsIndirect), reinterpret_cast<void**>(&real::glMultiDrawElementsIndirect), reinterpret_cast<void*>(&hook_glMultiDrawElementsIndirect), reinterpret_cast<void*>(&forward_glMultiDrawElementsIndirect), false },
+    { "glShaderStorageBlockBinding", reinterpret_cast<void**>(&glad_glShaderStorageBlockBinding), reinterpret_cast<void**>(&real::glShaderStorageBlockBinding), reinterpret_cast<void*>(&hook_glShaderStorageBlockBinding), reinterpret_cast<void*>(&forward_glShaderStorageBlockBinding), false },
+    { "glTexBufferRange", reinterpret_cast<void**>(&glad_glTexBufferRange), reinterpret_cast<void**>(&real::glTexBufferRange), reinterpret_cast<void*>(&hook_glTexBufferRange), reinterpret_cast<void*>(&forward_glTexBufferRange), false },
+    { "glTexStorage2DMultisample", reinterpret_cast<void**>(&glad_glTexStorage2DMultisample), reinterpret_cast<void**>(&real::glTexStorage2DMultisample), reinterpret_cast<void*>(&hook_glTexStorage2DMultisample), reinterpret_cast<void*>(&forward_glTexStorage2DMultisample), false },
+    { "glTexStorage3DMultisample", reinterpret_cast<void**>(&glad_glTexStorage3DMultisample), reinterpret_cast<void**>(&real::glTexStorage3DMultisample), reinterpret_cast<void*>(&hook_glTexStorage3DMultisample), reinterpret_cast<void*>(&forward_glTexStorage3DMultisample), false },
+    { "glTextureView", reinterpret_cast<void**>(&glad_glTextureView), reinterpret_cast<void**>(&real::glTextureView), reinterpret_cast<void*>(&hook_glTextureView), reinterpret_cast<void*>(&forward_glTextureView), false },
+    { "glBindVertexBuffer", reinterpret_cast<void**>(&glad_glBindVertexBuffer), reinterpret_cast<void**>(&real::glBindVertexBuffer), reinterpret_cast<void*>(&hook_glBindVertexBuffer), reinterpret_cast<void*>(&forward_glBindVertexBuffer), false },
+    { "glVertexAttribFormat", reinterpret_cast<void**>(&glad_glVertexAttribFormat), reinterpret_cast<void**>(&real::glVertexAttribFormat), reinterpret_cast<void*>(&hook_glVertexAttribFormat), reinterpret_cast<void*>(&forward_glVertexAttribFormat), false },
+    { "glVertexAttribIFormat", reinterpret_cast<void**>(&glad_glVertexAttribIFormat), reinterpret_cast<void**>(&real::glVertexAttribIFormat), reinterpret_cast<void*>(&hook_glVertexAttribIFormat), reinterpret_cast<void*>(&forward_glVertexAttribIFormat), false },
+    { "glVertexAttribLFormat", reinterpret_cast<void**>(&glad_glVertexAttribLFormat), reinterpret_cast<void**>(&real::glVertexAttribLFormat), reinterpret_cast<void*>(&hook_glVertexAttribLFormat), reinterpret_cast<void*>(&forward_glVertexAttribLFormat), false },
+    { "glVertexAttribBinding", reinterpret_cast<void**>(&glad_glVertexAttribBinding), reinterpret_cast<void**>(&real::glVertexAttribBinding), reinterpret_cast<void*>(&hook_glVertexAttribBinding), reinterpret_cast<void*>(&forward_glVertexAttribBinding), false },
+    { "glVertexBindingDivisor", reinterpret_cast<void**>(&glad_glVertexBindingDivisor), reinterpret_cast<void**>(&real::glVertexBindingDivisor), reinterpret_cast<void*>(&hook_glVertexBindingDivisor), reinterpret_cast<void*>(&forward_glVertexBindingDivisor), false },
+    { "glPushDebugGroup", reinterpret_cast<void**>(&glad_glPushDebugGroup), reinterpret_cast<void**>(&real::glPushDebugGroup), reinterpret_cast<void*>(&hook_glPushDebugGroup), reinterpret_cast<void*>(&forward_glPushDebugGroup), false },
+    { "glPopDebugGroup", reinterpret_cast<void**>(&glad_glPopDebugGroup), reinterpret_cast<void**>(&real::glPopDebugGroup), reinterpret_cast<void*>(&hook_glPopDebugGroup), reinterpret_cast<void*>(&forward_glPopDebugGroup), false },
+    { "glObjectLabel", reinterpret_cast<void**>(&glad_glObjectLabel), reinterpret_cast<void**>(&real::glObjectLabel), reinterpret_cast<void*>(&hook_glObjectLabel), reinterpret_cast<void*>(&forward_glObjectLabel), true },
+    { "glBufferStorage", reinterpret_cast<void**>(&glad_glBufferStorage), reinterpret_cast<void**>(&real::glBufferStorage), reinterpret_cast<void*>(&hook_glBufferStorage), reinterpret_cast<void*>(&forward_glBufferStorage), false },
+    { "glClearTexImage", reinterpret_cast<void**>(&glad_glClearTexImage), reinterpret_cast<void**>(&real::glClearTexImage), reinterpret_cast<void*>(&hook_glClearTexImage), reinterpret_cast<void*>(&forward_glClearTexImage), false },
+    { "glClearTexSubImage", reinterpret_cast<void**>(&glad_glClearTexSubImage), reinterpret_cast<void**>(&real::glClearTexSubImage), reinterpret_cast<void*>(&hook_glClearTexSubImage), reinterpret_cast<void*>(&forward_glClearTexSubImage), false },
+    { "glBindBuffersBase", reinterpret_cast<void**>(&glad_glBindBuffersBase), reinterpret_cast<void**>(&real::glBindBuffersBase), reinterpret_cast<void*>(&hook_glBindBuffersBase), reinterpret_cast<void*>(&forward_glBindBuffersBase), false },
+    { "glBindBuffersRange", reinterpret_cast<void**>(&glad_glBindBuffersRange), reinterpret_cast<void**>(&real::glBindBuffersRange), reinterpret_cast<void*>(&hook_glBindBuffersRange), reinterpret_cast<void*>(&forward_glBindBuffersRange), false },
+    { "glBindTextures", reinterpret_cast<void**>(&glad_glBindTextures), reinterpret_cast<void**>(&real::glBindTextures), reinterpret_cast<void*>(&hook_glBindTextures), reinterpret_cast<void*>(&forward_glBindTextures), false },
+    { "glBindSamplers", reinterpret_cast<void**>(&glad_glBindSamplers), reinterpret_cast<void**>(&real::glBindSamplers), reinterpret_cast<void*>(&hook_glBindSamplers), reinterpret_cast<void*>(&forward_glBindSamplers), false },
+    { "glBindImageTextures", reinterpret_cast<void**>(&glad_glBindImageTextures), reinterpret_cast<void**>(&real::glBindImageTextures), reinterpret_cast<void*>(&hook_glBindImageTextures), reinterpret_cast<void*>(&forward_glBindImageTextures), false },
+    { "glBindVertexBuffers", reinterpret_cast<void**>(&glad_glBindVertexBuffers), reinterpret_cast<void**>(&real::glBindVertexBuffers), reinterpret_cast<void*>(&hook_glBindVertexBuffers), reinterpret_cast<void*>(&forward_glBindVertexBuffers), false },
+    { "glClipControl", reinterpret_cast<void**>(&glad_glClipControl), reinterpret_cast<void**>(&real::glClipControl), reinterpret_cast<void*>(&hook_glClipControl), reinterpret_cast<void*>(&forward_glClipControl), false },
+    { "glCreateTransformFeedbacks", reinterpret_cast<void**>(&glad_glCreateTransformFeedbacks), reinterpret_cast<void**>(&real::glCreateTransformFeedbacks), reinterpret_cast<void*>(&hook_glCreateTransformFeedbacks), reinterpret_cast<void*>(&forward_glCreateTransformFeedbacks), false },
+    { "glTransformFeedbackBufferBase", reinterpret_cast<void**>(&glad_glTransformFeedbackBufferBase), reinterpret_cast<void**>(&real::glTransformFeedbackBufferBase), reinterpret_cast<void*>(&hook_glTransformFeedbackBufferBase), reinterpret_cast<void*>(&forward_glTransformFeedbackBufferBase), false },
+    { "glTransformFeedbackBufferRange", reinterpret_cast<void**>(&glad_glTransformFeedbackBufferRange), reinterpret_cast<void**>(&real::glTransformFeedbackBufferRange), reinterpret_cast<void*>(&hook_glTransformFeedbackBufferRange), reinterpret_cast<void*>(&forward_glTransformFeedbackBufferRange), false },
+    { "glCreateBuffers", reinterpret_cast<void**>(&glad_glCreateBuffers), reinterpret_cast<void**>(&real::glCreateBuffers), reinterpret_cast<void*>(&hook_glCreateBuffers), reinterpret_cast<void*>(&forward_glCreateBuffers), false },
+    { "glNamedBufferStorage", reinterpret_cast<void**>(&glad_glNamedBufferStorage), reinterpret_cast<void**>(&real::glNamedBufferStorage), reinterpret_cast<void*>(&hook_glNamedBufferStorage), reinterpret_cast<void*>(&forward_glNamedBufferStorage), false },
+    { "glNamedBufferData", reinterpret_cast<void**>(&glad_glNamedBufferData), reinterpret_cast<void**>(&real::glNamedBufferData), reinterpret_cast<void*>(&hook_glNamedBufferData), reinterpret_cast<void*>(&forward_glNamedBufferData), false },
+    { "glNamedBufferSubData", reinterpret_cast<void**>(&glad_glNamedBufferSubData), reinterpret_cast<void**>(&real::glNamedBufferSubData), reinterpret_cast<void*>(&hook_glNamedBufferSubData), reinterpret_cast<void*>(&forward_glNamedBufferSubData), false },
+    { "glCopyNamedBufferSubData", reinterpret_cast<void**>(&glad_glCopyNamedBufferSubData), reinterpret_cast<void**>(&real::glCopyNamedBufferSubData), reinterpret_cast<void*>(&hook_glCopyNamedBufferSubData), reinterpret_cast<void*>(&forward_glCopyNamedBufferSubData), false },
+    { "glClearNamedBufferData", reinterpret_cast<void**>(&glad_glClearNamedBufferData), reinterpret_cast<void**>(&real::glClearNamedBufferData), reinterpret_cast<void*>(&hook_glClearNamedBufferData), reinterpret_cast<void*>(&forward_glClearNamedBufferData), false },
+    { "glClearNamedBufferSubData", reinterpret_cast<void**>(&glad_glClearNamedBufferSubData), reinterpret_cast<void**>(&real::glClearNamedBufferSubData), reinterpret_cast<void*>(&hook_glClearNamedBufferSubData), reinterpret_cast<void*>(&forward_glClearNamedBufferSubData), false },
+    { "glMapNamedBuffer", reinterpret_cast<void**>(&glad_glMapNamedBuffer), reinterpret_cast<void**>(&real::glMapNamedBuffer), reinterpret_cast<void*>(&hook_glMapNamedBuffer), reinterpret_cast<void*>(&forward_glMapNamedBuffer), false },
+    { "glMapNamedBufferRange", reinterpret_cast<void**>(&glad_glMapNamedBufferRange), reinterpret_cast<void**>(&real::glMapNamedBufferRange), reinterpret_cast<void*>(&hook_glMapNamedBufferRange), reinterpret_cast<void*>(&forward_glMapNamedBufferRange), false },
+    { "glUnmapNamedBuffer", reinterpret_cast<void**>(&glad_glUnmapNamedBuffer), reinterpret_cast<void**>(&real::glUnmapNamedBuffer), reinterpret_cast<void*>(&hook_glUnmapNamedBuffer), reinterpret_cast<void*>(&forward_glUnmapNamedBuffer), false },
+    { "glFlushMappedNamedBufferRange", reinterpret_cast<void**>(&glad_glFlushMappedNamedBufferRange), reinterpret_cast<void**>(&real::glFlushMappedNamedBufferRange), reinterpret_cast<void*>(&hook_glFlushMappedNamedBufferRange), reinterpret_cast<void*>(&forward_glFlushMappedNamedBufferRange), false },
+    { "glCreateFramebuffers", reinterpret_cast<void**>(&glad_glCreateFramebuffers), reinterpret_cast<void**>(&real::glCreateFramebuffers), reinterpret_cast<void*>(&hook_glCreateFramebuffers), reinterpret_cast<void*>(&forward_glCreateFramebuffers), false },
+    { "glNamedFramebufferRenderbuffer", reinterpret_cast<void**>(&glad_glNamedFramebufferRenderbuffer), reinterpret_cast<void**>(&real::glNamedFramebufferRenderbuffer), reinterpret_cast<void*>(&hook_glNamedFramebufferRenderbuffer), reinterpret_cast<void*>(&forward_glNamedFramebufferRenderbuffer), false },
+    { "glNamedFramebufferParameteri", reinterpret_cast<void**>(&glad_glNamedFramebufferParameteri), reinterpret_cast<void**>(&real::glNamedFramebufferParameteri), reinterpret_cast<void*>(&hook_glNamedFramebufferParameteri), reinterpret_cast<void*>(&forward_glNamedFramebufferParameteri), false },
+    { "glNamedFramebufferTexture", reinterpret_cast<void**>(&glad_glNamedFramebufferTexture), reinterpret_cast<void**>(&real::glNamedFramebufferTexture), reinterpret_cast<void*>(&hook_glNamedFramebufferTexture), reinterpret_cast<void*>(&forward_glNamedFramebufferTexture), false },
+    { "glNamedFramebufferTextureLayer", reinterpret_cast<void**>(&glad_glNamedFramebufferTextureLayer), reinterpret_cast<void**>(&real::glNamedFramebufferTextureLayer), reinterpret_cast<void*>(&hook_glNamedFramebufferTextureLayer), reinterpret_cast<void*>(&forward_glNamedFramebufferTextureLayer), false },
+    { "glNamedFramebufferDrawBuffer", reinterpret_cast<void**>(&glad_glNamedFramebufferDrawBuffer), reinterpret_cast<void**>(&real::glNamedFramebufferDrawBuffer), reinterpret_cast<void*>(&hook_glNamedFramebufferDrawBuffer), reinterpret_cast<void*>(&forward_glNamedFramebufferDrawBuffer), false },
+    { "glNamedFramebufferDrawBuffers", reinterpret_cast<void**>(&glad_glNamedFramebufferDrawBuffers), reinterpret_cast<void**>(&real::glNamedFramebufferDrawBuffers), reinterpret_cast<void*>(&hook_glNamedFramebufferDrawBuffers), reinterpret_cast<void*>(&forward_glNamedFramebufferDrawBuffers), false },
+    { "glNamedFramebufferReadBuffer", reinterpret_cast<void**>(&glad_glNamedFramebufferReadBuffer), reinterpret_cast<void**>(&real::glNamedFramebufferReadBuffer), reinterpret_cast<void*>(&hook_glNamedFramebufferReadBuffer), reinterpret_cast<void*>(&forward_glNamedFramebufferReadBuffer), false },
+    { "glInvalidateNamedFramebufferData", reinterpret_cast<void**>(&glad_glInvalidateNamedFramebufferData), reinterpret_cast<void**>(&real::glInvalidateNamedFramebufferData), reinterpret_cast<void*>(&hook_glInvalidateNamedFramebufferData), reinterpret_cast<void*>(&forward_glInvalidateNamedFramebufferData), false },
+    { "glInvalidateNamedFramebufferSubData", reinterpret_cast<void**>(&glad_glInvalidateNamedFramebufferSubData), reinterpret_cast<void**>(&real::glInvalidateNamedFramebufferSubData), reinterpret_cast<void*>(&hook_glInvalidateNamedFramebufferSubData), reinterpret_cast<void*>(&forward_glInvalidateNamedFramebufferSubData), false },
+    { "glClearNamedFramebufferiv", reinterpret_cast<void**>(&glad_glClearNamedFramebufferiv), reinterpret_cast<void**>(&real::glClearNamedFramebufferiv), reinterpret_cast<void*>(&hook_glClearNamedFramebufferiv), reinterpret_cast<void*>(&forward_glClearNamedFramebufferiv), false },
+    { "glClearNamedFramebufferuiv", reinterpret_cast<void**>(&glad_glClearNamedFramebufferuiv), reinterpret_cast<void**>(&real::glClearNamedFramebufferuiv), reinterpret_cast<void*>(&hook_glClearNamedFramebufferuiv), reinterpret_cast<void*>(&forward_glClearNamedFramebufferuiv), false },
+    { "glClearNamedFramebufferfv", reinterpret_cast<void**>(&glad_glClearNamedFramebufferfv), reinterpret_cast<void**>(&real::glClearNamedFramebufferfv), reinterpret_cast<void*>(&hook_glClearNamedFramebufferfv), reinterpret_cast<void*>(&forward_glClearNamedFramebufferfv), false },
+    { "glClearNamedFramebufferfi", reinterpret_cast<void**>(&glad_glClearNamedFramebufferfi), reinterpret_cast<void**>(&real::glClearNamedFramebufferfi), reinterpret_cast<void*>(&hook_glClearNamedFramebufferfi), reinterpret_cast<void*>(&forward_glClearNamedFramebufferfi), false },
+    { "glBlitNamedFramebuffer", reinterpret_cast<void**>(&glad_glBlitNamedFramebuffer), reinterpret_cast<void**>(&real::glBlitNamedFramebuffer), reinterpret_cast<void*>(&hook_glBlitNamedFramebuffer), reinterpret_cast<void*>(&forward_glBlitNamedFramebuffer), false },
+    { "glCheckNamedFramebufferStatus", reinterpret_cast<void**>(&glad_glCheckNamedFramebufferStatus), reinterpret_cast<void**>(&real::glCheckNamedFramebufferStatus), reinterpret_cast<void*>(&hook_glCheckNamedFramebufferStatus), reinterpret_cast<void*>(&forward_glCheckNamedFramebufferStatus), false },
+    { "glCreateRenderbuffers", reinterpret_cast<void**>(&glad_glCreateRenderbuffers), reinterpret_cast<void**>(&real::glCreateRenderbuffers), reinterpret_cast<void*>(&hook_glCreateRenderbuffers), reinterpret_cast<void*>(&forward_glCreateRenderbuffers), false },
+    { "glNamedRenderbufferStorage", reinterpret_cast<void**>(&glad_glNamedRenderbufferStorage), reinterpret_cast<void**>(&real::glNamedRenderbufferStorage), reinterpret_cast<void*>(&hook_glNamedRenderbufferStorage), reinterpret_cast<void*>(&forward_glNamedRenderbufferStorage), false },
+    { "glNamedRenderbufferStorageMultisample", reinterpret_cast<void**>(&glad_glNamedRenderbufferStorageMultisample), reinterpret_cast<void**>(&real::glNamedRenderbufferStorageMultisample), reinterpret_cast<void*>(&hook_glNamedRenderbufferStorageMultisample), reinterpret_cast<void*>(&forward_glNamedRenderbufferStorageMultisample), false },
+    { "glCreateTextures", reinterpret_cast<void**>(&glad_glCreateTextures), reinterpret_cast<void**>(&real::glCreateTextures), reinterpret_cast<void*>(&hook_glCreateTextures), reinterpret_cast<void*>(&forward_glCreateTextures), false },
+    { "glTextureBuffer", reinterpret_cast<void**>(&glad_glTextureBuffer), reinterpret_cast<void**>(&real::glTextureBuffer), reinterpret_cast<void*>(&hook_glTextureBuffer), reinterpret_cast<void*>(&forward_glTextureBuffer), false },
+    { "glTextureBufferRange", reinterpret_cast<void**>(&glad_glTextureBufferRange), reinterpret_cast<void**>(&real::glTextureBufferRange), reinterpret_cast<void*>(&hook_glTextureBufferRange), reinterpret_cast<void*>(&forward_glTextureBufferRange), false },
+    { "glTextureStorage1D", reinterpret_cast<void**>(&glad_glTextureStorage1D), reinterpret_cast<void**>(&real::glTextureStorage1D), reinterpret_cast<void*>(&hook_glTextureStorage1D), reinterpret_cast<void*>(&forward_glTextureStorage1D), false },
+    { "glTextureStorage2D", reinterpret_cast<void**>(&glad_glTextureStorage2D), reinterpret_cast<void**>(&real::glTextureStorage2D), reinterpret_cast<void*>(&hook_glTextureStorage2D), reinterpret_cast<void*>(&forward_glTextureStorage2D), false },
+    { "glTextureStorage3D", reinterpret_cast<void**>(&glad_glTextureStorage3D), reinterpret_cast<void**>(&real::glTextureStorage3D), reinterpret_cast<void*>(&hook_glTextureStorage3D), reinterpret_cast<void*>(&forward_glTextureStorage3D), false },
+    { "glTextureStorage2DMultisample", reinterpret_cast<void**>(&glad_glTextureStorage2DMultisample), reinterpret_cast<void**>(&real::glTextureStorage2DMultisample), reinterpret_cast<void*>(&hook_glTextureStorage2DMultisample), reinterpret_cast<void*>(&forward_glTextureStorage2DMultisample), false },
+    { "glTextureStorage3DMultisample", reinterpret_cast<void**>(&glad_glTextureStorage3DMultisample), reinterpret_cast<void**>(&real::glTextureStorage3DMultisample), reinterpret_cast<void*>(&hook_glTextureStorage3DMultisample), reinterpret_cast<void*>(&forward_glTextureStorage3DMultisample), false },
+    { "glTextureSubImage1D", reinterpret_cast<void**>(&glad_glTextureSubImage1D), reinterpret_cast<void**>(&real::glTextureSubImage1D), reinterpret_cast<void*>(&hook_glTextureSubImage1D), reinterpret_cast<void*>(&forward_glTextureSubImage1D), false },
+    { "glTextureSubImage2D", reinterpret_cast<void**>(&glad_glTextureSubImage2D), reinterpret_cast<void**>(&real::glTextureSubImage2D), reinterpret_cast<void*>(&hook_glTextureSubImage2D), reinterpret_cast<void*>(&forward_glTextureSubImage2D), false },
+    { "glTextureSubImage3D", reinterpret_cast<void**>(&glad_glTextureSubImage3D), reinterpret_cast<void**>(&real::glTextureSubImage3D), reinterpret_cast<void*>(&hook_glTextureSubImage3D), reinterpret_cast<void*>(&forward_glTextureSubImage3D), false },
+    { "glCompressedTextureSubImage1D", reinterpret_cast<void**>(&glad_glCompressedTextureSubImage1D), reinterpret_cast<void**>(&real::glCompressedTextureSubImage1D), reinterpret_cast<void*>(&hook_glCompressedTextureSubImage1D), reinterpret_cast<void*>(&forward_glCompressedTextureSubImage1D), false },
+    { "glCompressedTextureSubImage2D", reinterpret_cast<void**>(&glad_glCompressedTextureSubImage2D), reinterpret_cast<void**>(&real::glCompressedTextureSubImage2D), reinterpret_cast<void*>(&hook_glCompressedTextureSubImage2D), reinterpret_cast<void*>(&forward_glCompressedTextureSubImage2D), false },
+    { "glCompressedTextureSubImage3D", reinterpret_cast<void**>(&glad_glCompressedTextureSubImage3D), reinterpret_cast<void**>(&real::glCompressedTextureSubImage3D), reinterpret_cast<void*>(&hook_glCompressedTextureSubImage3D), reinterpret_cast<void*>(&forward_glCompressedTextureSubImage3D), false },
+    { "glCopyTextureSubImage1D", reinterpret_cast<void**>(&glad_glCopyTextureSubImage1D), reinterpret_cast<void**>(&real::glCopyTextureSubImage1D), reinterpret_cast<void*>(&hook_glCopyTextureSubImage1D), reinterpret_cast<void*>(&forward_glCopyTextureSubImage1D), false },
+    { "glCopyTextureSubImage2D", reinterpret_cast<void**>(&glad_glCopyTextureSubImage2D), reinterpret_cast<void**>(&real::glCopyTextureSubImage2D), reinterpret_cast<void*>(&hook_glCopyTextureSubImage2D), reinterpret_cast<void*>(&forward_glCopyTextureSubImage2D), false },
+    { "glCopyTextureSubImage3D", reinterpret_cast<void**>(&glad_glCopyTextureSubImage3D), reinterpret_cast<void**>(&real::glCopyTextureSubImage3D), reinterpret_cast<void*>(&hook_glCopyTextureSubImage3D), reinterpret_cast<void*>(&forward_glCopyTextureSubImage3D), false },
+    { "glTextureParameterf", reinterpret_cast<void**>(&glad_glTextureParameterf), reinterpret_cast<void**>(&real::glTextureParameterf), reinterpret_cast<void*>(&hook_glTextureParameterf), reinterpret_cast<void*>(&forward_glTextureParameterf), false },
+    { "glTextureParameterfv", reinterpret_cast<void**>(&glad_glTextureParameterfv), reinterpret_cast<void**>(&real::glTextureParameterfv), reinterpret_cast<void*>(&hook_glTextureParameterfv), reinterpret_cast<void*>(&forward_glTextureParameterfv), false },
+    { "glTextureParameteri", reinterpret_cast<void**>(&glad_glTextureParameteri), reinterpret_cast<void**>(&real::glTextureParameteri), reinterpret_cast<void*>(&hook_glTextureParameteri), reinterpret_cast<void*>(&forward_glTextureParameteri), false },
+    { "glTextureParameterIiv", reinterpret_cast<void**>(&glad_glTextureParameterIiv), reinterpret_cast<void**>(&real::glTextureParameterIiv), reinterpret_cast<void*>(&hook_glTextureParameterIiv), reinterpret_cast<void*>(&forward_glTextureParameterIiv), false },
+    { "glTextureParameterIuiv", reinterpret_cast<void**>(&glad_glTextureParameterIuiv), reinterpret_cast<void**>(&real::glTextureParameterIuiv), reinterpret_cast<void*>(&hook_glTextureParameterIuiv), reinterpret_cast<void*>(&forward_glTextureParameterIuiv), false },
+    { "glTextureParameteriv", reinterpret_cast<void**>(&glad_glTextureParameteriv), reinterpret_cast<void**>(&real::glTextureParameteriv), reinterpret_cast<void*>(&hook_glTextureParameteriv), reinterpret_cast<void*>(&forward_glTextureParameteriv), false },
+    { "glGenerateTextureMipmap", reinterpret_cast<void**>(&glad_glGenerateTextureMipmap), reinterpret_cast<void**>(&real::glGenerateTextureMipmap), reinterpret_cast<void*>(&hook_glGenerateTextureMipmap), reinterpret_cast<void*>(&forward_glGenerateTextureMipmap), false },
+    { "glBindTextureUnit", reinterpret_cast<void**>(&glad_glBindTextureUnit), reinterpret_cast<void**>(&real::glBindTextureUnit), reinterpret_cast<void*>(&hook_glBindTextureUnit), reinterpret_cast<void*>(&forward_glBindTextureUnit), false },
+    { "glCreateVertexArrays", reinterpret_cast<void**>(&glad_glCreateVertexArrays), reinterpret_cast<void**>(&real::glCreateVertexArrays), reinterpret_cast<void*>(&hook_glCreateVertexArrays), reinterpret_cast<void*>(&forward_glCreateVertexArrays), false },
+    { "glDisableVertexArrayAttrib", reinterpret_cast<void**>(&glad_glDisableVertexArrayAttrib), reinterpret_cast<void**>(&real::glDisableVertexArrayAttrib), reinterpret_cast<void*>(&hook_glDisableVertexArrayAttrib), reinterpret_cast<void*>(&forward_glDisableVertexArrayAttrib), false },
+    { "glEnableVertexArrayAttrib", reinterpret_cast<void**>(&glad_glEnableVertexArrayAttrib), reinterpret_cast<void**>(&real::glEnableVertexArrayAttrib), reinterpret_cast<void*>(&hook_glEnableVertexArrayAttrib), reinterpret_cast<void*>(&forward_glEnableVertexArrayAttrib), false },
+    { "glVertexArrayElementBuffer", reinterpret_cast<void**>(&glad_glVertexArrayElementBuffer), reinterpret_cast<void**>(&real::glVertexArrayElementBuffer), reinterpret_cast<void*>(&hook_glVertexArrayElementBuffer), reinterpret_cast<void*>(&forward_glVertexArrayElementBuffer), false },
+    { "glVertexArrayVertexBuffer", reinterpret_cast<void**>(&glad_glVertexArrayVertexBuffer), reinterpret_cast<void**>(&real::glVertexArrayVertexBuffer), reinterpret_cast<void*>(&hook_glVertexArrayVertexBuffer), reinterpret_cast<void*>(&forward_glVertexArrayVertexBuffer), false },
+    { "glVertexArrayVertexBuffers", reinterpret_cast<void**>(&glad_glVertexArrayVertexBuffers), reinterpret_cast<void**>(&real::glVertexArrayVertexBuffers), reinterpret_cast<void*>(&hook_glVertexArrayVertexBuffers), reinterpret_cast<void*>(&forward_glVertexArrayVertexBuffers), false },
+    { "glVertexArrayAttribBinding", reinterpret_cast<void**>(&glad_glVertexArrayAttribBinding), reinterpret_cast<void**>(&real::glVertexArrayAttribBinding), reinterpret_cast<void*>(&hook_glVertexArrayAttribBinding), reinterpret_cast<void*>(&forward_glVertexArrayAttribBinding), false },
+    { "glVertexArrayAttribFormat", reinterpret_cast<void**>(&glad_glVertexArrayAttribFormat), reinterpret_cast<void**>(&real::glVertexArrayAttribFormat), reinterpret_cast<void*>(&hook_glVertexArrayAttribFormat), reinterpret_cast<void*>(&forward_glVertexArrayAttribFormat), false },
+    { "glVertexArrayAttribIFormat", reinterpret_cast<void**>(&glad_glVertexArrayAttribIFormat), reinterpret_cast<void**>(&real::glVertexArrayAttribIFormat), reinterpret_cast<void*>(&hook_glVertexArrayAttribIFormat), reinterpret_cast<void*>(&forward_glVertexArrayAttribIFormat), false },
+    { "glVertexArrayAttribLFormat", reinterpret_cast<void**>(&glad_glVertexArrayAttribLFormat), reinterpret_cast<void**>(&real::glVertexArrayAttribLFormat), reinterpret_cast<void*>(&hook_glVertexArrayAttribLFormat), reinterpret_cast<void*>(&forward_glVertexArrayAttribLFormat), false },
+    { "glVertexArrayBindingDivisor", reinterpret_cast<void**>(&glad_glVertexArrayBindingDivisor), reinterpret_cast<void**>(&real::glVertexArrayBindingDivisor), reinterpret_cast<void*>(&hook_glVertexArrayBindingDivisor), reinterpret_cast<void*>(&forward_glVertexArrayBindingDivisor), false },
+    { "glCreateSamplers", reinterpret_cast<void**>(&glad_glCreateSamplers), reinterpret_cast<void**>(&real::glCreateSamplers), reinterpret_cast<void*>(&hook_glCreateSamplers), reinterpret_cast<void*>(&forward_glCreateSamplers), false },
+    { "glCreateProgramPipelines", reinterpret_cast<void**>(&glad_glCreateProgramPipelines), reinterpret_cast<void**>(&real::glCreateProgramPipelines), reinterpret_cast<void*>(&hook_glCreateProgramPipelines), reinterpret_cast<void*>(&forward_glCreateProgramPipelines), false },
+    { "glCreateQueries", reinterpret_cast<void**>(&glad_glCreateQueries), reinterpret_cast<void**>(&real::glCreateQueries), reinterpret_cast<void*>(&hook_glCreateQueries), reinterpret_cast<void*>(&forward_glCreateQueries), false },
+    { "glMemoryBarrierByRegion", reinterpret_cast<void**>(&glad_glMemoryBarrierByRegion), reinterpret_cast<void**>(&real::glMemoryBarrierByRegion), reinterpret_cast<void*>(&hook_glMemoryBarrierByRegion), reinterpret_cast<void*>(&forward_glMemoryBarrierByRegion), false },
+    { "glTextureBarrier", reinterpret_cast<void**>(&glad_glTextureBarrier), reinterpret_cast<void**>(&real::glTextureBarrier), reinterpret_cast<void*>(&hook_glTextureBarrier), reinterpret_cast<void*>(&forward_glTextureBarrier), false },
+    { "glSpecializeShader", reinterpret_cast<void**>(&glad_glSpecializeShader), reinterpret_cast<void**>(&real::glSpecializeShader), reinterpret_cast<void*>(&hook_glSpecializeShader), reinterpret_cast<void*>(&forward_glSpecializeShader), false },
+    { "glMultiDrawArraysIndirectCount", reinterpret_cast<void**>(&glad_glMultiDrawArraysIndirectCount), reinterpret_cast<void**>(&real::glMultiDrawArraysIndirectCount), reinterpret_cast<void*>(&hook_glMultiDrawArraysIndirectCount), reinterpret_cast<void*>(&forward_glMultiDrawArraysIndirectCount), false },
+    { "glMultiDrawElementsIndirectCount", reinterpret_cast<void**>(&glad_glMultiDrawElementsIndirectCount), reinterpret_cast<void**>(&real::glMultiDrawElementsIndirectCount), reinterpret_cast<void*>(&hook_glMultiDrawElementsIndirectCount), reinterpret_cast<void*>(&forward_glMultiDrawElementsIndirectCount), false },
+    { "glPolygonOffsetClamp", reinterpret_cast<void**>(&glad_glPolygonOffsetClamp), reinterpret_cast<void**>(&real::glPolygonOffsetClamp), reinterpret_cast<void*>(&hook_glPolygonOffsetClamp), reinterpret_cast<void*>(&forward_glPolygonOffsetClamp), false },
+    { "glClipPlanef", reinterpret_cast<void**>(&glad_glClipPlanef), reinterpret_cast<void**>(&real::glClipPlanef), reinterpret_cast<void*>(&hook_glClipPlanef), reinterpret_cast<void*>(&forward_glClipPlanef), false },
+    { "glFrustumf", reinterpret_cast<void**>(&glad_glFrustumf), reinterpret_cast<void**>(&real::glFrustumf), reinterpret_cast<void*>(&hook_glFrustumf), reinterpret_cast<void*>(&forward_glFrustumf), false },
+    { "glOrthof", reinterpret_cast<void**>(&glad_glOrthof), reinterpret_cast<void**>(&real::glOrthof), reinterpret_cast<void*>(&hook_glOrthof), reinterpret_cast<void*>(&forward_glOrthof), false },
+    { "glAlphaFuncx", reinterpret_cast<void**>(&glad_glAlphaFuncx), reinterpret_cast<void**>(&real::glAlphaFuncx), reinterpret_cast<void*>(&hook_glAlphaFuncx), reinterpret_cast<void*>(&forward_glAlphaFuncx), false },
+    { "glClearColorx", reinterpret_cast<void**>(&glad_glClearColorx), reinterpret_cast<void**>(&real::glClearColorx), reinterpret_cast<void*>(&hook_glClearColorx), reinterpret_cast<void*>(&forward_glClearColorx), false },
+    { "glClearDepthx", reinterpret_cast<void**>(&glad_glClearDepthx), reinterpret_cast<void**>(&real::glClearDepthx), reinterpret_cast<void*>(&hook_glClearDepthx), reinterpret_cast<void*>(&forward_glClearDepthx), false },
+    { "glClipPlanex", reinterpret_cast<void**>(&glad_glClipPlanex), reinterpret_cast<void**>(&real::glClipPlanex), reinterpret_cast<void*>(&hook_glClipPlanex), reinterpret_cast<void*>(&forward_glClipPlanex), false },
+    { "glColor4x", reinterpret_cast<void**>(&glad_glColor4x), reinterpret_cast<void**>(&real::glColor4x), reinterpret_cast<void*>(&hook_glColor4x), reinterpret_cast<void*>(&forward_glColor4x), false },
+    { "glDepthRangex", reinterpret_cast<void**>(&glad_glDepthRangex), reinterpret_cast<void**>(&real::glDepthRangex), reinterpret_cast<void*>(&hook_glDepthRangex), reinterpret_cast<void*>(&forward_glDepthRangex), false },
+    { "glFogx", reinterpret_cast<void**>(&glad_glFogx), reinterpret_cast<void**>(&real::glFogx), reinterpret_cast<void*>(&hook_glFogx), reinterpret_cast<void*>(&forward_glFogx), false },
+    { "glFogxv", reinterpret_cast<void**>(&glad_glFogxv), reinterpret_cast<void**>(&real::glFogxv), reinterpret_cast<void*>(&hook_glFogxv), reinterpret_cast<void*>(&forward_glFogxv), false },
+    { "glFrustumx", reinterpret_cast<void**>(&glad_glFrustumx), reinterpret_cast<void**>(&real::glFrustumx), reinterpret_cast<void*>(&hook_glFrustumx), reinterpret_cast<void*>(&forward_glFrustumx), false },
+    { "glLightModelx", reinterpret_cast<void**>(&glad_glLightModelx), reinterpret_cast<void**>(&real::glLightModelx), reinterpret_cast<void*>(&hook_glLightModelx), reinterpret_cast<void*>(&forward_glLightModelx), false },
+    { "glLightModelxv", reinterpret_cast<void**>(&glad_glLightModelxv), reinterpret_cast<void**>(&real::glLightModelxv), reinterpret_cast<void*>(&hook_glLightModelxv), reinterpret_cast<void*>(&forward_glLightModelxv), false },
+    { "glLightx", reinterpret_cast<void**>(&glad_glLightx), reinterpret_cast<void**>(&real::glLightx), reinterpret_cast<void*>(&hook_glLightx), reinterpret_cast<void*>(&forward_glLightx), false },
+    { "glLightxv", reinterpret_cast<void**>(&glad_glLightxv), reinterpret_cast<void**>(&real::glLightxv), reinterpret_cast<void*>(&hook_glLightxv), reinterpret_cast<void*>(&forward_glLightxv), false },
+    { "glLineWidthx", reinterpret_cast<void**>(&glad_glLineWidthx), reinterpret_cast<void**>(&real::glLineWidthx), reinterpret_cast<void*>(&hook_glLineWidthx), reinterpret_cast<void*>(&forward_glLineWidthx), false },
+    { "glLoadMatrixx", reinterpret_cast<void**>(&glad_glLoadMatrixx), reinterpret_cast<void**>(&real::glLoadMatrixx), reinterpret_cast<void*>(&hook_glLoadMatrixx), reinterpret_cast<void*>(&forward_glLoadMatrixx), false },
+    { "glMaterialx", reinterpret_cast<void**>(&glad_glMaterialx), reinterpret_cast<void**>(&real::glMaterialx), reinterpret_cast<void*>(&hook_glMaterialx), reinterpret_cast<void*>(&forward_glMaterialx), false },
+    { "glMaterialxv", reinterpret_cast<void**>(&glad_glMaterialxv), reinterpret_cast<void**>(&real::glMaterialxv), reinterpret_cast<void*>(&hook_glMaterialxv), reinterpret_cast<void*>(&forward_glMaterialxv), false },
+    { "glMultMatrixx", reinterpret_cast<void**>(&glad_glMultMatrixx), reinterpret_cast<void**>(&real::glMultMatrixx), reinterpret_cast<void*>(&hook_glMultMatrixx), reinterpret_cast<void*>(&forward_glMultMatrixx), false },
+    { "glMultiTexCoord4x", reinterpret_cast<void**>(&glad_glMultiTexCoord4x), reinterpret_cast<void**>(&real::glMultiTexCoord4x), reinterpret_cast<void*>(&hook_glMultiTexCoord4x), reinterpret_cast<void*>(&forward_glMultiTexCoord4x), false },
+    { "glNormal3x", reinterpret_cast<void**>(&glad_glNormal3x), reinterpret_cast<void**>(&real::glNormal3x), reinterpret_cast<void*>(&hook_glNormal3x), reinterpret_cast<void*>(&forward_glNormal3x), false },
+    { "glOrthox", reinterpret_cast<void**>(&glad_glOrthox), reinterpret_cast<void**>(&real::glOrthox), reinterpret_cast<void*>(&hook_glOrthox), reinterpret_cast<void*>(&forward_glOrthox), false },
+    { "glPointParameterx", reinterpret_cast<void**>(&glad_glPointParameterx), reinterpret_cast<void**>(&real::glPointParameterx), reinterpret_cast<void*>(&hook_glPointParameterx), reinterpret_cast<void*>(&forward_glPointParameterx), false },
+    { "glPointParameterxv", reinterpret_cast<void**>(&glad_glPointParameterxv), reinterpret_cast<void**>(&real::glPointParameterxv), reinterpret_cast<void*>(&hook_glPointParameterxv), reinterpret_cast<void*>(&forward_glPointParameterxv), false },
+    { "glPointSizex", reinterpret_cast<void**>(&glad_glPointSizex), reinterpret_cast<void**>(&real::glPointSizex), reinterpret_cast<void*>(&hook_glPointSizex), reinterpret_cast<void*>(&forward_glPointSizex), false },
+    { "glPolygonOffsetx", reinterpret_cast<void**>(&glad_glPolygonOffsetx), reinterpret_cast<void**>(&real::glPolygonOffsetx), reinterpret_cast<void*>(&hook_glPolygonOffsetx), reinterpret_cast<void*>(&forward_glPolygonOffsetx), false },
+    { "glRotatex", reinterpret_cast<void**>(&glad_glRotatex), reinterpret_cast<void**>(&real::glRotatex), reinterpret_cast<void*>(&hook_glRotatex), reinterpret_cast<void*>(&forward_glRotatex), false },
+    { "glSampleCoveragex", reinterpret_cast<void**>(&glad_glSampleCoveragex), reinterpret_cast<void**>(&real::glSampleCoveragex), reinterpret_cast<void*>(&hook_glSampleCoveragex), reinterpret_cast<void*>(&forward_glSampleCoveragex), false },
+    { "glScalex", reinterpret_cast<void**>(&glad_glScalex), reinterpret_cast<void**>(&real::glScalex), reinterpret_cast<void*>(&hook_glScalex), reinterpret_cast<void*>(&forward_glScalex), false },
+    { "glTexEnvx", reinterpret_cast<void**>(&glad_glTexEnvx), reinterpret_cast<void**>(&real::glTexEnvx), reinterpret_cast<void*>(&hook_glTexEnvx), reinterpret_cast<void*>(&forward_glTexEnvx), false },
+    { "glTexEnvxv", reinterpret_cast<void**>(&glad_glTexEnvxv), reinterpret_cast<void**>(&real::glTexEnvxv), reinterpret_cast<void*>(&hook_glTexEnvxv), reinterpret_cast<void*>(&forward_glTexEnvxv), false },
+    { "glTexParameterx", reinterpret_cast<void**>(&glad_glTexParameterx), reinterpret_cast<void**>(&real::glTexParameterx), reinterpret_cast<void*>(&hook_glTexParameterx), reinterpret_cast<void*>(&forward_glTexParameterx), false },
+    { "glTexParameterxv", reinterpret_cast<void**>(&glad_glTexParameterxv), reinterpret_cast<void**>(&real::glTexParameterxv), reinterpret_cast<void*>(&hook_glTexParameterxv), reinterpret_cast<void*>(&forward_glTexParameterxv), false },
+    { "glTranslatex", reinterpret_cast<void**>(&glad_glTranslatex), reinterpret_cast<void**>(&real::glTranslatex), reinterpret_cast<void*>(&hook_glTranslatex), reinterpret_cast<void*>(&forward_glTranslatex), false },
+    { "glBlendBarrier", reinterpret_cast<void**>(&glad_glBlendBarrier), reinterpret_cast<void**>(&real::glBlendBarrier), reinterpret_cast<void*>(&hook_glBlendBarrier), reinterpret_cast<void*>(&forward_glBlendBarrier), false },
+    { "glPrimitiveBoundingBox", reinterpret_cast<void**>(&glad_glPrimitiveBoundingBox), reinterpret_cast<void**>(&real::glPrimitiveBoundingBox), reinterpret_cast<void*>(&hook_glPrimitiveBoundingBox), reinterpret_cast<void*>(&forward_glPrimitiveBoundingBox), false },
 };
 const std::size_t HOOKS_COUNT = std::size(HOOKS);
 

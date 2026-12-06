@@ -208,6 +208,11 @@ public:
 
     static bool loadGL(GLLoadProc load_proc, bool es = false);
 
+    /**
+     * @brief Whether the context loaded by loadGL is OpenGL ES; picks the GLSL version.
+     */
+    static void setES(bool es);
+
     [[nodiscard]]
     bool allowRenderToTexture() const noexcept override { return mAllowRenderToTexture; }
 

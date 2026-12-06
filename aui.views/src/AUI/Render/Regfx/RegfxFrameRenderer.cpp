@@ -15,6 +15,7 @@
 #include <AUI/Logging/ALogger.h>
 #if defined(REGFX_GPU_OPENGL)
 #include <AUI/Render/ARender/GL/gl.h>
+#include <AUI/Render/ARender/GL/IOpenGLObserver.h>
 #include <regfx/backend_gl.hpp>
 #endif
 
@@ -40,7 +41,8 @@ RegfxFrameRenderer::RegfxFrameRenderer(_<RegfxRuntime> runtime)
     mCommandBuffer = mRuntime->device().createCommandBuffer();
 #if defined(REGFX_GPU_OPENGL)
     const auto type = mRuntime->device().getBackendType();
-    if (type == regfx::BackendType::OpenGL || type == regfx::BackendType::OpenGLES) {
+    mGl = type == regfx::BackendType::OpenGL || type == regfx::BackendType::OpenGLES;
+    if (mGl) {
         mCanvas.setGlCallbackRunner([this](const auto& callback, const glm::mat4& transform, auto clipBox) {
             runGlCallback(callback, transform, clipBox);
         });
@@ -128,6 +130,11 @@ void RegfxFrameRenderer::runGlCallback(
 
 void RegfxFrameRenderer::begin(glm::uvec2 size) {
     size = glm::max(size, glm::uvec2(1));
+#if defined(REGFX_GPU_OPENGL)
+    if (const auto& observer = gl::IOpenGLObserver::current(); mGl && observer) {
+        observer->onFrameBegin(size);
+    }
+#endif
     if (!mWindowTarget || mWindowTarget->getSize() != size) {
         auto target = _new<RegfxTexture>(mRuntime, size, APixelFormat::R8G8B8A8_UNORM, TextureFilter::LINEAR);
         target->makeRenderTarget();
@@ -162,6 +169,11 @@ void RegfxFrameRenderer::end(const regfx::Arc<regfx::Texture>& target, bool flip
     mCommandBuffer->end();
     mRuntime->submit(*mCommandBuffer);
     mRuntime->endFrame();
+#if defined(REGFX_GPU_OPENGL)
+    if (const auto& observer = gl::IOpenGLObserver::current(); mGl && observer) {
+        observer->onFrameEnd();
+    }
+#endif
 }
 
 AImage RegfxFrameRenderer::screenshot() const {
