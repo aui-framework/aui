@@ -10,6 +10,7 @@
  */
 
 #include "OpenGLBackend.hpp"
+#include "IOpenGLObserver.h"
 
 #include "TextureFormatRecognition.h"
 #include <AUI/Render/IRenderer.h>
@@ -238,6 +239,9 @@ OpenGLBackend::OpenGLBackend() :
     mIndexBuffer(GL_ELEMENT_ARRAY_BUFFER, 1024 * 1024),
     mFontCache(AFontManager::inst().createCache(this))
 {
+    if (const auto& observer = gl::IOpenGLObserver::current()) {
+        observer->onContextCreated();
+    }
     auto readShader = [](const AString& name) {
         auto buffer = AByteBuffer::fromStream(ABuiltinFiles::open(name + ".glsl"));
         return std::string(buffer.begin(), buffer.end());
@@ -446,6 +450,23 @@ void OpenGLBackend::endRenderPass() {
         glPopDebugGroup();
     }
 #endif
+}
+
+bool OpenGLBackend::debugGroupsEnabled() const noexcept {
+    const auto& observer = gl::IOpenGLObserver::current();
+    return observer && observer->wantsDebugGroups();
+}
+
+void OpenGLBackend::pushDebugGroup(AStringView name) {
+    if (glPushDebugGroup) {
+        glPushDebugGroup(GL_DEBUG_SOURCE_APPLICATION, 0, GLsizei(name.size()), name.data());
+    }
+}
+
+void OpenGLBackend::popDebugGroup() {
+    if (glPopDebugGroup) {
+        glPopDebugGroup();
+    }
 }
 
 void OpenGLBackend::flush() {

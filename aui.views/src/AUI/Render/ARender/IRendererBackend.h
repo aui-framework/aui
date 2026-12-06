@@ -104,6 +104,16 @@ public:
 
     virtual void setMask(const _<ITexture>& mask, const glm::vec4& maskRect = glm::vec4(0.f)) = 0;
 
+    /**
+     * @brief Whether debug groups are wanted, e.g., by a frame capture (see [render-debugging]).
+     * @details
+     * `ADrawList` describes each command it executes in a debug group only when this is true, so the description
+     * costs nothing otherwise.
+     */
+    virtual bool debugGroupsEnabled() const noexcept { return false; }
+    virtual void pushDebugGroup(AStringView name) {}
+    virtual void popDebugGroup() {}
+
     struct AMergedMask {
         _<ITexture> texture;
         glm::vec4 rect;

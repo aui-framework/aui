@@ -11,6 +11,8 @@
 
 #include "OpenGLRenderingContext.h"
 #include <AUI/Render/ARender/GL/gl.h>
+#include <AUI/Render/ARender/GL/IOpenGLObserver.h>
+#include <AUI/Util/kAUI.h>
 
 static constexpr auto LOG_TAG = "OpenGLRenderingContext";
 
@@ -23,6 +25,9 @@ void OpenGLRenderingContext::bindContext() {
 #endif
 
 void OpenGLRenderingContext::beginFramebuffer(glm::uvec2 windowSize) {
+    if (const auto& observer = gl::IOpenGLObserver::current()) {
+        observer->onFrameBegin(windowSize);
+    }
     mViewportSize = windowSize;
     if (!mBackbufferTarget || mBackbufferTarget->getSize() != mViewportSize) {
         mBackbufferTarget = mRenderer->createFramebufferWrapper(gl::Framebuffer::DEFAULT_FB, mViewportSize);
@@ -48,6 +53,11 @@ AImage OpenGLRenderingContext::makeScreenshot() {
 }
 
 void OpenGLRenderingContext::presentToBackbuffer() {
+    AUI_DEFER {
+        if (const auto& observer = gl::IOpenGLObserver::current()) {
+            observer->onFrameEnd();
+        }
+    };
     if (!mWindowTarget || !mBackbufferTarget) {
         return;
     }

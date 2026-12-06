@@ -254,6 +254,9 @@ public:
     void clear(const AColor& color) override;
     void beginRenderPass(const _<ITexture>& target) override;
     void endRenderPass() override;
+    bool debugGroupsEnabled() const noexcept override;
+    void pushDebugGroup(AStringView name) override;
+    void popDebugGroup() override;
     void flush() override;
     void setMask(const _<ITexture>& mask, const glm::vec4& maskRect = glm::vec4(0.f)) override;
 

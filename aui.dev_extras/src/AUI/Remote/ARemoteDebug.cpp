@@ -18,6 +18,7 @@
 #include <random>
 
 #include "AUI/Crypt/ATlsIdentity.h"
+#include "AUI/GL/Trace/GlTrace.h"
 #include "AUI/Curl/AWebsocketServer.h"
 #include "AUI/IO/AFileOutputStream.h"
 #include "AUI/Json/AJson.h"
@@ -322,6 +323,7 @@ _<ARemoteDebug> ARemoteDebug::start(Options options) {
     if (!agent) {
         agent = aui::ptr::manage_shared(new ARemoteDebug(std::move(options)));
         enableRemoteOverlay(false);
+        aui::gntrace::enable();   // render.capture
         // stop the server while sockets, curl and windows are still there; static destruction is too late for that
         ACleanup::afterEntry([] {
             std::lock_guard lock(gMutex);

@@ -13,6 +13,7 @@
 #include <AUI/Render/ARender/IRendererBackend.h>
 #include <AUI/Render/ACanvas.hpp>
 #include <AUI/Traits/callables.h>
+#include <AUI/Util/kAUI.h>
 
 namespace {
 
@@ -828,16 +829,42 @@ void ADrawList::resolvePasses(IRendererBackend& renderer, const _<ITexture>& win
     mPasses << RenderPass{ .target = windowTarget, .size = sz, .entities = mCommands };
 }
 
+namespace {
+/// what a frame capture shows above the GL calls of a command
+AString describe(const ADrawList::StoredCommand& entity, std::size_t index) {
+    AString text = "ADrawList #{}"_format(index);
+    std::visit(
+        [&](const auto& v) {
+            if constexpr (requires { v.instances.size(); }) {
+                text += ": {} instances"_format(v.instances.size());
+            }
+        },
+        entity.command);
+    if (!entity.pieces.empty()) {
+        text += ", batch of {} commands"_format(entity.pieces.size());
+    }
+    if (const auto& c = entity.clipRect; c.p1.x > -1e5f) {
+        text += ", scissor {},{} {}x{}"_format(c.p1.x, c.p1.y, c.p2.x - c.p1.x, c.p2.y - c.p1.y);
+    }
+    if (entity.mask) {
+        text += ", masked";
+    }
+    return text;
+}
+}   // namespace
+
 void ADrawList::draw(IRendererBackend& renderer, const _<ITexture>& windowTarget) {
     resolvePhysicalMasks(renderer);
     resolvePasses(renderer, windowTarget);
+    const bool annotate = renderer.debugGroupsEnabled();
 
     for (const auto& pass : mPasses) {
         renderer.beginRenderPass(pass.target);
         renderer.setRenderTarget(pass.target, pass.size);
         renderer.setRenderMaskMode(pass.target && pass.target->getFormat() == APixelFormat::R8_UNORM);
 
-        for (const auto& entity : pass.entities) {
+        for (std::size_t index = 0; index < pass.entities.size(); ++index) {
+            const auto& entity = pass.entities[index];
             bool isControl = std::visit(
                 aui::lambda_overloaded {
                     [&](const PushLayer&)            { return true; },
@@ -853,6 +880,14 @@ void ADrawList::draw(IRendererBackend& renderer, const _<ITexture>& windowTarget
                 entity.command);
 
             if (!isControl) {
+                if (annotate) {
+                    renderer.pushDebugGroup(describe(entity, index));
+                }
+                AUI_DEFER {
+                    if (annotate) {
+                        renderer.popDebugGroup();
+                    }
+                };
                 renderer.setClipRect(entity.clipRect);
                 renderer.setMask(entity.mask, entity.maskRect);
                 std::visit(
