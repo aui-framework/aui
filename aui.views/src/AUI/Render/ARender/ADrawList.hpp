@@ -206,12 +206,18 @@ public:
     void add(StoredCommand::Command cmd, const glm::mat4& transform, APaint paint);
 
     static void applyTransform(StoredCommand::Command& command, const glm::mat4& transform);
+
+    /**
+     * @brief Multiplies alpha of every color the command carries by opacity.
+     */
+    static void applyOpacity(StoredCommand::Command& command, float opacity);
     static ARect<float> boundingBoxOfCommand(const StoredCommand::Command& cmd, const glm::mat4& transform);
 
     void clear() {
         mCommands.clear();
         mOpaqueRects.clear();
         mClipStack.clear();
+        mClipPushedMask.clear();
         mCurrentClipRect = { {-1e6, -1e6}, {1e6, 1e6} };
         mMaskStack.clear();
         mCurrentSegmentStart = 0;
@@ -233,6 +239,8 @@ private:
 
     // State tracking during add
     AVector<ARect<float>> mClipStack;
+    /// for each mClipStack entry: whether its push also pushed to mMaskStack
+    AVector<char> mClipPushedMask;
     ARect<float> mCurrentClipRect = { {-1e6, -1e6}, {1e6, 1e6} };
     AVector<LogicalMask> mMaskStack;
     size_t mCurrentSegmentStart = 0;

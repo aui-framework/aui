@@ -509,9 +509,11 @@ void ADrawList::add(StoredCommand::Command cmd, const glm::mat4& transform, APai
                 if (v.op == AClipOp::OP_INTERSECT) {
                     mCurrentClipRect = mCurrentClipRect.intersect(world_rect);
                 }
-                if (v.op != AClipOp::OP_INTERSECT) {
+                const bool pushesMask = v.op != AClipOp::OP_INTERSECT;
+                if (pushesMask) {
                     mMaskStack.push_back({ LogicalMask::Type::Rect, v.op, v.rect, 0.f, nullptr, {}, transform });
                 }
+                mClipPushedMask << pushesMask;
             },
             [&](const PushClipRoundedRect& v) {
                 mClipStack << mCurrentClipRect;
@@ -523,13 +525,17 @@ void ADrawList::add(StoredCommand::Command cmd, const glm::mat4& transform, APai
                     ? LogicalMask::Type::Rect
                     : LogicalMask::Type::RoundedRect;
                 mMaskStack.push_back({ mask_type, v.op, v.rect, v.radius, nullptr, {}, transform });
+                mClipPushedMask << true;
             },
             [&](const PopClipRect&) {
-                if (!mClipStack.empty()) {
-                    mCurrentClipRect = mClipStack.last();
-                    mClipStack.pop_back();
+                if (mClipStack.empty()) {
+                    return;
                 }
-                if (!mMaskStack.empty()) {
+                mCurrentClipRect = mClipStack.last();
+                mClipStack.pop_back();
+                const bool pushedMask = mClipPushedMask.back();
+                mClipPushedMask.pop_back();
+                if (pushedMask && !mMaskStack.empty()) {
                     mMaskStack.pop_back();
                 }
             },
