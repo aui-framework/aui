@@ -568,7 +568,11 @@ bool ELFObjectLoader::load(const APath& objectFile) {
         }
         // Find target section
         size_t targetIdx = mapped.section.header.sh_info;
-        auto& targetSection = sections[targetIdx];
+        auto& targetSection = sections.at(targetIdx);
+        if (targetSection.page == nullptr) {
+            // relocations of a section that is not loaded (.tdata of a thread_local: the executable's is used)
+            continue;
+        }
 
         auto getSymbolName = [&](size_t index) -> AStringView {
             auto& symtab = sections.at(mapped.section.header.sh_link);
@@ -610,9 +614,6 @@ bool ELFObjectLoader::load(const APath& objectFile) {
             // Lookup symbol name:
             auto symname = getSymbolName(symidx);
             auto writeAddr = reinterpret_cast<char*>(targetSection.page.get()) + offset;
-            if (writeAddr == nullptr) {
-                continue;
-            }
 
             const auto local = [&]() -> const LocalSymbol* {
                 if (auto it = localSymbols.find(symname);
