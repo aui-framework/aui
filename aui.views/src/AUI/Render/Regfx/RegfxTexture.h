@@ -66,6 +66,12 @@ public:
     }
 
     /**
+     * @return true if the rows of the render target are stored bottom-up (OpenGL), so sampling it needs a flip
+     */
+    [[nodiscard]]
+    bool isBottomUp() const noexcept;
+
+    /**
      * @return GPU texture. Valid for render targets only.
      */
     [[nodiscard]]

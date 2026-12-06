@@ -63,6 +63,10 @@ public:
         return mViewportSize;
     }
 
+    [[nodiscard]] AString rendererName() const override {
+        return "ARender / OpenGL";
+    }
+
     IRenderer& renderer() override {
         return *mRendererWrapper;
     }

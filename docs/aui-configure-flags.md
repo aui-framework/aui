@@ -71,6 +71,17 @@ When AUI_BUILD_FOR is set, `BUILD_SHARED_LIBS` is overwritten to `false`
 ### AUI_IOS_CODE_SIGNING_REQUIRED
 Disables code signing step on iOS.
 
+## aui.views
+
+### AUI_REGFX
+Builds the [regfx renderer](regfx.md) (Direct3D 12, Vulkan, Metal, OpenGL, OpenGL ES). Disabled by default.
+
+### AUI_REGFX_URL
+Where AUI.Boot gets regfx from. Default is <https://github.com/aui-framework/regfx>; can be a local path.
+
+### AUI_REGFX_VERSION
+Version (tag or branch) of regfx. Default is `master`.
+
 ## aui.boot-specific
 
 See [AUIB_VARIABLES].

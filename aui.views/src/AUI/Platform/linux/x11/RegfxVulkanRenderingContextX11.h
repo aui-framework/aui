@@ -38,6 +38,10 @@ public:
 
     AImage makeScreenshot() override;
 
+    [[nodiscard]] AString rendererName() const override {
+        return "regfx / Vulkan";
+    }
+
     IRenderer& renderer() override;
     IRendererBackend& backend() override;
     ACanvas& canvas() override;

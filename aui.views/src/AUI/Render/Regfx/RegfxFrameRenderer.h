@@ -39,8 +39,9 @@ public:
 
     /**
      * @param target where to copy the frame to; can be null (the frame is rendered and dropped)
+     * @param flipY the origin of the target is the bottom left corner (OpenGL default framebuffer)
      */
-    void end(const regfx::Arc<regfx::Texture>& target);
+    void end(const regfx::Arc<regfx::Texture>& target, bool flipY = false);
 
     [[nodiscard]]
     RegfxCanvas& canvas() noexcept {

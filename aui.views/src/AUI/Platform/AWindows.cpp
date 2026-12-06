@@ -37,6 +37,11 @@
 #include <AUI/Util/ALayoutInflater.h>
 #include <AUI/Platform/OpenGLRenderingContext.h>
 #include <AUI/Platform/SoftwareRenderingContext.h>
+#if AUI_REGFX && AUI_PLATFORM_WIN
+#include "win32/RegfxRenderingContextWin32.h"
+#elif AUI_REGFX && AUI_PLATFORM_MACOS
+#include "macos/RegfxRenderingContextMacOS.h"
+#endif
 
 #ifdef AUI_PLATFORM_LINUX
 #include <AUI/Platform/linux/IPlatformAbstraction.h>
@@ -614,8 +619,18 @@ void AWindowManager::initNativeWindow(const IRenderingContext::Init& init) {
                         context->init(init);
                         init.setRenderingContext(std::move(context));
                     },
-                    [&](const ARenderingContextOptions::Regfx&) {
-                        throw AException("regfx: this graphics API is not supported on this platform yet");
+                    [&](const ARenderingContextOptions::Regfx& config) {
+#if AUI_REGFX && AUI_PLATFORM_WIN
+                        auto context = std::make_unique<RegfxRenderingContextWin32>(config.resolvedApi());
+                        context->init(init);
+                        init.setRenderingContext(std::move(context));
+#elif AUI_REGFX && AUI_PLATFORM_MACOS
+                        auto context = makeRegfxRenderingContextMacOS(config.resolvedApi());
+                        context->init(init);
+                        init.setRenderingContext(std::move(context));
+#else
+                        throw AException("regfx: this graphics API is not supported on this platform");
+#endif
                     },
                     [&](const ARenderingContextOptions::Software&) {
                         auto context = std::make_unique<SoftwareRenderingContext>();

@@ -332,6 +332,26 @@ void RegfxCanvas::drawTextured(
                                                                     : regfx::SamplingOptions::Nearest();
     auto dst = toRect(position, size);
 
+    // render targets of an OpenGL device are stored bottom-up
+    const bool flip = texture->renderTarget() && texture->isBottomUp();
+    struct FlipScope {
+        regfx::Canvas& canvas;
+        bool active;
+        uint32_t saved = 0;
+        FlipScope(regfx::Canvas& canvas, bool active, glm::vec2 position, glm::vec2 size) : canvas(canvas), active(active) {
+            if (active) {
+                saved = canvas.save();
+                canvas.translate(0.f, position.y * 2.f + size.y);
+                canvas.scale(1.f, -1.f);
+            }
+        }
+        ~FlipScope() {
+            if (active) {
+                canvas.restore(saved);
+            }
+        }
+    } flipScope(mCanvas, flip, position, size);
+
     if (brush.repeat != Repeat::NONE) {
         // uv2 - uv1 > 1 repeats the texture
         glm::vec2 pixelsPerUnit = size / glm::max(uv2 - uv1, glm::vec2(1e-6f));

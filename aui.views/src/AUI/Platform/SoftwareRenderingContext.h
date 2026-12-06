@@ -48,6 +48,10 @@ public:
 
     AImage makeScreenshot() override;
 
+    [[nodiscard]] AString rendererName() const override {
+        return "ARender / Software";
+    }
+
     [[nodiscard]]
     glm::uvec2 bitmapSize() const {
         return mBitmapSize;

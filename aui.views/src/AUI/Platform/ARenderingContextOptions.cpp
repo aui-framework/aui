@@ -29,8 +29,11 @@ ARenderingContextOptions::Regfx::Api ARenderingContextOptions::Regfx::resolvedAp
 }
 
 ARenderingContextOptions& ARenderingContextOptions::inst() {
-    static ARenderingContextOptions o = {
+    static ARenderingContextOptions o = getenv("NO_REGFX") ? ARenderingContextOptions { { OpenGL {}, Software {} } } : ARenderingContextOptions {
         {
+#if AUI_REGFX
+            Regfx {},
+#endif
             OpenGL {},
             Software {},
         },

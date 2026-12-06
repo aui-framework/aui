@@ -27,6 +27,7 @@
 #include "SoftwareRenderingContextX11.h"
 #if AUI_REGFX
 #include "RegfxVulkanRenderingContextX11.h"
+#include "RegfxGLRenderingContextX11.h"
 #endif
 
 aui::assert_not_used_when_null<Display*> PlatformAbstractionX11::ourDisplay = nullptr;
@@ -688,6 +689,14 @@ void PlatformAbstractionX11::windowManagerInitNativeWindow(const IRenderingConte
                   switch (config.resolvedApi()) {
                       case ARenderingContextOptions::Regfx::Api::VULKAN: {
                           auto context = std::make_unique<RegfxVulkanRenderingContextX11>();
+                          context->init(init);
+                          init.setRenderingContext(std::move(context));
+                          return;
+                      }
+                      case ARenderingContextOptions::Regfx::Api::OPENGL:
+                      case ARenderingContextOptions::Regfx::Api::OPENGL_ES: {
+                          auto context = std::make_unique<RegfxGLRenderingContextX11>(
+                              config.resolvedApi() == ARenderingContextOptions::Regfx::Api::OPENGL_ES);
                           context->init(init);
                           init.setRenderingContext(std::move(context));
                           return;

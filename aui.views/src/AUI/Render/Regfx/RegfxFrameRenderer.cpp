@@ -48,7 +48,7 @@ void RegfxFrameRenderer::begin(glm::uvec2 size) {
     mCanvas.begin(mWindowTarget->renderTarget());
 }
 
-void RegfxFrameRenderer::end(const regfx::Arc<regfx::Texture>& target) {
+void RegfxFrameRenderer::end(const regfx::Arc<regfx::Texture>& target, bool flipY) {
     mCommandBuffer->reset();
     mCommandBuffer->begin();
     mBackend->encodeOffscreen(*mCommandBuffer);
@@ -57,6 +57,11 @@ void RegfxFrameRenderer::end(const regfx::Arc<regfx::Texture>& target) {
     if (target && mWindowTarget) {
         const auto& desc = target->getDesc();
         mPresentCanvas.setSurface(target);
+        if (flipY) {
+            // the origin of an OpenGL default framebuffer is the bottom left corner
+            mPresentCanvas.translate(0, float(desc.size.height));
+            mPresentCanvas.scale(1, -1);
+        }
         regfx::Paint paint;
         paint.blend_mode = regfx::BlendMode::Src;
         mPresentCanvas.drawImageRect(

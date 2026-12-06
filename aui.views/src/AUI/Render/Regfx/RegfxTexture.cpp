@@ -42,6 +42,11 @@ RegfxTexture::RegfxTexture(_<RegfxRuntime> runtime, glm::u32vec2 size, APixelFor
 
 RegfxTexture::~RegfxTexture() = default;
 
+bool RegfxTexture::isBottomUp() const noexcept {
+    const auto type = mRuntime->device().getBackendType();
+    return type == regfx::BackendType::OpenGL || type == regfx::BackendType::OpenGLES;
+}
+
 void RegfxTexture::makeRenderTarget() {
     if (mTarget) {
         return;
