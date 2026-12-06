@@ -15,6 +15,7 @@
 
 #include <range/v3/view.hpp>
 #include "OpenGLRenderer.h"
+#include "Trace/GlTrace.h"
 #include "AUI/Common/AException.h"
 #include "AUI/Common/AOptional.h"
 #include "AUI/GL/Framebuffer.h"
@@ -236,6 +237,7 @@ bool OpenGLRenderer::loadGL(GLLoadProc load_proc) {
 }
 
 OpenGLRenderer::OpenGLRenderer() {
+    aui::gntrace::installPermanentHooks();
     ALogger::info(LOG_TAG) << "GL_VERSION = " << ((const char*) glGetString(GL_VERSION));
     ALogger::info(LOG_TAG) << "GL_VENDOR = " << ((const char*) glGetString(GL_VENDOR));
     ALogger::info(LOG_TAG) << "GL_RENDERER = " << ((const char*) glGetString(GL_RENDERER));

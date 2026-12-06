@@ -13,6 +13,7 @@
 #include "AUI/GL/RenderTarget/RenderbufferRenderTarget.h"
 #include "AUI/Image/AImage.h"
 #include "AUI/Util/kAUI.h"
+#include <AUI/GL/Trace/GlTrace.h>
 
 static constexpr auto LOG_TAG = "OpenGLRenderingContext";
 
@@ -37,6 +38,7 @@ gl::Framebuffer OpenGLRenderingContext::newOffscreenRenderingFramebuffer(glm::uv
 }
 
 void OpenGLRenderingContext::beginFramebuffer(glm::uvec2 windowSize) {
+    aui::gntrace::beginFrame(windowSize);
     if (std::get_if<NotTried>(&mFramebuffer)) {
         tryEnableFramebuffer(windowSize);
     }
@@ -61,6 +63,7 @@ void OpenGLRenderingContext::beginFramebuffer(glm::uvec2 windowSize) {
 }
 
 void OpenGLRenderingContext::endFramebuffer() {
+    AUI_DEFER { aui::gntrace::endFrame(); };
 #if !AUI_PLATFORM_EMSCRIPTEN
     if (auto fb = std::get_if<gl::Framebuffer>(&mFramebuffer)) {
         fb->bindForRead();
