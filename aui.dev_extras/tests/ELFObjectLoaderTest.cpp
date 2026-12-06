@@ -33,14 +33,15 @@ namespace {
  */
 class ELFObjectLoaderTest : public testing::Test {
 protected:
+    // its pages are where the hooked functions jump to: declared first, it is destroyed after everything below
+    static inline AOptional<ELFObjectLoader> loader;
+    static inline bool loaded = false;
+
     // the state of version 1 before the patch
     static inline AOptional<Steps> suspended;
     static inline int firstStep = 0;
     static inline int callsBefore = 0;
     static inline int counterBefore = 0;
-
-    static inline AOptional<ELFObjectLoader> loader;   // its pages are where the hooked functions jump to
-    static inline bool loaded = false;
 
     static void SetUpTestSuite() {
         suspended.emplace(steps());
