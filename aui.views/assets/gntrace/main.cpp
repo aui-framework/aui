@@ -196,6 +196,13 @@ void checkpoint(int draw, int width, int height) {
 
 #include "trace.h"
 
+GLuint gVertexArray0 = 0;
+decltype(glBindVertexArray) gBindVertexArray = nullptr;
+
+void APIENTRY bindVertexArray(GLuint array) {
+    gBindVertexArray(array == 0 ? gVertexArray0 : array);
+}
+
 int main(int argc, char** argv) {
     if (argc > 1) {
         gDirectory = argv[1];
@@ -226,6 +233,14 @@ int main(int argc, char** argv) {
     loadFunctions([](const char* name) { return reinterpret_cast<void*>(SDL_GL_GetProcAddress(name)); });
     std::printf("replaying on %s (%s)\n", reinterpret_cast<const char*>(glGetString(GL_RENDERER)),
                 reinterpret_cast<const char*>(glGetString(GL_VERSION)));
+
+    if (GNTRACE_COMPATIBILITY) {
+        // the application draws with vertex array 0 of its compatibility context; the core context here can't
+        gBindVertexArray = glBindVertexArray;
+        glGenVertexArrays(1, &gVertexArray0);
+        glBindVertexArray = bindVertexArray;
+        glBindVertexArray(0);
+    }
 
     // the window of the application
     GLuint color = 0, depthStencil = 0;

@@ -320,6 +320,18 @@ std::string glString(GLenum name) {
 void detail::writeTrace(const APath& directory) {
     auto c = capture();
     const bool es = !GLAD_GL_VERSION_2_0;
+    // a compatibility context draws with vertex array 0, a core one (and the replay's) can't
+    const bool compatibility = [&] {
+        if (es) {
+            return false;
+        }
+        if (!GLAD_GL_VERSION_3_2) {
+            return true;
+        }
+        GLint mask = 0;
+        glGetIntegerv(GL_CONTEXT_PROFILE_MASK, &mask);
+        return (mask & GL_CONTEXT_COMPATIBILITY_PROFILE_BIT) != 0;
+    }();
 
     // functions.h: the GL the trace needs, with no GL headers
     std::string functions = fmt::format(
@@ -336,8 +348,9 @@ void detail::writeTrace(const APath& directory) {
         "typedef std::int32_t GLfixed;\ntypedef struct __GLsync* GLsync;\n"
         "typedef void (APIENTRY* GLDEBUGPROC)(GLenum source, GLenum type, GLuint id, GLenum severity, GLsizei length, "
         "const GLchar* message, const void* userParam);\n\n"
-        "constexpr bool GNTRACE_GLES = {};\nconstexpr int GNTRACE_WIDTH = {};\nconstexpr int GNTRACE_HEIGHT = {};\n\n",
-        es ? "true" : "false", c->framebufferSize.x, c->framebufferSize.y);
+        "constexpr bool GNTRACE_GLES = {};\nconstexpr bool GNTRACE_COMPATIBILITY = {};\n"
+        "constexpr int GNTRACE_WIDTH = {};\nconstexpr int GNTRACE_HEIGHT = {};\n\n",
+        es, compatibility, c->framebufferSize.x, c->framebufferSize.y);
 
     auto enums = c->enums;
     for (auto name : HOST_ENUMS) {
