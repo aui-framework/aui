@@ -87,7 +87,7 @@ public:
     virtual void backdrops(glm::ivec2 fbSize, glm::ivec2 size, std::span<const ass::Backdrop::Preprocessed> backdrops) = 0;
 
     /**
-     * @brief Executes a [ACanvas::enqueueGlCallback]'d callback. See that method before using this.
+     * @brief Executes a callback enqueued with `ACanvas::enqueueGlCallback`. See that method before using this.
      * @details
      * The clip rect (`setClipRect`) and mask (`setMask`) in effect at the point the callback was enqueued
      * are applied beforehand, same as for any other draw command, and the current render target is bound.
@@ -96,7 +96,7 @@ public:
      * restores the render target, the viewport and the tests it relies upon.
      *
      * The default implementation logs a warning and does nothing, since it's only meaningful on backends
-     * that actually have an OpenGL context (see [OpenGLBackend]). A backend that cannot execute raw GL
+     * that actually have an OpenGL context (see `OpenGLBackend`). A backend that cannot execute raw GL
      * (e.g. a software rasterizer) silently drops it instead of asserting, so the same UI tree can still
      * render - just without whatever the callback was supposed to draw.
      */
