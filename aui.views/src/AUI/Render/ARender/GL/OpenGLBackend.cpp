@@ -37,6 +37,7 @@
 #include <array>
 #include <bit>
 #include <cmath>
+#include <cstring>
 
 #ifdef AUI_PLATFORM_WIN32
 #include <windows.h>
@@ -163,6 +164,17 @@ size_t OpenGLBackend::TransientBuffer::upload(const void* data, size_t size) {
     if (mOffset + size > mSize) orphan();
     size_t res = mOffset;
     bind();
+    // glBufferSubData into a buffer that draws of this frame still read makes some drivers (Apple's) submit the command
+    // buffer on each call. The range written here is never in flight: the ring is orphaned when it is full.
+    if (glad_glMapBufferRange) {
+        if (auto dst = glMapBufferRange(mTarget, GLintptr(mOffset), GLsizeiptr(size),
+                                        GL_MAP_WRITE_BIT | GL_MAP_INVALIDATE_RANGE_BIT | GL_MAP_UNSYNCHRONIZED_BIT)) {
+            std::memcpy(dst, data, size);
+            glUnmapBuffer(mTarget);
+            mOffset += (size + 15) & ~15; // align to 16 bytes
+            return res;
+        }
+    }
     glBufferSubData(mTarget, mOffset, size, data);
     mOffset += (size + 15) & ~15; // align to 16 bytes
     return res;
