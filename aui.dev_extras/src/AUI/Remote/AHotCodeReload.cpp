@@ -43,7 +43,7 @@ AHotCodeReload& AHotCodeReload::inst() {
 #if AUI_PLATFORM_LINUX
 
 struct AHotCodeReload::Priv {
-    ELFObjectLoader loader = AProcess::self()->getPathToExecutable();
+    ELFObjectLoader loader { AProcess::self()->getPathToExecutable() };
     _<AINotifyFileWatcher> watcher = _new<AINotifyFileWatcher>();
 };
 
