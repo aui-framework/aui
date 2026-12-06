@@ -25,12 +25,12 @@
  * @brief Pixel in-memory format descriptor (type, count and order of subpixel components).
  * @ingroup image
  * @details
- * A format is a combination of a component layout (`R`, `RG`, `RGB`, `RGBA`, `ARGB`, `BGRA`) and a component type
- * (`BYTE` or `FLOAT`), i.e., `RGBA_BYTE` or `RGBA_FLOAT`. `DEFAULT` is `RGBA_BYTE`.
+ * A format names its components, their order and their type, i.e., `R8G8B8A8_UNORM` is four 8-bit normalized
+ * components. `DEFAULT` is `R8G8B8A8_UNORM`.
  *
  * ```cpp
- * APixelFormat format = APixelFormat::RGB_BYTE;
- * format.bytesPerPixel(); // 3
+ * APixelFormat format = APixelFormat::R8G8B8_UNORM;
+ * bytesPerPixel(format); // 3
  * ```
  *
  * Use `AImageView::convert` to move between formats; see [image-processing].

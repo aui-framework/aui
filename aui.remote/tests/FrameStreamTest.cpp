@@ -34,7 +34,7 @@ AString imageBase64(glm::ivec2 size, bool noise = false) {
         const char byte = noise ? char(random.nextInt()) : char(i % 4 == 0 ? 0xff : 0);
         pixels.write(&byte, 1);
     }
-    AImage image(std::move(pixels), glm::uvec2(size), APixelFormat::RGBA_BYTE);
+    AImage image(std::move(pixels), glm::uvec2(size), APixelFormat::R8G8B8A8_UNORM);
     AByteBuffer buffer;
     PngImageLoader::save(buffer, image);
     return buffer.toBase64String();

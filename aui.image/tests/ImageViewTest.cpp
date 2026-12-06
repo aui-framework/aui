@@ -45,7 +45,7 @@ TEST(ImageView, CroppedRespectsStride) {
 }
 
 TEST(Image, CopyOwnsItsPixels) {
-    auto source = std::make_unique<AImage>(glm::uvec2 { 4, 4 }, APixelFormat::RGBA_BYTE);
+    auto source = std::make_unique<AImage>(glm::uvec2 { 4, 4 }, APixelFormat::R8G8B8A8_UNORM);
     source->fill(AColor::RED);
     AImage copy(*source);
     EXPECT_NE(copy.buffer().data(), source->buffer().data());

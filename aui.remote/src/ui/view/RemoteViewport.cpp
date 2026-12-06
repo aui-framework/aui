@@ -2,8 +2,8 @@
 
 #include <AUI/Platform/ACursor.h>
 #include <AUI/Platform/AWindow.h>
-#include <AUI/Render/IRenderer.h>
-#include <AUI/Render/RenderHints.h>
+#include <AUI/Render/ACanvas.hpp>
+#include <AUI/Render/ARender/IRendererBackend.h>
 #include <AUI/Reflect/AEnumerate.h>
 #include <AUI/Image/IDrawable.h>
 #include <AUI/Url/AUrl.h>
@@ -50,12 +50,12 @@ struct Rect {
 };
 
 /// The part of `outer` that is not `inner`.
-void frame(IRenderer& render, const ABrush& brush, Rect outer, Rect inner) {
+void frame(ACanvas& canvas, const ABrush& brush, Rect outer, Rect inner) {
     const auto outerEnd = outer.position + outer.size;
     const auto innerEnd = inner.position + inner.size;
     auto rect = [&](glm::vec2 position, glm::vec2 size) {
         if (size.x > 0 && size.y > 0) {
-            render.rectangle(brush, position, size);
+            canvas.rectangle(APaint { .brush = brush }, position, size);
         }
     };
     rect(outer.position, { outer.size.x, inner.position.y - outer.position.y });
@@ -159,16 +159,18 @@ void RemoteViewport::render(ARenderContext ctx) {
     if (!mImage) {
         return;
     }
-    if (!mTexture) {
-        mTexture = ctx.render.getNewTexture();
+    if (!mTexture || mTexture->getSize() != mImage->size()) {
+        mTexture = ctx.backend.createTexture(mImage->size(), mImage->format());
         mTextureDirty = true;
     }
     if (mTextureDirty) {
-        mTexture->setImage(*mImage);
+        mTexture->upload(*mImage);
         mTextureDirty = false;
     }
     const auto rect = mapping().content();
-    ctx.render.rectangle(ATexturedBrush { .texture = mTexture }, rect.offset, rect.size);
+    ctx.canvas.rectangle(
+        APaint { .brush = ATexturedBrush { .texture = mTexture, .imageRendering = ImageRendering::SMOOTH } },
+        rect.offset, rect.size);
     if (mHighlight) {
         renderHighlight(ctx, *mHighlight);
     }
@@ -192,12 +194,14 @@ void RemoteViewport::renderHighlight(ARenderContext& ctx, const Highlight& highl
         position + paddingLeftTop, glm::max(size - paddingLeftTop - paddingRightBottom, glm::vec2(0)));
     const auto margin = toViewport(position - marginLeftTop, size + marginLeftTop + marginRightBottom);
 
-    ctx.render.rectangle(ASolidBrush { CONTENT_COLOR }, content.position, content.size);
-    frame(ctx.render, ASolidBrush { PADDING_COLOR }, border, content);
-    frame(ctx.render, ASolidBrush { MARGIN_COLOR }, margin, border);
+    ctx.canvas.rectangle(APaint { .brush = ASolidBrush { CONTENT_COLOR } }, content.position, content.size);
+    frame(ctx.canvas, ASolidBrush { PADDING_COLOR }, border, content);
+    frame(ctx.canvas, ASolidBrush { MARGIN_COLOR }, margin, border);
 
     // the label under the margin box, as in-process
-    const AFontStyle fs { .size = static_cast<unsigned>(9_pt), .fontRendering = FontRendering::ANTIALIASING };
+    const AFontStyle fs {
+        .size = static_cast<unsigned>(9_pt), .fontRendering = FontRendering::ANTIALIASING, .color = AColor::WHITE,
+    };
     const auto lineHeight = float(fs.getLineHeight());
     const AString lines[] = { highlight.label, "{}x{}"_format(box.size.x, box.size.y) };
     const glm::vec2 origin { margin.position.x, margin.position.y + margin.size.y + 2_dp };
@@ -205,13 +209,12 @@ void RemoteViewport::renderHighlight(ARenderContext& ctx, const Highlight& highl
     for (const auto& line : lines) {
         width = std::max(width, float(fs.getWidth(line)));
     }
-    ctx.render.rectangle(
-        ASolidBrush { AColor(0x00000070u) }, origin, { width + 4_dp, lineHeight * std::size(lines) + 2_dp });
-    RenderHints::PushColor color(ctx.render);
-    ctx.render.setColor(AColor::WHITE);
+    ctx.canvas.rectangle(
+        APaint { .brush = ASolidBrush { AColor(0x00000070u) } }, origin,
+        { width + 4_dp, lineHeight * std::size(lines) + 2_dp });
     for (std::size_t i = 0; i < std::size(lines); ++i) {
-        ctx.render.string(
-            { origin.x + 2_dp, origin.y + 1_dp + float(fs.getAscenderHeight()) + lineHeight * i }, lines[i], fs);
+        ctx.canvas.string(
+            {}, { origin.x + 2_dp, origin.y + 1_dp + float(fs.getAscenderHeight()) + lineHeight * i }, lines[i], fs);
     }
 }
 

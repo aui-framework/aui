@@ -31,7 +31,7 @@
  * An empty image of a given size and format can be created directly:
  *
  * ```cpp
- * AImage image({64, 64}, APixelFormat::RGBA_BYTE);
+ * AImage image({64, 64}, APixelFormat::R8G8B8A8_UNORM);
  * image.fill(0xff0000_rgb);
  * image.set({10, 10}, 0x00ff00_rgb);
  * ```
