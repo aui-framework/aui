@@ -83,7 +83,7 @@ bool AFontManager::loadOneFallback(FallbackCandidate candidate) {
     }
 
     mFallbackFaces.push_back({face, std::move(fontData)});
-    ALogger::info("Font") << "Loaded CJK fallback font: " << candidate.path;
+    ALogger::info("Font") << "Loaded fallback font: " << candidate.path;
     return true;
 }
 

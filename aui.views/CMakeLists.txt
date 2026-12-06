@@ -10,17 +10,30 @@ auib_use_system_libs_end()
 
 if (OPENGL_FOUND OR ANDROID OR IOS)
     if(AUIB_DISABLE)
+        find_package(PNG REQUIRED)
         find_package(freetype REQUIRED CONFIG)
     else()
+        # Bitmap color fonts (including Noto Color Emoji) store glyphs as PNG images.
+        auib_import(PNG https://github.com/pnggroup/libpng
+                    VERSION v1.6.59
+                    CMAKE_ARGS
+                      -DPNG_SHARED=OFF
+                      -DPNG_STATIC=ON
+                      -DPNG_FRAMEWORK=OFF
+                      -DPNG_TESTS=OFF
+                      -DPNG_TOOLS=OFF
+        )
         # Freetype 2.14.1 fails to build with recent CMake versions due to policy issues.
         # Setting CMAKE_POLICY_VERSION_MINIMUM to 3.5 is a workaround.
         # See also: https://github.com/aui-framework/aui/pull/687
         auib_import(Freetype https://github.com/freetype/freetype
                     VERSION VER-2-14-1
                     CONFIG_ONLY
+                    OVERRIDE PNG
                     CMAKE_ARGS
                       -DFT_DISABLE_BZIP2=ON
-                      -DFT_DISABLE_PNG=ON
+                      -DFT_DISABLE_PNG=OFF
+                      -DFT_REQUIRE_PNG=ON
                       -DFT_DISABLE_HARFBUZZ=ON
                       -DFT_DISABLE_BROTLI=ON
                       -DCMAKE_POLICY_VERSION_MINIMUM=3.5
@@ -55,10 +68,11 @@ if (OPENGL_FOUND OR ANDROID OR IOS)
                 PkgConfig::GIO
         )
         if (TARGET Tests)
-            # ADBusTest and AGlibPtrTest use libdbus and GObject APIs directly. Tests is declared in another directory,
-            # hence properties instead of target_link_libraries.
+            # Native backend and emoji fallback tests call these libraries directly.
+            # Tests is declared in another directory, hence properties instead of target_link_libraries.
             set_property(TARGET Tests APPEND PROPERTY INCLUDE_DIRECTORIES ${DBUS_INCLUDE_DIRS} ${GIO_INCLUDE_DIRS})
-            set_property(TARGET Tests APPEND PROPERTY LINK_LIBRARIES ${DBUS_LINK_LIBRARIES} ${GIO_LINK_LIBRARIES})
+            set_property(TARGET Tests APPEND PROPERTY LINK_LIBRARIES
+                         ${DBUS_LINK_LIBRARIES} ${GIO_LINK_LIBRARIES} Fontconfig::Fontconfig)
         endif ()
 
         file(GLOB_RECURSE sigs src/ *.sigs)

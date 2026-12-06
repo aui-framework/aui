@@ -557,6 +557,11 @@ public:
         glm::vec2 position;
         glm::vec2 uv;
     };
+    struct DrawRun {
+        OpenGLRenderer::FontEntryData::Atlas* atlas;
+        size_t firstIndex;
+        size_t indexCount;
+    };
     OpenGLRenderer* mRenderer;
     AOptional<gl::Vao> mVao;
     gl::VertexBuffer mVertexBuffer;
@@ -565,6 +570,8 @@ public:
     int mTextHeight;
     OpenGLRenderer::FontEntryData* mEntryData;
     FontRendering mFontRendering;
+    // Empty for coverage-only strings: retain the single-draw fast path without a run allocation.
+    AVector<DrawRun> mDrawRuns;
 
     OpenGLPrerenderedString(OpenGLRenderer* renderer,
                             gl::VertexBuffer vertexBuffer,
@@ -572,14 +579,16 @@ public:
                             int textWidth,
                             int textHeight,
                             OpenGLRenderer::FontEntryData* entryData,
-                            FontRendering fontRendering) :
+                            FontRendering fontRendering,
+                            AVector<DrawRun> drawRuns) :
         mRenderer(renderer),
         mVertexBuffer(std::move(vertexBuffer)),
         mIndexBuffer(std::move(indexBuffer)),
         mTextWidth(textWidth),
         mTextHeight(textHeight),
         mEntryData(entryData),
-        mFontRendering(fontRendering) {
+        mFontRendering(fontRendering),
+        mDrawRuns(std::move(drawRuns)) {
         if (mRenderer->isVaoAvailable()) {
             mVao.emplace();
             mVao->bind();
@@ -594,25 +603,11 @@ public:
     void draw() override {
         if (mIndexBuffer.count() == 0) return;
 
-        decltype(auto) img = mEntryData->texturePacker.getImage();
-        if (!img)
-            return;
-
         if (ASurface::current()->profiling()->showBaseline) {
             mRenderer->rectangle(
                 ASolidBrush { AColor::RED.transparentize(0.5f) }, { 0, 0 }, { mTextWidth, 1 });   // debug baseline
         }
 
-        auto width = img->width();
-
-        float uvScale = 1.f / float(width);
-
-        if (mEntryData->isTextureInvalid) {
-            mEntryData->texture.tex2D(*img);
-            mEntryData->isTextureInvalid = false;
-        } else {
-            mEntryData->texture.bind();
-        }
 
         if (mVao) {
             mVao->bind();
@@ -623,27 +618,64 @@ public:
         }
 
         auto finalColor = mRenderer->getColor();
-        if (mFontRendering == FontRendering::SUBPIXEL) {
-            mRenderer->mSymbolShaderSubPixel->use();
-            mRenderer->mSymbolShaderSubPixel->set(aui::ShaderUniforms::UV_SCALE, uvScale);
-            mRenderer->mSymbolShaderSubPixel->set(aui::ShaderUniforms::TRANSFORM, mRenderer->getTransform());
-            mRenderer->mSymbolShaderSubPixel->set(aui::ShaderUniforms::COLOR, glm::vec4(1, 1, 1, finalColor.a));
-            glBlendFunc(GL_ZERO, GL_ONE_MINUS_SRC_COLOR);
-            mIndexBuffer.drawWithoutBind(GL_TRIANGLES);
+        auto drawRun = [&](OpenGLRenderer::FontEntryData::Atlas& atlas, size_t firstIndex, size_t indexCount) {
+            const auto& img = atlas.texturePacker.getImage();
+            if (!img) return;
 
-            mRenderer->mSymbolShaderSubPixel->set(aui::ShaderUniforms::COLOR, finalColor);
-            glBlendFunc(GL_ONE, GL_ONE);
-            mIndexBuffer.drawWithoutBind(GL_TRIANGLES);
+            if (atlas.isTextureInvalid) {
+                atlas.texture.tex2D(*img);
+                atlas.isTextureInvalid = false;
+            } else {
+                atlas.texture.bind();
+            }
+            const float uvScale = 1.f / float(img->width());
+            auto drawIndices = [&] {
+                glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(indexCount), GL_UNSIGNED_INT,
+                               reinterpret_cast<const void*>(firstIndex * sizeof(GLuint)));
+            };
 
-            // reset blending
-            mRenderer->setBlending(Blending::NORMAL);
+            if (img->format() == APixelFormat::RGBA_BYTE) {
+                if (!mRenderer->mColorSymbolShader) {
+                    useAuislShader<aui::sl_gen::symbol::vsh::glsl120::Shader,
+                        aui::sl_gen::rect_textured::fsh::glsl120::Shader>(mRenderer->mColorSymbolShader);
+                }
+                auto& shader = *mRenderer->mColorSymbolShader;
+                mRenderer->setBlending(Blending::NORMAL);
+                shader.use();
+                shader.set(aui::ShaderUniforms::UV_SCALE, uvScale);
+                shader.set(aui::ShaderUniforms::TRANSFORM, mRenderer->getTransform());
+                shader.set(aui::ShaderUniforms::COLOR, glm::vec4(1, 1, 1, finalColor.a));
+                drawIndices();
+            } else if (mFontRendering == FontRendering::SUBPIXEL) {
+                mRenderer->mSymbolShaderSubPixel->use();
+                mRenderer->mSymbolShaderSubPixel->set(aui::ShaderUniforms::UV_SCALE, uvScale);
+                mRenderer->mSymbolShaderSubPixel->set(aui::ShaderUniforms::TRANSFORM, mRenderer->getTransform());
+                mRenderer->mSymbolShaderSubPixel->set(aui::ShaderUniforms::COLOR, glm::vec4(1, 1, 1, finalColor.a));
+                glBlendFunc(GL_ZERO, GL_ONE_MINUS_SRC_COLOR);
+                drawIndices();
+
+                mRenderer->mSymbolShaderSubPixel->set(aui::ShaderUniforms::COLOR, finalColor);
+                glBlendFunc(GL_ONE, GL_ONE);
+                drawIndices();
+
+                // Complete both subpixel passes before the next atlas run.
+                mRenderer->setBlending(Blending::NORMAL);
+            } else {
+                mRenderer->setBlending(Blending::NORMAL);
+                mRenderer->mSymbolShader->use();
+                mRenderer->mSymbolShader->set(aui::ShaderUniforms::UV_SCALE, uvScale);
+                mRenderer->mSymbolShader->set(aui::ShaderUniforms::TRANSFORM, mRenderer->getTransform());
+                mRenderer->mSymbolShader->set(aui::ShaderUniforms::COLOR, finalColor);
+                drawIndices();
+            }
+        };
+
+        if (mDrawRuns.empty()) {
+            drawRun(mEntryData->coverage, 0, mIndexBuffer.count());
         } else {
-            mRenderer->setBlending(Blending::NORMAL);
-            mRenderer->mSymbolShader->use();
-            mRenderer->mSymbolShader->set(aui::ShaderUniforms::UV_SCALE, uvScale);
-            mRenderer->mSymbolShader->set(aui::ShaderUniforms::TRANSFORM, mRenderer->getTransform());
-            mRenderer->mSymbolShader->set(aui::ShaderUniforms::COLOR, finalColor);
-            mIndexBuffer.drawWithoutBind(GL_TRIANGLES);
+            for (const auto& run : mDrawRuns) {
+                drawRun(*run.atlas, run.firstIndex, run.indexCount);
+            }
         }
     }
 
@@ -676,6 +708,7 @@ private:
     int mAdvanceX = 0;
     int mAdvanceY = 0;
 
+    AVector<OpenGLPrerenderedString::DrawRun> mDrawRuns;
 public:
     OpenGLMultiStringCanvas(OpenGLRenderer* renderer, const AFontStyle& fontStyle) :
         mRenderer(renderer),
@@ -698,18 +731,38 @@ public:
                 glm::vec4 uv;
 
                 if (ch.rendererData == nullptr) {
-                    uv = self->mEntryData->texturePacker.insert(*ch.image);
+                    auto* atlas = &self->mEntryData->coverage;
+                    if (ch.image->format() == APixelFormat::RGBA_BYTE) {
+                        if (!self->mEntryData->color) {
+                            self->mEntryData->color.emplace();
+                        }
+                        atlas = &*self->mEntryData->color;
+                    }
+                    uv = atlas->texturePacker.insert(*ch.image);
 
                     const float BIAS = 0.1f;
                     uv.x += BIAS;
                     uv.y += BIAS;
                     uv.z -= BIAS;
                     uv.w -= BIAS;
-                    self->mRenderer->mCharData.push_back(OpenGLRenderer::CharacterData{uv});
+                    self->mRenderer->mCharData.push_back(OpenGLRenderer::CharacterData{uv, atlas});
                     ch.rendererData = &self->mRenderer->mCharData.last();
-                    self->mEntryData->isTextureInvalid = true;
+                    atlas->isTextureInvalid = true;
                 } else {
                     uv = reinterpret_cast<OpenGLRenderer::CharacterData*>(ch.rendererData)->uv;
+                }
+
+                auto* atlas = reinterpret_cast<OpenGLRenderer::CharacterData*>(ch.rendererData)->atlas;
+                const size_t firstIndex = self->mVertices.size() / 4 * 6;
+                if (self->mDrawRuns.empty() && atlas != &self->mEntryData->coverage && firstIndex != 0) {
+                    self->mDrawRuns.push_back({&self->mEntryData->coverage, 0, firstIndex});
+                }
+                if (!self->mDrawRuns.empty() || atlas != &self->mEntryData->coverage) {
+                    if (self->mDrawRuns.empty() || self->mDrawRuns.last().atlas != atlas) {
+                        self->mDrawRuns.push_back({atlas, firstIndex, 6});
+                    } else {
+                        self->mDrawRuns.last().indexCount += 6;
+                    }
                 }
 
                 self->mVertices.push_back({glm::vec2(pos.x, pos.y + height), glm::vec2(uv.x, uv.w)});
@@ -755,7 +808,8 @@ public:
                                              mAdvanceX,
                                              mAdvanceY,
                                              mEntryData,
-                                             mFontStyle.fontRendering);
+                                             mFontStyle.fontRendering,
+                                             std::move(mDrawRuns));
     }
 
     ~OpenGLMultiStringCanvas() override = default;

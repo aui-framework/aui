@@ -24,14 +24,19 @@ class API_AUI_VIEWS OpenGLRenderer final: public IRenderer {
     friend class OpenGLMultiStringCanvas;
 public:
     struct FontEntryData: aui::noncopyable {
-        Util::SimpleTexturePacker texturePacker;
-        gl::Texture2D texture;
-        bool isTextureInvalid = true;
+        struct Atlas: aui::noncopyable {
+            Util::SimpleTexturePacker texturePacker;
+            gl::Texture2D texture;
+            bool isTextureInvalid = true;
 
-        FontEntryData() {
-            texture.bind();
-            texture.setupNearest();
-        }
+            Atlas() {
+                texture.bind();
+                texture.setupNearest();
+            }
+        };
+
+        Atlas coverage;
+        AOptional<Atlas> color;
     };
 
     using GLLoadProc = void* (*) (const char* name);
@@ -59,6 +64,7 @@ private:
     AOptional<gl::Program> mUnblendShader;
     AOptional<gl::Program> mSymbolShader;
     AOptional<gl::Program> mSymbolShaderSubPixel;
+    AOptional<gl::Program> mColorSymbolShader;
     AOptional<gl::Program> mSquareSectorShader;
     AOptional<gl::Program> mLineSolidDashedShader;
     gl::Vao mRectangleVao;
@@ -68,6 +74,7 @@ private:
 
     struct CharacterData {
         glm::vec4 uv;
+        FontEntryData::Atlas* atlas;
     };
 
     ADeque<CharacterData> mCharData;
