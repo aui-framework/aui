@@ -15,6 +15,8 @@
 #include <AUI/Platform/ARenderingContextOptions.h>
 #include <AUI/Util/UIBuildingHelpers.h>
 #include <AUI/View/AScrollArea.h>
+#include <AUI/View/ATextField.h>
+#include <AUI/View/ACircleProgressBar.h>
 #include <AUI/View/AText.h>
 #include <AUI/View/ADrawableView.h>
 #if AUI_DEBUG && __has_include(<AUI/Remote/ARemoteDebug.h>)
@@ -78,24 +80,24 @@ AUI_ENTRY {
 #if MY_APP_REMOTE_DEBUG
     auto debug = ARemoteDebug::start(ARemoteDebug::Options::fromEnvironment());
 #endif
-    // use the regfx renderer; falls back to OpenGL if it can't be initialized
-    // REGFX_API=vulkan|opengl|opengles|d3d12|metal picks the graphics API; the platform's native one by default
-    ARenderingContextOptions::Regfx regfx;
-    if (const char* api = std::getenv("REGFX_API")) {
-        using Api = ARenderingContextOptions::Regfx::Api;
-        const AString name = AString(api).lowercase();
-        if (name == "vulkan") regfx.api = Api::VULKAN;
-        else if (name == "opengl") regfx.api = Api::OPENGL;
-        else if (name == "opengles") regfx.api = Api::OPENGL_ES;
-        else if (name == "d3d12") regfx.api = Api::D3D12;
-        else if (name == "metal") regfx.api = Api::METAL;
+    // REGFX_API=vulkan|opengl|opengles|d3d12|metal picks the graphics API of regfx; the platform's native one by default
+    using Options = ARenderingContextOptions;
+    Options::GraphicsApi api = Options::GraphicsApi::AUTO;
+    if (const char* name = std::getenv("REGFX_API")) {
+        const AString lowercase = AString(name).lowercase();
+        if (lowercase == "vulkan") api = Options::GraphicsApi::VULKAN;
+        else if (lowercase == "opengl") api = Options::GraphicsApi::OPENGL;
+        else if (lowercase == "opengles") api = Options::GraphicsApi::OPENGL_ES;
+        else if (lowercase == "d3d12") api = Options::GraphicsApi::D3D12;
+        else if (lowercase == "metal") api = Options::GraphicsApi::METAL;
     }
-    ARenderingContextOptions::set({
-      .initializationOrder = {
-        regfx,
-        ARenderingContextOptions::OpenGL {},
-      },
-    });
+    // final for the whole application
+    if (const char* name = std::getenv("REGFX_API"); name && AString(name).lowercase() == "arender") {
+        // for comparison
+        Options::selectRendering(Options::Renderer::ARENDER);
+    } else {
+        Options::selectRendering(Options::Renderer::REGFX, api);
+    }
 
     auto window = _new<AWindow>("regfx", 600_dp, 300_dp);
 
@@ -136,6 +138,30 @@ AUI_ENTRY {
         }));
 
 
+    if (const char* demo = std::getenv("REGFX_DEMO"); demo && AString(demo) == "masks") {
+        auto field = _new<ATextField>();
+        field->setText("Select me, caret and selection use INVERSE_DST");
+        auto progress = _new<ACircleProgressBar>();
+        progress->setValue(0.7f);
+        window->setContents(Centered {
+          Vertical {
+            Horizontal {
+              progress AUI_OVERRIDE_STYLE { FixedSize { 64_dp } },
+              Label { "mask" } AUI_OVERRIDE_STYLE {
+                    FixedSize { 120_dp, 64_dp },
+                    BorderRadius { 32_dp },
+                    ATextAlign::CENTER,
+                    AOverflow::HIDDEN_FROM_THIS,
+                    AOverflowMask::BACKGROUND_IMAGE_ALPHA,
+                    BackgroundGradient { AColor::RED, AColor::BLUE, 45_deg },
+                    TextColor { AColor::WHITE },
+                  },
+            } AUI_OVERRIDE_STYLE { LayoutSpacing { 16_dp } },
+            field AUI_OVERRIDE_STYLE { MinSize { 320_dp, {} } },
+          } AUI_OVERRIDE_STYLE { LayoutSpacing { 16_dp } },
+        });
+        field->focus();
+    }
     window->show();
     return 0;
 }

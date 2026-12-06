@@ -105,6 +105,53 @@ void RegfxBackend::endOffscreen(_unique<IOffscreenRenderPass> pass) {
     mPending.emplace_back(p);
 }
 
+_<ITexture> RegfxBackend::createRoundedRectMask(
+    const ARect<float>& rect, float radius, bool inverted, const ARect<float>& bounds) {
+    const glm::u32vec2 size(
+        std::max(1u, unsigned(std::ceil(bounds.size().x))), std::max(1u, unsigned(std::ceil(bounds.size().y))));
+    auto texture = createTexture(size, APixelFormat::R8_UNORM, TextureFilter::NEAREST);
+    auto pass = beginOffscreen(texture);
+    auto ctx = pass->context();
+    ctx.canvas.clear(inverted ? AColor::WHITE : AColor::TRANSPARENT_BLACK);
+    // an inverted mask is the whole bounds without the shape
+    APaint paint { ASolidBrush { AColor::WHITE } };
+    if (inverted) {
+        paint.blending = Blending::CLEAR;
+    }
+    ctx.canvas.roundedRectangle(paint, rect.min() - bounds.min(), rect.size(), radius);
+    endOffscreen(std::move(pass));
+    return texture;
+}
+
+_<ITexture> RegfxBackend::createRectMask(const ARect<float>& rect, bool inverted, const ARect<float>& bounds) {
+    return createRoundedRectMask(rect, 0.f, inverted, bounds);
+}
+
+IRendererBackend::AMergedMask RegfxBackend::mergeMasks(
+    const _<ITexture>& mask1, const glm::vec4& mask1Rect, const _<ITexture>& mask2, const glm::vec4& mask2Rect) {
+    const float x = std::max(mask1Rect.x, mask2Rect.x);
+    const float y = std::max(mask1Rect.y, mask2Rect.y);
+    const float w = std::min(mask1Rect.x + mask1Rect.z, mask2Rect.x + mask2Rect.z) - x;
+    const float h = std::min(mask1Rect.y + mask1Rect.w, mask2Rect.y + mask2Rect.w) - y;
+    auto m1 = std::dynamic_pointer_cast<RegfxTexture>(mask1);
+    auto m2 = std::dynamic_pointer_cast<RegfxTexture>(mask2);
+    if (w <= 0.f || h <= 0.f || !m1 || !m2) {
+        return { nullptr, glm::vec4(0.f) };
+    }
+    const glm::u32vec2 size(std::max(1u, unsigned(std::ceil(w))), std::max(1u, unsigned(std::ceil(h))));
+    auto texture = createTexture(size, APixelFormat::R8_UNORM, TextureFilter::NEAREST);
+    auto pass = beginOffscreen(texture);
+    auto& pc = dynamic_cast<OffscreenPass&>(*pass);
+    pc.canvas.clear(AColor::TRANSPARENT_BLACK);
+    // the first mask as is, then multiplied by the second
+    pc.canvas.rectangle(
+        APaint { ATexturedBrush { .texture = m1, .imageRendering = ImageRendering::SMOOTH } },
+        { mask1Rect.x - x, mask1Rect.y - y }, { mask1Rect.z, mask1Rect.w });
+    pc.canvas.intersectWithMask(m2, { mask2Rect.x - x, mask2Rect.y - y }, { mask2Rect.z, mask2Rect.w });
+    endOffscreen(std::move(pass));
+    return { texture, glm::vec4(x, y, float(size.x), float(size.y)) };
+}
+
 void RegfxBackend::encodeOffscreen(regfx::CommandBuffer& commandBuffer) {
     for (auto& pass : mPending) {
         pass->canvas.encode(commandBuffer);

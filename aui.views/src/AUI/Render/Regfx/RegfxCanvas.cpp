@@ -42,17 +42,33 @@ regfx::Rect toRect(glm::vec2 pos, glm::vec2 size) {
     return regfx::Rect::MakeXYWH(pos.x, pos.y, size.x, size.y);
 }
 
+/**
+ * @details
+ * regfx has no blend equations of AUI's INVERSE_DST (S * (1 - D)) and INVERSE_SRC ((1 - S) * D), they are expressed
+ * with what it has:
+ * - INVERSE_SRC is Multiply with the inverted source color: (1 - S) * D, exact for solid colors.
+ * - INVERSE_DST is Difference: |S - D|. It equals S * (1 - D) when S is black (nothing drawn) or white (full inverse),
+ *   which covers the usages (carets, selections).
+ */
 regfx::BlendMode toBlendMode(Blending b) {
     switch (b) {
         case Blending::NORMAL: return regfx::BlendMode::SrcOver;
         case Blending::ADDITIVE: return regfx::BlendMode::Plus;
         case Blending::CLEAR: return regfx::BlendMode::Clear;
-        case Blending::INVERSE_DST:
-        case Blending::INVERSE_SRC:
-            AUI_DO_ONCE { ALogger::warn(LOG_TAG) << "INVERSE_DST and INVERSE_SRC blending are not supported by regfx"; }
-            return regfx::BlendMode::SrcOver;
+        case Blending::INVERSE_DST: return regfx::BlendMode::Difference;
+        case Blending::INVERSE_SRC: return regfx::BlendMode::Multiply;
     }
     return regfx::BlendMode::SrcOver;
+}
+
+/**
+ * @brief Source color to use with the blend mode of toBlendMode.
+ */
+regfx::Color blendedColor(regfx::Color c, Blending b) {
+    if (b == Blending::INVERSE_SRC) {
+        return { 1.f - c.r, 1.f - c.g, 1.f - c.b, c.a };
+    }
+    return c;
 }
 
 /**
@@ -104,6 +120,43 @@ void RegfxCanvas::encode(regfx::CommandBuffer& commandBuffer) {
     mCanvas.reset();
     mHasSurface = false;
     mStack.clear();
+}
+
+void RegfxCanvas::intersectWithMask(const _<RegfxTexture>& mask, glm::vec2 position, glm::vec2 size) {
+    if (!prepare() || !mask || !mask->image()) {
+        return;
+    }
+    regfx::Paint p;
+    p.color = regfx::RG_WHITE;
+    p.blend_mode = regfx::BlendMode::DstIn;
+    mCanvas.drawImageRect(mask->image(), toRect(position, size), regfx::SamplingOptions::Linear(), &p);
+}
+
+void RegfxCanvas::flush(regfx::CommandBuffer& commandBuffer) {
+    if (!mHasSurface) {
+        return;
+    }
+    auto surface = mCanvas.getSurface();
+    mCanvas.encodeCommands(&commandBuffer);
+    mCanvas.reset();
+    mCanvas.setSurface(std::move(surface));
+    mBaseSaveCount = mCanvas.getSaveCount();
+    mApplied = mCanvas.getTransform();
+
+    // regfx::Canvas starts over: replay the clips
+    for (auto& entry : mStack) {
+        entry.regfxPosition = mCanvas.save();
+        auto inverse = mCanvas.getTransform();
+        if (inverse.invert()) {
+            mCanvas.concat(inverse * entry.clip.transform);
+        }
+        if (entry.clip.radius > 0.f) {
+            mCanvas.clipRoundedRect(regfx::RRect { entry.clip.rect, regfx::Rounding(entry.clip.radius) }, entry.clip.op);
+        } else {
+            mCanvas.clipRect(entry.clip.rect, entry.clip.op);
+        }
+    }
+    syncRegfxTransform();
 }
 
 regfx::Matrix2D RegfxCanvas::currentMatrix() const {
@@ -221,7 +274,10 @@ void RegfxCanvas::pushClipRect(const ARect<float>& rect, AClipOp op) {
     mCanvas.clipRect(
         regfx::Rect { rect.p1.x, rect.p1.y, rect.p2.x, rect.p2.y },
         op == AClipOp::OP_INTERSECT ? regfx::ClipOp::Intersect : regfx::ClipOp::Difference);
-    mStack.push_back({ Kind::CLIP, pos, nullptr, {}, {} });
+    Entry entry { Kind::CLIP, pos, nullptr, {}, {} };
+    entry.clip = { regfx::Rect { rect.p1.x, rect.p1.y, rect.p2.x, rect.p2.y }, 0.f,
+                   op == AClipOp::OP_INTERSECT ? regfx::ClipOp::Intersect : regfx::ClipOp::Difference, mApplied };
+    mStack.push_back(std::move(entry));
 }
 
 void RegfxCanvas::pushClipRoundedRect(const ARect<float>& rect, float radius, AClipOp op) {
@@ -231,7 +287,10 @@ void RegfxCanvas::pushClipRoundedRect(const ARect<float>& rect, float radius, AC
     mCanvas.clipRoundedRect(
         regfx::RRect { regfx::Rect { rect.p1.x, rect.p1.y, rect.p2.x, rect.p2.y }, regfx::Rounding(radius) },
         op == AClipOp::OP_INTERSECT ? regfx::ClipOp::Intersect : regfx::ClipOp::Difference);
-    mStack.push_back({ Kind::CLIP, pos, nullptr, {}, {} });
+    Entry entry { Kind::CLIP, pos, nullptr, {}, {} };
+    entry.clip = { regfx::Rect { rect.p1.x, rect.p1.y, rect.p2.x, rect.p2.y }, std::max(radius, 0.001f),
+                   op == AClipOp::OP_INTERSECT ? regfx::ClipOp::Intersect : regfx::ClipOp::Difference, mApplied };
+    mStack.push_back(std::move(entry));
 }
 
 void RegfxCanvas::popClipRect() {
@@ -396,7 +455,7 @@ void RegfxCanvas::fillShape(const APaint& paint, glm::vec2 position, glm::vec2 s
     std::visit(
         aui::lambda_overloaded {
           [&](const ASolidBrush& b) {
-              p.color = toRegfx(b.solidColor * combined);
+              p.color = blendedColor(toRegfx(b.solidColor * combined), paint.blending);
               draw();
           },
           [&](const ALinearGradientBrush& b) {
@@ -456,7 +515,7 @@ void RegfxCanvas::roundedRectangleBorder(
     auto color = solidColor(paint);
     color.a *= mOpacity;
     regfx::Paint p;
-    p.color = toRegfx(color);
+    p.color = blendedColor(toRegfx(color), paint.blending);
     p.blend_mode = toBlendMode(paint.blending);
     p.style = regfx::PaintStyle::Stroke;
     p.stroke.width = float(borderWidth);
@@ -575,7 +634,7 @@ void RegfxCanvas::lines(const APaint& paint, AArrayView<glm::vec2> points, const
     regfx::Paint p;
     auto color = solidColor(paint);
     color.a *= mOpacity;
-    p.color = toRegfx(color);
+    p.color = blendedColor(toRegfx(color), paint.blending);
     p.blend_mode = toBlendMode(paint.blending);
     setupStroke(p, style, width.getValuePx());
     mCanvas.drawPath(p, path);
@@ -595,7 +654,7 @@ void RegfxCanvas::lines(
     regfx::Paint p;
     auto color = solidColor(paint);
     color.a *= mOpacity;
-    p.color = toRegfx(color);
+    p.color = blendedColor(toRegfx(color), paint.blending);
     p.blend_mode = toBlendMode(paint.blending);
     setupStroke(p, style, width.getValuePx());
     mCanvas.drawPath(p, path);
@@ -608,7 +667,7 @@ void RegfxCanvas::points(const APaint& paint, AArrayView<glm::vec2> points, AMet
     regfx::Paint p;
     auto color = solidColor(paint);
     color.a *= mOpacity;
-    p.color = toRegfx(color);
+    p.color = blendedColor(toRegfx(color), paint.blending);
     p.blend_mode = toBlendMode(paint.blending);
     const float s = size.getValuePx();
     for (const auto& point : points) {
@@ -625,7 +684,7 @@ void RegfxCanvas::squareSector(
     regfx::Paint p;
     auto color = solidColor(paint);
     color.a *= mOpacity;
-    p.color = toRegfx(color);
+    p.color = blendedColor(toRegfx(color), paint.blending);
     p.blend_mode = toBlendMode(paint.blending);
 
     float sweep = end.radians() - begin.radians();
@@ -688,5 +747,39 @@ void RegfxCanvas::backdrops(glm::ivec2 position, glm::ivec2 size, std::span<cons
 }
 
 void RegfxCanvas::enqueueGlCallback(std::function<void(const glm::mat4& transform)> callback) {
-    warnOnce("enqueueGlCallback was used, but the regfx renderer has no OpenGL context to run it with; skipped");
+    if (!mHasSurface || !callback) {
+        return;
+    }
+    if (!mGlCallbackRunner) {
+        warnOnce("enqueueGlCallback was used, but this regfx graphics API is not OpenGL; the callback is skipped");
+        return;
+    }
+    for (const auto& entry : mStack) {
+        if (entry.kind != Kind::CLIP) {
+            warnOnce(
+                "enqueueGlCallback inside of a mask, layer or backdrop is not supported by the regfx renderer; "
+                "the callback is skipped");
+            return;
+        }
+    }
+    prepare();
+
+    // the box of the clips in the pixels of the surface
+    std::optional<glm::vec4> box;
+    for (const auto& entry : mStack) {
+        if (entry.clip.op != regfx::ClipOp::Intersect) {
+            continue;
+        }
+        const auto& m = entry.clip.transform;
+        const auto& r = entry.clip.rect;
+        const glm::vec2 corners[] = { { r.min_x, r.min_y }, { r.max_x, r.min_y }, { r.max_x, r.max_y }, { r.min_x, r.max_y } };
+        glm::vec4 b(1e30f, 1e30f, -1e30f, -1e30f);
+        for (auto c : corners) {
+            const glm::vec2 p(m.a * c.x + m.c * c.y + m.tx, m.b * c.x + m.d * c.y + m.ty);
+            b = { std::min(b.x, p.x), std::min(b.y, p.y), std::max(b.z, p.x), std::max(b.w, p.y) };
+        }
+        box = box ? glm::vec4(std::max(box->x, b.x), std::max(box->y, b.y), std::min(box->z, b.z), std::min(box->w, b.w))
+                  : b;
+    }
+    mGlCallbackRunner(callback, getTransform(), box);
 }

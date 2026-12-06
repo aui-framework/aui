@@ -70,6 +70,18 @@ public:
     AImage screenshot() const;
 
 private:
+    /**
+     * @brief Runs a callback of ACanvas::enqueueGlCallback (OpenGL, OpenGL ES only).
+     * @details
+     * What is recorded so far is rendered and submitted first; the callback then draws with raw OpenGL calls right
+     * to the window texture (a framebuffer of it is bound, viewport and scissor box set), over the rendered part.
+     */
+    void runGlCallback(
+        const std::function<void(const glm::mat4& transform)>& callback, const glm::mat4& transform,
+        std::optional<glm::vec4> clipBox);
+
+    unsigned mGlFramebuffer = 0;
+    unsigned mGlFramebufferTexture = 0;
     _<RegfxRuntime> mRuntime;
     _<RegfxBackend> mBackend;
     RegfxCanvas mCanvas;

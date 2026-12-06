@@ -169,13 +169,13 @@ void RegfxRenderingContextWin32::init(const Init& init) {
                 const int contextAttribs[] = {
                     WGL_CONTEXT_MAJOR_VERSION_ARB, 3,
                     WGL_CONTEXT_MINOR_VERSION_ARB, es ? 0 : 3,
-                    WGL_CONTEXT_PROFILE_MASK_ARB, es ? WGL_CONTEXT_ES2_PROFILE_BIT : WGL_CONTEXT_CORE_PROFILE_BIT_ARB,
+                    WGL_CONTEXT_PROFILE_MASK_ARB, es ? WGL_CONTEXT_ES2_PROFILE_BIT : WGL_CONTEXT_COMPATIBILITY_PROFILE_BIT_ARB,
                     0,
                 };
                 gHglrc = wglCreateContextAttribsARB(mWindowDC, nullptr, contextAttribs);
                 if (!gHglrc) {
                     throw AException(es ? "regfx: unable to create an OpenGL ES context"
-                                        : "regfx: unable to create an OpenGL core context");
+                                        : "regfx: unable to create an OpenGL context");
                 }
                 gContextEs = es;
             } else {

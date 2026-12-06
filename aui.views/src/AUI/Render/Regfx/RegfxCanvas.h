@@ -12,6 +12,9 @@
 
 #pragma once
 
+#include <optional>
+#include <functional>
+
 #include <vector>
 #include <AUI/Render/ACanvas.hpp>
 #include <regfx/canvas.hpp>
@@ -49,6 +52,38 @@ public:
      * @brief Encodes the recording to the command buffer and starts over.
      */
     void encode(regfx::CommandBuffer& commandBuffer);
+
+    /**
+     * @brief Encodes everything recorded so far to the command buffer and goes on recording to the same surface,
+     * keeping the clips, transform and opacity.
+     * @details
+     * Layers and masks can't be split: they are composited at the flush. See enqueueGlCallback.
+     */
+    void flush(regfx::CommandBuffer& commandBuffer);
+
+    /**
+     * @brief Runs a callback of enqueueGlCallback.
+     * @details
+     * Called with the callback, the transform of the canvas and the clip as the box (x1, y1, x2, y2) in pixels of the
+     * surface (empty if not clipped). Implementation must render everything recorded (flush()) before running the
+     * callback, so the callback draws over it.
+     */
+    using GlCallbackRunner = std::function<void(
+        const std::function<void(const glm::mat4& transform)>& callback, const glm::mat4& transform,
+        std::optional<glm::vec4> clipBox)>;
+
+    /**
+     * @brief Enables enqueueGlCallback.
+     */
+    void setGlCallbackRunner(GlCallbackRunner runner) {
+        mGlCallbackRunner = std::move(runner);
+    }
+
+    /**
+     * @brief Keeps of the surface only what is inside of the (alpha) mask: the surface is multiplied by the mask.
+     * @param position where the mask is drawn
+     */
+    void intersectWithMask(const _<RegfxTexture>& mask, glm::vec2 position, glm::vec2 size);
 
     // ACanvas
     size_t save() override;
@@ -126,6 +161,12 @@ public:
 
 private:
     enum class Kind { CLIP, MASK, LAYER };
+    struct ClipInfo {
+        regfx::Rect rect;
+        float radius = 0.f;   // 0: not rounded
+        regfx::ClipOp op = regfx::ClipOp::Intersect;
+        regfx::Matrix2D transform;   // the transform the clip was made with
+    };
     struct Entry {
         Kind kind;
         uint32_t regfxPosition;   // to restore() regfx::Canvas to
@@ -133,6 +174,8 @@ private:
         _<RegfxTexture> mask;
         glm::vec4 maskRect;
         regfx::Matrix2D maskTransform;
+        // clips only; to replay them on flush()
+        ClipInfo clip {};
     };
     struct State {
         glm::mat4 transform;
@@ -166,4 +209,5 @@ private:
     glm::mat4 mBaseTransform = glm::mat4(1.f);
     float mOpacity = 1.f;
     bool mHasSurface = false;
+    GlCallbackRunner mGlCallbackRunner;
 };

@@ -98,6 +98,56 @@ struct API_AUI_VIEWS ARenderingContextOptions {
 
     ARenderContextFlags flags = ARenderContextFlags::DEFAULT;
 
+    /**
+     * @brief Renderer implementation.
+     */
+    enum class Renderer {
+        /**
+         * @brief ARender: ADrawList batching on top of OpenGL or the software rasterizer.
+         */
+        ARENDER,
+
+        /**
+         * @brief regfx (GPU analytic 2D vector renderer). Available if AUI is built with `AUI_REGFX`.
+         */
+        REGFX,
+    };
+
+    /**
+     * @brief Graphics API to render with.
+     */
+    enum class GraphicsApi {
+        /**
+         * @brief The best choice of the renderer for the platform: for ARender, OpenGL and then software; for regfx,
+         * Direct3D 12 on Windows, Metal on macOS, Vulkan elsewhere.
+         */
+        AUTO,
+        OPENGL,        ///< ARender, regfx
+        OPENGL_ES,     ///< regfx
+        VULKAN,        ///< regfx
+        D3D12,         ///< regfx
+        METAL,         ///< regfx
+        SOFTWARE,      ///< ARender
+    };
+
+    /**
+     * @brief Selects the renderer and graphics API for the whole application.
+     * @details
+     * ```cpp
+     * AUI_ENTRY {
+     *     ARenderingContextOptions::selectRendering(ARenderingContextOptions::Renderer::REGFX,
+     *                                               ARenderingContextOptions::GraphicsApi::VULKAN);
+     *     // ...
+     * ```
+     * Call it once, before the first window is created. The selection is final: there is no fallback to another
+     * renderer or graphics API (an unavailable one fails the window creation), and it applies to every window of
+     * the application. Other [ARenderingContextOptions] fields (i.e., `flags`) are kept.
+     *
+     * With `GraphicsApi::AUTO` the order of the renderer is kept (ARender: OpenGL, then software).
+     * @throws AException if the renderer doesn't support the graphics API, or is not built (see `AUI_REGFX`).
+     */
+    static void selectRendering(Renderer renderer, GraphicsApi api = GraphicsApi::AUTO);
+
     static void set(ARenderingContextOptions options) {
         inst() = std::move(options);
     }

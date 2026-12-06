@@ -34,23 +34,38 @@ cmake .. -DAUI_REGFX=TRUE -DAUI_REGFX_URL=/path/to/regfx -DAUI_REGFX_VERSION=mas
 
 ## Using
 
+Select the renderer and the graphics API for the whole application:
+
 ```cpp
-ARenderingContextOptions::set({
-  .initializationOrder = {
-    ARenderingContextOptions::Regfx {},   // the API native for the platform
-    ARenderingContextOptions::OpenGL {},  // fallback
-  },
-});
+AUI_ENTRY {
+    ARenderingContextOptions::selectRendering(ARenderingContextOptions::Renderer::REGFX,
+                                              ARenderingContextOptions::GraphicsApi::VULKAN);
+    // ...
+}
 ```
 
-`ARenderingContextOptions::Regfx::api` selects the graphics API explicitly. `AUTO` is Direct3D 12 on Windows,
-Metal on macOS and Vulkan elsewhere. See `examples/ui/regfx`.
+Call it before the first window is created. The selection is final: there is no fallback to another renderer or graphics
+API. `GraphicsApi::AUTO` is Direct3D 12 on Windows, Metal on macOS and Vulkan elsewhere. ARender is selected with
+`Renderer::ARENDER` (OpenGL or software).
 
-## Differences from the OpenGL renderer
+For a priority list with fallbacks, use `ARenderingContextOptions::set` with `ARenderingContextOptions::Regfx {}`
+entries. When AUI is built with `AUI_REGFX`, the default priority starts with regfx. The log tells which renderer a
+window uses: `Renderer: regfx / Vulkan`, `Renderer: ARender / OpenGL`. See `examples/ui/regfx`.
+
+## Differences from ARender
 
 - `ACanvas` is implemented directly on top of `regfx::Canvas`.
-- Custom shaders (`ACustomShaderBrush`), `Backdrop::LiquidFluid` and `enqueueGlCallback` are not supported; a warning is
-  logged once.
+- `Backdrop::LiquidFluid` and `ACustomShaderBrush` are not supported; a warning is logged once.
+- `Blending::INVERSE_SRC` is exact for solid colors. `Blending::INVERSE_DST` is exact for black and white sources
+  (carets, selections).
 - Subpixel text is drawn as grayscale.
 - Frames are rendered into an intermediate texture of the window size, then copied to the swapchain.
   `makeScreenshot` reads that texture back.
+
+### enqueueGlCallback
+
+With OpenGL and OpenGL ES, `ACanvas::enqueueGlCallback` works: regfx renders everything recorded so far, then the
+callback runs with a framebuffer of the window texture bound (viewport and scissor box of the current clip are set),
+and the rest is drawn over it. Raw OpenGL functions are available (AUI loads them for the regfx context). Every callback
+splits the frame in two submissions, so use it rarely. A callback is skipped (with a warning) with other graphics APIs
+and inside of a mask, layer or backdrop.

@@ -92,11 +92,12 @@ public:
     void flush() override {}
     glm::mat4 getProjectionMatrix() const override { return glm::mat4(1.f); }
     void setMask(const _<ITexture>&, const glm::vec4&) override {}
-    AMergedMask mergeMasks(const _<ITexture>&, const glm::vec4&, const _<ITexture>&, const glm::vec4&) override {
-        return { nullptr, glm::vec4(0.f) };
-    }
-    _<ITexture> createRectMask(const ARect<float>&, bool, const ARect<float>&) override { return nullptr; }
-    _<ITexture> createRoundedRectMask(const ARect<float>&, float, bool, const ARect<float>&) override { return nullptr; }
+    AMergedMask mergeMasks(
+        const _<ITexture>& mask1, const glm::vec4& mask1Rect, const _<ITexture>& mask2,
+        const glm::vec4& mask2Rect) override;
+    _<ITexture> createRectMask(const ARect<float>& rect, bool inverted, const ARect<float>& bounds) override;
+    _<ITexture> createRoundedRectMask(
+        const ARect<float>& rect, float radius, bool inverted, const ARect<float>& bounds) override;
 
 private:
     class OffscreenPass;

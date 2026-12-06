@@ -125,17 +125,18 @@ void RegfxGLRenderingContextX11::init(const Init& init) {
             };
             gContext = create(display, gFbConfig, nullptr, True, es);
         } else {
+            // compatibility profile: raw OpenGL of ACanvas::enqueueGlCallback may rely on the default VAO, as with ARender
             const int core[] = {
                 GLX_CONTEXT_MAJOR_VERSION_ARB, 3,
                 GLX_CONTEXT_MINOR_VERSION_ARB, 3,
-                GLX_CONTEXT_PROFILE_MASK_ARB, GLX_CONTEXT_CORE_PROFILE_BIT_ARB,
+                GLX_CONTEXT_PROFILE_MASK_ARB, GLX_CONTEXT_COMPATIBILITY_PROFILE_BIT_ARB,
                 None,
             };
             gContext = create(display, gFbConfig, nullptr, True, core);
         }
         if (!gContext) {
             throw AException(mEs ? "regfx: unable to create an OpenGL ES context"
-                                 : "regfx: unable to create an OpenGL core context");
+                                 : "regfx: unable to create an OpenGL context");
         }
         gContextEs = mEs;
     } else if (gContextEs != mEs) {

@@ -13,6 +13,7 @@
 
 #include <AUI/Common/AException.h>
 #include <regfx/backend_gl.hpp>
+#include <AUI/Render/ARender/GL/OpenGLBackend.hpp>
 
 namespace {
 _weak<RegfxRuntime> gRuntimeWeak;
@@ -31,6 +32,8 @@ _unique<RegfxGLPresenter> RegfxGLPresenter::make(LoadProc loader) {
         gRuntimeWeak = result->mRuntime;
     }
     result->mEs = static_cast<regfx::GLDevice&>(result->mRuntime->device()).isES();
+    // raw OpenGL calls of ACanvas::enqueueGlCallback
+    OpenGLBackend::loadGL(loader, result->mEs);
     return result;
 }
 

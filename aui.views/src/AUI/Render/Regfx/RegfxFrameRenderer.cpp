@@ -13,6 +13,10 @@
 #include "RegfxFrameRenderer.h"
 
 #include <AUI/Logging/ALogger.h>
+#if defined(REGFX_GPU_OPENGL)
+#include <AUI/Render/ARender/GL/gl.h>
+#include <regfx/backend_gl.hpp>
+#endif
 
 static constexpr auto LOG_TAG = "RegfxFrameRenderer";
 
@@ -34,9 +38,93 @@ RegfxFrameRenderer::RegfxFrameRenderer(_<RegfxRuntime> runtime)
     mRenderer(mCanvas, *mBackend) {
     mPresentCanvas.setContext(&mRuntime->context());
     mCommandBuffer = mRuntime->device().createCommandBuffer();
+#if defined(REGFX_GPU_OPENGL)
+    const auto type = mRuntime->device().getBackendType();
+    if (type == regfx::BackendType::OpenGL || type == regfx::BackendType::OpenGLES) {
+        mCanvas.setGlCallbackRunner([this](const auto& callback, const glm::mat4& transform, auto clipBox) {
+            runGlCallback(callback, transform, clipBox);
+        });
+    }
+#endif
 }
 
-RegfxFrameRenderer::~RegfxFrameRenderer() = default;
+RegfxFrameRenderer::~RegfxFrameRenderer() {
+#if defined(REGFX_GPU_OPENGL)
+    if (mGlFramebuffer) {
+        glDeleteFramebuffers(1, &mGlFramebuffer);
+    }
+#endif
+}
+
+void RegfxFrameRenderer::runGlCallback(
+    const std::function<void(const glm::mat4& transform)>& callback, const glm::mat4& transform,
+    std::optional<glm::vec4> clipBox) {
+#if defined(REGFX_GPU_OPENGL)
+    if (!mWindowTarget) {
+        return;
+    }
+    // everything drawn before the callback
+    mCommandBuffer->reset();
+    mCommandBuffer->begin();
+    mBackend->encodeOffscreen(*mCommandBuffer);
+    mCanvas.flush(*mCommandBuffer);
+    mCommandBuffer->end();
+    mRuntime->submit(*mCommandBuffer);
+    mRuntime->endFrame();
+
+    auto& device = static_cast<regfx::GLDevice&>(mRuntime->device());
+    const GLuint texture = device.getNativeHandle(mWindowTarget->renderTarget().get());
+    if (!texture) {
+        ALogger::warn(LOG_TAG) << "window texture has no OpenGL handle";
+        return;
+    }
+    GLint prevFramebuffer = 0;
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &prevFramebuffer);
+    if (!mGlFramebuffer) {
+        glGenFramebuffers(1, &mGlFramebuffer);
+        mGlFramebufferTexture = 0;
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, mGlFramebuffer);
+    if (mGlFramebufferTexture != texture) {
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+        mGlFramebufferTexture = texture;
+    }
+    const auto size = mWindowTarget->getSize();
+    glViewport(0, 0, GLsizei(size.x), GLsizei(size.y));
+    if (clipBox) {
+        // the surface is stored bottom-up
+        const GLint x1 = std::clamp(GLint(std::floor(clipBox->x)), 0, GLint(size.x));
+        const GLint x2 = std::clamp(GLint(std::ceil(clipBox->z)), 0, GLint(size.x));
+        const GLint y1 = std::clamp(GLint(std::floor(clipBox->y)), 0, GLint(size.y));
+        const GLint y2 = std::clamp(GLint(std::ceil(clipBox->w)), 0, GLint(size.y));
+        glEnable(GL_SCISSOR_TEST);
+        glScissor(x1, GLint(size.y) - y2, std::max(0, x2 - x1), std::max(0, y2 - y1));
+    } else {
+        glDisable(GL_SCISSOR_TEST);
+    }
+
+    if (const auto status = glCheckFramebufferStatus(GL_FRAMEBUFFER); status != GL_FRAMEBUFFER_COMPLETE) {
+        ALogger::warn(LOG_TAG) << "enqueueGlCallback: incomplete framebuffer 0x" << AString::numberHex(int(status));
+    }
+    callback(transform);
+    if (const auto error = glGetError(); error != GL_NO_ERROR) {
+        ALogger::warn(LOG_TAG) << "enqueueGlCallback: OpenGL error 0x" << AString::numberHex(int(error));
+    }
+
+    // what regfx doesn't set itself for each submit
+    glBindVertexArray(0);
+    glUseProgram(0);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_CULL_FACE);
+    glDisable(GL_STENCIL_TEST);
+    glDisable(GL_SCISSOR_TEST);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glBindFramebuffer(GL_FRAMEBUFFER, GLuint(prevFramebuffer));
+#endif
+}
 
 void RegfxFrameRenderer::begin(glm::uvec2 size) {
     size = glm::max(size, glm::uvec2(1));
