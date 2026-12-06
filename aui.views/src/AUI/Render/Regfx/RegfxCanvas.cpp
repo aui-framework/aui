@@ -460,18 +460,18 @@ void RegfxCanvas::roundedRectangleBorder(
     p.blend_mode = toBlendMode(paint.blending);
     p.style = regfx::PaintStyle::Stroke;
     p.stroke.width = float(borderWidth);
-    // the border is inside of the rect, regfx strokes around the path
-    const float half = float(borderWidth) * 0.5f;
-    const auto inner = toRect(position + glm::vec2(half), size - glm::vec2(float(borderWidth)));
-    if (inner.width() <= 0 || inner.height() <= 0) {
+    // The border is inside of the rect. regfx strokes rects and rounded rects inwards from their outline (checked
+    // against ARender pixel by pixel), so the outline of the rect itself is the path.
+    const auto outer = toRect(position, size);
+    if (size.x <= float(borderWidth) * 2.f || size.y <= float(borderWidth) * 2.f) {
         p.style = regfx::PaintStyle::Fill;
-        mCanvas.drawRect(p, toRect(position, size));
+        mCanvas.drawRect(p, outer);
         return;
     }
     if (radius > 0.f) {
-        mCanvas.drawRoundedRect(p, regfx::RRect { inner, regfx::Rounding(std::max(radius - half, 0.f)) });
+        mCanvas.drawRoundedRect(p, regfx::RRect { outer, regfx::Rounding(radius) });
     } else {
-        mCanvas.drawRect(p, inner);
+        mCanvas.drawRect(p, outer);
     }
 }
 
