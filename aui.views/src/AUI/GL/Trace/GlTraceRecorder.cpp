@@ -35,14 +35,14 @@ const std::unordered_map<std::uint32_t, const char*>& enumNames() {
     return names;
 }
 
-std::string useEnum(const char* name, std::uint32_t value) {
+AString useEnum(const char* name, std::uint32_t value) {
     capture()->enums[name] = value;
     return name;
 }
 
 }   // namespace
 
-std::string detail::enumName(GLenum value, EnumKind kind) {
+AString detail::enumName(GLenum value, EnumKind kind) {
     switch (kind) {
         case EnumKind::PRIMITIVE: {
             static constexpr const char* PRIMITIVES[] = {
@@ -73,24 +73,24 @@ std::string detail::enumName(GLenum value, EnumKind kind) {
     if (auto it = enumNames().find(value); it != enumNames().end()) {
         return useEnum(it->second, value);
     }
-    return fmt::format("GLenum(0x{:X})", value);
+    return "GLenum(0x{:X})"_format(value);
 }
 
-std::string detail::floatLiteral(double value) {
+AString detail::floatLiteral(double value) {
     if (std::isnan(value)) {
         return "NAN";
     }
     if (std::isinf(value)) {
         return value > 0 ? "INFINITY" : "-INFINITY";
     }
-    auto text = fmt::format("{:.9g}", value);
-    if (text.find_first_of(".e") == std::string::npos) {
+    auto text = "{:.9g}"_format(value);
+    if (text.find_first_of(".e") == AString::npos) {
         text += ".0";
     }
     return text + "f";
 }
 
-std::string& detail::sectionText(Section section) {
+AString& detail::sectionText(Section section) {
     switch (section) {
         case Section::SETUP: return capture()->setup;
         case Section::STATE: return capture()->state;
@@ -99,12 +99,12 @@ std::string& detail::sectionText(Section section) {
     return capture()->frame;
 }
 
-std::string detail::blob(AByteBufferView data) {
+AString detail::blob(AByteBufferView data) {
     auto c = capture();
-    auto path = fmt::format("blobs/{:04}.bin", c->blobs++);
+    auto path = "blobs/{:04}.bin"_format(c->blobs++);
     (c->options.directory / "blobs").makeDirs();
     AFileOutputStream(c->options.directory / AString(path)).write(data.data(), data.size());
-    return fmt::format("blob(\"{}\")", path);
+    return "blob(\"{}\")"_format(path);
 }
 
 // Call -----------------------------------------------------------------------------------------------------------------
@@ -112,10 +112,10 @@ std::string detail::blob(AByteBufferView data) {
 namespace {
 /// where the last call of the application went (the section and the end of its line); its GL error is checked when
 /// the next call begins
-std::string* gLastLine = nullptr;
+AString* gLastLine = nullptr;
 std::size_t gLastLineEnd = 0;
 
-std::string_view errorName(GLenum error) {
+AStringView errorName(GLenum error) {
     switch (error) {
         case GL_INVALID_ENUM: return "GL_INVALID_ENUM";
         case GL_INVALID_VALUE: return "GL_INVALID_VALUE";
@@ -136,11 +136,11 @@ void detail::checkApplicationError() {
         return;
     }
     while (glGetError() != GL_NO_ERROR) {}
-    gLastLine->insert(gLastLineEnd, fmt::format(" // ERROR: {} in the application", errorName(error)));
+    gLastLine->insert(gLastLineEnd, " // ERROR: {} in the application"_format(errorName(error)));
     capture()->errors++;
 }
 
-Call::Call(std::string_view function) : mFunction(function) {
+Call::Call(AStringView function) : mFunction(function) {
     checkApplicationError();
 }
 
@@ -178,10 +178,10 @@ Call& Call::b(GLboolean value) {
 Call& Call::bits(GLbitfield value, BitsKind kind) {
     separator();
     if (kind == BitsKind::OTHER || value == 0) {
-        mArgs += fmt::format("0x{:X}", value);
+        mArgs += "0x{:X}"_format(value);
         return *this;
     }
-    std::string text;
+    AString text;
     for (auto [bit, name] : { std::pair { 0x4000u, "GL_COLOR_BUFFER_BIT" }, { 0x100u, "GL_DEPTH_BUFFER_BIT" },
                               { 0x400u, "GL_STENCIL_BUFFER_BIT" } }) {
         if (value & bit) {
@@ -190,7 +190,7 @@ Call& Call::bits(GLbitfield value, BitsKind kind) {
         }
     }
     if (value) {
-        text += fmt::format("{}0x{:X}", text.empty() ? "" : " | ", value);
+        text += "{}0x{:X}"_format(text.empty() ? "" : " | ", value);
     }
     mArgs += text;
     return *this;
@@ -242,13 +242,13 @@ Call& Call::loc(GLuint program, GLint location) {
     return *this;
 }
 
-Call& Call::raw(std::string_view text) {
+Call& Call::raw(AStringView text) {
     separator();
     mArgs += text;
     return *this;
 }
 
-Call& Call::comment(std::string_view text) {
+Call& Call::comment(AStringView text) {
     if (!mComment.empty()) {
         mComment += "; ";
     }
@@ -257,11 +257,11 @@ Call& Call::comment(std::string_view text) {
 }
 
 namespace {
-std::string indentation(Section section) {
+AString indentation(Section section) {
     if (section != Section::FRAME) {
         return "    ";
     }
-    return std::string(capture()->frameIndent * 4, ' ');
+    return AString(capture()->frameIndent * 4, ' ');
 }
 
 /**
@@ -289,7 +289,7 @@ void Call::write() {
     if (gSection == Section::FRAME && capturing()) {
         gLastLine = &out;
     }
-    out += fmt::format("{}{}({});", indentation(gSection), mFunction, mArgs);
+    out += "{}{}({});"_format(indentation(gSection), mFunction, mArgs);
     if (!mComment.empty()) {
         out += " // " + mComment;
     }
@@ -305,7 +305,7 @@ void Call::unsupported() {
         return;
     }
     c->unsupported++;
-    sectionText(gSection) += fmt::format("{}// UNSUPPORTED: {}(...)\n", indentation(gSection), mFunction);
+    sectionText(gSection) += "{}// UNSUPPORTED: {}(...)\n"_format(indentation(gSection), mFunction);
 }
 
 // objects --------------------------------------------------------------------------------------------------------------
@@ -314,7 +314,7 @@ namespace {
 
 void snapshot(ObjectKind kind, GLuint name);
 
-constexpr std::string_view prefix(ObjectKind kind) {
+constexpr AStringView prefix(ObjectKind kind) {
     switch (kind) {
         case ObjectKind::TEXTURE: return "tex";
         case ObjectKind::BUFFER: return "buf";
@@ -329,20 +329,20 @@ constexpr std::string_view prefix(ObjectKind kind) {
 }
 
 /// emits a statement of a snapshot into the setup
-void setup(std::string_view text) {
-    capture()->setup += fmt::format("    {}\n", text);
+void setup(AStringView text) {
+    capture()->setup += "    {}\n"_format(text);
 }
 
 }   // namespace
 
-std::string detail::variableName(ObjectKind kind, GLuint name) {
+AString detail::variableName(ObjectKind kind, GLuint name) {
     if (name == 0) {
         return kind == ObjectKind::FRAMEBUFFER ? "gDefaultFb" : "0";
     }
-    return fmt::format("{}_{}", prefix(kind), name);
+    return "{}_{}"_format(prefix(kind), name);
 }
 
-std::string detail::objectRef(ObjectKind kind, GLuint name) {
+AString detail::objectRef(ObjectKind kind, GLuint name) {
     auto c = capture();
     if (name != 0 && !c->objects.contains({ kind, name })) {
         c->objects.insert({ kind, name });
@@ -360,7 +360,7 @@ void detail::objectCreated(ObjectKind kind, GLuint name) {
 // uniforms -------------------------------------------------------------------------------------------------------------
 
 namespace {
-const std::map<GLint, std::string>& uniformNames(GLuint program) {
+const std::map<GLint, AString>& uniformNames(GLuint program) {
     auto& names = capture()->uniformNames[program];
     if (!names.empty() || program == 0) {
         return names;
@@ -373,12 +373,12 @@ const std::map<GLint, std::string>& uniformNames(GLuint program) {
         GLint size = 0;
         GLenum type = 0;
         glGetActiveUniform(program, GLuint(i), sizeof(buffer), &length, &size, &type, buffer);
-        std::string name(buffer, length);
+        AString name(buffer, length);
         if (name.ends_with("[0]")) {
             name.resize(name.size() - 3);
         }
         for (GLint element = 0; element < size; ++element) {
-            auto elementName = size > 1 ? fmt::format("{}[{}]", name, element) : name;
+            auto elementName = size > 1 ? "{}[{}]"_format(name, element) : name;
             if (auto location = glGetUniformLocation(program, elementName.c_str()); location >= 0) {
                 names[location] = elementName;
             }
@@ -388,15 +388,15 @@ const std::map<GLint, std::string>& uniformNames(GLuint program) {
 }
 }   // namespace
 
-std::string detail::uniformRef(GLuint program, GLint location) {
+AString detail::uniformRef(GLuint program, GLint location) {
     if (location < 0) {
         return std::to_string(location);
     }
     const auto& names = uniformNames(program);
     if (auto it = names.find(location); it != names.end()) {
-        return fmt::format("uniform({}, \"{}\")", objectRef(ObjectKind::PROGRAM, program), it->second);
+        return "uniform({}, \"{}\")"_format(objectRef(ObjectKind::PROGRAM, program), it->second);
     }
-    return fmt::format("{} /* unknown uniform */", location);
+    return "{} /* unknown uniform */"_format(location);
 }
 
 void detail::forgetUniforms(GLuint program) {
@@ -569,10 +569,10 @@ AOptional<PixelFormat> pixelFormatOf(GLint internalFormat) {
     }
 }
 
-std::string label(GLenum identifier, GLuint name) {
+AString label(GLenum identifier, GLuint name) {
     const auto& labels = knowledge().labels;
     if (auto it = labels.find({ identifier, name }); it != labels.end()) {
-        return fmt::format(" \"{}\"", it->second);
+        return " \"{}\""_format(it->second);
     }
     return {};
 }
@@ -581,7 +581,7 @@ void snapshotTexture(GLuint name) {
     const auto var = variableName(ObjectKind::TEXTURE, name);
     const auto target = textureTarget(name);
     if (!target) {
-        setup(fmt::format("glGenTextures(1, &{}); // never bound before the frame", var));
+        setup("glGenTextures(1, &{}); // never bound before the frame"_format(var));
         capture()->functions.insert("glGenTextures");
         return;
     }
@@ -600,7 +600,7 @@ void snapshotTexture(GLuint name) {
         glGetTexLevelParameteriv(levelTarget, 0, GL_TEXTURE_SAMPLES, &samples);
     }
 
-    capture()->setup += fmt::format("\n    // {}: {}x{}x{} {}{}\n", var, width, height, depth,
+    capture()->setup += "\n    // {}: {}x{}x{} {}{}\n"_format(var, width, height, depth,
                                     enumName(GLenum(internalFormat)), label(GL_TEXTURE, name));
     Call("glGenTextures").raw("1").raw("&" + var).write();
     Call("glBindTexture").e(target).raw(var).write();
@@ -638,7 +638,7 @@ void snapshotTexture(GLuint name) {
     const auto dir = capture()->options.directory / "textures";
     dir.makeDirs();
     if (!format) {
-        setup(fmt::format("// UNSUPPORTED: {} has internal format {}, which gntrace can't snapshot", var,
+        setup("// UNSUPPORTED: {} has internal format {}, which gntrace can't snapshot"_format(var,
                           enumName(GLenum(internalFormat))));
         capture()->unsupported++;
     }
@@ -651,20 +651,20 @@ void snapshotTexture(GLuint name) {
             break;
         }
         for (auto face : faces) {
-            std::string data = "nullptr";
+            AString data = "nullptr";
             if (glGetTexImage) {
                 std::vector<std::uint8_t> pixels(unpackSize(w, h, d, format->format, format->type) * 2);
                 glGetTexImage(face, level, format->format, format->type, pixels.data());
-                auto file = fmt::format("{}{}{}", var, faces.size() > 1 ? fmt::format("_face{}", face - faces[0]) : "",
-                                        level > 0 ? fmt::format("_level{}", level) : "");
+                auto file = "{}{}{}"_format(var, faces.size() > 1 ? "_face{}"_format(face - faces[0]) : "",
+                                        level > 0 ? "_level{}"_format(level) : "");
                 if (format->pngChannels) {
                     // layers of an array go one under another
                     writePng(dir / AString((file + ".png")), pixels.data(), { w, h * d }, format->pngChannels);
-                    data = fmt::format("image(\"textures/{}.png\", {})", file, format->pngChannels);
+                    data = "image(\"textures/{}.png\", {})"_format(file, format->pngChannels);
                 } else {
                     const auto size = std::size_t(w) * h * d * pixelSize(format->format, format->type);
                     AFileOutputStream(dir / AString((file + ".bin"))).write(reinterpret_cast<const char*>(pixels.data()), size);
-                    data = fmt::format("blob(\"textures/{}.bin\")", file);
+                    data = "blob(\"textures/{}.bin\")"_format(file);
                 }
             }
             const auto& f = *format;
@@ -724,25 +724,25 @@ void snapshotBuffer(GLuint name) {
     glGetBufferParameteriv(GL_COPY_READ_BUFFER, GL_BUFFER_SIZE, &size);
     glGetBufferParameteriv(GL_COPY_READ_BUFFER, GL_BUFFER_USAGE, &usage);
 
-    capture()->setup += fmt::format("\n    // {}: {} bytes{}\n", var, size, label(GL_BUFFER, name));
+    capture()->setup += "\n    // {}: {} bytes{}\n"_format(var, size, label(GL_BUFFER, name));
     Call("glGenBuffers").raw("1").raw("&" + var).write();
     Call("glBindBuffer").e(GL_COPY_WRITE_BUFFER).raw(var).write();
     if (size == 0) {
         return;
     }
-    std::string data = "nullptr";
+    AString data = "nullptr";
     if (glGetBufferSubData) {
         std::vector<char> bytes(size);
         glGetBufferSubData(GL_COPY_READ_BUFFER, 0, size, bytes.data());
         auto dir = capture()->options.directory / "buffers";
         dir.makeDirs();
         AFileOutputStream(dir / AString((var + ".bin"))).write(bytes.data(), bytes.size());
-        data = fmt::format("blob(\"buffers/{}.bin\")", var);
+        data = "blob(\"buffers/{}.bin\")"_format(var);
     }
     Call("glBufferData").e(GL_COPY_WRITE_BUFFER).i(size).raw(data).e(GLenum(usage)).write();
 }
 
-std::string_view shaderExtension(GLenum type) {
+AStringView shaderExtension(GLenum type) {
     switch (type) {
         case GL_VERTEX_SHADER: return "vert";
         case GL_FRAGMENT_SHADER: return "frag";
@@ -756,30 +756,30 @@ void snapshotShader(GLuint name) {
     const auto& shaders = knowledge().shaders;
     auto it = shaders.find(name);
     if (it == shaders.end()) {
-        setup(fmt::format("// {}: the source is unknown (created before gntrace hooks)", var));
+        setup("// {}: the source is unknown (created before gntrace hooks)"_format(var));
         return;
     }
-    auto file = fmt::format("shaders/{}.{}", var, shaderExtension(it->second.type));
+    auto file = "shaders/{}.{}"_format(var, shaderExtension(it->second.type));
     (capture()->options.directory / "shaders").makeDirs();
     AFileOutputStream(capture()->options.directory / AString(file))
         .write(it->second.source.data(), it->second.source.size());
     capture()->functions.insert("glCreateShader");
-    setup(fmt::format("{} = glCreateShader({});", var, enumName(it->second.type)));
-    setup(fmt::format("shaderSource({}, \"{}\");", var, file));
+    setup("{} = glCreateShader({});"_format(var, enumName(it->second.type)));
+    setup("shaderSource({}, \"{}\");"_format(var, file));
     Call("glCompileShader").raw(var).write();
 }
 
 void snapshotProgram(GLuint name) {
     const auto var = variableName(ObjectKind::PROGRAM, name);
-    std::vector<std::string> shaders;
+    std::vector<AString> shaders;
     if (auto it = knowledge().programShaders.find(name); it != knowledge().programShaders.end()) {
         for (auto shader : it->second) {
             shaders.push_back(objectRef(ObjectKind::SHADER, shader));
         }
     }
-    capture()->setup += fmt::format("\n    // {}{}\n", var, label(GL_PROGRAM, name));
+    capture()->setup += "\n    // {}{}\n"_format(var, label(GL_PROGRAM, name));
     capture()->functions.insert("glCreateProgram");
-    setup(fmt::format("{} = glCreateProgram();", var));
+    setup("{} = glCreateProgram();"_format(var));
     for (const auto& shader : shaders) {
         Call("glAttachShader").raw(var).raw(shader).write();
     }
@@ -793,12 +793,12 @@ void snapshotProgram(GLuint name) {
         GLint size = 0;
         GLenum type = 0;
         glGetActiveAttrib(name, GLuint(i), sizeof(buffer), &length, &size, &type, buffer);
-        std::string attribute(buffer, length);
+        AString attribute(buffer, length);
         auto location = glGetAttribLocation(name, attribute.c_str());
         if (location < 0 || attribute.starts_with("gl_")) {
             continue;
         }
-        Call("glBindAttribLocation").raw(var).i(location).raw(fmt::format("\"{}\"", attribute)).write();
+        Call("glBindAttribLocation").raw(var).i(location).raw("\"{}\""_format(attribute)).write();
     }
     Call("glLinkProgram").raw(var).write();
 
@@ -812,12 +812,12 @@ void snapshotProgram(GLuint name) {
         GLint size = 0;
         GLenum type = 0;
         glGetActiveUniform(name, GLuint(i), sizeof(buffer), &length, &size, &type, buffer);
-        std::string base(buffer, length);
+        AString base(buffer, length);
         if (base.ends_with("[0]")) {
             base.resize(base.size() - 3);
         }
         for (GLint element = 0; element < size; ++element) {
-            auto uniformName = size > 1 ? fmt::format("{}[{}]", base, element) : base;
+            auto uniformName = size > 1 ? "{}[{}]"_format(base, element) : base;
             auto location = glGetUniformLocation(name, uniformName.c_str());
             if (location < 0) {
                 continue;
@@ -827,13 +827,13 @@ void snapshotProgram(GLuint name) {
                 Call("glUseProgram").raw(var).write();
                 used = true;
             }
-            auto ref = fmt::format("uniform({}, \"{}\")", var, uniformName);
+            auto ref = "uniform({}, \"{}\")"_format(var, uniformName);
             float f[16] {};
             GLint iv[4] {};
             GLuint uv[4] {};
             auto floats = [&](int count) {
                 glGetUniformfv(name, location, f);
-                auto call = Call(fmt::format("glUniform{}f", count));
+                auto call = Call("glUniform{}f"_format(count));
                 call.raw(ref);
                 for (int k = 0; k < count; ++k) {
                     call.f(f[k]);
@@ -842,7 +842,7 @@ void snapshotProgram(GLuint name) {
             };
             auto ints = [&](int count) {
                 glGetUniformiv(name, location, iv);
-                auto call = Call(fmt::format("glUniform{}i", count));
+                auto call = Call("glUniform{}i"_format(count));
                 call.raw(ref);
                 for (int k = 0; k < count; ++k) {
                     call.i(iv[k]);
@@ -851,7 +851,7 @@ void snapshotProgram(GLuint name) {
             };
             auto uints = [&](int count) {
                 glGetUniformuiv(name, location, uv);
-                auto call = Call(fmt::format("glUniform{}ui", count));
+                auto call = Call("glUniform{}ui"_format(count));
                 call.raw(ref);
                 for (int k = 0; k < count; ++k) {
                     call.u(uv[k]);
@@ -860,12 +860,12 @@ void snapshotProgram(GLuint name) {
             };
             auto matrix = [&](int n) {
                 glGetUniformfv(name, location, f);
-                std::string values;
+                AString values;
                 for (int k = 0; k < n * n; ++k) {
                     values += (k ? ", " : "") + floatLiteral(f[k]);
                 }
-                Call(fmt::format("glUniformMatrix{}fv", n)).raw(ref).i(1).b(GL_FALSE)
-                    .raw(fmt::format("std::array<GLfloat, {}> {{ {} }}.data()", n * n, values)).write();
+                Call("glUniformMatrix{}fv"_format(n)).raw(ref).i(1).b(GL_FALSE)
+                    .raw("std::array<GLfloat, {}> {{ {} }}.data()"_format(n * n, values)).write();
             };
             switch (type) {
                 case GL_FLOAT: floats(1); break;
@@ -931,12 +931,12 @@ void snapshotFramebuffer(GLuint name) {
     glGetIntegerv(GL_DRAW_BUFFER0, &drawBuffer);
     glGetIntegerv(GL_READ_BUFFER, &readBuffer);
 
-    std::vector<std::string> refs;
+    std::vector<AString> refs;
     for (const auto& a : attachments) {
         refs.push_back(objectRef(a.type == GL_TEXTURE ? ObjectKind::TEXTURE : ObjectKind::RENDERBUFFER, GLuint(a.object)));
     }
 
-    capture()->setup += fmt::format("\n    // {}{}\n", var, label(GL_FRAMEBUFFER, name));
+    capture()->setup += "\n    // {}{}\n"_format(var, label(GL_FRAMEBUFFER, name));
     Call("glGenFramebuffers").raw("1").raw("&" + var).write();
     Call("glBindFramebuffer").e(GL_FRAMEBUFFER).raw(var).write();
     for (std::size_t i = 0; i < attachments.size(); ++i) {
@@ -953,7 +953,7 @@ void snapshotFramebuffer(GLuint name) {
         }
     }
     if (drawBuffer != GL_COLOR_ATTACHMENT0) {
-        Call("glDrawBuffers").i(1).raw(fmt::format("std::array<GLenum, 1> {{ {} }}.data()", enumName(drawBuffer))).write();
+        Call("glDrawBuffers").i(1).raw("std::array<GLenum, 1> {{ {} }}.data()"_format(enumName(drawBuffer))).write();
     }
     if (readBuffer != GL_COLOR_ATTACHMENT0) {
         Call("glReadBuffer").e(GLenum(readBuffer)).write();
@@ -971,7 +971,7 @@ void snapshotRenderbuffer(GLuint name) {
     glGetRenderbufferParameteriv(GL_RENDERBUFFER, GL_RENDERBUFFER_HEIGHT, &height);
     glGetRenderbufferParameteriv(GL_RENDERBUFFER, GL_RENDERBUFFER_INTERNAL_FORMAT, &format);
     glGetRenderbufferParameteriv(GL_RENDERBUFFER, GL_RENDERBUFFER_SAMPLES, &samples);
-    capture()->setup += fmt::format("\n    // {}: {}x{}{}\n", var, width, height, label(GL_RENDERBUFFER, name));
+    capture()->setup += "\n    // {}: {}x{}{}\n"_format(var, width, height, label(GL_RENDERBUFFER, name));
     Call("glGenRenderbuffers").raw("1").raw("&" + var).write();
     Call("glBindRenderbuffer").e(GL_RENDERBUFFER).raw(var).write();
     if (width > 0) {
@@ -1015,12 +1015,12 @@ void snapshotVertexArray(GLuint name) {
     glGetIntegerv(GL_ELEMENT_ARRAY_BUFFER_BINDING, &elements);
 
     const auto elementsRef = objectRef(ObjectKind::BUFFER, GLuint(elements));
-    std::vector<std::string> buffers;
+    std::vector<AString> buffers;
     for (const auto& a : attributes) {
         buffers.push_back(objectRef(ObjectKind::BUFFER, GLuint(a.buffer)));
     }
 
-    capture()->setup += fmt::format("\n    // {}{}\n", var, label(GL_VERTEX_ARRAY, name));
+    capture()->setup += "\n    // {}{}\n"_format(var, label(GL_VERTEX_ARRAY, name));
     Call("glGenVertexArrays").raw("1").raw("&" + var).write();
     Call("glBindVertexArray").raw(var).write();
     if (elements) {
@@ -1030,7 +1030,7 @@ void snapshotVertexArray(GLuint name) {
         const auto& a = attributes[i];
         if (a.buffer) {
             Call("glBindBuffer").e(GL_ARRAY_BUFFER).raw(buffers[i]).write();
-            auto offset = fmt::format("offset({})", reinterpret_cast<std::uintptr_t>(a.pointer));
+            auto offset = "offset({})"_format(reinterpret_cast<std::uintptr_t>(a.pointer));
             if (a.integer) {
                 Call("glVertexAttribIPointer").u(a.index).i(a.size).e(GLenum(a.type)).i(a.stride).raw(offset).write();
             } else {
@@ -1057,7 +1057,7 @@ void snapshot(ObjectKind kind, GLuint name) {
         case ObjectKind::RENDERBUFFER: snapshotRenderbuffer(name); break;
         case ObjectKind::VERTEX_ARRAY: snapshotVertexArray(name); break;
         case ObjectKind::SAMPLER:
-            setup(fmt::format("// UNSUPPORTED: sampler objects ({})", variableName(kind, name)));
+            setup("// UNSUPPORTED: sampler objects ({})"_format(variableName(kind, name)));
             capture()->unsupported++;
             break;
     }

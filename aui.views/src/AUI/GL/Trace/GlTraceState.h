@@ -14,7 +14,7 @@
 #include <map>
 #include <memory>
 #include <set>
-#include <string>
+#include <AUI/Common/AString.h>
 #include <unordered_map>
 #include <vector>
 #include <glm/glm.hpp>
@@ -34,12 +34,12 @@ namespace aui::gntrace::detail {
 struct Knowledge {
     struct Shader {
         GLenum type = 0;
-        std::string source;
+        AString source;
     };
     std::unordered_map<GLuint, Shader> shaders;
     std::unordered_map<GLuint, std::vector<GLuint>> programShaders;
     std::unordered_map<GLuint, GLenum> textureTargets;
-    std::map<std::pair<GLenum, GLuint>, std::string> labels;
+    std::map<std::pair<GLenum, GLuint>, AString> labels;
 };
 
 Knowledge& knowledge();
@@ -50,16 +50,16 @@ struct Capture {
     CaptureOptions options;
     glm::uvec2 framebufferSize{};
 
-    std::string setup;
-    std::string state;
-    std::string frame;
+    AString setup;
+    AString state;
+    AString frame;
     int frameIndent = 1;
 
     /// objects that exist in the trace: snapshotted, or created by the frame
     std::set<std::pair<ObjectKind, GLuint>> objects;
-    std::set<std::string> functions;
-    std::map<std::string, std::uint32_t> enums;
-    std::map<GLuint, std::map<GLint, std::string>> uniformNames;
+    std::set<AString> functions;
+    std::map<AString, std::uint32_t> enums;
+    std::map<GLuint, std::map<GLint, AString>> uniformNames;
 
     struct Mapping {
         GLintptr offset;
@@ -80,7 +80,7 @@ struct Capture {
  */
 Capture* capture();
 
-std::string& sectionText(Section section);
+AString& sectionText(Section section);
 
 /**
  * Runs GL calls of the recorder itself: the hooks pass them through without recording.
@@ -98,28 +98,28 @@ private:
 /**
  * Name of the variable of an object in the trace; makes sure the object exists in the trace.
  */
-std::string objectRef(ObjectKind kind, GLuint name);
-std::string variableName(ObjectKind kind, GLuint name);
+AString objectRef(ObjectKind kind, GLuint name);
+AString variableName(ObjectKind kind, GLuint name);
 
 /**
  * Marks an object as created by the frame: it is not snapshotted.
  */
 void objectCreated(ObjectKind kind, GLuint name);
 
-std::string enumName(GLenum value, EnumKind kind = EnumKind::GENERAL);
-std::string floatLiteral(double value);
+AString enumName(GLenum value, EnumKind kind = EnumKind::GENERAL);
+AString floatLiteral(double value);
 
 /**
  * Writes client memory to blobs/NNNN.bin; returns the expression that loads it in the trace.
  */
-std::string blob(AByteBufferView data);
+AString blob(AByteBufferView data);
 
 /**
  * Annotates the last call of the application with the GL error it raised, if any.
  */
 void checkApplicationError();
 
-std::string uniformRef(GLuint program, GLint location);
+AString uniformRef(GLuint program, GLint location);
 void forgetUniforms(GLuint program);
 
 /**

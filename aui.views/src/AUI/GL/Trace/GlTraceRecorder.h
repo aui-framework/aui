@@ -13,8 +13,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <string>
-#include <string_view>
+#include <AUI/Common/AString.h>
 #include <AUI/GL/gl.h>
 
 /**
@@ -57,7 +56,7 @@ void afterDraw();
  */
 class Call {
 public:
-    explicit Call(std::string_view function);
+    explicit Call(AStringView function);
 
     Call& e(GLenum value, EnumKind kind = EnumKind::GENERAL);
     Call& b(GLboolean value);
@@ -82,12 +81,12 @@ public:
     /**
      * Argument as is.
      */
-    Call& raw(std::string_view text);
+    Call& raw(AStringView text);
 
     /**
      * Text for the comment after the statement.
      */
-    Call& comment(std::string_view text);
+    Call& comment(AStringView text);
 
     /**
      * Writes the statement.
@@ -100,9 +99,9 @@ public:
     void unsupported();
 
 private:
-    std::string mFunction;
-    std::string mArgs;
-    std::string mComment;
+    AString mFunction;
+    AString mArgs;
+    AString mComment;
     /// the last enum argument, i.e., the parameter name of glTexParameteri
     GLenum mLastEnum = 0;
 

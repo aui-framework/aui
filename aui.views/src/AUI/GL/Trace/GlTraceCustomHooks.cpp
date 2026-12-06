@@ -28,8 +28,8 @@ AByteBufferView view(const void* data, std::size_t size) {
 }
 
 template <typename T>
-std::string array(const T* values, std::size_t count, std::string_view type) {
-    std::string text = fmt::format("std::array<{}, {}> {{ ", type, count);
+AString array(const T* values, std::size_t count, AStringView type) {
+    AString text = "std::array<{}, {}> {{ "_format(type, count);
     for (std::size_t i = 0; i < count; ++i) {
         if (i) {
             text += ", ";
@@ -47,11 +47,11 @@ std::string array(const T* values, std::size_t count, std::string_view type) {
 
 /// values of a glUniform*v call: inline when short, a blob otherwise
 template <typename T>
-std::string values(const T* data, std::size_t count, std::string_view type) {
+AString values(const T* data, std::size_t count, AStringView type) {
     if (count <= 64) {
         return array(data, count, type);
     }
-    return fmt::format("static_cast<const {}*>({})", type, blob(view(data, count * sizeof(T))));
+    return "static_cast<const {}*>({})"_format(type, blob(view(data, count * sizeof(T))));
 }
 
 bool boundTo(GLenum binding) {
@@ -60,9 +60,9 @@ bool boundTo(GLenum binding) {
     return value != 0;
 }
 
-std::string offsetOrBlob(const void* pointer, GLenum binding, std::size_t size) {
+AString offsetOrBlob(const void* pointer, GLenum binding, std::size_t size) {
     if (boundTo(binding)) {
-        return fmt::format("offset({})", reinterpret_cast<std::uintptr_t>(pointer));
+        return "offset({})"_format(reinterpret_cast<std::uintptr_t>(pointer));
     }
     if (pointer == nullptr) {
         return "nullptr";
@@ -70,7 +70,7 @@ std::string offsetOrBlob(const void* pointer, GLenum binding, std::size_t size) 
     return blob(view(pointer, size));
 }
 
-std::string pixels(const void* pointer, GLsizei width, GLsizei height, GLsizei depth, GLenum format, GLenum type) {
+AString pixels(const void* pointer, GLsizei width, GLsizei height, GLsizei depth, GLenum format, GLenum type) {
     return offsetOrBlob(pointer, GL_PIXEL_UNPACK_BUFFER_BINDING, unpackSize(width, height, depth, format, type));
 }
 
@@ -82,18 +82,18 @@ std::size_t indexSize(GLenum type) {
     }
 }
 
-std::string indices(const void* pointer, GLsizei count, GLenum type) {
+AString indices(const void* pointer, GLsizei count, GLenum type) {
     return offsetOrBlob(pointer, GL_ELEMENT_ARRAY_BUFFER_BINDING, std::size_t(count) * indexSize(type));
 }
 
-void gen(std::string_view function, ObjectKind kind, GLsizei n, const GLuint* names) {
+void gen(AStringView function, ObjectKind kind, GLsizei n, const GLuint* names) {
     for (GLsizei i = 0; i < n; ++i) {
         objectCreated(kind, names[i]);
         Call(function).raw("1").raw("&" + variableName(kind, names[i])).write();
     }
 }
 
-void del(std::string_view function, ObjectKind kind, GLsizei n, const GLuint* names) {
+void del(AStringView function, ObjectKind kind, GLsizei n, const GLuint* names) {
     for (GLsizei i = 0; i < n; ++i) {
         if (names[i] != 0) {
             Call(function).raw("1").raw("&" + objectRef(kind, names[i])).write();
@@ -158,8 +158,7 @@ GLuint APIENTRY hook_glCreateProgram() {
     if (capturing()) {
         objectCreated(ObjectKind::PROGRAM, program);
         capture()->functions.insert("glCreateProgram");
-        sectionText(Section::FRAME) += fmt::format("{}{} = glCreateProgram();\n",
-                                                   std::string(capture()->frameIndent * 4, ' '),
+        sectionText(Section::FRAME) += "{}{} = glCreateProgram();\n"_format(AString(capture()->frameIndent * 4, ' '),
                                                    variableName(ObjectKind::PROGRAM, program));
     }
     return program;
@@ -171,8 +170,7 @@ GLuint APIENTRY hook_glCreateShader(GLenum type) {
     if (capturing()) {
         objectCreated(ObjectKind::SHADER, shader);
         capture()->functions.insert("glCreateShader");
-        sectionText(Section::FRAME) += fmt::format("{}{} = glCreateShader({});\n",
-                                                   std::string(capture()->frameIndent * 4, ' '),
+        sectionText(Section::FRAME) += "{}{} = glCreateShader({});\n"_format(AString(capture()->frameIndent * 4, ' '),
                                                    variableName(ObjectKind::SHADER, shader), enumName(type));
     }
     return shader;
@@ -193,7 +191,7 @@ void APIENTRY hook_glDeleteShader(GLuint shader) {
 }
 
 void APIENTRY hook_glShaderSource(GLuint shader, GLsizei count, const GLchar* const* string, const GLint* length) {
-    std::string source;
+    AString source;
     for (GLsizei i = 0; i < count; ++i) {
         if (length && length[i] >= 0) {
             source.append(string[i], length[i]);
@@ -204,11 +202,10 @@ void APIENTRY hook_glShaderSource(GLuint shader, GLsizei count, const GLchar* co
     knowledge().shaders[shader].source = source;
     if (capturing()) {
         auto c = capture();
-        auto file = fmt::format("shaders/{}_{}.glsl", variableName(ObjectKind::SHADER, shader), c->blobs++);
+        auto file = "shaders/{}_{}.glsl"_format(variableName(ObjectKind::SHADER, shader), c->blobs++);
         (c->options.directory / "shaders").makeDirs();
         AFileOutputStream(c->options.directory / AString(file)).write(source.data(), source.size());
-        sectionText(Section::FRAME) += fmt::format("{}shaderSource({}, \"{}\");\n",
-                                                   std::string(c->frameIndent * 4, ' '),
+        sectionText(Section::FRAME) += "{}shaderSource({}, \"{}\");\n"_format(AString(c->frameIndent * 4, ' '),
                                                    objectRef(ObjectKind::SHADER, shader), file);
     }
     real::glShaderSource(shader, count, string, length);
@@ -249,14 +246,14 @@ void APIENTRY hook_glLinkProgram(GLuint program) {
 
 void APIENTRY hook_glBindAttribLocation(GLuint program, GLuint index, const GLchar* name) {
     if (capturing()) {
-        Call("glBindAttribLocation").obj(ObjectKind::PROGRAM, program).u(index).raw(fmt::format("\"{}\"", name)).write();
+        Call("glBindAttribLocation").obj(ObjectKind::PROGRAM, program).u(index).raw("\"{}\""_format(name)).write();
     }
     real::glBindAttribLocation(program, index, name);
 }
 
 void APIENTRY hook_glBindFragDataLocation(GLuint program, GLuint color, const GLchar* name) {
     if (capturing()) {
-        Call("glBindFragDataLocation").obj(ObjectKind::PROGRAM, program).u(color).raw(fmt::format("\"{}\"", name))
+        Call("glBindFragDataLocation").obj(ObjectKind::PROGRAM, program).u(color).raw("\"{}\""_format(name))
             .write();
     }
     real::glBindFragDataLocation(program, color, name);
@@ -435,7 +432,7 @@ void APIENTRY hook_glVertexAttribPointer(GLuint index, GLint size, GLenum type, 
     if (capturing()) {
         if (boundTo(GL_ARRAY_BUFFER_BINDING)) {
             Call("glVertexAttribPointer").u(index).i(size).e(type).b(normalized).i(stride)
-                .raw(fmt::format("offset({})", reinterpret_cast<std::uintptr_t>(pointer))).write();
+                .raw("offset({})"_format(reinterpret_cast<std::uintptr_t>(pointer))).write();
         } else {
             Call("glVertexAttribPointer").unsupported();   // client memory: its size is known only at the draw
         }
@@ -447,7 +444,7 @@ void APIENTRY hook_glVertexAttribIPointer(GLuint index, GLint size, GLenum type,
     if (capturing()) {
         if (boundTo(GL_ARRAY_BUFFER_BINDING)) {
             Call("glVertexAttribIPointer").u(index).i(size).e(type).i(stride)
-                .raw(fmt::format("offset({})", reinterpret_cast<std::uintptr_t>(pointer))).write();
+                .raw("offset({})"_format(reinterpret_cast<std::uintptr_t>(pointer))).write();
         } else {
             Call("glVertexAttribIPointer").unsupported();
         }
@@ -580,9 +577,9 @@ void APIENTRY hook_glInvalidateFramebuffer(GLenum target, GLsizei numAttachments
 void APIENTRY hook_glPushDebugGroup(GLenum source, GLuint id, GLsizei length, const GLchar* message) {
     if (capturing()) {
         auto c = capture();
-        std::string text = length < 0 ? std::string(message) : std::string(message, length);
-        auto indent = std::string(c->frameIndent * 4, ' ');
-        c->frame += fmt::format("{}// {}\n{}{{\n", indent, text, indent);
+        AString text = length < 0 ? AString(message) : AString(message, length);
+        auto indent = AString(c->frameIndent * 4, ' ');
+        c->frame += "{}// {}\n{}{{\n"_format(indent, text, indent);
         c->frameIndent++;
     }
     if (real::glPushDebugGroup) {
@@ -594,7 +591,7 @@ void APIENTRY hook_glPopDebugGroup() {
     if (capturing()) {
         auto c = capture();
         c->frameIndent = std::max(c->frameIndent - 1, 1);
-        c->frame += std::string(c->frameIndent * 4, ' ') + "}\n";
+        c->frame += AString(c->frameIndent * 4, ' ') + "}\n";
     }
     if (real::glPopDebugGroup) {
         real::glPopDebugGroup();
@@ -603,7 +600,7 @@ void APIENTRY hook_glPopDebugGroup() {
 
 void APIENTRY hook_glObjectLabel(GLenum identifier, GLuint name, GLsizei length, const GLchar* label) {
     if (label) {
-        knowledge().labels[{ identifier, name }] = length < 0 ? std::string(label) : std::string(label, length);
+        knowledge().labels[{ identifier, name }] = length < 0 ? AString(label) : AString(label, length);
     } else {
         knowledge().labels.erase({ identifier, name });
     }
