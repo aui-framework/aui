@@ -6,7 +6,7 @@ namespace aui_remote::cli {
 
 namespace {
 
-const std::set<std::string> FLAGS = { "interactive", "include-invisible", "inspector", "json", "annotate", "help", "adb", "lan", "ios" };
+const std::set<std::string> FLAGS = { "interactive", "include-invisible", "inspector", "json", "annotate", "help", "adb", "lan", "ios", "clear" };
 
 /// number if the text looks like one, string otherwise.
 AJson numberOrString(const AString& text) {
@@ -235,6 +235,7 @@ const AVector<CommandHelp>& commandHelp() {
         { R"(wait-view <find filters> [--state visible|gone] [--timeout ms])", R"(until a view appears or disappears)" },
         { R"(logs [--since N] [--level L] [--limit N])", R"(log of the app; `next` of the result is the next `since`)" },
         { R"(functions / call <name> [--args '{"k":1}'])", R"(application specific functions)" },
+        { R"(message-boxes [--since N] / message-box-answer <ok|cancel|yes|no> [--clear])", R"(message boxes the app answered instead of the user (an app started with `launch` never shows them: a native one would block it); `message-box-answer` queues the answer to the next one, otherwise it is the one that changes the least)" },
         { R"(compare <a.png> <b.png> [--threshold 0..255])", R"(percentage of different pixels)" },
     };
     return result;
@@ -253,6 +254,7 @@ AStringVector commandNames() {
              "screenshot", "interactive", "click", "dblclick", "press", "release", "drag",       "scroll",
              "long-press", "fling", "pinch", "rotate", "touch",
              "move",     "type",  "key",      "wait-idle", "wait-view", "logs",     "functions", "call",
+             "message-boxes", "message-box-answer",
              "launch",   "attach", "detach", "stop",  "compare" };
 }
 
@@ -485,6 +487,21 @@ AOptional<CommandRequest> buildRequest(const ParsedArgs& args) {
         }
     } else if (cmd == "functions") {
         request.method = "fn.list";
+    } else if (cmd == "message-boxes") {
+        request.method = "messageBox.list";
+        if (args.has("since")) {
+            params["since"] = intOption(args, "since", 0);
+        }
+    } else if (cmd == "message-box-answer") {
+        request.method = "messageBox.answer";
+        if (!args.positional.empty()) {
+            params["answer"] = args.positional[0];
+        } else if (!args.has("clear")) {
+            throw ArgsError("usage: message-box-answer <ok|cancel|yes|no> [--clear]");
+        }
+        if (args.has("clear")) {
+            params["clear"] = true;
+        }
     } else if (cmd == "call") {
         requirePositional(args, 1, "call <name> [--args '{\"json\":true}']");
         request.method = "fn.call";

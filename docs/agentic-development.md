@@ -272,6 +272,24 @@ application data folder on Android, `Library/Application Support/.aui/remote/tru
 When the client launches the application itself, it passes a key in the environment variable `AUI_REMOTE_KEY`, and no
 pairing is needed. `ARemoteDebug::Options::fromEnvironment()` reads it, as in the example above.
 
+### Message boxes
+
+A native message box (`AMessageBox::show`) runs its own event loop until somebody answers it. Meanwhile the UI thread
+does nothing else, so every command that needs it (screenshots, input, functions) times out, and no command can press
+the button. An application started with `launch` has nobody in front of it, so `Options::fromEnvironment()` sets
+`Options::messageBoxes` to `MessageBoxPolicy::ANSWER` when `AUI_REMOTE_KEY` is set: the message box is not shown, it
+is answered at once and logged as a warning. The answer is the one that changes the least (OK, Cancel, or No for a
+yes/no question) unless the client has queued another one. `AUI_REMOTE_MESSAGE_BOXES=native|answer` overrides the
+policy, i.e., to answer message boxes of an application started some other way.
+
+```bash
+aui-remote cli message-boxes                 # what was answered: title, message, buttons, answer
+aui-remote cli message-box-answer yes        # the next message box offering Yes gets it
+```
+
+Both work on the network thread of the agent, so they answer even when the UI thread is busy. The hook is
+`AMessageBox::setHandler`, which tests can use as well.
+
 ### Keys of aui-remote
 
 Keys live in `~/.aui/remote/clients` (mode 0600). There are two kinds:
