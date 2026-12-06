@@ -378,6 +378,14 @@ their CMake install on your own, which is a challenging task.
 
 This action disables usage of precompiled binary and validation.
 
+A dependency without `CMakeLists.txt` (e.g., a header-only library) is fetched only; `<PackageName>_ROOT` points to
+its sources:
+
+```cmake
+auib_import(stb https://github.com/nothings/stb ADD_SUBDIRECTORY VERSION 6b5799bae8a1fe3792691ef4b72ae26434c3e799)
+target_include_directories(${PROJECT_NAME} PRIVATE ${stb_ROOT})
+```
+
 AUI Boot never erases your changes.
 
 When working with dependency's git, you will need to unshallow the repository:
@@ -1443,7 +1451,11 @@ function(_auib_import_subdirectory DEP_SOURCE_DIR AUI_MODULE_NAME) # helper func
         string(TOLOWER "${_dep}" _dep)
         set_property(GLOBAL APPEND PROPERTY AUIB_SUBDIRECTORY_OVERRIDES ${_dep})
     endforeach()
-    add_subdirectory(${DEP_SOURCE_DIR} "aui.boot-build-${AUI_MODULE_NAME}")
+    if (EXISTS "${DEP_SOURCE_DIR}/CMakeLists.txt")
+        add_subdirectory(${DEP_SOURCE_DIR} "aui.boot-build-${AUI_MODULE_NAME}")
+    else()
+        message(STATUS "${AUI_MODULE_NAME} has no CMakeLists.txt, only fetched: use ${AUI_MODULE_NAME}_ROOT")
+    endif()
     set_property(GLOBAL PROPERTY AUIB_SUBDIRECTORY_OVERRIDES ${_overrides_before})
 endfunction()
 

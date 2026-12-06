@@ -19,6 +19,8 @@
 #include <AUI/Platform/linux/IPlatformAbstraction.h>
 #include <AUI/Platform/linux/gtk/epoxy_map.hpp>
 #include "PlatformAbstractionGtk.h"
+#include <AUI/GL/IOpenGLObserver.h>
+#include <AUI/Util/kAUI.h>
 #include "gtk_functions.h"
 
 using namespace aui::gtk4_fake;
@@ -152,6 +154,11 @@ void OpenGLRenderingContextGtk::gtkSnapshot(GtkWidget* widget, GtkSnapshot* snap
     g_object_unref(holder);
 }
 void OpenGLRenderingContextGtk::endFramebuffer() {
+    AUI_DEFER {
+        if (const auto& observer = gl::IOpenGLObserver::current()) {
+            observer->onFrameEnd();
+        }
+    };
     if (auto fb = std::get_if<gl::Framebuffer>(&mFramebuffer)) {
         // gtk can't flip the Y axis by itself, so we need to do it manually
         fb->bindForRead();
