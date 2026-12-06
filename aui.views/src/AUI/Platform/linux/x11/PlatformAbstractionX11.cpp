@@ -46,14 +46,14 @@ namespace {
 void initializeUtf8CType() {
     // XIM's multibyte preedit callbacks use LC_CTYPE. Xlib has no per-context locale, so initialize this category
     // only when X11 is actually used; changing LC_ALL would also alter application number/date formatting.
-    constexpr std::array locales{ "", "C.UTF-8", "C.utf8", "en_US.UTF-8", "UTF-8" };
-    constexpr std::array<AStringView, 4> utf8Codesets{ "UTF-8", "UTF8", "utf-8", "utf8" };
-    for (const auto* locale : locales) {
+    constexpr std::array LOCALES{ "", "C.UTF-8", "C.utf8", "en_US.UTF-8", "UTF-8" };
+    constexpr std::array<AStringView, 4> UTF8_CODESETS{ "UTF-8", "UTF8", "utf-8", "utf8" };
+    for (const auto* locale : LOCALES) {
         if (!std::setlocale(LC_CTYPE, locale)) {
             continue;
         }
         const AStringView codeset = nl_langinfo(CODESET);
-        if (std::find(utf8Codesets.begin(), utf8Codesets.end(), codeset) != utf8Codesets.end()) {
+        if (std::find(UTF8_CODESETS.begin(), UTF8_CODESETS.end(), codeset) != UTF8_CODESETS.end()) {
             return;
         }
     }

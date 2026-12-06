@@ -25,7 +25,7 @@ struct Codepair {
     uint16_t ucs;
 };
 
-inline constexpr auto keysymtab = std::to_array<Codepair>({
+inline constexpr auto KEYSYM_TABLE = std::to_array<Codepair>({
         { 0x01a1, 0x0104 },
         { 0x01a2, 0x02d8 },
         { 0x01a3, 0x0141 },
@@ -791,13 +791,13 @@ inline constexpr auto keysymtab = std::to_array<Codepair>({
         { 0x20ac, 0x20ac },
     });
     static_assert([] {
-        for (size_t i = 1; i < std::size(keysymtab); ++i) {
-            if (keysymtab[i - 1].keysym >= keysymtab[i].keysym) {
+        for (size_t i = 1; i < std::size(KEYSYM_TABLE); ++i) {
+            if (KEYSYM_TABLE[i - 1].keysym >= KEYSYM_TABLE[i].keysym) {
                 return false;
             }
         }
         return true;
-    }(), "keysymtab must be strictly sorted by keysym");
+    }(), "KEYSYM_TABLE must be strictly sorted by keysym");
 
 }   // namespace detail
 
@@ -834,9 +834,9 @@ constexpr char32_t keysymToUnicode(KeySym keysym) noexcept {
     }
 
     const auto it = std::lower_bound(
-        detail::keysymtab.begin(), detail::keysymtab.end(), keysym,
+        detail::KEYSYM_TABLE.begin(), detail::KEYSYM_TABLE.end(), keysym,
         [](const detail::Codepair& pair, KeySym value) { return pair.keysym < value; });
-    if (it != detail::keysymtab.end() && it->keysym == keysym) {
+    if (it != detail::KEYSYM_TABLE.end() && it->keysym == keysym) {
         return it->ucs;
     }
 

@@ -78,7 +78,7 @@ aui::x11::StyledInputContext createInputContext(
     if (queryError) {
         supported.reset();
     }
-    constexpr std::array<XIMStyle, 10> styles{
+    constexpr std::array<XIMStyle, 10> STYLES{
         XIMPreeditCallbacks | XIMStatusNothing,
         XIMPreeditCallbacks | XIMStatusNone,
         XIMPreeditPosition | XIMStatusNothing,
@@ -90,7 +90,7 @@ aui::x11::StyledInputContext createInputContext(
         XIMPreeditNone | XIMStatusNothing,
         XIMPreeditNone | XIMStatusNone,
     };
-    for (const auto style : styles) {
+    for (const auto style : STYLES) {
         if ((style & XIMPreeditCallbacks) && !callbacks) {
             continue;
         }

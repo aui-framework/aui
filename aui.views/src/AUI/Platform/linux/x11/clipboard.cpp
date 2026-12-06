@@ -191,7 +191,8 @@ void PlatformAbstractionX11::xClipboardClear(const XSelectionClearEvent& event) 
     }
 }
 
-static bool convertSingleTarget(Display* dpy, Window requestor, Atom property, Atom target, std::string_view text, Time timestamp) {
+namespace {
+bool convertSingleTarget(Display* dpy, Window requestor, Atom property, Atom target, std::string_view text, Time timestamp) {
     if (property == None) {
         return false;
     }
@@ -236,6 +237,7 @@ static bool convertSingleTarget(Display* dpy, Window requestor, Atom property, A
     }
     return false;
 }
+}   // namespace
 
 void PlatformAbstractionX11::xHandleClipboard(const XEvent& event) {
     const auto& request = event.xselectionrequest;
