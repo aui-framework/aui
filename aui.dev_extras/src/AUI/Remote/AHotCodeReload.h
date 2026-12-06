@@ -119,6 +119,9 @@
  *    actions or re-calling UI inflate routines `setContents`). See [setup](#setup).
  * 4. Do not modify struct or class layouts, function signatures; the system cannot reliably detect or adjust for such
  *    changes.
+ * 5. C++20 coroutines: a coroutine started after the patch runs the new code, one already suspended finishes with the old
+ *    code (its frame has the old layout). To see the change, start the coroutine again in `patchEnd`.
+ * 6. `thread_local` variables can be changed in code, but a patch can't add a new one.
  *
  * !!! success "What will change (in the new version of function)"
  *
@@ -221,7 +224,7 @@ public:
 
 private:
     struct Priv;
-    aui::fast_pimpl<Priv, 0x100> mPriv;
+    aui::fast_pimpl<Priv, 0x200> mPriv;
 
 
     /**
