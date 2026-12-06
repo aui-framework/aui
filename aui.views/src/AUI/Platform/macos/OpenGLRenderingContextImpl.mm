@@ -123,6 +123,7 @@ void OpenGLRenderingContext::endResize(ASurface& window) {
 void OpenGLRenderingContext::endPaint(ASurface& window) {
     mDrawList.optimize();
     mDrawList.draw(*mRenderer, mWindowTarget);
+    presentToBackbuffer();
     mDrawList.clear();
 
     [static_cast<NSOpenGLContext*>(ourContext) flushBuffer];
