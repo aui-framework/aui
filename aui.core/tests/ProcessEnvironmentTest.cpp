@@ -15,7 +15,7 @@
 #include <cstdlib>
 
 #if !AUI_PLATFORM_WIN
-TEST(ProcessEnvironmentTest, PreservesUnsetEmptyAndUtf8Values) {
+TEST(ProcessEnvironmentLookup, PreservesUnsetEmptyAndUtf8Values) {
     const AString name = "AUI_TEST_ENVIRONMENT_VALUE";
     const auto previous = AProcess::getEnvironmentVariable(name);
     AUI_DEFER {
