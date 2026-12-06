@@ -12,6 +12,7 @@
 #include <gmock/gmock.h>
 #include "AUI/UITest.h"
 #include "AUI/Render/ARender/GL/OpenGLBackend.hpp"
+#include "AUI/Thread/AThread.h"
 #include "AUI/Util/UIBuildingHelpers.h"
 
 using namespace ass;
@@ -77,4 +78,30 @@ TEST_F(UIOpenGLRendererTest, CheckRenderer) {
         PngImageLoader::save(fos, img);
     }
     By::name(".test").check(averageColor(AColor::RED));
+}
+
+TEST_F(UIOpenGLRendererTest, VsyncControl) {
+    if (!mWindow->isVsyncSupported()) {
+        GTEST_SKIP() << "VSync control is unavailable";
+    }
+
+    auto secondWindow = _new<AWindow>();
+    secondWindow->show();
+    AUI_DEFER {
+        secondWindow->close();
+        AThread::processMessages();
+    };
+    AThread::processMessages();
+
+    EXPECT_EQ(mWindow->getRenderingContext()->swapInterval(), 0);
+    EXPECT_EQ(secondWindow->getRenderingContext()->swapInterval(), 0);
+
+    for (bool enabled : { true, false }) {
+        mWindow->setVsyncEnabled(enabled);
+        for (const auto& window : { mWindow, secondWindow }) {
+            window->redraw();
+            EXPECT_EQ(window->isVsyncEnabled(), enabled);
+            EXPECT_EQ(window->getRenderingContext()->swapInterval(), enabled ? 1 : 0);
+        }
+    }
 }

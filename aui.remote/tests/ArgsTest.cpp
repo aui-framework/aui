@@ -235,6 +235,19 @@ TEST(ArgsTest, Resize) {
     EXPECT_THROW(buildRequest(parse({ "resize", "wide", "600" })), ArgsError);
 }
 
+TEST(ArgsTest, Vsync) {
+    auto read = request({ "vsync" });
+    EXPECT_EQ(read.method, "window.vsync");
+    EXPECT_FALSE(read.params.contains("interval"));
+    EXPECT_EQ(request({ "vsync", "on" }).params["interval"].asInt(), 1);
+    EXPECT_EQ(request({ "vsync", "off" }).params["interval"].asInt(), 0);
+    auto two = request({ "vsync", "2", "--window", "v1:1" });
+    EXPECT_EQ(two.params["interval"].asInt(), 2);
+    EXPECT_EQ(two.params["windowId"].asString(), "v1:1");
+    EXPECT_THROW(buildRequest(parse({ "vsync", "-1" })), ArgsError);
+    EXPECT_THROW(buildRequest(parse({ "vsync", "fast" })), ArgsError);
+}
+
 TEST(ArgsTest, Scale) {
     auto scale = request({ "scale", "1.5", "--window", "v1:1" });
     EXPECT_EQ(scale.method, "window.setScale");

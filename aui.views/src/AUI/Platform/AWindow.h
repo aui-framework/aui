@@ -925,6 +925,33 @@ signals:
     void onPointerMove(glm::vec2 pos, const APointerMoveEvent& event) override;
     void onPointerPressed(const APointerPressedEvent& event) override;
 
+    /**
+     * @brief See [IRenderingContext::isVsyncSupported()].
+     */
+    [[nodiscard]] bool isVsyncSupported() const noexcept;
+
+    /**
+     * @brief Reports whether VSync is enabled for this window.
+     * @return `true` if the last recorded swap interval is greater than zero.
+     * @details
+     * See [AWindow::setVsyncEnabled()] for when changes take effect.
+     * See [IRenderingContext::swapInterval()] to get the swap interval.
+     * @throws [AException] if VSync control is unsupported. See [AWindow::isVsyncSupported()].
+     */
+    [[nodiscard]] bool isVsyncEnabled() const;
+
+    /**
+     * @brief Requests a change to the VSync state.
+     * @param state `true` to enable VSync, `false` to disable it.
+     * @details
+     * Each window applies the request at the start of its next frame. Until then,
+     * [AWindow::isVsyncEnabled()] returns the previous state for that window.
+     * The requested state is shared by all windows using the same rendering backend.
+     * See [IRenderingContext::setSwapInterval()] for direct swap interval control.
+     * @throws [AException] if VSync control is unsupported. See [AWindow::isVsyncSupported()].
+     */
+    void setVsyncEnabled(bool state);
+
 protected:
 #if AUI_PLATFORM_WIN
     aui::win32::Icon mIcon;
