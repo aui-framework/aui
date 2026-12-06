@@ -109,8 +109,8 @@ AGlibPtr<GdkCursor> createCursorFromImage(AImageView img, glm::ivec2 hotspot) {
         using source_image_t = std::decay_t<decltype(source)>;
         using destination_image_t = std::decay_t<decltype(destination)>;
 
-        static constexpr auto sourceFormat = (APixelFormat::Value) source_image_t::FORMAT;
-        static constexpr auto destinationFormat = (APixelFormat::Value) destination_image_t::FORMAT;
+        static constexpr auto sourceFormat = (APixelFormat) source_image_t::FORMAT;
+        static constexpr auto destinationFormat = (APixelFormat) destination_image_t::FORMAT;
 
         std::transform(
             source.begin(), source.end(), const_cast<destination_image_t::Color*>(destination.begin()),
