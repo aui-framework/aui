@@ -1422,6 +1422,19 @@ void OpenGLBackend::customGlCallback(const ADrawList::CustomGlCallback& v, const
     if (!v.callback) return;
     GLDebugGroupLocal debugGroup("customGlCallback");
     v.callback(transform);
+
+    // the callback could have left anything bound. the state that is set per draw (programs, textures, blending,
+    // scissor box) is set by the next command anyway; the rest is restored here.
+    gl::Program::currentShader() = nullptr;
+    gl::State::bindVertexArray(0);
+    gl::State::activeTexture(0);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_CULL_FACE);
+    glDisable(GL_STENCIL_TEST);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    if (mCurrentRenderTarget) {
+        setRenderTarget(mCurrentRenderTarget, mViewportSize);
+    }
 }
 
 void OpenGLBackend::backdrops(glm::ivec2 position, glm::ivec2 size, std::span<const ass::Backdrop::Preprocessed> backdrops) {

@@ -90,10 +90,10 @@ public:
      * @brief Executes a [ACanvas::enqueueGlCallback]'d callback. See that method before using this.
      * @details
      * The clip rect (`setClipRect`) and mask (`setMask`) in effect at the point the callback was enqueued
-     * are applied beforehand, same as for any other draw command. Nothing else is guaranteed: the callback
-     * runs with whatever GL state (bound program, VAO, textures, blend mode...) the previous command in the
-     * draw list happened to leave behind, and the next command will likewise run with whatever state the
-     * callback leaves behind.
+     * are applied beforehand, same as for any other draw command, and the current render target is bound.
+     * Nothing else is guaranteed: the callback runs with whatever GL state (bound program, VAO, textures,
+     * blend mode...) the previous command in the draw list happened to leave behind. Afterwards, the backend
+     * restores the render target, the viewport and the tests it relies upon.
      *
      * The default implementation logs a warning and does nothing, since it's only meaningful on backends
      * that actually have an OpenGL context (see [OpenGLBackend]). A backend that cannot execute raw GL

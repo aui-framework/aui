@@ -147,10 +147,13 @@ public:
      *   when you call `enqueueGlCallback`. Don't capture anything by reference that might be gone by then.
      * - The clip rect active at enqueue time is applied as the GL scissor box beforehand, same as for any
      *   other draw command, so you don't need to (and can't easily) handle clipping yourself.
-     * - AUI makes no promise about what GL state (bound program, VAO, textures, blend function, depth/
-     *   stencil state, etc.) is active when your callback runs, and it makes no promise about restoring
-     *   its own state after your callback either. You must save/restore (or at least not rely on and not
-     *   leak) whatever GL state you touch - see `examples/ui/opengl_simple` for the save/cleanup pattern.
+     * - AUI makes no promise about what GL state (bound program, VAO, textures, blend function, etc.) is
+     *   active when your callback runs, except that the framebuffer AUI renders to is bound: draw to it,
+     *   or bind it back after rendering elsewhere (query `GL_DRAW_FRAMEBUFFER_BINDING` at the beginning
+     *   of the callback). After the callback, AUI binds its framebuffer, viewport and scissor test again
+     *   and disables depth, stencil and face culling; other state you touch (programs, textures, buffers)
+     *   must not be relied upon by AUI's own state caches - see `examples/ui/opengl_simple` for the
+     *   cleanup pattern.
      * - `enqueueGlCallback` is only ever meaningful together with the OpenGL backend
      *   ([OpenGLBackend], under `AUI/Render/ARender/GL`). It is the one sanctioned crack in that
      *   boundary - everything else in the framework is written against [IRenderer]/[ACanvas] and does not

@@ -268,8 +268,9 @@ void ADisplayListCanvas::add(ADrawList::StoredCommand::Command command, const AP
     auto st = mTransform;
     auto bt = mBaseTransform;
 
-    if (!isSimple(st)) {
+    if (!isSimple(st) || std::holds_alternative<ADrawList::CustomGlCallback>(command)) {
         // This shouldn't normally happen with setTransform(), but might with setTransformForced().
+        // A gl callback has no geometry to apply the transform to: it receives the whole transform instead.
         // Flush simple transform into base.
         bt = bt * st;
         st = glm::mat4(1.f);
