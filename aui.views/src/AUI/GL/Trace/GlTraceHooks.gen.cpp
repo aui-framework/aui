@@ -998,12 +998,12 @@ void APIENTRY hook_glEnable(GLenum cap) {
     real::glEnable(cap);
 }
 
-void APIENTRY hook_glFinish(void) {
+void APIENTRY hook_glFinish() {
     if (capturing()) { Call("glFinish").write(); }
     real::glFinish();
 }
 
-void APIENTRY hook_glFlush(void) {
+void APIENTRY hook_glFlush() {
     if (capturing()) { Call("glFlush").write(); }
     real::glFlush();
 }
@@ -1058,7 +1058,7 @@ void APIENTRY hook_glNewList(GLuint list, GLenum mode) {
     real::glNewList(list, mode);
 }
 
-void APIENTRY hook_glEndList(void) {
+void APIENTRY hook_glEndList() {
     if (capturing()) { Call("glEndList").write(); }
     real::glEndList();
 }
@@ -1269,7 +1269,7 @@ void APIENTRY hook_glEdgeFlagv(const GLboolean *flag) {
     real::glEdgeFlagv(flag);
 }
 
-void APIENTRY hook_glEnd(void) {
+void APIENTRY hook_glEnd() {
     if (capturing()) { Call("glEnd").write(); }
     real::glEnd();
 }
@@ -1975,7 +1975,7 @@ GLint APIENTRY hook_glRenderMode(GLenum mode) {
     return result;
 }
 
-void APIENTRY hook_glInitNames(void) {
+void APIENTRY hook_glInitNames() {
     if (capturing()) { Call("glInitNames").write(); }
     real::glInitNames();
 }
@@ -1990,7 +1990,7 @@ void APIENTRY hook_glPassThrough(GLfloat token) {
     real::glPassThrough(token);
 }
 
-void APIENTRY hook_glPopName(void) {
+void APIENTRY hook_glPopName() {
     if (capturing()) { Call("glPopName").write(); }
     real::glPopName();
 }
@@ -2020,7 +2020,7 @@ void APIENTRY hook_glAccum(GLenum op, GLfloat value) {
     real::glAccum(op, value);
 }
 
-void APIENTRY hook_glPopAttrib(void) {
+void APIENTRY hook_glPopAttrib() {
     if (capturing()) { Call("glPopAttrib").write(); }
     real::glPopAttrib();
 }
@@ -2181,7 +2181,7 @@ void APIENTRY hook_glFrustum(GLdouble left, GLdouble right, GLdouble bottom, GLd
     real::glFrustum(left, right, bottom, top, zNear, zFar);
 }
 
-void APIENTRY hook_glLoadIdentity(void) {
+void APIENTRY hook_glLoadIdentity() {
     if (capturing()) { Call("glLoadIdentity").write(); }
     real::glLoadIdentity();
 }
@@ -2216,12 +2216,12 @@ void APIENTRY hook_glOrtho(GLdouble left, GLdouble right, GLdouble bottom, GLdou
     real::glOrtho(left, right, bottom, top, zNear, zFar);
 }
 
-void APIENTRY hook_glPopMatrix(void) {
+void APIENTRY hook_glPopMatrix() {
     if (capturing()) { Call("glPopMatrix").write(); }
     real::glPopMatrix();
 }
 
-void APIENTRY hook_glPushMatrix(void) {
+void APIENTRY hook_glPushMatrix() {
     if (capturing()) { Call("glPushMatrix").write(); }
     real::glPushMatrix();
 }
@@ -2363,7 +2363,7 @@ void APIENTRY hook_glIndexubv(const GLubyte *c) {
     real::glIndexubv(c);
 }
 
-void APIENTRY hook_glPopClientAttrib(void) {
+void APIENTRY hook_glPopClientAttrib() {
     if (capturing()) { Call("glPopClientAttrib").write(); }
     real::glPopClientAttrib();
 }
@@ -3153,7 +3153,7 @@ void APIENTRY hook_glBeginTransformFeedback(GLenum primitiveMode) {
     real::glBeginTransformFeedback(primitiveMode);
 }
 
-void APIENTRY hook_glEndTransformFeedback(void) {
+void APIENTRY hook_glEndTransformFeedback() {
     if (capturing()) { Call("glEndTransformFeedback").write(); }
     real::glEndTransformFeedback();
 }
@@ -3183,7 +3183,7 @@ void APIENTRY hook_glBeginConditionalRender(GLuint id, GLenum mode) {
     real::glBeginConditionalRender(id, mode);
 }
 
-void APIENTRY hook_glEndConditionalRender(void) {
+void APIENTRY hook_glEndConditionalRender() {
     if (capturing()) { Call("glEndConditionalRender").write(); }
     real::glEndConditionalRender();
 }
@@ -3859,12 +3859,12 @@ void APIENTRY hook_glGenTransformFeedbacks(GLsizei n, GLuint *ids) {
     real::glGenTransformFeedbacks(n, ids);
 }
 
-void APIENTRY hook_glPauseTransformFeedback(void) {
+void APIENTRY hook_glPauseTransformFeedback() {
     if (capturing()) { Call("glPauseTransformFeedback").write(); }
     real::glPauseTransformFeedback();
 }
 
-void APIENTRY hook_glResumeTransformFeedback(void) {
+void APIENTRY hook_glResumeTransformFeedback() {
     if (capturing()) { Call("glResumeTransformFeedback").write(); }
     real::glResumeTransformFeedback();
 }
@@ -4866,7 +4866,7 @@ void APIENTRY hook_glMemoryBarrierByRegion(GLbitfield barriers) {
     real::glMemoryBarrierByRegion(barriers);
 }
 
-void APIENTRY hook_glTextureBarrier(void) {
+void APIENTRY hook_glTextureBarrier() {
     if (capturing()) { Call("glTextureBarrier").write(); }
     real::glTextureBarrier();
 }
@@ -5071,7 +5071,7 @@ void APIENTRY hook_glTranslatex(GLfixed x, GLfixed y, GLfixed z) {
     real::glTranslatex(x, y, z);
 }
 
-void APIENTRY hook_glBlendBarrier(void) {
+void APIENTRY hook_glBlendBarrier() {
     if (capturing()) { Call("glBlendBarrier").write(); }
     real::glBlendBarrier();
 }

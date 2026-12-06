@@ -169,6 +169,11 @@ HEADER = """\
 """
 
 
+def params(raw):
+    """the parameter list of a hook; `(void)` is C, clang-tidy wants `()`"""
+    return "" if raw.strip() == "void" else raw
+
+
 def main():
     functions, enums = parse()
     hooked = {}
@@ -188,7 +193,7 @@ def main():
     h.append("namespace aui::gntrace::detail {")
     for function in sorted(CUSTOM):
         ret, args, raw = hooked[function]
-        h.append(f"{ret} APIENTRY hook_{function}({raw});")
+        h.append(f"{ret} APIENTRY hook_{function}({params(raw)});")
     h.append("}\n")
     (OUT_DIR / "GlTraceHooks.gen.h").write_text("\n".join(h))
 
@@ -219,7 +224,7 @@ def main():
             body.append("    if (capturing()) { afterDraw(); }")
         if returns:
             body.append("    return result;")
-        c.append(f"{ret} APIENTRY hook_{function}({raw}) {{")
+        c.append(f"{ret} APIENTRY hook_{function}({params(raw)}) {{")
         c.extend(body)
         c.append("}\n")
     c.append("} // namespace aui::gntrace::detail\n")

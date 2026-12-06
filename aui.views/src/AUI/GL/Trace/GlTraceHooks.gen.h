@@ -923,7 +923,7 @@ void APIENTRY hook_glClearBufferiv(GLenum buffer, GLint drawbuffer, const GLint 
 void APIENTRY hook_glClearBufferuiv(GLenum buffer, GLint drawbuffer, const GLuint *value);
 void APIENTRY hook_glCompileShader(GLuint shader);
 void APIENTRY hook_glCompressedTexImage2D(GLenum target, GLint level, GLenum internalformat, GLsizei width, GLsizei height, GLint border, GLsizei imageSize, const void *data);
-GLuint APIENTRY hook_glCreateProgram(void);
+GLuint APIENTRY hook_glCreateProgram();
 GLuint APIENTRY hook_glCreateShader(GLenum type);
 void APIENTRY hook_glDeleteBuffers(GLsizei n, const GLuint *buffers);
 void APIENTRY hook_glDeleteFramebuffers(GLsizei n, const GLuint *framebuffers);
@@ -951,7 +951,7 @@ void APIENTRY hook_glLinkProgram(GLuint program);
 void * APIENTRY hook_glMapBuffer(GLenum target, GLenum access);
 void * APIENTRY hook_glMapBufferRange(GLenum target, GLintptr offset, GLsizeiptr length, GLbitfield access);
 void APIENTRY hook_glObjectLabel(GLenum identifier, GLuint name, GLsizei length, const GLchar *label);
-void APIENTRY hook_glPopDebugGroup(void);
+void APIENTRY hook_glPopDebugGroup();
 void APIENTRY hook_glPushDebugGroup(GLenum source, GLuint id, GLsizei length, const GLchar *message);
 void APIENTRY hook_glReadBuffer(GLenum src);
 void APIENTRY hook_glShaderSource(GLuint shader, GLsizei count, const GLchar *const*string, const GLint *length);

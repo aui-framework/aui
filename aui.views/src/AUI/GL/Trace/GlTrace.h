@@ -13,6 +13,7 @@
 
 #include <AUI/IO/APath.h>
 #include <AUI/Thread/AFuture.h>
+#include <AUI/Views.h>
 #include <glm/glm.hpp>
 
 class AWindow;
@@ -55,21 +56,21 @@ struct CaptureOptions {
 /**
  * Installs the hooks that live with the context (shader sources, labels, debug groups). Call after glad is loaded.
  */
-void installPermanentHooks();
+API_AUI_VIEWS void installPermanentHooks();
 
 /**
  * Captures the next frame the window draws (it is asked to redraw). The future gets the folder of the trace.
  */
-AFuture<APath> captureFrame(AWindow& window, CaptureOptions options);
+API_AUI_VIEWS AFuture<APath> captureFrame(AWindow& window, CaptureOptions options);
 
 /**
  * From the rendering context: the frame begins; framebufferSize is the size of the default framebuffer in pixels.
  */
-void beginFrame(glm::uvec2 framebufferSize);
+API_AUI_VIEWS void beginFrame(glm::uvec2 framebufferSize);
 
 /**
  * From the rendering context: the frame is in the default framebuffer, right before the swap.
  */
-void endFrame();
+API_AUI_VIEWS void endFrame();
 
 }   // namespace aui::gntrace
