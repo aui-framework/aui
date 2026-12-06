@@ -13,7 +13,7 @@
 
 #include <AUI/IO/APath.h>
 #include <AUI/Thread/AFuture.h>
-#include <AUI/Views.h>
+#include <AUI/api.h>
 #include <glm/glm.hpp>
 
 class AWindow;
@@ -54,23 +54,15 @@ struct CaptureOptions {
 };
 
 /**
- * Installs the hooks that live with the context (shader sources, labels, debug groups). Call after glad is loaded.
+ * Lets gntrace watch the GL context and the frames of the renderer (see `gl::IOpenGLObserver`). [ARemoteDebug::start]
+ * calls it. Shader sources are known for shaders compiled after that: call it before the first window is created.
  */
-API_AUI_VIEWS void installPermanentHooks();
+API_AUI_DEV_EXTRAS void enable();
 
 /**
- * Captures the next frame the window draws (it is asked to redraw). The future gets the folder of the trace.
+ * Captures the next frame the window draws (it is asked to redraw). The future gets the folder of the trace. Needs
+ * `enable()`.
  */
-API_AUI_VIEWS AFuture<APath> captureFrame(AWindow& window, CaptureOptions options);
-
-/**
- * From the rendering context: the frame begins; framebufferSize is the size of the default framebuffer in pixels.
- */
-API_AUI_VIEWS void beginFrame(glm::uvec2 framebufferSize);
-
-/**
- * From the rendering context: the frame is in the default framebuffer, right before the swap.
- */
-API_AUI_VIEWS void endFrame();
+API_AUI_DEV_EXTRAS AFuture<APath> captureFrame(AWindow& window, CaptureOptions options);
 
 }   // namespace aui::gntrace

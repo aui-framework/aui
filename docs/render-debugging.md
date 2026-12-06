@@ -4,7 +4,8 @@
 
 RenderDoc does not capture OpenGL on macOS. AUI captures a frame itself, at the level of GL calls: every GL call of the
 process (AUI's, and the application's own GL code, as long as it goes through `<AUI/GL/gl.h>`) is written down for one
-frame. The result is a folder that is a program drawing the same frame:
+frame. The result is a folder that is a program drawing the same frame. The capture is part of `aui::dev_extras` and
+works in applications that start the remote agent ([ARemoteDebug::start], see [agentic-development]):
 
 ```bash
 aui-remote cli capture --pid <pid> [--path frame.gntrace] [--draws]
@@ -36,6 +37,8 @@ Reading `trace.h`:
 - `// UNSUPPORTED` marks calls the trace can't replay (e.g., vertex arrays in client memory).
 
 Hooks are installed only for the captured frame, except a few rarely called functions (shader sources, labels) whose
-data the trace needs from before the frame. The hooks are generated from glad.h by
-`aui.views/tools/gntrace/gen_hooks.py`; functions with pointer arguments are hooked by hand in
+data the trace needs from before the frame. These are installed by [ARemoteDebug::start]: start the agent before the
+first window, otherwise the sources of shaders compiled before it are unknown to the trace. Applications without
+`aui::dev_extras` have none of this: `aui.views` only calls `gl::IOpenGLObserver`. The hooks are generated from glad.h
+by `aui.dev_extras/tools/gntrace/gen_hooks.py`; functions with pointer arguments are hooked by hand in
 `GlTraceCustomHooks.cpp`.

@@ -13,6 +13,7 @@
 #include <chrono>
 #include <fmt/chrono.h>
 #include <fmt/format.h>
+#include <AUI/GL/IOpenGLObserver.h>
 #include <AUI/Image/png/PngImageLoader.h>
 #include <AUI/IO/AFileOutputStream.h>
 #include <AUI/Logging/ALogger.h>
@@ -69,15 +70,16 @@ void install(const HookEntry& entry) {
     *entry.real = *entry.glad;
     *entry.glad = entry.hook;
 }
-}   // namespace
 
-void aui::gntrace::installPermanentHooks() {
+/// the hooks that live with the context: shader sources and labels, which the frame may use long after they are set
+void installPermanentHooks() {
     for (std::size_t i = 0; i < HOOKS_COUNT; ++i) {
         if (HOOKS[i].permanent) {
             install(HOOKS[i]);
         }
     }
 }
+}   // namespace
 
 void detail::installCaptureHooks() {
     for (std::size_t i = 0; i < HOOKS_COUNT; ++i) {
@@ -189,7 +191,14 @@ void aui::gntrace::afterDraw() {
 
 // capture --------------------------------------------------------------------------------------------------------------
 
+namespace {
+bool gEnabled = false;
+}
+
 AFuture<APath> aui::gntrace::captureFrame(AWindow& window, CaptureOptions options) {
+    if (!gEnabled) {
+        throw AException("gntrace: not enabled; call aui::gntrace::enable()");
+    }
     if (options.directory.empty()) {
         const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
         options.directory = APath::workingDir() / "{:%Y-%m-%d_%H-%M-%S}.gntrace"_format(now);
@@ -201,7 +210,8 @@ AFuture<APath> aui::gntrace::captureFrame(AWindow& window, CaptureOptions option
     return future;
 }
 
-void aui::gntrace::beginFrame(glm::uvec2 framebufferSize) {
+namespace {
+void beginFrame(glm::uvec2 framebufferSize) {
     installPermanentHooks();   // glad may have been loaded again
     if (!gPending) {
         return;
@@ -220,7 +230,7 @@ void aui::gntrace::beginFrame(glm::uvec2 framebufferSize) {
     ALogger::info(LOG_TAG) << "Capturing a frame into " << gCapture->options.directory;
 }
 
-void aui::gntrace::endFrame() {
+void endFrame() {
     if (!gCapture) {
         return;
     }
@@ -251,6 +261,22 @@ void aui::gntrace::endFrame() {
     ALogger::info(LOG_TAG) << "Captured " << gCapture->draws << " draws into " << gCapture->options.directory << ": "
                            << gCapture->errors << " GL errors (// ERROR), " << gCapture->unsupported
                            << " unsupported calls (// UNSUPPORTED)";
+}
+
+class Observer : public gl::IOpenGLObserver {
+public:
+    void onContextCreated() override { installPermanentHooks(); }
+    void onFrameBegin(glm::uvec2 framebufferSize) override { beginFrame(framebufferSize); }
+    void onFrameEnd() override { endFrame(); }
+};
+}   // namespace
+
+void aui::gntrace::enable() {
+    if (std::exchange(gEnabled, true)) {
+        return;
+    }
+    gl::IOpenGLObserver::setCurrent(_new<Observer>());
+    installPermanentHooks();   // the context may exist already
 }
 
 // writer ---------------------------------------------------------------------------------------------------------------
