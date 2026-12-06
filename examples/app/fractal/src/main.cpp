@@ -10,9 +10,13 @@
  */
 
 #include <AUI/Platform/Entry.h>
+#include <AUI/Platform/ARenderingContextOptions.h>
 #include "FractalWindow.h"
 
 AUI_ENTRY {
+    // FractalView draws with raw OpenGL into a framebuffer, so it needs ARender over OpenGL (not regfx)
+    ARenderingContextOptions::selectRendering(
+        ARenderingContextOptions::Renderer::ARENDER, ARenderingContextOptions::GraphicsApi::OPENGL);
     _new<FractalWindow>()->show();
     return 0;
 }
