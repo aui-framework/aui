@@ -73,12 +73,32 @@ public:
     virtual IRenderer& renderer() = 0;
 
 
+    /**
+     * @brief Reports whether VSync control is supported.
+     * @details
+     * The value only updates during the context's init, so it's sufficient to check it once
+     * before using the VSync control interface.
+     */
     [[nodiscard]] virtual bool isVsyncSupported() const noexcept {
         return false;
     }
+    /**
+     * @brief Reports the latest recorded swap interval state.
+     * @return the last OpenGL reported value, not the requested state. See [IRenderingContext::setSwapInterval()] for more clarity.
+     * @throws [AException] if VSync control is unsupported. See [IRenderingContext::isVsyncSupported()].
+     */
     [[nodiscard]] virtual int swapInterval() const {
         throw AException("VSync is unsupported for this rendering context");
     }
+    /**
+     * @brief Requests swap interval to be changed.
+     * @param interval should be >=0, as adaptive VSync is unsupported.
+     * @throws [AException] if VSync control is unsupported. See [IRenderingContext::isVsyncSupported()].
+     * @details
+     * Each window applies the request at the start of its next frame. Until then,
+     * [IRenderingContext::swapInterval()] would return the old state before that.
+     * The requested swap interval is shared by all windows using the same rendering backend.
+     */
     virtual void setSwapInterval(int interval) {
         throw AException("VSync is unsupported for this rendering context");
     }
