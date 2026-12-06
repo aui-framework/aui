@@ -31,8 +31,21 @@ _<IRenderer::IPrerenderedString> ADisplayListCanvas::prerenderString(glm::vec2 p
 
 size_t ADisplayListCanvas::save() {
     size_t res = mStates.size();
-    mStates.push_back(State{mTransform, mBaseTransform, mMaskStackDepth, mLayerStackDepth, mClipStackDepth});
+    mStates.push_back(State{mTransform, mBaseTransform, mOpacity, mMaskStackDepth, mLayerStackDepth, mClipStackDepth});
     return res;
+}
+
+bool ADisplayListCanvas::resetState() noexcept {
+    const bool dirty = !mStates.empty() || mTransform != glm::mat4(1.f) || mBaseTransform != glm::mat4(1.f) ||
+                       mOpacity != 1.f || mMaskStackDepth != 0 || mLayerStackDepth != 0 || mClipStackDepth != 0;
+    mStates.clear();
+    mTransform = glm::mat4(1.f);
+    mBaseTransform = glm::mat4(1.f);
+    mOpacity = 1.f;
+    mMaskStackDepth = 0;
+    mLayerStackDepth = 0;
+    mClipStackDepth = 0;
+    return dirty;
 }
 
 void ADisplayListCanvas::restore() {
@@ -41,6 +54,7 @@ void ADisplayListCanvas::restore() {
         mStates.pop_back();
         mTransform = s.transform;
         mBaseTransform = s.baseTransform;
+        mOpacity = s.opacity;
         while (mMaskStackDepth > s.maskStackDepth) popMask();
         while (mLayerStackDepth > s.layerStackDepth) popLayer();
         while (mClipStackDepth > s.clipStackDepth) popClipRect();
@@ -278,6 +292,14 @@ void ADisplayListCanvas::add(ADrawList::StoredCommand::Command command, const AP
 
     if (st != glm::mat4(1.f)) {
         ADrawList::applyTransform(command, st);
+    }
+
+    if (mOpacity < 1.f) {
+        ADrawList::applyOpacity(command, mOpacity);
+        APaint p = paint;
+        p.color.a *= mOpacity;
+        mDrawList.add(std::move(command), bt, p);
+        return;
     }
 
     mDrawList.add(std::move(command), bt, paint);

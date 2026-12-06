@@ -81,12 +81,18 @@ public:
     const glm::mat4& getBaseTransform() const noexcept override { return mBaseTransform; }
     void setBaseTransform(const glm::mat4& transform) noexcept override { mBaseTransform = transform; }
 
+    bool resetState() noexcept override;
+
+    float getOpacity() const noexcept override { return mOpacity; }
+    void setOpacity(float opacity) noexcept override { mOpacity = opacity; }
+
 private:
     void add(ADrawList::StoredCommand::Command command, const APaint& paint = {});
 
     struct State {
         glm::mat4 transform;
         glm::mat4 baseTransform;
+        float opacity;
         size_t maskStackDepth;
         size_t layerStackDepth;
         size_t clipStackDepth;
@@ -94,6 +100,7 @@ private:
     std::vector<State> mStates;
     glm::mat4 mTransform = glm::mat4(1.0f);
     glm::mat4 mBaseTransform = glm::mat4(1.0f);
+    float mOpacity = 1.f;
     size_t mMaskStackDepth = 0;
     size_t mLayerStackDepth = 0;
     size_t mClipStackDepth = 0;

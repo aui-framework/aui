@@ -292,6 +292,8 @@ void AWindow::redraw() {
         {
             APerformanceSection s("IRenderingContext::beginPaint");
             mRenderingContext->beginPaint(*this);
+            // whatever was drawn outside of the frame must not shift or clip the frame
+            mRenderingContext->canvas().resetState();
         }
         AUI_DEFER {
             APerformanceSection s("IRenderingContext::endPaint");

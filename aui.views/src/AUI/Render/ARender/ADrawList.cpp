@@ -322,6 +322,29 @@ void reorderSegment(AVector<ADrawList::StoredCommand>& cmds, std::size_t segment
 
 } // namespace
 
+void ADrawList::applyOpacity(StoredCommand::Command& command, float opacity) {
+    auto apply = [&](AColor& color) { color.a *= opacity; };
+    auto applyInstances = [&](auto& instances) {
+        for (auto& inst : instances) {
+            apply(inst.color);
+        }
+    };
+    std::visit(aui::lambda_overloaded {
+        [&](SolidRectangles& v) { applyInstances(v.instances); },
+        [&](GradientRectangles& v) { applyInstances(v.colors); },
+        [&](TexturedRectangles& v) { applyInstances(v.instances); },
+        [&](SolidRoundedRectangles& v) { applyInstances(v.instances); },
+        [&](GradientRoundedRectangles& v) { applyInstances(v.colors); },
+        [&](TexturedRoundedRectangles& v) { applyInstances(v.instances); },
+        [&](RectangleBorders& v) { applyInstances(v.instances); },
+        [&](RoundedRectangleBorders& v) { applyInstances(v.instances); },
+        [&](BoxShadow& v) { apply(v.color); },
+        [&](BoxShadowInner& v) { apply(v.color); },
+        [&](Glyphs& v) { applyInstances(v.instances); },
+        [&](auto&) {},   // lines, points and sectors take the color from APaint; other commands carry no color
+    }, command);
+}
+
 void ADrawList::applyTransform(StoredCommand::Command& command, const glm::mat4& transform) {
     if (transform == glm::mat4(1.f)) return;
     std::visit(aui::lambda_overloaded {

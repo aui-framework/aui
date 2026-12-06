@@ -35,6 +35,13 @@ public:
     virtual ~ACanvas() = default;
 
     virtual size_t save() = 0;
+
+    /**
+     * @brief Drops the saved states, the transform and the opacity, i.e., at the beginning of a frame.
+     * @return true if the state was not the initial one.
+     */
+    virtual bool resetState() noexcept = 0;
+
     virtual void restore() = 0;
     virtual void restore(size_t targetStackSize) = 0;
 
@@ -178,4 +185,15 @@ public:
 
     virtual const glm::mat4& getBaseTransform() const noexcept = 0;
     virtual void setBaseTransform(const glm::mat4& transform) noexcept = 0;
+
+    /**
+     * @brief Opacity multiplier applied to everything drawn afterwards. Saved and restored with save() and restore().
+     */
+    [[nodiscard]]
+    virtual float getOpacity() const noexcept = 0;
+
+    /**
+     * @see getOpacity
+     */
+    virtual void setOpacity(float opacity) noexcept = 0;
 };

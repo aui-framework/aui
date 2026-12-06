@@ -76,6 +76,7 @@ void AViewContainerBase::drawView(const _<AView>& view, ARenderContext ctx) {
     }
 
     auto saved = ctx.canvas.save();
+    ctx.canvas.setOpacity(ctx.canvas.getOpacity() * view->getOpacity());
 
     auto shiftedContext = ctx.withShiftedPosition(view->getPosition());
 
