@@ -132,3 +132,7 @@ void OpenGLRenderingContext::endPaint(ASurface& window) {
 OpenGLRenderingContext::~OpenGLRenderingContext() {
 }
 
+void OpenGLRenderingContext::bindContext() {
+    // the context is shared between all windows; framebuffers belong to the context, so the attached view doesn't matter.
+    [static_cast<NSOpenGLContext*>(ourContext) makeCurrentContext];
+}

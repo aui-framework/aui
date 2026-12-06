@@ -374,6 +374,14 @@ protected:
      */
     void setContents(const _<AViewContainer>& container);
 
+    template <typename Container>
+    requires (!aui::convertible_to<Container, _<AViewContainer>>)
+    void setContents(Container&&) {
+        static_assert(
+            aui::always_false<Container>,
+            "====================> AViewContainer::setContents: Passed an AView instead of AViewContainer; wrap AView with some kind of container, i.e., view -> Centered { view }");
+    }
+
     /**
      * @brief Set new layout manager for this AViewContainerBase. DESTROYS OLD LAYOUT MANAGER WITH ITS VIEWS!!!
      */
@@ -438,4 +446,17 @@ private:
     void removeViewImpl(const _<AView>& view, std::unique_lock<ASpinlockMutex>& lock);
     void setLayoutImpl(_unique<ALayout> layout, std::unique_lock<ASpinlockMutex>& lock);
     void removeAllViewsImpl(std::unique_lock<ASpinlockMutex>& lock);
+
+    /**
+     * @brief Takes the view out of another container it is in now, before it becomes a child of this one.
+     * @details
+     * Otherwise the view stays among the children of its old container, which, on its death or when it loses its
+     * children, would reset the parent of the view, and every redraw() of the view would go nowhere.
+     */
+    void adoptView(const _<AView>& view, std::unique_lock<ASpinlockMutex>& lock);
+
+    /**
+     * @brief Resets the parent of a child that is leaving, unless the child already belongs to another container.
+     */
+    void releaseView(AView& view) noexcept;
 };

@@ -68,11 +68,25 @@ if(AUIB_COMPONENTS)
     list(APPEND AUIB_COMPONENTS core)
     list(APPEND AUIB_COMPONENTS crypt) # toolbox
     list(APPEND AUIB_COMPONENTS image) # toolbox
+    if (curl IN_LIST AUIB_COMPONENTS)
+        list(APPEND AUIB_COMPONENTS network) # AWebsocketServer
+    endif()
     if (views IN_LIST AUIB_COMPONENTS)
         list(APPEND AUIB_COMPONENTS xml)
         if (NOT CMAKE_CROSSCOMPILING)
             list(APPEND AUIB_COMPONENTS toolbox)
         endif()
+    endif()
+    # aui-remote comes along when everything it needs is built
+    set(_remote_deps views curl json image crypt network)
+    set(_remote_possible TRUE)
+    foreach(_dep ${_remote_deps})
+        if (NOT _dep IN_LIST AUIB_COMPONENTS)
+            set(_remote_possible FALSE)
+        endif()
+    endforeach()
+    if (_remote_possible AND NOT CMAKE_CROSSCOMPILING)
+        list(APPEND AUIB_COMPONENTS remote)
     endif()
 endif()
 list(REMOVE_DUPLICATES AUIB_COMPONENTS)
@@ -103,11 +117,26 @@ function(define_aui_component AUI_COMPONENT_NAME)
     add_subdirectory("aui.${AUI_COMPONENT_NAME}")
 endfunction()
 
+if (CMAKE_SYSTEM_NAME STREQUAL "Emscripten")
+    # One exception/setjmp model for AUI and every dependency AUI.Boot builds (CMAKE_*_FLAGS are forwarded to them):
+    # native wasm exceptions (aui.core/CMakeLists.txt) can't be linked with emscripten's JS setjmp/longjmp that
+    # freetype and plutovg would get by default ("undefined symbol: emscripten_longjmp").
+    string(APPEND CMAKE_C_FLAGS " -fwasm-exceptions -sSUPPORT_LONGJMP=wasm")
+    string(APPEND CMAKE_CXX_FLAGS " -fwasm-exceptions -sSUPPORT_LONGJMP=wasm")
+endif()
+
 if(AUIB_DISABLE)
     find_package(ZLIB REQUIRED)
 else()
+    unset(_zlib_args)
+    if (CMAKE_SYSTEM_NAME STREQUAL "Emscripten")
+        # the functable stubs of runtime CPU detection produce a wasm that wasm-opt fails to parse
+        # ("popping from empty stack"); wasm has a single instruction set anyway
+        set(_zlib_args CMAKE_ARGS -DWITH_RUNTIME_CPU_DETECTION=OFF)
+    endif()
     auib_import(ZLIB https://github.com/aui-framework/zlib-ng
-                VERSION b583a325937227d7834ae541cf88c1f273da113e)
+                VERSION b583a325937227d7834ae541cf88c1f273da113e
+                ${_zlib_args})
 endif()
 
 # define all components
@@ -127,7 +156,11 @@ define_aui_component(xml)
 define_aui_component(json)
 define_aui_component(audio)
 define_aui_component(updater)
-define_aui_component(remote_tools)
+define_aui_component(dev_extras)
+if (NOT CMAKE_CROSSCOMPILING)
+    # a tool for the host, needs the modules above
+    define_aui_component(remote)
+endif()
 
 if (NOT ANDROID AND NOT IOS)
     define_aui_component(uitests)
@@ -163,6 +196,8 @@ set(AUI_ALL_COMPONENTS core
                        toolbox
                        audio
                        updater
+                       dev_extras
+                       remote
         )
 
 

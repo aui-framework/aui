@@ -41,7 +41,7 @@ void SoftwareRenderingContextX11::init(const IRenderingContext::Init& init) {
         swa.colormap = cmap;
         swa.event_mask =
             ExposureMask | KeyPressMask | KeyReleaseMask | ButtonPressMask | ButtonReleaseMask | StructureNotifyMask |
-            PointerMotionMask | StructureNotifyMask | PropertyChangeMask | StructureNotifyMask;
+            PointerMotionMask | StructureNotifyMask | PropertyChangeMask | StructureNotifyMask | FocusChangeMask;
     }
     SoftwareRenderingContext::init(init);
     xInitNativeWindow(init, swa, vi);

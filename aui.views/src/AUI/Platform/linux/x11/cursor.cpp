@@ -35,15 +35,15 @@ private:
 
 class CursorCustomX11 : public ACursor::Custom, public NativeCursorHandle {
 public:
-    CursorCustomX11(AImageView img)
+    CursorCustomX11(AImageView img, glm::ivec2 hotspot)
       : NativeCursorHandle([&]() -> Cursor {
           auto image = XcursorImageCreate(img.width(), img.height());
           if (image == nullptr) {
               ALogger::err("XCursor") << "XcursorImageCreate failed";
               return None;
           }
-          image->xhot = 0;
-          image->yhot = 0;
+          image->xhot = hotspot.x;
+          image->yhot = hotspot.y;
           image->delay = 0;
           static constexpr auto X_FORMAT = APixelFormat::B8G8R8A8_UNORM;
           AFormattedImageView<X_FORMAT> destination(
@@ -78,7 +78,7 @@ void setCursor(AWindow* window, Cursor cursorHandle) {
         return;
     prevCursor = cursorHandle;
 
-    XDefineCursor(PlatformAbstractionX11::ourDisplay, window->getNativeHandle(), cursorHandle);
+    XDefineCursor(PlatformAbstractionX11::ourDisplay, window->nativeHandle(), cursorHandle);
 }
 
 void setFontCursor(AWindow* window, int cursor) {
@@ -95,7 +95,7 @@ void setFontCursor(AWindow* window, int cursor) {
 }
 }   // namespace
 
-_<ACursor::Custom> PlatformAbstractionX11::createCustomCursor(AImageView image) { return _new<CursorCustomX11>(image); }
+_<ACursor::Custom> PlatformAbstractionX11::createCustomCursor(AImageView image, glm::ivec2 hotspot) { return _new<CursorCustomX11>(image, hotspot); }
 
 void PlatformAbstractionX11::applyNativeCursor(const ACursor& cursor, AWindow* pWindow) {
     if (!bool(PlatformAbstractionX11::ourDisplay)) {
@@ -126,6 +126,14 @@ void PlatformAbstractionX11::applyNativeCursor(const ACursor& cursor, AWindow* p
                       setFontCursor(pWindow, XC_sb_v_double_arrow);
                       break;
                   }
+                  case ACursor::NWSE_RESIZE: {
+                      setFontCursor(pWindow, XC_bottom_right_corner);
+                      break;
+                  }
+                  case ACursor::NESW_RESIZE: {
+                      setFontCursor(pWindow, XC_bottom_left_corner);
+                      break;
+                  }
                   case ACursor::MOVE: {
                       setFontCursor(pWindow, XC_fleur);
                       break;
@@ -138,43 +146,15 @@ void PlatformAbstractionX11::applyNativeCursor(const ACursor& cursor, AWindow* p
               }
           },
           [&](const _<IDrawable>& drawable) {
-              static AMap<_<IDrawable>, AMap<int, _<CursorCustomX11>>> cache;
+              static AMap<_<IDrawable>, AMap<std::tuple<int, int, float, float>, _<CursorCustomX11>>> cache;
 
-              auto custom = cache[drawable].getOrInsert(int(pWindow->getDpiRatio() * 10), [&] {
-                  return _new<CursorCustomX11>(drawable->rasterize(glm::ivec2(cursor.size() * pWindow->getDpiRatio())));
-              });
+              auto custom = cache[drawable].getOrInsert(
+                  { int(pWindow->getDpiRatio() * 10), cursor.size(), cursor.hotspot().x, cursor.hotspot().y }, [&] {
+                      auto image = drawable->rasterize(glm::ivec2(cursor.size() * pWindow->getDpiRatio()));
+                      return _new<CursorCustomX11>(image, ACursor::hotspotInPixels(cursor.hotspot(), image.size()));
+                  });
 
               setCursor(pWindow, custom->handle());
           } },
         cursor.value());
-}
-
-void PlatformAbstractionX11::windowSetStyle(AWindow& window, WindowStyle ws) {
-    if (!!(ws & (WindowStyle::SYS | WindowStyle::NO_DECORATORS))) {
-        // note the struct is declared elsewhere, is here just for clarity.
-        // code is from [http://tonyobryan.com/index.php?article=9][1]
-        typedef struct Hints {
-            unsigned long flags;
-            unsigned long functions;
-            unsigned long decorations;
-            long inputMode;
-            unsigned long status;
-        } Hints;
-
-        /*
-         * flags:
-         * LS
-         *  0 - close disable
-         *  1 - decorations disable
-         * MS
-         */
-        Hints hints;
-
-        // code to remove decoration
-        hints.flags = 2;
-        hints.decorations = 0;
-        XChangeProperty(
-            PlatformAbstractionX11::ourDisplay, nativeHandle(window), PlatformAbstractionX11::ourAtoms.wmHints,
-            PlatformAbstractionX11::ourAtoms.wmHints, 32, PropModeReplace, (unsigned char*) &hints, 5);
-    }
 }

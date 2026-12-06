@@ -100,6 +100,15 @@ public:
     void run(const std::function<void()>& fun, Priority priority = PRIORITY_MEDIUM);
     void clear();
     void runLaterTasks();
+
+    /**
+     * @brief Runs the queued tasks on the calling thread until the queues are empty.
+     * @details
+     * For a pool without workers. On emscripten (no pthreads) the global pool has none and the event loop calls this
+     * every frame; a future waited for runs its task right away (AFutureWait::ALLOW_TASK_EXECUTION_IF_NOT_PICKED_UP).
+     */
+    void runQueuedTasks();
+
     static void enqueue(const std::function<void()>& fun, Priority priority = PRIORITY_MEDIUM);
 
     void setWorkersCount(std::size_t workersCount);
@@ -144,28 +153,30 @@ public:
     template <typename Iterator, typename Functor>
     auto parallel(Iterator begin, Iterator end, Functor&& functor);
 
+    /**
+     * @brief Runs `fun` on this pool and returns the future of its result.
+     * @details
+     * Destroying the last copy of the future cancels the task: a pending one is removed from the queue, a running one
+     * gets its thread interrupted (see AFuture). Spell the captures out: a task that captures `this` or a reference
+     * has to be stopped before that object is destroyed, see AAsyncHolder.
+     *
+     * ```cpp
+     * auto size = AThreadPool::global().async([path] { return APath(path).fileSize(); });
+     * ```
+     */
+    template <aui::invocable Callable>
+    [[nodiscard]] auto async(Callable fun) {
+        return *this * std::move(fun);
+    }
+
     template <aui::invocable Callable>
     [[nodiscard]] inline auto operator*(Callable fun) {
         using Value = std::invoke_result_t<Callable>;
-        AFuture<Value> future(std::move(fun));
-        run(
-            [innerWeak = future.inner().weak()]() {
-                /*
-                 * Avoid holding a strong reference - we need to keep future cancellation on reference count exceeding
-                 * even while actual future execution.
-                 */
-                if (auto lock = innerWeak.lock()) {
-                    auto innerUnsafePointer = lock->ptr().get();   // using .get() here in order to bypass
-                                                                   // null check in operator->
-
-                    lock = nullptr;   // destroy strong ref
-
-                    innerUnsafePointer->tryExecute(innerWeak);   // there's a check inside tryExecute to check its
-                                                                 // validity
-                }
-            },
+        auto handles = AFuture<Value>::deferred(std::move(fun));
+        // the queue holds a resolver, not the future: dropping the last future cancels the task even while it runs
+        run([resolver = std::move(handles.second)] { AFuture<Value>::execute(resolver); },
             AThreadPool::PRIORITY_LOWEST);
-        return future;
+        return std::move(handles.first);
     }
 
     class TryLaterException {};
@@ -179,7 +190,8 @@ public:
  * <!-- aui:experimental -->
  * AFutureSet involves functions to efficiently manage multiple AFutures.
  *
- * Guarantees that held futures will never be executed or be during execution after AAsyncHolder is destroyed.
+ * Destroying AFutureSet destroys its futures: the operations nobody else holds are cancelled, but running tasks are not
+ * waited for (see AFuture). To wait for them, use AAsyncHolder.
  */
 template <typename T = void>
 class AFutureSet : public AVector<AFuture<T>> {
@@ -219,7 +231,7 @@ public:
      *
      * The thread on which your callback will be called is undefined.
      *
-     * AFutureSet is not required to be alive when AFutures would potentially call onSuccess callback since a
+     * AFutureSet is not required to be alive when AFutures would potentially call onValue callback since a
      * temporary object is created to keep track of the task completeness.
      */
     template <aui::invocable OnComplete>
@@ -241,7 +253,7 @@ public:
         };
         auto temporary = _new<Temporary>(std::forward<OnComplete>(onComplete), *this);
         for (const AFuture<T>& v : *this) {
-            v.onSuccess([temporary](const auto& v) {
+            v.onValue([temporary](const auto&... v) {
                 for (const AFuture<T>& v : temporary->myCopy) {
                     if (!v.hasResult()) {
                         return;
@@ -261,21 +273,35 @@ auto AThreadPool::parallel(Iterator begin, Iterator end, Functor&& functor) {
     using ResultType = decltype(std::declval<Functor>()(std::declval<Iterator>(), std::declval<Iterator>()));
     AFutureSet<ResultType> futureSet;
 
-    size_t itemCount = end - begin;
-    size_t affinity = (glm::min) (AThreadPool::global().getTotalWorkerCount(), itemCount);
-    if (affinity == 0)
+    const size_t itemCount = end - begin;
+    if (itemCount == 0) {
         return futureSet;
-    size_t itemsPerThread = itemCount / affinity;
+    }
+    // a pool without workers (i.e., on emscripten) still does the work: in one task, run by the waiting thread or the
+    // event loop
+    const size_t affinity = glm::clamp(getTotalWorkerCount(), size_t(1), itemCount);
+    const size_t itemsPerThread = itemCount / affinity;
 
     for (size_t threadIndex = 0; threadIndex < affinity; ++threadIndex) {
         auto forThreadBegin = begin;
         begin += itemsPerThread;
         auto forThreadEnd = threadIndex + 1 == affinity ? end : begin;
+        // each task gets its own copy: forwarding here moved the functor into the first task only
         futureSet.push_back(
-            *this * [functor = std::forward<Functor>(functor), forThreadBegin, forThreadEnd]() -> decltype(auto) {
+            *this * [functor, forThreadBegin, forThreadEnd]() -> decltype(auto) {
                 return functor(forThreadBegin, forThreadEnd);
             });
     }
 
     return futureSet;
 }
+
+namespace aui::impl {
+/// AUI_THREADPOOL goes through this function to warn about its implicit `[=]` capture.
+[[deprecated(
+    "AUI_THREADPOOL captures everything by value, this included: use AThreadPool::global().async([captures] "
+    "{ ... }) or AUI_THREADPOOL_X [captures] { ... }")]]
+inline AThreadPool& threadPoolWithImplicitCapture() {
+    return AThreadPool::global();
+}
+}   // namespace aui::impl

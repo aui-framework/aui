@@ -338,6 +338,24 @@ TEST_F(UILayoutTest, Padding6) {
     expectGeometry(mock, 5, 10, 80, 70);
 }
 
+TEST_F(UILayoutTest, SpacerFixedReactive) {
+    auto space = _new<AProperty<int>>(5);   // AUI_REACT captures by copy, so share the property
+    auto mock = _new<AView>();
+    mock->setExpanding();
+
+    inflate(Vertical {
+        SpacerFixed { AUI_REACT(AMetric(**space, AMetric::T_PX)) },
+        mock,
+    } AUI_OVERRIDE_STYLE { FixedSize(100_px) });
+
+    settleLayout();
+    expectGeometry(mock, 0, 5, 100, 95);
+
+    *space = 30;
+    settleLayout();
+    expectGeometry(mock, 0, 30, 100, 70);
+}
+
 TEST_F(UILayoutTest, Margin1) {
     auto mock = _new<AView>() AUI_OVERRIDE_STYLE {
         Expanding {},
@@ -947,3 +965,12 @@ TEST_F(UILayoutTest, AdvancedGridLayoutMarginTest) {
     EXPECT_EQ(br->getPosition().x, 16 * 4);
     EXPECT_EQ(br->getPosition().y, 16 * 4);
 }
+
+static_assert(aui::convertible_to<declarative::Centered, _<AViewContainer>>);
+static_assert(aui::convertible_to<declarative::Vertical, _<AViewContainer>>);
+static_assert(aui::convertible_to<declarative::Horizontal, _<AViewContainer>>);
+static_assert(aui::convertible_to<declarative::Stacked, _<AViewContainer>>);
+static_assert(aui::convertible_to<declarative::Button, _<AViewContainer>>);
+static_assert(!aui::convertible_to<declarative::Label, _<AViewContainer>>);
+static_assert(!aui::convertible_to<_<AView>, _<AViewContainer>>);
+static_assert(!aui::convertible_to<_<ALabel>, _<AViewContainer>>);

@@ -74,7 +74,11 @@ copy.
 
 <!-- aui:snippet aui.core/tests/StringsTest.cpp core_str_case -->
 
-`trim()`, `trimLeft()` and `trimRight()` remove a single symbol (a space by default)...
+`trim()`, `trimLeft()` and `trimRight()` remove whitespace, line breaks included (like `str.strip()` in Python)...
+
+<!-- aui:snippet aui.core/tests/StringsTest.cpp core_str_trim_whitespace -->
+
+... a single symbol...
 
 <!-- aui:snippet aui.core/tests/StringsTest.cpp core_str_trim_single -->
 

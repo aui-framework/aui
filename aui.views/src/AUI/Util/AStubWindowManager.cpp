@@ -32,6 +32,7 @@ public:
       override
 #endif
     {
+        init.window.updateDpi();
         reallocate(init.window);
         mRenderer = std::static_pointer_cast<SoftwareRenderer>(gStubWindowManagerConfig->renderer);
         mCanvas = std::make_unique<ADisplayListCanvas>(mDrawList, *gStubWindowManagerConfig->renderer);
@@ -80,6 +81,12 @@ void AStubWindowManager::drawFrame(AWindow& window) {
         w->getRenderingContext()->beginPaint(window);
         w->redraw();
         w->getRenderingContext()->endPaint(window);
+        // the frame is drawn; see AWindow::isFrameScheduled
+#if AUI_PLATFORM_WIN
+        w->mRedrawFlag = true;
+#else
+        w->mRedrawFlag = false;
+#endif
     }
 }
 

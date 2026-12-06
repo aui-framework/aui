@@ -58,6 +58,12 @@ if (OPENGL_FOUND OR ANDROID OR IOS)
                 PkgConfig::GLIB
                 PkgConfig::GIO
         )
+        if (TARGET Tests)
+            # ADBusTest uses libdbus API directly to build messages. Tests target is declared in another directory,
+            # hence properties instead of target_link_libraries.
+            set_property(TARGET Tests APPEND PROPERTY INCLUDE_DIRECTORIES ${DBUS_INCLUDE_DIRS})
+            set_property(TARGET Tests APPEND PROPERTY LINK_LIBRARIES ${DBUS_LINK_LIBRARIES})
+        endif ()
 
         file(GLOB_RECURSE sigs src/ *.sigs)
         _aui_check_toolbox()
@@ -109,6 +115,8 @@ if (OPENGL_FOUND OR ANDROID OR IOS)
         aui_link(aui.views PUBLIC freetype)
     elseif (AUI_PLATFORM_EMSCRIPTEN)
         aui_link(aui.views PUBLIC freetype)
+        # WebGL 2 when available (see OpenGLRenderingContextImpl.cpp), WebGL 1 otherwise
+        target_link_options(aui.views PUBLIC -sMAX_WEBGL_VERSION=2 -sMIN_WEBGL_VERSION=1 -sGL_ENABLE_GET_PROC_ADDRESS=1)
     else ()
         aui_link(aui.views PRIVATE freetype)
         aui_link(aui.views PRIVATE OpenGL::GL)

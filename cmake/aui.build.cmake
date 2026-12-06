@@ -142,17 +142,24 @@ else()
     set(AUI_COMPILER_MSVC 0 CACHE INTERNAL "Compiler")
 endif()
 
-if (CMAKE_GENERATOR_PLATFORM MATCHES "(arm64)|(ARM64)" OR CMAKE_SYSTEM_PROCESSOR MATCHES "(aarch64|arm64|ARM64)")
+# CMAKE_SYSTEM_PROCESSOR reflects the *host* on Windows, which is wrong when e.g. an x86 toolchain is used on an ARM64
+# machine. MSVC reports the actual target in CMAKE_<LANG>_COMPILER_ARCHITECTURE_ID.
+set(_aui_arch "${CMAKE_SYSTEM_PROCESSOR}")
+if (MSVC AND CMAKE_CXX_COMPILER_ARCHITECTURE_ID)
+    set(_aui_arch "${CMAKE_CXX_COMPILER_ARCHITECTURE_ID}")
+endif()
+
+if (CMAKE_GENERATOR_PLATFORM MATCHES "(arm64)|(ARM64)" OR _aui_arch MATCHES "(aarch64|arm64|ARM64)")
     set(AUI_ARCH_X86_64 0 CACHE INTERNAL "Arch")
     set(AUI_ARCH_X86 0 CACHE INTERNAL "Arch")
     set(AUI_ARCH_ARM_64 1 CACHE INTERNAL "Arch")
     set(AUI_ARCH_ARM_V7 0 CACHE INTERNAL "Arch")
-elseif (CMAKE_SYSTEM_PROCESSOR MATCHES "armv7-a")
+elseif (_aui_arch MATCHES "armv7-a")
     set(AUI_ARCH_X86_64 0 CACHE INTERNAL "Arch")
     set(AUI_ARCH_X86 0 CACHE INTERNAL "Arch")
     set(AUI_ARCH_ARM_64 0 CACHE INTERNAL "Arch")
     set(AUI_ARCH_ARM_V7 1 CACHE INTERNAL "Arch")
-elseif (CMAKE_SYSTEM_PROCESSOR MATCHES "(x86)|(X86)|(amd64)|(AMD64)|(i.86)")
+elseif (_aui_arch MATCHES "(x86)|(X86)|(x64)|(amd64)|(AMD64)|(i.86)")
     if (CMAKE_SIZEOF_VOID_P STREQUAL 8)
         set(AUI_ARCH_X86_64 1 CACHE INTERNAL "Arch")
         set(AUI_ARCH_X86 0 CACHE INTERNAL "Arch")
@@ -271,6 +278,11 @@ macro(aui_enable_tests AUI_MODULE_NAME)
                 ${_source_dir}/src/*.test.cpp
                 ${_source_dir}/tests/*.cpp
         )
+        if (APPLE)
+            # tests of Objective-C++ platform glue
+            file(GLOB_RECURSE _tests_mm_srcs ${_source_dir}/tests/*.mm)
+            list(APPEND TESTS_SRCS ${_tests_mm_srcs})
+        endif()
 
         if (NOT TARGET Tests)
             set(TESTS_MODULE_NAME Tests)
@@ -817,16 +829,25 @@ macro(_aui_provide_toolbox_for_host)
     set(_workdir ${CMAKE_CURRENT_BINARY_DIR}/aui.toolbox_provider)
     file(MAKE_DIRECTORY ${_workdir})
     file(MAKE_DIRECTORY ${_workdir}/b)
+    if (EXISTS ${AUI_BUILD_AUI_ROOT}/aui.boot.cmake)
+        file(COPY ${AUI_BUILD_AUI_ROOT}/aui.boot.cmake DESTINATION ${_workdir})
+    endif()
     file(WRITE ${_workdir}/CMakeLists.txt [[
 cmake_minimum_required(VERSION 3.16)
 project(aui.toolbox_provider)
 set(CMAKE_CXX_STANDARD 20)
 set(BUILD_SHARED_LIBS FALSE)
 set(AUI_VERSION 377d530a608dc906dbd55d63fee7ceb40150149a)
-file(
-        DOWNLOAD
-        https://raw.githubusercontent.com/aui-framework/aui/${AUI_VERSION}/aui.boot.cmake
-        ${CMAKE_CURRENT_BINARY_DIR}/aui.boot.cmake)
+# the aui.boot.cmake of the AUI that asked for the toolbox, if it is at hand: fixes of AUI.Boot (i.e., AUIB_DISABLE_WERROR)
+# reach the build of the toolbox's dependencies this way
+if (EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/aui.boot.cmake)
+    file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/aui.boot.cmake DESTINATION ${CMAKE_CURRENT_BINARY_DIR})
+else()
+    file(
+            DOWNLOAD
+            https://raw.githubusercontent.com/aui-framework/aui/${AUI_VERSION}/aui.boot.cmake
+            ${CMAKE_CURRENT_BINARY_DIR}/aui.boot.cmake)
+endif()
 include(${CMAKE_CURRENT_BINARY_DIR}/aui.boot.cmake)
 
 auib_import(aui https://github.com/aui-framework/aui
@@ -1230,7 +1251,10 @@ function(aui_module AUI_MODULE_NAME)
             endif()
         endif()
     endif()
-    if (CMAKE_CXX_COMPILER_ID MATCHES "AppleClang")
+    if (AUI_PLATFORM_EMSCRIPTEN)
+        # llvm-strip --strip-unneeded breaks wasm object files (wasm-opt: "popping from empty stack"); emcc strips the
+        # final .wasm itself
+    elseif (CMAKE_CXX_COMPILER_ID MATCHES "AppleClang")
         add_custom_command(
             TARGET ${AUI_MODULE_NAME}
             POST_BUILD
@@ -1257,9 +1281,10 @@ function(aui_module AUI_MODULE_NAME)
                 TARGET ${AUI_MODULE_NAME}
                 POST_BUILD
                 COMMAND $<$<OR:$<CONFIG:Release>,$<CONFIG:MinSizeRel>>:${CMAKE_STRIP}>
+                # one argument for both library types: a generator expression that evaluates to nothing becomes an
+                # empty argument under VERBATIM, and strip takes it for a file name
                 ARGS    $<$<OR:$<CONFIG:Release>,$<CONFIG:MinSizeRel>>:-g>
-                        $<$<AND:$<OR:$<CONFIG:Release>,$<CONFIG:MinSizeRel>>,$<STREQUAL:$<TARGET_PROPERTY:${AUI_MODULE_NAME},TYPE>,STATIC_LIBRARY>>:--strip-unneeded>
-                        $<$<AND:$<OR:$<CONFIG:Release>,$<CONFIG:MinSizeRel>>,$<NOT:$<STREQUAL:$<TARGET_PROPERTY:${AUI_MODULE_NAME},TYPE>,STATIC_LIBRARY>>>:-x>
+                        $<$<OR:$<CONFIG:Release>,$<CONFIG:MinSizeRel>>:$<IF:$<STREQUAL:$<TARGET_PROPERTY:${AUI_MODULE_NAME},TYPE>,STATIC_LIBRARY>,--strip-unneeded,-x>>
                         $<$<OR:$<CONFIG:Release>,$<CONFIG:MinSizeRel>>:$<TARGET_FILE:${AUI_MODULE_NAME}>>
                 COMMENT "Stripping ${AUI_MODULE_NAME} (only for Release/MinSizeRel)"
                 VERBATIM

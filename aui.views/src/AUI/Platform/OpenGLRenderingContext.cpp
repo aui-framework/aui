@@ -16,7 +16,7 @@ static constexpr auto LOG_TAG = "OpenGLRenderingContext";
 
 OpenGLRenderingContext::OpenGLRenderingContext(const ARenderingContextOptions::OpenGL& config) : mConfig(config) {}
 
-#if !defined(_WIN32)
+#if !AUI_PLATFORM_WIN && !AUI_PLATFORM_MACOS
 void OpenGLRenderingContext::bindContext() {
 
 }

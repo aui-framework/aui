@@ -54,8 +54,8 @@ void ASurface::onResize(int width, int height) {
 
 void ASurface::updateDpi() {
     float newDpi = [&]() -> float {
-        float systemDpi = fetchDpiFromSystem();
-        float ratio = mScalingParams.scalingFactor * (UITestState::isTesting() ? 1.f : systemDpi);
+        const float systemDpi = UITestState::isTesting() ? UITestState::systemDpi() : fetchDpiFromSystem();
+        float ratio = mScalingParams.scalingFactor * systemDpi;
         if (!mScalingParams.minimalWindowSizeDp) {
             return ratio;
         }
@@ -197,6 +197,18 @@ void ASurface::focusNextView() {
     }
 }
 
+void ASurface::closeOverlappingSurfaces() {
+    // creating copy because of comodification
+    AVector<_<AOverlappingSurface>> toClose;
+    toClose.reserve(mOverlappingSurfaces.size());
+    for (auto& surface : mOverlappingSurfaces) {
+        toClose << surface;
+    }
+    for (auto& surface : toClose) {
+        closeOverlappingSurface(surface);
+    }
+}
+
 void ASurface::closeOverlappingSurfacesOnClick() {
     // creating copy because of comodification
     AVector<_<AOverlappingSurface>> surfacesToClose;
@@ -233,6 +245,11 @@ void ASurface::onPointerPressed(const APointerPressedEvent& event) {
 
         // handle touchscreen scroll
         if (event.pointerIndex.isFinger()) {
+            // any new touch stops the inertia, whichever finger has flung it: the new touch has a pointer index of its
+            // own (on iOS Safari every touch gets a new Touch.identifier), so it would not stop by the index alone
+            mScrolls.erase(std::remove_if(mScrolls.begin(), mScrolls.end(), [](const Scroll& scroll) {
+                return scroll.scroller.isKinetic();
+            }), mScrolls.end());
             if (auto it = std::find_if(
                     mScrolls.begin(), mScrolls.end(),
                     [&](const Scroll& scroll) { return event.pointerIndex == scroll.pointer; });
@@ -432,6 +449,8 @@ void ASurface::createDevtoolsWindow() {
 }
 
 void ASurface::flagRedraw() {}
+
+bool ASurface::hasPendingLayout() const noexcept { return mWantsLayoutUpdate || !mPendingLayoutRoots.empty(); }
 
 void ASurface::onLayout(glm::ivec2 size) {
     APerformanceSection updateLayout("layout update");

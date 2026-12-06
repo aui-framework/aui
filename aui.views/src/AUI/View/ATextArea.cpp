@@ -13,6 +13,7 @@
 // Created by alex2 on 5/22/2021.
 //
 
+#include <limits>
 #include <range/v3/all.hpp>
 #include "ATextArea.h"
 #include "AScrollArea.h"
@@ -162,6 +163,8 @@ namespace {
 
 ATextArea::ATextArea() {
     mIsMultiline = true;
+    // a text area holds text of any length; the 512 symbols of the single-line fields silently ate the input
+    mMaxTextLength = std::numeric_limits<size_t>::max();
 }
 
 ATextArea::ATextArea(const AString& text) :

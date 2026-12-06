@@ -25,7 +25,7 @@
 #include "AUI/View/A2FingerTransformArea.h"
 #include "AUI/View/AButton.h"
 #include "AUI/Layout/AHorizontalLayout.h"
-#include "AUI/Platform/ACustomCaptionWindow.h"
+#include <AUI/View/ATitlebar.h>
 #include "AUI/View/ACircleProgressBar.h"
 #include "AUI/View/ALabel.h"
 #include "AUI/Layout/AStackedLayout.h"
@@ -84,7 +84,7 @@ void fillWindow(_<AViewContainer> t) {
 
 class AllViewsWindow : public AWindow {
 public:
-    AllViewsWindow() : AWindow("All views", 300_dp, 500_dp, nullptr, WindowStyle::MODAL) {
+    AllViewsWindow() : AWindow("All views", 300_dp, 500_dp) {
         setContents(Centered {
           AScrollArea::Builder()
               .withContents(
@@ -181,22 +181,23 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
         Expanding(1, 1),
       },
       Horizontal {} AUI_LET {
-              mAsync << AUI_THREADPOOL {
+              // the window is under construction here, so the call is bound to the container instead of `this`
+              mAsync << AThreadPool::global().async([container = _weak<AViewContainer>(it)] {
                   auto drawable = IDrawable::fromUrl(
                       "https://raster.shields.io/github/stars/aui-framework/aui?style=raster&logo=github");
-                  AUI_UI_THREAD {
+                  AThread::main()->enqueue(container, [container, drawable] {
                       auto view = Icon { drawable } AUI_OVERRIDE_STYLE {
                           FixedSize { 80_dp, 20_dp },
                           BackgroundImage { {}, {}, {}, Sizing::COVER },
                           Margin { 4_dp },
                           ACursor::POINTER,
                       };
-                      connect(view->clicked, [] {
+                      AObject::connect(view->clicked, view, [] {
                           APlatform::openUrl("https://github.com/aui-framework/aui/stargazers");
                       });
-                      it->addView(view);
-                  };
-              };
+                      container.lock()->addView(view);   // alive: enqueue holds it for the call
+                  });
+              });
           },
     } AUI_OVERRIDE_STYLE {
         Expanding(1, 0),
@@ -295,7 +296,16 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
                     _new<AButton>("Show window")
                         .connect(&AButton::clicked, this,
                                  [&] {
-                                     auto w = _new<AWindow>("Basic window", 400_dp, 300_dp, this, WindowStyle::MODAL);
+                                     auto w = _new<AWindow>(AWindow::Init {
+                                       .title = "Basic window",
+                                       .width = 400_dp,
+                                       .height = 300_dp,
+                                       .parent = AWindow::Init::Parent { .window = *this, .modal = true },
+                                       .decoration = AWindow::Init::DecorationDefault {
+                                         .buttons = { .minimize = false, .maximize = false },
+                                       },
+                                       .resizable = false,
+                                     });
                                      fillWindow(w);
                                      w->show();
                                      mWindows << w;
@@ -303,19 +313,36 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
                     _new<AButton>("Show window without caption")
                         .connect(&AButton::clicked, this,
                                  [&] {
-                                     auto w = _new<ACustomWindow>("Custom window without caption", 400_dp, 300_dp);
-                                     fillWindow(w);
+                                     auto w = _new<AWindow>(AWindow::Init {
+                                       .title = "Custom window without caption",
+                                       .width = 400_dp,
+                                       .height = 300_dp,
+                                       .decoration = AWindow::Init::DecorationBorderless {},
+                                     });
+                                     w->setContents(Vertical {
+                                       Titlebar { Label { "Drag me" } AUI_OVERRIDE_STYLE { Padding { 4_dp } } },
+                                       Centered { Label { "Window contents" } } AUI_LET { it->setExpanding(); },
+                                     });
                                      w->show();
                                      mWindows << w;
                                  }),
                     _new<AButton>("Show window custom caption")
                         .connect(&AButton::clicked, this,
                                  [&] {
-                                     auto w =
-                                         _new<ACustomCaptionWindow>("Custom window custom caption", 400_dp, 300_dp);
-                                     fillWindow(w->getContentContainer());
+                                     auto w = _new<AWindow>(AWindow::Init {
+                                       .title = "Custom window custom caption",
+                                       .width = 400_dp,
+                                       .height = 300_dp,
+                                       .decoration = AWindow::Init::DecorationExtended {},
+                                     });
+                                     w->setContents(Stacked {
+                                       Centered { Label { "Window contents" } },
+                                       Vertical::Expanding {
+                                         Titlebar {},   // shows the window title
+                                         SpacerExpanding {},
+                                       },
+                                     });
                                      w->show();
-                                     w->setWindowStyle(WindowStyle::MODAL);
                                      mWindows << w;
                                  }),
                     _new<AButton>("Close all windows")
@@ -335,7 +362,7 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
                         .connect(&AView::clicked, this,
                                  [&] {
                                      /// [browse_file]
-                                     mAsync << ADesktop::browseForFile(this).onSuccess([&](const APath& f) {
+                                     mAsync << ADesktop::browseForFile(this).onValue([&](const APath& f) {
                                          if (f.empty()) {
                                              AMessageBox::show(this, "Result", "Cancelled");
                                          } else {
@@ -347,7 +374,7 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
                     _new<AButton>("Show folder chooser")
                         .connect(&AView::clicked, this,
                                  [&] {
-                                     mAsync << ADesktop::browseForDir(this).onSuccess([&](const APath& f) {
+                                     mAsync << ADesktop::browseForDir(this).onValue([&](const APath& f) {
                                          if (f.empty()) {
                                              AMessageBox::show(this, "Result", "Cancelled");
                                          } else {

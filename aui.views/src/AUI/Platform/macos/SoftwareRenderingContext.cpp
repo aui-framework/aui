@@ -57,7 +57,9 @@ void SoftwareRenderingContext::init(const IRenderingContext::Init &init) {
 }
 
 void SoftwareRenderingContext::endResize(ASurface &window) {
-
+    if (mBitmapSize != glm::uvec2(window.getSize())) {
+        reallocate(window);
+    }
 }
 AImage SoftwareRenderingContext::makeScreenshot() {
     return mRenderer->readback(mWindowTarget);

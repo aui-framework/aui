@@ -11,6 +11,8 @@
 
 #pragma once
 
+#include <cstring>
+
 #include <AUI/Platform/CommonRenderingContext.h>
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Render/ARender/ADrawList.hpp>
