@@ -149,7 +149,7 @@ TEST_F(UITextArea, HomeEnd) {
 
 TEST_F(UITextArea, CtrlA) {
     By::type<ATextArea>()
-            .perform(keyDownAndUp(AInput::LCONTROL + AInput::A))
+            .perform(keyDownAndUp(AInput::CMD_CTRL + AInput::A))
             .perform(type("replace"))
             .check(text("replace"));
 }
