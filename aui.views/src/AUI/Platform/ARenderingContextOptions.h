@@ -63,9 +63,36 @@ struct API_AUI_VIEWS ARenderingContextOptions {
 
     struct Software {};
 
+    /**
+     * @brief The regfx renderer (https://github.com/aui-framework/regfx), available if AUI is built with `AUI_REGFX`.
+     * @details
+     * regfx draws shapes analytically on the GPU, without ADrawList batching. Unlike [OpenGL], it supports modern
+     * graphics APIs.
+     */
+    struct Regfx {
+        enum class Api {
+            /**
+             * @brief Direct3D 12 on Windows, Metal on macOS, Vulkan otherwise.
+             */
+            AUTO,
+            VULKAN,
+            D3D12,
+            METAL,
+            OPENGL,
+            OPENGL_ES,
+        } api = Api::AUTO;
+
+        /**
+         * @return AUTO resolved to the API native for the platform.
+         */
+        [[nodiscard]]
+        API_AUI_VIEWS Api resolvedApi() const noexcept;
+    };
+
     using InitializationVariant =  std::variant<DirectX11,
             OpenGL,
-            Software>;
+            Software,
+            Regfx>;
 
     AVector<InitializationVariant> initializationOrder;
 

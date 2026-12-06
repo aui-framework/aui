@@ -1,0 +1,108 @@
+/*
+ * AUI Framework - Declarative UI toolkit for modern C++20
+ * Copyright (C) 2020-2025 Alex2772 and Contributors
+ *
+ * SPDX-License-Identifier: MPL-2.0
+ *
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ */
+
+
+#pragma once
+
+#include <vector>
+#include <AUI/Render/ARender/IRendererBackend.h>
+#include <AUI/Render/ARender/AUIRenderer.h>
+#include "RegfxRuntime.h"
+#include "RegfxCanvas.h"
+#include "RegfxTexture.h"
+
+namespace aui {
+class AFontCache;
+}
+
+/**
+ * @brief IRendererBackend of the regfx renderer.
+ * @details
+ * [RegfxCanvas] draws by itself, so the batch drawing methods of IRendererBackend (solidRectangles, etc.) are never
+ * called and do nothing. What the backend provides to the rest of AUI is textures, offscreen render passes, the font
+ * cache and readback.
+ */
+class RegfxBackend final : public IRendererBackend {
+public:
+    explicit RegfxBackend(_<RegfxRuntime> runtime);
+    ~RegfxBackend() override;
+
+    [[nodiscard]]
+    const _<RegfxRuntime>& runtime() const noexcept {
+        return mRuntime;
+    }
+
+    /**
+     * @brief Encodes the offscreen passes finished since the last call. They go before the frame itself.
+     */
+    void encodeOffscreen(regfx::CommandBuffer& commandBuffer);
+    void encodeOffscreenAndSubmit();
+
+    _<IRenderer::IMultiStringCanvas> newMultiStringCanvas(const AFontStyle& style) override;
+    _<IRenderer::IPrerenderedString> prerenderString(glm::vec2 position, const AString& text, const AFontStyle& fs) override;
+    _<ITexture> createTexture(glm::u32vec2 size, APixelFormat format, TextureFilter filter) override;
+    AImage readback(const _<ITexture>& texture) override;
+
+    _unique<IOffscreenRenderPass> beginOffscreen(const _<ITexture>& renderTarget) override;
+    void endOffscreen(_unique<IOffscreenRenderPass> pass) override;
+
+    const _<aui::AFontCache>& getFontCache() override {
+        return mFontCache;
+    }
+
+    void setAllowRenderToTexture(bool allow) override {
+        mAllowRenderToTexture = allow;
+    }
+    bool allowRenderToTexture() const noexcept override {
+        return mAllowRenderToTexture;
+    }
+
+    // Not used: see the class description.
+    void solidRectangles(const ADrawList::SolidRectangles&, const glm::mat4&, const APaint&) override {}
+    void gradientRectangles(const ADrawList::GradientRectangles&, const glm::mat4&, const APaint&) override {}
+    void texturedRectangles(const ADrawList::TexturedRectangles&, const glm::mat4&, const APaint&) override {}
+    void solidRoundedRectangles(const ADrawList::SolidRoundedRectangles&, const glm::mat4&, const APaint&) override {}
+    void gradientRoundedRectangles(const ADrawList::GradientRoundedRectangles&, const glm::mat4&, const APaint&) override {}
+    void texturedRoundedRectangles(const ADrawList::TexturedRoundedRectangles&, const glm::mat4&, const APaint&) override {}
+    void rectangleBorders(const ADrawList::RectangleBorders&, const glm::mat4&, const APaint&) override {}
+    void roundedRectangleBorders(const ADrawList::RoundedRectangleBorders&, const glm::mat4&, const APaint&) override {}
+    void boxShadow(const ADrawList::BoxShadow&, const glm::mat4&, const APaint&) override {}
+    void boxShadowInner(const ADrawList::BoxShadowInner&, const glm::mat4&, const APaint&) override {}
+    void glyphs(const ADrawList::Glyphs&, const glm::mat4&, const APaint&) override {}
+    void lines(const ADrawList::Lines&, const glm::mat4&, const APaint&) override {}
+    void points(const ADrawList::Points&, const glm::mat4&, const APaint&) override {}
+    void lines(const ADrawList::LineBatches&, const glm::mat4&, const APaint&) override {}
+    void squareSector(const ADrawList::SquareSector&, const glm::mat4&, const APaint&) override {}
+    void backdrops(glm::ivec2, glm::ivec2, std::span<const ass::Backdrop::Preprocessed>) override {}
+    void setRenderTarget(const _<ITexture>&, glm::uvec2) override {}
+    void setClipRect(const ARect<float>&) override {}
+    glm::uvec2 getViewportSize() const override { return glm::uvec2(0); }
+    void setRenderMaskMode(bool) override {}
+    void clear(const AColor&) override {}
+    void beginRenderPass(const _<ITexture>&) override {}
+    void endRenderPass() override {}
+    void flush() override {}
+    glm::mat4 getProjectionMatrix() const override { return glm::mat4(1.f); }
+    void setMask(const _<ITexture>&, const glm::vec4&) override {}
+    AMergedMask mergeMasks(const _<ITexture>&, const glm::vec4&, const _<ITexture>&, const glm::vec4&) override {
+        return { nullptr, glm::vec4(0.f) };
+    }
+    _<ITexture> createRectMask(const ARect<float>&, bool, const ARect<float>&) override { return nullptr; }
+    _<ITexture> createRoundedRectMask(const ARect<float>&, float, bool, const ARect<float>&) override { return nullptr; }
+
+private:
+    class OffscreenPass;
+
+    _<RegfxRuntime> mRuntime;
+    _<aui::AFontCache> mFontCache;
+    std::vector<_unique<OffscreenPass>> mPending;
+    bool mAllowRenderToTexture = true;
+};

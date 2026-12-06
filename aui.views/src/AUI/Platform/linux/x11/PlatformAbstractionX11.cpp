@@ -25,6 +25,9 @@
 #include "AUI/Platform/ARenderingContextOptions.h"
 #include "OpenGLRenderingContextX11.h"
 #include "SoftwareRenderingContextX11.h"
+#if AUI_REGFX
+#include "RegfxVulkanRenderingContextX11.h"
+#endif
 
 aui::assert_not_used_when_null<Display*> PlatformAbstractionX11::ourDisplay = nullptr;
 Screen* PlatformAbstractionX11::ourScreen = nullptr;
@@ -679,6 +682,22 @@ void PlatformAbstractionX11::windowManagerInitNativeWindow(const IRenderingConte
                   auto context = std::make_unique<OpenGLRenderingContextX11>(config);
                   context->init(init);
                   init.setRenderingContext(std::move(context));
+                },
+                [&](const ARenderingContextOptions::Regfx& config) {
+#if AUI_REGFX
+                  switch (config.resolvedApi()) {
+                      case ARenderingContextOptions::Regfx::Api::VULKAN: {
+                          auto context = std::make_unique<RegfxVulkanRenderingContextX11>();
+                          context->init(init);
+                          init.setRenderingContext(std::move(context));
+                          return;
+                      }
+                      default:
+                          throw AException("regfx: this graphics API is not supported on this platform yet");
+                  }
+#else
+                  throw AException("regfx: AUI is built without AUI_REGFX");
+#endif
                 },
                 [&](const ARenderingContextOptions::Software&) {
                   auto context = std::make_unique<SoftwareRenderingContextX11>();

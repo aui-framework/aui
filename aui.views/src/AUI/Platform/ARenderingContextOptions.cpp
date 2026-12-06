@@ -15,6 +15,19 @@
 
 #include "ARenderingContextOptions.h"
 
+ARenderingContextOptions::Regfx::Api ARenderingContextOptions::Regfx::resolvedApi() const noexcept {
+    if (api != Api::AUTO) {
+        return api;
+    }
+#if AUI_PLATFORM_WIN
+    return Api::D3D12;
+#elif AUI_PLATFORM_MACOS
+    return Api::METAL;
+#else
+    return Api::VULKAN;
+#endif
+}
+
 ARenderingContextOptions& ARenderingContextOptions::inst() {
     static ARenderingContextOptions o = {
         {

@@ -99,6 +99,8 @@ if (OPENGL_FOUND OR ANDROID OR IOS)
     aui_link(aui.views PUBLIC aui::core aui::image)
     aui_link(aui.views PRIVATE aui::xml)
 
+    include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/regfx.cmake)
+
     if(${CMAKE_VERSION} VERSION_GREATER_EQUAL "3.19.0")
         set_target_properties(freetype PROPERTIES INSTALL_NAME_DIR "@rpath" BUILD_WITH_INSTALL_RPATH 1)
     endif ()

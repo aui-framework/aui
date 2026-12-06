@@ -614,6 +614,9 @@ void AWindowManager::initNativeWindow(const IRenderingContext::Init& init) {
                         context->init(init);
                         init.setRenderingContext(std::move(context));
                     },
+                    [&](const ARenderingContextOptions::Regfx&) {
+                        throw AException("regfx: this graphics API is not supported on this platform yet");
+                    },
                     [&](const ARenderingContextOptions::Software&) {
                         auto context = std::make_unique<SoftwareRenderingContext>();
                         context->init(init);

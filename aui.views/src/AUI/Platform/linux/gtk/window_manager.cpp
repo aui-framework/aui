@@ -223,6 +223,9 @@ GtkWidget* PlatformAbstractionGtk::windowManagerInitGtkBox(const IRenderingConte
                       init.setRenderingContext(std::move(context));
                       return contextRef;
                   },
+                  [](const ARenderingContextOptions::Regfx&) -> RenderingContextGtk* {
+                      throw AException("regfx is not supported with GTK platform abstraction");
+                  },
                   [&](const ARenderingContextOptions::Software&) -> RenderingContextGtk* {
                       // linux provides decent software gles impl
                       auto context = std::make_unique<OpenGLRenderingContextGtk>(ARenderingContextOptions::OpenGL {
