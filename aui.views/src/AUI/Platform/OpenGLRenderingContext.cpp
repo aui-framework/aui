@@ -40,7 +40,9 @@ uint32_t OpenGLRenderingContext::getDefaultFb() const noexcept {
 AImage OpenGLRenderingContext::makeScreenshot() {
     bindContext();
     if (mWindowTarget) {
-        return mRenderer->readback(mWindowTarget);
+        auto result = mRenderer->readback(mWindowTarget);
+        result.mirrorVertically();   // opengl origin is the bottom left corner
+        return result;
     }
     return {};
 }
