@@ -127,10 +127,12 @@ void AWindow::doDrawWindow() {
     APerformanceSection s("AWindow::doDrawWindow");
     auto& rc = *mRenderingContext;
     auto saved = rc.canvas().save();
-    AUI_DEFER {
-        rc.canvas().restore(saved);
-        resetInvalidArea();
-    };
+    AUI_DEFER { rc.canvas().restore(saved); };
+
+    // take the invalid area before rendering: redraw requests made during this frame (i.e., by a view that redraws
+    // every frame) belong to the next frame and must not be dropped
+    const auto invalidArea = getInvalidArea();
+    resetInvalidArea();
 
     bool highlightRedrawRequests = false;
     if (auto& p = profiling()) [[unlikely]] {
@@ -138,8 +140,8 @@ void AWindow::doDrawWindow() {
     }
 
     ARect<float> clipRect = ARect<float>::fromTopLeftPositionAndSize({0, 0}, getSize());
-    if (!highlightRedrawRequests && getInvalidArea()) {
-        ARect<int> expandedArea = getInvalidArea().value();
+    if (!highlightRedrawRequests && invalidArea) {
+        ARect<int> expandedArea = *invalidArea;
         expandedArea.p1 -= 8;
         expandedArea.p2 += 8;
         clipRect = ARect<float>::fromTopLeftPositionAndSize(expandedArea.min(), expandedArea.size());
@@ -158,8 +160,8 @@ void AWindow::doDrawWindow() {
         .clipRect = clipRect,
     });
 
-    if (highlightRedrawRequests && getInvalidArea()) {
-        ARect<int> expandedArea = getInvalidArea().value();
+    if (highlightRedrawRequests && invalidArea) {
+        ARect<int> expandedArea = *invalidArea;
         expandedArea.p1 -= 8;
         expandedArea.p2 += 8;
         rc.canvas().rectangle(APaint{ASolidBrush{0x40ff00ff_argb}}, expandedArea.min(), expandedArea.size());
