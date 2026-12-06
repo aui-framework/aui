@@ -172,6 +172,66 @@ void registerWindowMethods(JsonRpcDispatcher& dispatcher, RefTable& refs) {
         return poller->start();
     }));
 
+    // params: interval (swap interval: 0 = off, 1 = every refresh) | enabled (bool), windowId (optional),
+    // timeoutMs (default 3000); without interval and enabled only reads the state
+    dispatcher.registerMethod("window.vsync", JsonRpcDispatcher::Handler([&refs](const AJson& params) {
+        AOptional<int> requested;
+        if (auto v = params.containsOpt("interval"); v && v->isNumber()) {
+            requested = v->asInt();
+            if (*requested < 0) {
+                throw RpcException(rpc_code::INVALID_PARAMS, "interval must be non-negative",
+                                   "0 turns vsync off, 1 waits for every refresh");
+            }
+        } else if (auto e = params.containsOpt("enabled"); e && e->isBool()) {
+            requested = e->asBool() ? 1 : 0;
+        }
+        const auto timeout = millisParam(params, "timeoutMs", 3s);
+
+        struct State {
+            bool started = false;
+            _weak<AWindow> window;
+        };
+        auto state = std::make_shared<State>();
+        auto poller = std::make_shared<Poller>(
+            [&refs, params = params, requested, state](std::chrono::milliseconds) -> AOptional<AJson> {
+                if (!state->started) {
+                    state->started = true;
+                    auto window = windowFromParams(params, refs);
+                    if (!window->isVsyncSupported()) {
+                        if (requested) {
+                            throw RpcException(rpc_code::INVALID_PARAMS,
+                                               "vsync control is unsupported by the rendering context of this window",
+                                               "call window.vsync without params to read the state");
+                        }
+                        return AJson { { "supported", false } };
+                    }
+                    state->window = window;
+                    if (!requested) {
+                        return AJson {
+                            { "supported", true },
+                            { "interval", window->getRenderingContext()->swapInterval() },
+                        };
+                    }
+                    window->getRenderingContext()->setSwapInterval(*requested);
+                    return std::nullopt;
+                }
+                auto window = state->window.lock();
+                if (!window) {
+                    throw RpcException(rpc_code::NO_SUCH_WINDOW, "the window was closed while changing vsync",
+                                       "list the windows with window.list");
+                }
+                // the context applies the interval when it paints the next frame
+                const auto interval = window->getRenderingContext()->swapInterval();
+                if (interval != *requested) {
+                    window->flagRedraw();
+                    return std::nullopt;
+                }
+                return AJson { { "supported", true }, { "interval", interval } };
+            },
+            timeout, "the swap interval to be applied");
+        return poller->start();
+    }));
+
     // params: ref, timeoutMs (default 3000)
     dispatcher.registerMethod("view.scrollIntoView", JsonRpcDispatcher::Handler([&refs](const AJson& params) {
         auto ref = params.containsOpt("ref");
