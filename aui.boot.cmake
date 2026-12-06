@@ -352,6 +352,7 @@ auib_import(<PackageName> <URL>
             [PRECOMPILED_URL_PREFIX <PrecompiledUrlPrefix>]
             [LINK <STATIC|SHARED>]
             [OVERRIDE packages...]
+            [PATCHES patches...]
             [VERSION version])
 ```
 
@@ -431,6 +432,11 @@ Instead of building the dependency from sources, try to import the precompiled b
 #### LINK
 
 Overrides `BUILD_SHARED_LIBS` of the dependency, specifying `SHARED` or `STATIC` linking.
+
+#### PATCHES
+
+Patch files (relative to the calling `CMakeLists.txt`) applied with `git apply` to the fetched sources of the
+dependency. Their contents are a part of the build specifier.
 
 #### OVERRIDE { #AUIB_OVERRIDE }
 
@@ -1754,6 +1760,30 @@ function(_auib_postconfigure)
     _auib_disable_werror()
 endfunction()
 
+# Applies patch files (`git apply`) to the fetched sources; already applied ones are skipped.
+function(_auib_apply_patches _source_dir)
+    if (NOT ARGN)
+        return()
+    endif()
+    _auib_find_git()
+    if (NOT GIT_EXECUTABLE)
+        message(FATAL_ERROR "git executable not found.")
+    endif()
+    foreach (_patch ${ARGN})
+        execute_process(COMMAND "${GIT_EXECUTABLE}" apply --check --reverse "${_patch}"
+                WORKING_DIRECTORY "${_source_dir}" RESULT_VARIABLE _already OUTPUT_QUIET ERROR_QUIET)
+        if (_already EQUAL 0)
+            continue()
+        endif()
+        message(STATUS "[AUI.Boot] Applying patch ${_patch}")
+        execute_process(COMMAND "${GIT_EXECUTABLE}" apply --whitespace=nowarn "${_patch}"
+                WORKING_DIRECTORY "${_source_dir}" RESULT_VARIABLE _res ERROR_VARIABLE _err)
+        if (NOT _res EQUAL 0)
+            message(FATAL_ERROR "Failed to apply patch ${_patch} to ${_source_dir}: ${_err}")
+        endif()
+    endforeach()
+endfunction()
+
 function(_auib_git_clone _url _version _source_dir)
     set(_auib_git_clone_ok FALSE PARENT_SCOPE)
 
@@ -1999,7 +2029,7 @@ function(auib_import AUI_MODULE_NAME URL)
     set(options ADD_SUBDIRECTORY ARCHIVE CONFIG_ONLY IMPORTED_FROM_CONFIG)
     set(oneValueArgs VERSION CMAKE_WORKING_DIR PRECOMPILED_URL_PREFIX LINK EXPECTED_BUILD_SPECIFIER)
 
-    set(multiValueArgs CMAKE_ARGS COMPONENTS OVERRIDE REQUIRES)
+    set(multiValueArgs CMAKE_ARGS COMPONENTS OVERRIDE PATCHES REQUIRES)
     cmake_parse_arguments(AUIB_IMPORT "${options}" "${oneValueArgs}"
             "${multiValueArgs}" ${ARGN} )
     if (AUIB_IMPORT_REQUIRES)
@@ -2110,8 +2140,24 @@ function(auib_import AUI_MODULE_NAME URL)
         endforeach()
     endif()
 
+    # PATCHES are applied to the fetched sources, so the binary depends on their contents.
+    unset(_patches_abs)
+    set(_patches_hash "")
+    foreach (_patch ${AUIB_IMPORT_PATCHES})
+        get_filename_component(_patch "${_patch}" ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+        if (NOT EXISTS "${_patch}")
+            message(FATAL_ERROR "${AUI_MODULE_NAME}: patch ${_patch} does not exist")
+        endif()
+        file(SHA1 "${_patch}" _patch_sha1)
+        string(APPEND _patches_hash "${_patch_sha1}")
+        list(APPEND _patches_abs "${_patch}")
+    endforeach()
+
     # [[BUILD_SPECIFIER]]
     set(BUILD_SPECIFIER "${TAG_OR_HASH}/${AUI_TARGET_TRIPLET}-${CMAKE_BUILD_TYPE}-${SHARED_OR_STATIC}/${AUIB_IMPORT_CMAKE_ARGS}")
+    if (_patches_hash)
+        string(APPEND BUILD_SPECIFIER "/patches=${_patches_hash}")
+    endif()
     if (CMAKE_SYSTEM_NAME STREQUAL "Emscripten")
         # forwarded compiler flags choose the exception model on emscripten. Not on other platforms: there, they are the
         # toolchain defaults, which differ between projects (i.e., MSVC /GR depends on CMP0117) without changing the ABI,
@@ -2351,6 +2397,8 @@ function(auib_import AUI_MODULE_NAME URL)
                         message(FATAL_ERROR "Failed to clone ${AUI_MODULE_NAME} from ${URL} @ ${_fetch_tag}")
                     endif()
                 endif()
+
+                _auib_apply_patches("${DEP_SOURCE_DIR}" ${_patches_abs})
 
                 message(STATUS "[AUI.Boot] Fetched ${AUI_MODULE_NAME} to ${DEP_SOURCE_DIR}")
                 if (NOT AUI_BOOT_SOURCEDIR_COMPAT)
