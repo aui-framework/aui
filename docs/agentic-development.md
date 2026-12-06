@@ -327,6 +327,7 @@ Text frames, JSON-RPC 2.0, protocol version 1. Errors carry `data.hint` with a s
 | `window.list`                                         | windows and their ids                                          |
 | `window.resize`                                       | resizes a window (`width`, `height`), answers when the layout is done |
 | `window.setScale`                                     | the DPI scale on top of the system one (`factor` or `reset`)   |
+| `window.vsync`                                        | reads or sets vertical sync (`interval` or `enabled`)          |
 | `view.tree`, `view.find`, `view.properties`           | inspect views; `view.find` filters by `type`, `text`, `assName`|
 | `view.hitTest`, `view.interactive`                    | the views under a point; controls, text fields and views with a `clicked` connection |
 | `view.scrollIntoView`                                 | scrolls the scroll areas around a view so that it is visible   |
@@ -390,6 +391,13 @@ density while the window keeps its size in pixels, unless the contents no longer
 minimum size and stays like that after the scale goes back. `reset: true` returns to the system scale. It answers when the layout
 has settled, with `scalingFactor` and the resulting `dpi`. `window.list` and every `frames.frame` report
 `scalingFactor` too.
+
+`window.vsync` without params answers `{ supported, interval }`: the swap interval of the window's rendering context,
+0 when vsync is off. `interval` (0, 1, 2...) or `enabled` sets it through `IRenderingContext::setSwapInterval`; the
+context applies it when it paints the next frame, and the method answers once `swapInterval()` reports the new value.
+A context without swap control (`isVsyncSupported()` is false) answers `supported: false`, and setting it is an
+error. Measuring frame rates is the usual reason: with vsync on, the rate never goes above the refresh rate of the
+display.
 
 For three seconds after every command, each window shows a pink "this AUI application is being debugged/controlled
 remotely" banner at its top edge. Hover and click also leave a pink pointer on the screen for the same time (an arrow

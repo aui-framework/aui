@@ -215,6 +215,7 @@ const AVector<CommandHelp>& commandHelp() {
         { R"(windows)", R"(windows and their ids)" },
         { R"(resize <width> <height> [--window W])", R"(resizes the window, prints the size it got)" },
         { R"(scale <factor|reset> [--window W])", R"(DPI scale on top of the system one (0.25..4; `reset` = 1))" },
+        { R"(vsync [on|off|N] [--window W])", R"(vertical sync: without an argument prints the state, `N` is the swap interval (0 = off); prints {supported, interval})" },
         { R"(tree [--ref R] [--depth N] [--json] [--inspector] [--window W])", R"(view hierarchy, compact text (`--json` or `--inspector`: JSON))" },
         { R"(find [--type T] [--text S] [--ass NAME] [--ref R] [--interactive] [--include-invisible] [--window W])", R"(search views)" },
         { R"(props <ref>)", R"(properties of a view)" },
@@ -250,7 +251,7 @@ AString commandHelpTable() {
 }
 
 AStringVector commandNames() {
-    return { "list",     "pair",  "hello",    "windows", "resize", "scale", "scroll-into-view", "tree",      "find",     "props",     "hit",
+    return { "list",     "pair",  "hello",    "windows", "resize", "scale", "vsync", "scroll-into-view", "tree",      "find",     "props",     "hit",
              "screenshot", "interactive", "click", "dblclick", "press", "release", "drag",       "scroll",
              "long-press", "fling", "pinch", "rotate", "touch",
              "move",     "type",  "key",      "wait-idle", "wait-view", "logs",     "functions", "call",
@@ -277,6 +278,26 @@ AOptional<CommandRequest> buildRequest(const ParsedArgs& args) {
                 throw ArgsError("{} must be a positive integer, got '{}'"_format(name, args.positional[i]));
             }
             params[name] = *value;
+        }
+        if (args.has("timeout")) {
+            const int timeout = intOption(args, "timeout", 0);
+            params["timeoutMs"] = timeout;
+            request.timeout = std::chrono::milliseconds(timeout) + WAIT_MARGIN;
+        }
+        copyWindow(args, params);
+    } else if (cmd == "vsync") {
+        request.method = "window.vsync";
+        if (!args.positional.empty()) {
+            const auto& value = args.positional[0];
+            if (value == "on") {
+                params["interval"] = 1;
+            } else if (value == "off") {
+                params["interval"] = 0;
+            } else if (auto interval = value.toInt(); interval && *interval >= 0) {
+                params["interval"] = *interval;
+            } else {
+                throw ArgsError("vsync takes on, off or a swap interval (0, 1, 2...), got '{}'"_format(value));
+            }
         }
         if (args.has("timeout")) {
             const int timeout = intOption(args, "timeout", 0);
