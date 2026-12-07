@@ -47,7 +47,9 @@ int elf_loader_target::answerPlusVersion() {
     return function() + VERSION;
 }
 
-// builtins, not std::atomic: its member functions would be hooked as well, under the running thread's feet
+// the GCC builtins, not std::atomic: its member functions would be hooked as well, under the running thread's feet.
+// The patch is built for Linux only (aui.dev_extras/CMakeLists.txt), MSVC compiles version 1 without these.
+#ifdef __GNUC__
 void elf_loader_target::spin() {
     __atomic_store_n(&inLoop, true, __ATOMIC_RELEASE);
     while (!__atomic_load_n(&stop, __ATOMIC_ACQUIRE)) {
@@ -57,6 +59,7 @@ void elf_loader_target::spin() {
 bool elf_loader_target::spinning() { return __atomic_load_n(&inLoop, __ATOMIC_ACQUIRE); }
 
 void elf_loader_target::stopSpinning() { __atomic_store_n(&stop, true, __ATOMIC_RELEASE); }
+#endif
 
 elf_loader_target::Steps elf_loader_target::steps() {
 #ifdef AUI_ELF_LOADER_PATCH
