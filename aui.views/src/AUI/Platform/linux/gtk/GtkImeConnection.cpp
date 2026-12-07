@@ -56,6 +56,139 @@ int byteOffset(AStringView text, size_t character) {
     return static_cast<int>(text.utf8().substr(0, character).sizeBytes());
 }
 
+/**
+ * Owns the native chooser independently of server callbacks: committing an emoji can destroy the editor/connection.
+ * GTK continues using the chooser after emitting emoji-picked, so final unparent/unref waits for the event to unwind.
+ */
+class GtkEmojiPicker {
+public:
+    static _<GtkEmojiPicker> create(
+        GtkWidget* widget, GtkIMContext* context, const _<AImeConnection>& connection) {
+        auto picker = _new<GtkEmojiPicker>(widget, context, connection);
+        auto destroyWeak = +[](gpointer data, GClosure*) { delete static_cast<_weak<GtkEmojiPicker>*>(data); };
+        picker->mPickedHandler = g_signal_connect_data(
+            picker->mChooser.value(), "emoji-picked",
+            G_CALLBACK(+[](GtkWidget*, const char* text, gpointer data) {
+                auto picker = static_cast<_weak<GtkEmojiPicker>*>(data)->lock();
+                if (!picker || !picker->mOpen) {
+                    return;
+                }
+                if (auto connection = picker->mConnection.lock(); connection && connection->active()) {
+                    connection->commit(AString::fromUtf8(text));
+                }
+            }),
+            new _weak<GtkEmojiPicker>(picker), destroyWeak, GConnectFlags(0));
+        picker->mClosedHandler = g_signal_connect_data(
+            picker->mChooser.value(), "closed",
+            G_CALLBACK(+[](GtkWidget*, gpointer data) {
+                if (auto picker = static_cast<_weak<GtkEmojiPicker>*>(data)->lock();
+                    picker && std::exchange(picker->mOpen, false)) {
+                    picker->restoreInput(true);
+                }
+            }),
+            new _weak<GtkEmojiPicker>(picker), destroyWeak, GConnectFlags(0));
+        return picker;
+    }
+
+    GtkEmojiPicker(GtkWidget* widget, GtkIMContext* context, const _<AImeConnection>& connection)
+        : mConnection(connection), mContext(static_cast<GtkIMContext*>(g_object_ref(context))),
+          mChooser(gtk_emoji_chooser_new()) {
+        g_weak_ref_init(&mWidget, G_OBJECT(widget));
+        g_object_ref_sink(mChooser.value());
+        gtk_widget_set_parent(mChooser.value(), widget);
+        gtk_popover_set_position(popover(), GTK_POS_BOTTOM);
+    }
+
+    ~GtkEmojiPicker() {
+        mOpen = false;
+        g_signal_handler_disconnect(mChooser.value(), mPickedHandler);
+        g_signal_handler_disconnect(mChooser.value(), mClosedHandler);
+        gtk_popover_popdown(popover());
+        g_weak_ref_clear(&mWidget);
+        g_idle_add_full(
+            G_PRIORITY_DEFAULT_IDLE,
+            +[](gpointer data) -> gboolean {
+                auto chooser = static_cast<GtkWidget*>(data);
+                if (gtk_widget_get_parent(chooser)) {
+                    gtk_widget_unparent(chooser);
+                }
+                return G_SOURCE_REMOVE;
+            },
+            g_object_ref(mChooser.value()),
+            +[](gpointer data) { const AGlibPtr<GtkWidget> chooser(static_cast<GtkWidget*>(data)); });
+    }
+
+    void updateCaret(const GdkRectangle& area) {
+        gtk_popover_set_pointing_to(popover(), &area);
+    }
+
+    bool show() {
+        auto connection = mConnection.lock();
+        auto object = AGlibPtr<GObject>(static_cast<GObject*>(g_weak_ref_get(&mWidget)));
+        if (!connection || !connection->active() || !connection->isEditable() || !object) {
+            return false;
+        }
+        auto widget = AUI_WIDGET_WIDGET(object.value());
+        if (widget->disposing || widget->activeImContext != mContext.value()) {
+            return false;
+        }
+        gtk_widget_grab_focus(GTK_WIDGET(widget));
+        if (!connection->active() || widget->activeImContext != mContext.value()) {
+            return false;
+        }
+        // The chooser's GtkSearchEntry must own keyboard/IME input, not the editor's controller.
+        gtk_event_controller_key_set_im_context(widget->keyController, nullptr);
+        if (widget->activeFocused) {
+            widget->activeFocused = false;
+            gtk_im_context_focus_out(mContext.value());
+        }
+        if (!connection->active()) {
+            return false;
+        }
+        mOpen = true;
+        gtk_popover_popup(popover());
+        return true;
+    }
+
+    void close() {
+        if (!std::exchange(mOpen, false)) {
+            return;
+        }
+        gtk_popover_popdown(popover());
+        restoreInput(false);
+    }
+
+private:
+    GtkPopover* popover() const { return reinterpret_cast<GtkPopover*>(mChooser.value()); }
+
+    void restoreInput(bool focusEditor) {
+        auto connection = mConnection.lock();
+        auto object = AGlibPtr<GObject>(static_cast<GObject*>(g_weak_ref_get(&mWidget)));
+        if (!connection || !connection->active() || !object) {
+            return;
+        }
+        auto widget = AUI_WIDGET_WIDGET(object.value());
+        if (widget->disposing || !widget->nativeFocused || widget->activeImContext != mContext.value()) {
+            return;
+        }
+        if (focusEditor) {
+            gtk_widget_grab_focus(GTK_WIDGET(widget));
+        }
+        if (connection->active() && widget->activeImContext == mContext.value()) {
+            gtk_event_controller_key_set_im_context(widget->keyController, mContext.value());
+            widget->focusActiveContext();
+        }
+    }
+
+    _weak<AImeConnection> mConnection;
+    AGlibPtr<GtkIMContext> mContext;
+    AGlibPtr<GtkWidget> mChooser;
+    GWeakRef mWidget;
+    gulong mPickedHandler = 0;
+    gulong mClosedHandler = 0;
+    bool mOpen = false;
+};
+
 } // namespace
 
 class GtkImeConnection final : public AImeConnection::IServer {
@@ -131,6 +264,7 @@ public:
         // focusOut normally ran through finish(); destruction itself must not promote unfinished preedit.
         const bool finished = mState == State::FINISHED;
         mState = State::FINISHED;
+        mEmojiPicker = nullptr;
         g_signal_handlers_disconnect_by_data(mContext.value(), this);
         if (auto object = AGlibPtr<GObject>(static_cast<GObject*>(g_weak_ref_get(&mWidget)))) {
             auto widget = AUI_WIDGET_WIDGET(object.value());
@@ -162,6 +296,9 @@ public:
             return;
         }
         mState = State::RESETTING;
+        if (mEmojiPicker) {
+            mEmojiPicker->close();
+        }
         ARaiiHelper restoreState = [&] {
             if (mState == State::RESETTING) {
                 mState = State::ACTIVE;
@@ -176,6 +313,7 @@ public:
         }
         mState = State::FINISHING;
         ARaiiHelper finishState = [&] { mState = State::FINISHED; };
+        mEmojiPicker = nullptr;
         // Genuine synchronous commits still target the old connection until this call returns.
         gtk_im_context_focus_out(mContext.value());
         mState = State::FINISHED;
@@ -189,6 +327,9 @@ public:
             const auto [area, scale] = caretArea(widget, rect);
             mScale = scale;
             gtk_im_context_set_cursor_location(mContext.value(), &area);
+            if (mEmojiPicker) {
+                mEmojiPicker->updateCaret(area);
+            }
         }
     }
 
@@ -201,6 +342,25 @@ public:
             return;
         }
         updateCaret(*mCaret);
+    }
+
+    bool supportsEmojiPicker() const override { return true; }
+
+    bool showEmojiPicker() override {
+        auto connection = client();
+        auto object = AGlibPtr<GObject>(static_cast<GObject*>(g_weak_ref_get(&mWidget)));
+        if (mState != State::ACTIVE || !connection || !object) {
+            return false;
+        }
+        if (!mEmojiPicker) {
+            mEmojiPicker = GtkEmojiPicker::create(GTK_WIDGET(object.value()), mContext.value(), connection);
+        }
+        if (mCaret) {
+            mEmojiPicker->updateCaret(caretArea(GTK_WIDGET(object.value()), *mCaret).first);
+        }
+        // A native focus transition or emoji commit may finish this server synchronously.
+        auto picker = mEmojiPicker;
+        return picker->show();
     }
 
 private:
@@ -273,6 +433,7 @@ private:
 
     _weak<AImeConnection> mConnection;
     AGlibPtr<GtkIMContext> mContext;
+    _<GtkEmojiPicker> mEmojiPicker;
     GWeakRef mWidget;
     State mState = State::ACTIVE;
     AOptional<ARect<int>> mCaret;

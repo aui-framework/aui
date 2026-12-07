@@ -84,6 +84,9 @@ public:
         virtual void cancel() = 0;
         virtual void focusOut() = 0;
         virtual void updateCaret(ARect<int> rect) = 0;
+        /** @brief Optional native emoji chooser; unsupported adapters leave both operations disabled. */
+        virtual bool supportsEmojiPicker() const { return false; }
+        virtual bool showEmojiPicker() { return false; }
     };
 
     static _<AImeConnection> create(const _<IClient>& client);
@@ -100,6 +103,10 @@ public:
     bool isEditable() const;
     bool active() const noexcept { return mState != State::FINISHED && !mClient.expired(); }
     void updateCaret();
+    /** @brief Available only for an active editable client with a supporting native adapter. */
+    bool supportsEmojiPicker() const;
+    /** @brief Cancels preedit without changing selection, then opens the native chooser at the caret. */
+    bool showEmojiPicker();
     void cancel();
     void finish();
 

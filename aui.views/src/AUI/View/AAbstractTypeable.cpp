@@ -26,6 +26,9 @@
 #include <AUI/Action/AMenu.h>
 #include <AUI/Util/kAUI.h>
 #include <AUI/i18n/AI18n.h>
+#include <AUI/Platform/ASurface.h>
+#include <AUI/Thread/AThread.h>
+#include <AUI/View/AView.h>
 
 _<ATimer> AAbstractTypeable::blinkTimer()
 {
@@ -63,6 +66,16 @@ void AAbstractTypeable::handleKey(AInput::Key key)
         return;
     if (key == AInput::BACKSPACE || key == AInput::DEL || key == AInput::HOME || key == AInput::END) {
         cancelImeComposition();
+    }
+    if (key == AInput::SEMICOLON &&
+        (AInput::isKeyDown(AInput::LCONTROL) || AInput::isKeyDown(AInput::RCONTROL)) &&
+        !AInput::isKeyDown(AInput::LSHIFT) && !AInput::isKeyDown(AInput::RSHIFT) &&
+        !AInput::isKeyDown(AInput::LALT) && !AInput::isKeyDown(AInput::RALT) &&
+        !AInput::isKeyDown(AInput::LSYSTEM) && !AInput::isKeyDown(AInput::RSYSTEM)) {
+        if (auto connection = imeConnection(); connection && connection->supportsEmojiPicker()) {
+            connection->showEmojiPicker();
+            return;
+        }
     }
 
     mTextChangedFlag = true;
@@ -293,11 +306,37 @@ void AAbstractTypeable::enterChar(AChar c)
 }
 
 AMenuModel AAbstractTypeable::composeContextMenuImpl() {
-    return { { .name = "aui.cut"_i18n, .shortcut = AInput::CMD_CTRL + AInput::X, .onAction = [this]{cutToClipboard();}, .enabled = hasSelection(), },
+    AMenuModel menu { { .name = "aui.cut"_i18n, .shortcut = AInput::CMD_CTRL + AInput::X, .onAction = [this]{cutToClipboard();}, .enabled = hasSelection(), },
              { .name = "aui.copy"_i18n, .shortcut = AInput::CMD_CTRL + AInput::C, .onAction = [this]{copyToClipboard();}, .enabled = hasSelection() },
              { .name = "aui.paste"_i18n, .shortcut = AInput::CMD_CTRL + AInput::V, .onAction = [this]{pasteFromClipboard();}, .enabled = !AClipboard::isEmpty() },
              { .type = AMenu::SEPARATOR, },
              { .name = "aui.select_all"_i18n, .shortcut = AInput::CMD_CTRL + AInput::A, .onAction = [this]{selectAll();}, .enabled = !getText().empty() } };
+    if (auto connection = imeConnection(); connection && connection->supportsEmojiPicker()) {
+        auto view = dynamic_cast<AView*>(this);
+        menu.push_back({ .type = AMenu::SEPARATOR });
+        menu.push_back({
+            .name = "aui.select_emoji"_i18n,
+            .shortcut = AInput::LCONTROL + AInput::SEMICOLON,
+            .onAction = [weakView = _weak<AView>(aui::ptr::shared_from_this(view))] {
+                // Native and fallback menus may own focus. Restore the original editor, not the currently focused one.
+                AMenu::close();
+                if (auto view = weakView.lock()) {
+                    view->focus();
+                    AThread::main()->enqueue([weakView] {
+                        auto view = weakView.lock();
+                        if (!view || !view->getWindow() || view->getWindow()->getFocusedView() != view) {
+                            return;
+                        }
+                        auto editor = dynamic_cast<AAbstractTypeable*>(view.get());
+                        if (auto connection = editor->imeConnection()) {
+                            connection->showEmojiPicker();
+                        }
+                    });
+                }
+            },
+        });
+    }
+    return menu;
 }
 
 void AAbstractTypeable::setText(const AString& t)

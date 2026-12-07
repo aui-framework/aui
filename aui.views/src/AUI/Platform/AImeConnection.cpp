@@ -85,6 +85,23 @@ bool AImeConnection::isEditable() const {
     return target && target->imeIsEditable();
 }
 
+bool AImeConnection::supportsEmojiPicker() const {
+    return mState == State::ACTIVE && isEditable() && mServer && mServer->supportsEmojiPicker();
+}
+
+bool AImeConnection::showEmojiPicker() {
+    if (!supportsEmojiPicker()) {
+        return false;
+    }
+    cancel();
+    // Native reset can synchronously end the connection or change the client's editability.
+    if (!supportsEmojiPicker()) {
+        return false;
+    }
+    updateCaret();
+    return supportsEmojiPicker() && mServer->showEmojiPicker();
+}
+
 void AImeConnection::updateCaret() {
     auto target = client();
     if (!target || !mServer) {
