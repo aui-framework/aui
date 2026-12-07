@@ -768,8 +768,11 @@ void PlatformAbstractionX11::windowManagerLoop() {
 
         // [1000 ms timeout] sometimes, leaving an always rerendering window (game) work a long time deadlocks the loop
         // in infinite poll.
+        // Rendering and XIM round trips can read events into Xlib's queue after xProcessEvent().
+        // The socket may no longer be readable, so drain buffered events before blocking on it.
         const auto timeout =
-            mFastPathNotify || ranges::any_of(wm.getWindows(), [](const _<AWindow>& window) { return redrawFlag(*window); })
+            mFastPathNotify || XPending(ourDisplay) ||
+                    ranges::any_of(wm.getWindows(), [](const _<AWindow>& window) { return redrawFlag(*window); })
                 ? 0
                 : 1000;
         if (int p = poll(ps, std::size(ps), timeout); p < 0) {
