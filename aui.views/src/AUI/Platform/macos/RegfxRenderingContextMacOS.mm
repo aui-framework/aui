@@ -9,43 +9,25 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-// metal-cpp's implementation: must be defined in exactly one translation unit
-#define NS_PRIVATE_IMPLEMENTATION
-#define CA_PRIVATE_IMPLEMENTATION
-#define MTL_PRIVATE_IMPLEMENTATION
-#include <Foundation/Foundation.hpp>
-#include <Metal/Metal.hpp>
-#include <QuartzCore/QuartzCore.hpp>
-
+// C++ goes before Cocoa: Objective-C's Nil macro breaks range-v3. No metal-cpp here, see RegfxMetalMacOS.
 #include <AUI/Render/Regfx/RegfxFrameRenderer.h>
 #include <AUI/Platform/Regfx/RegfxGL.h>
-#include <regfx/backend_metal.hpp>
-#include "RegfxRenderingContextMacOS.h"
-
-#import <Cocoa/Cocoa.h>
-#import <QuartzCore/CAMetalLayer.h>
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Common/AException.h>
 #include <AUI/Logging/ALogger.h>
 #include <AUI/Platform/ARenderingContextOptions.h>
-#include <OpenGL/OpenGL.h>
+#include "RegfxMetalMacOS.h"
+#include "RegfxRenderingContextMacOS.h"
 #include <dlfcn.h>
+
+#import <Cocoa/Cocoa.h>
+#import <Metal/Metal.h>
+#import <QuartzCore/CAMetalLayer.h>
+#include <OpenGL/OpenGL.h>
 
 namespace {
 
 constexpr auto LOG_TAG = "RegfxMacOS";
-
-/// The Metal device and queue are shared by windows.
-struct MetalHolder {
-    MTL::Device* device = nullptr;
-    MTL::CommandQueue* queue = nullptr;
-    ~MetalHolder() {
-        if (queue) queue->release();
-        if (device) device->release();
-    }
-};
-_weak<MetalHolder> gMetalHolderWeak;
-_weak<RegfxRuntime> gMetalRuntimeWeak;
 
 NSOpenGLContext* gGlContext = nil;
 
@@ -64,42 +46,22 @@ public:
 
     void init(const Init& init) override {
         CommonRenderingContext::init(init);
-        NSWindow* window = static_cast<NSWindow*>(init.window.mHandle);
+        NSWindow* window = static_cast<NSWindow*>(init.window.nativeHandle());
         NSView* view = [window contentView];
         using Api = ARenderingContextOptions::Regfx::Api;
         switch (mApi) {
             case Api::METAL: {
-                mHolder = gMetalHolderWeak.lock();
-                if (!mHolder) {
-                    mHolder = std::make_shared<MetalHolder>();
-                    mHolder->device = MTL::CreateSystemDefaultDevice();
-                    if (!mHolder->device) {
-                        throw AException("regfx: no Metal device");
-                    }
-                    mHolder->queue = mHolder->device->newCommandQueue();
-                    gMetalHolderWeak = mHolder;
-                }
-                _<RegfxRuntime> runtime = gMetalRuntimeWeak.lock();
-                if (!runtime) {
-                    std::unique_ptr<regfx::MetalDevice> device(regfx::MetalDevice::Create());
-                    if (!device) {
-                        throw AException("regfx: unable to create a Metal device");
-                    }
-                    device->init(mHolder->device, mHolder->queue);
-                    runtime = RegfxRuntime::make(std::move(device), mHolder);
-                    gMetalRuntimeWeak = runtime;
-                }
-                mMetalDevice = static_cast<regfx::MetalDevice*>(&runtime->device());
+                mMetal = std::make_unique<RegfxMetalMacOS>();
 
                 CAMetalLayer* layer = [CAMetalLayer layer];
-                layer.device = (id<MTLDevice>)mHolder->device;
+                layer.device = (__bridge id<MTLDevice>)mMetal->device();
                 // regfx writes sRGB-encoded values itself: an _sRGB target would encode them twice
                 layer.pixelFormat = MTLPixelFormatBGRA8Unorm;
                 layer.framebufferOnly = YES;
                 [view setWantsLayer:YES];
                 [view setLayer:layer];
                 mLayer = layer;
-                mFrame = std::make_unique<RegfxFrameRenderer>(std::move(runtime));
+                mFrame = std::make_unique<RegfxFrameRenderer>(mMetal->runtime());
                 break;
             }
             case Api::OPENGL: {
@@ -141,7 +103,7 @@ public:
     void beginPaint(ASurface& window) override {
         CommonRenderingContext::beginPaint(window);
         if (mGL) {
-            [gGlContext setView:[static_cast<NSWindow*>(static_cast<AWindow&>(window).mHandle) contentView]];
+            [gGlContext setView:[static_cast<NSWindow*>(static_cast<AWindow&>(window).nativeHandle()) contentView]];
             [gGlContext makeCurrentContext];
         }
         mFrame->begin(window.getSize());
@@ -159,13 +121,13 @@ public:
                 id<CAMetalDrawable> drawable = [layer nextDrawable];
                 if (drawable) {
                     id<MTLTexture> texture = drawable.texture;
-                    auto target = mMetalDevice->wrapSurface(
-                        (__bridge MTL::Texture*)texture, { uint32_t(texture.width), uint32_t(texture.height) });
+                    auto target = mMetal->wrapSurface(
+                        (__bridge void*)texture, { uint32_t(texture.width), uint32_t(texture.height) });
                     mFrame->end(target);
                     if (layer.displaySyncEnabled != (mSwapInterval > 0)) {
                         layer.displaySyncEnabled = mSwapInterval > 0;
                     }
-                    id<MTLCommandBuffer> buffer = [(id<MTLCommandQueue>)mHolder->queue commandBuffer];
+                    id<MTLCommandBuffer> buffer = [(__bridge id<MTLCommandQueue>)mMetal->queue() commandBuffer];
                     [buffer presentDrawable:drawable];
                     [buffer commit];
                 } else {
@@ -221,8 +183,7 @@ public:
 private:
     ARenderingContextOptions::Regfx::Api mApi;
     int mSwapInterval = 1;
-    _<MetalHolder> mHolder;
-    regfx::MetalDevice* mMetalDevice = nullptr;
+    _unique<RegfxMetalMacOS> mMetal;
     void* mLayer = nullptr;
     _unique<RegfxGLPresenter> mGL;
     _unique<RegfxFrameRenderer> mFrame;

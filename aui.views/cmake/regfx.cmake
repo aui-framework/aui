@@ -12,7 +12,7 @@
 option(AUI_REGFX "Build the regfx renderer (Vulkan, D3D12, Metal, OpenGL, OpenGL ES)" OFF)
 set(AUI_REGFX_URL "https://github.com/aui-framework/regfx" CACHE STRING
     "Where to get regfx from: a git URL, or a path to a local checkout (e.g. ../aui-regfx)")
-set(AUI_REGFX_VERSION "d1814c2dc4af93ec32c440d5725b5842112a2c4c" CACHE STRING "A tag, a branch or a commit of regfx")
+set(AUI_REGFX_VERSION "d42cf7683f457a7a91280503fa1eb0a84c544e04" CACHE STRING "A tag, a branch or a commit of regfx")
 
 if (AUI_REGFX AND (AUI_PLATFORM_ANDROID OR AUI_PLATFORM_IOS OR AUI_PLATFORM_EMSCRIPTEN))
     message(WARNING "AUI_REGFX: the regfx renderer is available on Linux, Windows and macOS only; disabled")
@@ -35,6 +35,13 @@ elseif (AUI_PLATFORM_MACOS)
     list(APPEND _regfx_gpu_args -DREGFX_GPU_D3D12=OFF -DREGFX_GPU_VULKAN=OFF -DREGFX_GPU_METAL=ON)
 else ()
     list(APPEND _regfx_gpu_args -DREGFX_GPU_D3D12=OFF -DREGFX_GPU_VULKAN=ON -DREGFX_GPU_METAL=OFF)
+endif ()
+
+# the Vulkan glue includes vulkan/vulkan.h unconditionally: drop it where regfx has no Vulkan backend (macOS)
+if (NOT "-DREGFX_GPU_VULKAN=ON" IN_LIST _regfx_gpu_args)
+    get_target_property(_aui_views_srcs aui.views SOURCES)
+    list(FILTER _aui_views_srcs EXCLUDE REGEX "/Regfx/RegfxVulkan[^/]*$")
+    set_property(TARGET aui.views PROPERTY SOURCES ${_aui_views_srcs})
 endif ()
 
 # relative to the root of AUI
@@ -65,6 +72,10 @@ if (NOT TARGET regfx::regfx)
 endif ()
 
 aui_link(aui.views PRIVATE regfx::regfx)
+if (AUI_PLATFORM_MACOS)
+    # RegfxMetalMacOS (metal-cpp)
+    target_link_libraries(aui.views PUBLIC "-framework Metal")
+endif ()
 target_compile_definitions(aui.views PRIVATE AUI_REGFX=1)
 
 # Backends compiled into regfx (the same set as above), for the renderer's own #if.
