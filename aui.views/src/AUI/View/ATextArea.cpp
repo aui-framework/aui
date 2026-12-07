@@ -21,6 +21,10 @@
 #include "AButton.h"
 #include <AUI/Util/AWordWrappingEngineImpl.h>
 
+// Public inline ATextBase measurement also needs this specialization in shared-library consumers.
+template API_AUI_VIEWS void AWordWrappingEngine<std::list<_unique<aui::detail::TextBaseEntry>>>::performLayout(
+    const glm::ivec2& offset, const glm::ivec2& size, bool writePositions);
+
 namespace {
 
     class WhitespaceEntry final : public aui::detail::TextBaseEntry {
