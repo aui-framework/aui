@@ -49,6 +49,8 @@ namespace ass {
             Property(const TransformRotate& info) : mInfo(info) {}
             void renderFor(AView* view, const ARenderContext& ctx) override;
 
+            void applyTransform(glm::mat4& transform, glm::ivec2 viewSize) const override;
+
             PropertySlot getPropertySlot() const override;
 
             [[nodiscard]]

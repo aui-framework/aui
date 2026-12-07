@@ -115,6 +115,14 @@ The draw list recorded the rest of the frame inside a clip rect much smaller tha
 - Canvas state left over from code that drew outside of a frame. The canvas state is reset at the beginning of each
   frame, so such code only breaks itself.
 
+### A transformed view flickers or disappears while it moves
+
+A view with `TransformOffset`, `TransformRotate` or `TransformScale` is shown away from its layout rectangle. Culling in
+`AViewContainerBase::drawView` and invalidation in `AView::markPixelDataInvalid` have to use the transformed rectangle:
+otherwise a partial redraw clears the area the view is shown at and then skips the view. A new transforming property
+implements `IPropertyBase::applyTransform` and gets a slot in `AView::getStyleTransform`. This is independent of the
+renderer.
+
 ### Content drawn by `enqueueGlCallback` is at the wrong place
 
 The callback receives the full transform of the canvas at the moment it was enqueued, view position included. Use

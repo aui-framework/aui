@@ -10,6 +10,7 @@
  */
 
 #include "AUI/ASS/Property/FixedSize.h"
+#include "AUI/ASS/Property/TransformOffset.h"
 #include "AUI/Event/AScrollEvent.h"
 #include "AUI/UITest.h"
 #include "AUI/Render/ARenderContext.h"
@@ -128,4 +129,88 @@ TEST_F(UIRenderOptimizationTest, EndOfScrollArea) {
     });
 
     uitest::frame();
+}
+
+namespace {
+class InvalidAreaWindow: public AWindow {
+public:
+    using AWindow::AWindow;
+    using AWindow::getInvalidArea;
+    using AWindow::resetInvalidArea;
+};
+
+class UIRenderOptimizationTransformTest: public testing::UITest {
+protected:
+    void SetUp() override {
+        UITest::SetUp();
+
+        mWindow = _new<InvalidAreaWindow>("Transform", 600_dp, 400_dp);
+        mWindow->setContents(Centered {
+            mMoved = _new<ViewMock>() AUI_OVERRIDE_STYLE {
+                ass::FixedSize { 50_px },
+                ass::TransformOffset { 150_px, 0_px },
+            },
+            mContainer = Centered {
+                mNested = _new<ViewMock>() AUI_OVERRIDE_STYLE { ass::FixedSize { 50_px } },
+            } AUI_OVERRIDE_STYLE { ass::TransformOffset { -150_px, 0_px } },
+        });
+        mWindow->show();
+        uitest::frame();
+        testing::Mock::VerifyAndClearExpectations(mMoved.get());
+        testing::Mock::VerifyAndClearExpectations(mNested.get());
+    }
+
+    void TearDown() override {
+        mMoved = nullptr;
+        mNested = nullptr;
+        mContainer = nullptr;
+        mWindow = nullptr;
+        UITest::TearDown();
+    }
+
+    _<InvalidAreaWindow> mWindow;
+    _<ViewMock> mMoved;
+    _<ViewMock> mNested;
+    _<AView> mContainer;
+};
+}
+
+/**
+ * A view moved by a transform far from its layout position is not culled when only the area it is shown at is redrawn.
+ */
+TEST_F(UIRenderOptimizationTransformTest, TransformedViewIsRenderedOnPartialRedraw) {
+    EXPECT_CALL(*mMoved, render(testing::_)).Times(testing::AtLeast(1));
+    mMoved->redraw();
+    uitest::frame();
+}
+
+/**
+ * Same for a child of a transformed container.
+ */
+TEST_F(UIRenderOptimizationTransformTest, ChildOfTransformedViewIsRenderedOnPartialRedraw) {
+    EXPECT_CALL(*mNested, render(testing::_)).Times(testing::AtLeast(1));
+    mWindow->resetInvalidArea();
+    mNested->redraw();
+
+    // the area it is shown at, not the one the layout has put it at
+    const auto area = mWindow->getInvalidArea();
+    ASSERT_TRUE(area);
+    EXPECT_LE(area->p1.x, mNested->getPositionInWindow().x - 150);
+    EXPECT_LE(area->p2.x, mNested->getPositionInWindow().x - 150 + 50 + 8);
+    uitest::frame();
+}
+
+/**
+ * Changing a transform invalidates both the area the view leaves and the area it moves to.
+ */
+TEST_F(UIRenderOptimizationTransformTest, ChangingTransformInvalidatesOldAndNewAreas) {
+    mWindow->resetInvalidArea();
+    const auto position = mMoved->getPositionInWindow();
+    mMoved->setCustomStyle({ ass::FixedSize { 50_px }, ass::TransformOffset { -150_px, 100_px } });
+
+    const auto area = mWindow->getInvalidArea();
+    ASSERT_TRUE(area);
+    EXPECT_LE(area->p1.x, position.x - 150);
+    EXPECT_GE(area->p2.x, position.x + 150 + 50);
+    EXPECT_GE(area->p2.y, position.y + 100 + 50);
 }

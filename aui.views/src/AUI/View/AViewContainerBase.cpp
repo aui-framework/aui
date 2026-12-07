@@ -39,6 +39,18 @@ bool isDefinitelyInvisible(AView& view) {
 
     return false;
 }
+
+ARect<int> transformedBounds(const glm::mat4& transform, const ARect<int>& rect) {
+    glm::vec2 min(std::numeric_limits<float>::max());
+    glm::vec2 max(std::numeric_limits<float>::lowest());
+    for (const auto corner : {glm::ivec2(rect.p1.x, rect.p1.y), glm::ivec2(rect.p2.x, rect.p1.y),
+                              glm::ivec2(rect.p1.x, rect.p2.y), glm::ivec2(rect.p2.x, rect.p2.y)}) {
+        const auto point = glm::vec2(transform * glm::vec4(corner, 0.f, 1.f));
+        min = glm::min(min, point);
+        max = glm::max(max, point);
+    }
+    return { glm::ivec2(glm::floor(min)), glm::ivec2(glm::ceil(max)) };
+}
 }   // namespace aui::view::impl
 
 void AViewContainerBase::onLayout(glm::ivec2 size) {
@@ -70,8 +82,18 @@ void AViewContainerBase::drawView(const _<AView>& view, ARenderContext ctx) {
         return;
     }
 
-    if (!ctx.clipRect.isIntersects(
-            ARect<float>::fromTopLeftPositionAndSize(view->getPosition() - 8, view->getSize() + 16))) {
+    // culling has to consider where the view is shown, not where the layout has put it
+    auto bounds = ARect<int>::fromTopLeftPositionAndSize(glm::ivec2(-8), view->getSize() + 16);
+    const auto transform = view->getStyleTransform();
+    const bool transformed = transform != glm::mat4(1.f);
+    if (transformed) {
+        if (glm::abs(glm::determinant(transform)) < 1e-6f) {
+            return;   // scaled down to nothing
+        }
+        bounds = aui::view::impl::transformedBounds(transform, bounds);
+    }
+    bounds.translate(view->getPosition());
+    if (!ctx.clipRect.isIntersects(ARect<float> { glm::vec2(bounds.p1), glm::vec2(bounds.p2) })) {
         return;
     }
 
@@ -79,6 +101,13 @@ void AViewContainerBase::drawView(const _<AView>& view, ARenderContext ctx) {
     ctx.canvas.setOpacity(ctx.canvas.getOpacity() * view->getOpacity());
 
     auto shiftedContext = ctx.withShiftedPosition(view->getPosition());
+    if (transformed) {
+        // the clip rect is relative to the view's coordinate space, which is transformed
+        const auto& clip = shiftedContext.clipRect;
+        const auto local = aui::view::impl::transformedBounds(
+            glm::inverse(transform), { glm::ivec2(glm::floor(clip.p1)), glm::ivec2(glm::ceil(clip.p2)) });
+        shiftedContext.clipRect = { glm::vec2(local.p1), glm::vec2(local.p2) };
+    }
 
     try {
         view->render(shiftedContext);

@@ -69,6 +69,18 @@ AView::AView() {
 
 AView::~AView() { AUI_ASSERT_UI_THREAD_ONLY(); }
 
+glm::mat4 AView::getStyleTransform() const {
+    glm::mat4 result(1.f);
+    // the order of the slots is the order renderFor of these properties is called in
+    for (auto slot : {ass::prop::PropertySlot::TRANSFORM_OFFSET, ass::prop::PropertySlot::TRANSFORM_ROTATE,
+                      ass::prop::PropertySlot::TRANSFORM_SCALE}) {
+        if (auto property = mAss[int(slot)]) {
+            property->applyTransform(result, getSize());
+        }
+    }
+    return result;
+}
+
 void AView::redraw() {
     AUI_ASSERT_UI_THREAD_ONLY();
     static constexpr auto EXTRA_OFFSET = 8;
@@ -220,6 +232,8 @@ void AView::invalidateStateStylesImpl() {
         return;
     const auto layoutRelevantStyle = [&] { return std::tuple(mMargin, mMinSize, mMaxSize); };
     const auto before = layoutRelevantStyle();
+    // what is drawn with the old styles has to be redrawn too, i.e., the place a transformed view moves from
+    redraw();
     mCursor.reset();
     mOverflow = AOverflow::VISIBLE;
     mMargin = {};
@@ -389,6 +403,7 @@ void AView::addAssName(const AString& assName) {
 }
 
 void AView::invalidateAssHelper() {
+    redraw();
     mAssHelper = nullptr;
     aui::zero(mAss);
     redraw();
@@ -761,6 +776,7 @@ void AView::setVisibility(Visibility visibility) noexcept {
 
 namespace aui::view::impl {
 bool isDefinitelyInvisible(AView& view);
+ARect<int> transformedBounds(const glm::mat4& transform, const ARect<int>& rect);
 }
 
 void AView::markPixelDataInvalid(ARect<int> invalidArea) {
@@ -768,6 +784,10 @@ void AView::markPixelDataInvalid(ARect<int> invalidArea) {
         // clip by overflow
         invalidArea.p1 = glm::max(invalidArea.p1, glm::ivec2(0));
         invalidArea.p2 = glm::min(invalidArea.p2, getSize());
+    }
+
+    if (const auto transform = getStyleTransform(); transform != glm::mat4(1.f)) {
+        invalidArea = aui::view::impl::transformedBounds(transform, invalidArea);
     }
 
     AUI_NULLSAFE(mParent)->markPixelDataInvalid(invalidArea.translate(getPosition()));

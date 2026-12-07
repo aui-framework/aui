@@ -1318,6 +1318,12 @@ private:
      */
     virtual void invalidateStateStylesImpl();
 
+    /**
+     * @brief Transform applied by the styles (TransformOffset, TransformRotate, TransformScale), in local coordinates.
+     */
+    [[nodiscard]]
+    glm::mat4 getStyleTransform() const;
+
     bool mApplyingStyles = false;
 
     void notifyParentChildFocused(const _<AView>& view);
