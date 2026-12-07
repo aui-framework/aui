@@ -152,6 +152,7 @@ void RegfxFrameRenderer::begin(glm::uvec2 size) {
         target->makeRenderTarget();
         mWindowTarget = std::move(target);
     }
+    mBackend->setFrameSize(size);
     mCanvas.begin(mWindowTarget->renderTarget());
 }
 

@@ -13,6 +13,7 @@
 #pragma once
 
 #include <vector>
+#include <glm/gtc/matrix_transform.hpp>
 #include <AUI/Render/ARender/IRendererBackend.h>
 #include <AUI/Render/ARender/AUIRenderer.h>
 #include "RegfxRuntime.h"
@@ -84,13 +85,24 @@ public:
     void backdrops(glm::ivec2, glm::ivec2, std::span<const ass::Backdrop::Preprocessed>) override {}
     void setRenderTarget(const _<ITexture>&, glm::uvec2) override {}
     void setClipRect(const ARect<float>&) override {}
-    glm::uvec2 getViewportSize() const override { return glm::uvec2(0); }
+    glm::uvec2 getViewportSize() const override { return mFrameSize; }
     void setRenderMaskMode(bool) override {}
     void clear(const AColor&) override {}
     void beginRenderPass(const _<ITexture>&) override {}
     void endRenderPass() override {}
     void flush() override {}
-    glm::mat4 getProjectionMatrix() const override { return glm::mat4(1.f); }
+    /**
+     * @brief Pixels of the window to the clip space, as in OpenGLBackend: raw OpenGL of ACanvas::enqueueGlCallback
+     * (ASpineView) multiplies the canvas transform by it.
+     */
+    glm::mat4 getProjectionMatrix() const override {
+        return glm::ortho(0.f, float(mFrameSize.x), float(mFrameSize.y), 0.f, -1.f, 1.f);
+    }
+
+    /**
+     * @brief Size of the window frame being recorded; the backend is shared by windows.
+     */
+    void setFrameSize(glm::uvec2 size) noexcept { mFrameSize = size; }
     void setMask(const _<ITexture>&, const glm::vec4&) override {}
     AMergedMask mergeMasks(
         const _<ITexture>& mask1, const glm::vec4& mask1Rect, const _<ITexture>& mask2,
@@ -106,4 +118,5 @@ private:
     _<aui::AFontCache> mFontCache;
     std::vector<_unique<OffscreenPass>> mPending;
     bool mAllowRenderToTexture = true;
+    glm::uvec2 mFrameSize { 1 };
 };
