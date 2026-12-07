@@ -66,7 +66,7 @@ struct API_AUI_VIEWS ARenderingContextOptions {
     /**
      * @brief The regfx renderer (https://github.com/aui-framework/regfx), available if AUI is built with `AUI_REGFX`.
      * @details
-     * regfx draws shapes analytically on the GPU, without ADrawList batching. Unlike [OpenGL], it supports modern
+     * regfx draws shapes analytically on the GPU, without `ADrawList` batching. Unlike `OpenGL`, it supports modern
      * graphics APIs.
      */
     struct Regfx {

@@ -29,7 +29,7 @@
 class IRenderer;
 class IRendererBackend;
 
-class ADrawList {
+class API_AUI_VIEWS ADrawList {
 public:
     struct RectInstance {
         glm::vec2 position;
