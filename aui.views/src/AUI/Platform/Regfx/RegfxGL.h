@@ -29,7 +29,7 @@ public:
      * @param loader resolves GL functions (glXGetProcAddress, wglGetProcAddress, ...) of the current context
      * @throws AException if regfx can't use the context
      */
-    static _unique<RegfxGLPresenter> make(LoadProc loader);
+    static _unique<RegfxGLPresenter> make(LoadProc loader, RegfxRuntime::ContextScope contextScope = nullptr);
 
     [[nodiscard]]
     const _<RegfxRuntime>& runtime() const noexcept {
@@ -37,9 +37,9 @@ public:
     }
 
     /**
-     * @return the default framebuffer of the current drawable
+     * @return the framebuffer to present to, the default one of the current drawable unless specified
      */
-    regfx::Arc<regfx::Texture> acquire(glm::uvec2 size);
+    regfx::Arc<regfx::Texture> acquire(glm::uvec2 size, unsigned framebuffer = 0);
 
     [[nodiscard]]
     bool isES() const noexcept {

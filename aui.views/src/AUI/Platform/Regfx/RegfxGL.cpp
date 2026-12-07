@@ -31,13 +31,18 @@ void* resolve(const char* name) {
 }
 }   // namespace
 
-_unique<RegfxGLPresenter> RegfxGLPresenter::make(LoadProc loader) {
+_unique<RegfxGLPresenter> RegfxGLPresenter::make(LoadProc loader, RegfxRuntime::ContextScope contextScope) {
     auto result = _unique<RegfxGLPresenter>(new RegfxGLPresenter);
     if (auto existing = gRuntimeWeak.lock()) {
         result->mRuntime = std::move(existing);
     } else {
         // AUI's glad goes first: the forwarders of resolve() call it
         OpenGLBackend::loadGL(loader);
+        // sampler objects are core in OpenGL ES 3.0, but the loader takes them for OpenGL 3.3 and leaves them null
+        // there; enqueueGlCallback needs glBindSampler
+        if (!glad_glBindSampler) {
+            glad_glBindSampler = reinterpret_cast<PFNGLBINDSAMPLERPROC>(loader("glBindSampler"));
+        }
         if (const auto& observer = gl::IOpenGLObserver::current()) {
             observer->onContextCreated();
         }
@@ -46,7 +51,7 @@ _unique<RegfxGLPresenter> RegfxGLPresenter::make(LoadProc loader) {
         if (!device) {
             throw AException("regfx: unable to create an OpenGL device");
         }
-        result->mRuntime = RegfxRuntime::make(std::move(device));
+        result->mRuntime = RegfxRuntime::make(std::move(device), nullptr, contextScope);
         gRuntimeWeak = result->mRuntime;
     }
     result->mEs = static_cast<regfx::GLDevice&>(result->mRuntime->device()).isES();
@@ -55,7 +60,7 @@ _unique<RegfxGLPresenter> RegfxGLPresenter::make(LoadProc loader) {
     return result;
 }
 
-regfx::Arc<regfx::Texture> RegfxGLPresenter::acquire(glm::uvec2 size) {
+regfx::Arc<regfx::Texture> RegfxGLPresenter::acquire(glm::uvec2 size, unsigned framebuffer) {
     return static_cast<regfx::GLDevice&>(mRuntime->device())
-        .wrapFramebuffer(0, regfx::Ownership::Borrowed, { size.x, size.y });
+        .wrapFramebuffer(framebuffer, regfx::Ownership::Borrowed, { size.x, size.y });
 }

@@ -123,6 +123,12 @@ otherwise a partial redraw clears the area the view is shown at and then skips t
 implements `IPropertyBase::applyTransform` and gets a slot in `AView::getStyleTransform`. This is independent of the
 renderer.
 
+### GTK: epoxy aborts or crashes with a null function when a window is closed or a view is destroyed
+
+GDK's GL context is not current at all times, and GTK changes it when it destroys a window. libepoxy aborts on a GL
+call without a context. GPU resources released outside of a frame have to be released under
+`GtkGLSurface::contextScope` (regfx: `RegfxRuntime::contextScope`).
+
 ### Content drawn by `enqueueGlCallback` is at the wrong place
 
 The callback receives the full transform of the canvas at the moment it was enqueued, view position included. Use

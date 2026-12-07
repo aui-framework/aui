@@ -35,10 +35,17 @@ public:
     ~RegfxRuntime();
 
     /**
+     * @brief Makes the native context of the device current until the returned object is destroyed.
+     */
+    using ContextScope = std::shared_ptr<void> (*)();
+
+    /**
      * @param keepAlive something the device depends on (i.e., the native API's device), destroyed after it
+     * @param contextScope for devices whose context is not always current (GTK): GPU resources are released under it
      * @throws AException if the shaders can't be loaded.
      */
-    static _<RegfxRuntime> make(std::unique_ptr<regfx::Device> device, std::shared_ptr<void> keepAlive = nullptr);
+    static _<RegfxRuntime> make(std::unique_ptr<regfx::Device> device, std::shared_ptr<void> keepAlive = nullptr,
+                                ContextScope contextScope = nullptr);
 
     [[nodiscard]]
     regfx::Device& device() noexcept {
@@ -48,6 +55,14 @@ public:
     [[nodiscard]]
     regfx::Context& context() noexcept {
         return *mContext;
+    }
+
+    /**
+     * @brief Hold the result while releasing GPU resources outside of a frame.
+     */
+    [[nodiscard]]
+    std::shared_ptr<void> contextScope() const {
+        return mContextScope ? mContextScope() : nullptr;
     }
 
     /**
@@ -69,7 +84,9 @@ public:
     void endFrame();
 
 private:
-    RegfxRuntime(std::unique_ptr<regfx::Device> device, std::shared_ptr<void> keepAlive);
+    RegfxRuntime(std::unique_ptr<regfx::Device> device, std::shared_ptr<void> keepAlive, ContextScope contextScope);
+
+    ContextScope mContextScope;
 
     // destruction order matters: the context goes first, keepAlive is the last
     std::shared_ptr<void> mKeepAlive;

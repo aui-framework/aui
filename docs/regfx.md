@@ -14,8 +14,13 @@ APIs: Direct3D 12, Vulkan, Metal, OpenGL and OpenGL ES.
 | OpenGL      | Windows, macOS   | written, not verified                                   |
 | OpenGL ES   | Windows          | written, not verified (needs WGL_EXT_create_context_es2_profile) |
 | Metal       | macOS            | written, not verified                                   |
+| OpenGL, OpenGL ES | Linux (GTK: `AUI_PA=gtk4`, `adw1`) | verified                      |
 
-Not supported: Android, iOS, Emscripten, the GTK platform abstraction (Wayland through GTK).
+Not supported: Android, iOS, Emscripten.
+
+GTK composites windows itself and takes frames as OpenGL textures, so under the GTK platform abstraction regfx has no
+Vulkan. `GraphicsApi::AUTO` is whichever of OpenGL and OpenGL ES GDK prefers; the log tells which one:
+`regfx (OpenGL ES) is ready`. The default priority list needs no changes there.
 
 ## Building
 
@@ -46,7 +51,7 @@ AUI_ENTRY {
 ```
 
 Call it before the first window is created. The selection is final: there is no fallback to another renderer or graphics
-API. `GraphicsApi::AUTO` is Direct3D 12 on Windows, Metal on macOS and Vulkan elsewhere. ARender is selected with
+API. `GraphicsApi::AUTO` is Direct3D 12 on Windows, Metal on macOS and Vulkan elsewhere (see above for GTK). ARender is selected with
 `Renderer::ARENDER` (OpenGL or software).
 
 For a priority list with fallbacks, use `ARenderingContextOptions::set` with `ARenderingContextOptions::Regfx {}`

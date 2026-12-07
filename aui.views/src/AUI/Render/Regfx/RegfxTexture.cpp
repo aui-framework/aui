@@ -40,7 +40,12 @@ RegfxTexture::RegfxTexture(_<RegfxRuntime> runtime, glm::u32vec2 size, APixelFor
     mOrigin = TextureOrigin::TOP_LEFT;
 }
 
-RegfxTexture::~RegfxTexture() = default;
+RegfxTexture::~RegfxTexture() {
+    // a view may be destroyed at any time, i.e., after its window is closed
+    auto scope = mRuntime->contextScope();
+    mImage = nullptr;
+    mTarget = nullptr;
+}
 
 bool RegfxTexture::isBottomUp() const noexcept {
     const auto type = mRuntime->device().getBackendType();

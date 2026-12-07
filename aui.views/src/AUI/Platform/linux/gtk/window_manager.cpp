@@ -12,6 +12,9 @@
 #include "PlatformAbstractionGtk.h"
 #include "AUI/Platform/ARenderingContextOptions.h"
 #include "OpenGLRenderingContextGtk.h"
+#if AUI_REGFX
+#include "RegfxRenderingContextGtk.h"
+#endif
 #include "AUIWidget.h"
 #include "GtkX11Interop.h"
 #include <AUI/Util/ARandom.h>
@@ -223,8 +226,16 @@ GtkWidget* PlatformAbstractionGtk::windowManagerInitGtkBox(const IRenderingConte
                       init.setRenderingContext(std::move(context));
                       return contextRef;
                   },
-                  [](const ARenderingContextOptions::Regfx&) -> RenderingContextGtk* {
-                      throw AException("regfx is not supported with GTK platform abstraction");
+                  [&](const ARenderingContextOptions::Regfx& config) -> RenderingContextGtk* {
+#if AUI_REGFX
+                      // AUTO stays as is: the platform's native API is Vulkan, which GTK can't take frames of
+                      auto context = std::make_unique<RegfxRenderingContextGtk>(config.api, init.window);
+                      auto contextRef = context.get();
+                      init.setRenderingContext(std::move(context));
+                      return contextRef;
+#else
+                      throw AException("regfx: AUI is built without AUI_REGFX");
+#endif
                   },
                   [&](const ARenderingContextOptions::Software&) -> RenderingContextGtk* {
                       // linux provides decent software gles impl

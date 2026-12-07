@@ -52,8 +52,9 @@ void onError(void*, std::string_view message) {
 
 }   // namespace
 
-RegfxRuntime::RegfxRuntime(std::unique_ptr<regfx::Device> device, std::shared_ptr<void> keepAlive)
-  : mKeepAlive(std::move(keepAlive)), mDevice(std::move(device)) {
+RegfxRuntime::RegfxRuntime(std::unique_ptr<regfx::Device> device, std::shared_ptr<void> keepAlive,
+                           ContextScope contextScope)
+  : mContextScope(contextScope), mKeepAlive(std::move(keepAlive)), mDevice(std::move(device)) {
     mContext.reset(regfx::Context::Create(mDevice.get()));
     if (!mContext) {
         throw AException("regfx: unable to create a context");
@@ -68,6 +69,7 @@ RegfxRuntime::RegfxRuntime(std::unique_ptr<regfx::Device> device, std::shared_pt
 }
 
 RegfxRuntime::~RegfxRuntime() {
+    auto scope = contextScope();
     if (mDevice) {
         mDevice->getGraphicsQueue()->waitIdle();
     }
@@ -77,13 +79,19 @@ RegfxRuntime::~RegfxRuntime() {
     if (mContext) {
         mContext->setFontManager(nullptr);
     }
+    // while the scope is alive
+    mText.reset();
+    mFence = nullptr;
+    mContext.reset();
+    mDevice.reset();
 }
 
-_<RegfxRuntime> RegfxRuntime::make(std::unique_ptr<regfx::Device> device, std::shared_ptr<void> keepAlive) {
+_<RegfxRuntime> RegfxRuntime::make(std::unique_ptr<regfx::Device> device, std::shared_ptr<void> keepAlive,
+                                   ContextScope contextScope) {
     if (!device) {
         throw AException("regfx: no device");
     }
-    return std::shared_ptr<RegfxRuntime>(new RegfxRuntime(std::move(device), std::move(keepAlive)));
+    return std::shared_ptr<RegfxRuntime>(new RegfxRuntime(std::move(device), std::move(keepAlive), contextScope));
 }
 
 void RegfxRuntime::submit(regfx::CommandBuffer& commandBuffer) {

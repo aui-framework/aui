@@ -27,15 +27,52 @@ struct State {
 
 class MyRenderer : public AView {
 public:
-    MyRenderer(_<State> state) : mState(std::move(state)) {
-        // Simple passthrough shaders. No `precision` qualifier: that's an ES/WebGL-only construct and is
-        // a syntax error on a desktop GL compatibility profile without an explicit `#version` directive.
+    MyRenderer(_<State> state) : mState(std::move(state)) {}
+
+    ~MyRenderer() override {
+        if (mVertexBufferObject) {
+            glDeleteBuffers(1, &mVertexBufferObject);
+            mVertexBufferObject = 0;
+        }
+        if (mProgram) {
+            if (mShaderVertex)
+                glDetachShader(mProgram, mShaderVertex);
+            if (mShaderFragment)
+                glDetachShader(mProgram, mShaderFragment);
+            glDeleteProgram(mProgram);
+            mProgram = 0;
+        }
+        if (mShaderVertex) {
+            glDeleteShader(mShaderVertex);
+            mShaderVertex = 0;
+        }
+        if (mShaderFragment) {
+            glDeleteShader(mShaderFragment);
+            mShaderFragment = 0;
+        }
+    }
+
+    void cleanupAUIGLState() {
+        gl::State::activeTexture(0);
+        gl::State::bindTexture(GL_TEXTURE_2D, 0);
+        gl::State::bindVertexArray(0);
+        gl::State::useProgram(0);
+    }
+
+    // GL objects are created on the first draw: the constructor may run before there is a GL context (under GTK, the
+    // context appears when the window is shown)
+    void initGl() {
+        // Simple passthrough shaders. `precision` is required by OpenGL ES and is a syntax error on a desktop GL
+        // compatibility profile without an explicit `#version` directive, hence `#ifdef`.
         const char* vsSrc =
             "attribute vec2 aPos;\n"
             "void main(){\n"
             "  gl_Position = vec4(aPos, 0.0, 1.0);\n"
             "}\n";
         const char* fsSrc =
+            "#ifdef GL_ES\n"
+            "precision mediump float;\n"
+            "#endif\n"
             "void main(){\n"
             "  gl_FragColor = vec4(1.0, 0.4, 0.2, 1.0);\n"
             "}\n";
@@ -68,41 +105,15 @@ public:
         glBufferData(GL_ARRAY_BUFFER, sizeof(verts), verts, GL_STATIC_DRAW);
         glBindBuffer(GL_ARRAY_BUFFER, 0);
     }
-    ~MyRenderer() override {
-        if (mVertexBufferObject) {
-            glDeleteBuffers(1, &mVertexBufferObject);
-            mVertexBufferObject = 0;
-        }
-        if (mProgram) {
-            if (mShaderVertex)
-                glDetachShader(mProgram, mShaderVertex);
-            if (mShaderFragment)
-                glDetachShader(mProgram, mShaderFragment);
-            glDeleteProgram(mProgram);
-            mProgram = 0;
-        }
-        if (mShaderVertex) {
-            glDeleteShader(mShaderVertex);
-            mShaderVertex = 0;
-        }
-        if (mShaderFragment) {
-            glDeleteShader(mShaderFragment);
-            mShaderFragment = 0;
-        }
-    }
-
-    void cleanupAUIGLState() {
-        gl::State::activeTexture(0);
-        gl::State::bindTexture(GL_TEXTURE_2D, 0);
-        gl::State::bindVertexArray(0);
-        gl::State::useProgram(0);
-    }
 
     void render(ARenderContext ctx) override {
         AView::render(ctx);
 
         ctx.canvas.enqueueGlCallback([this](const glm::mat4& transform) {
             cleanupAUIGLState();
+            if (!mProgram) {
+                initGl();
+            }
 
             // Draw triangle
             glUseProgram(mProgram);
