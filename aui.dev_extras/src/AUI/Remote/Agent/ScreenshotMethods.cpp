@@ -108,10 +108,17 @@ AVector<Candidate> interactiveCandidates(const _<AWindow>& window) {
 
 namespace {
 AFuture<AJson> captureFrame(_<AWindow> window, aui::gntrace::CaptureOptions options) {
-    // the remote control overlay must not appear in the trace
+    const auto capture = [&] {
+        try {
+            return aui::gntrace::captureFrame(*window, std::move(options));
+        } catch (const AException& e) {
+            throw RpcException(rpc_code::INTERNAL_ERROR, e.getMessage(),
+                               "frame capture works with OpenGL only: ARender, or regfx with GraphicsApi::OPENGL");
+        }
+    }();
+    // the remote control overlay must not appear in the trace; the frame is drawn later, on this thread
     RemoteOverlay::setHidden(*window, true);
     return AFuture<AJson>::create([&](AFuture<AJson>::Resolver resolver) {
-        const auto& capture = aui::gntrace::captureFrame(*window, std::move(options));
         capture.onFinally([window] {
             RemoteOverlay::setHidden(*window, false);
             window->flagRedraw();
@@ -119,7 +126,7 @@ AFuture<AJson> captureFrame(_<AWindow> window, aui::gntrace::CaptureOptions opti
         capture.onValue([resolver](const APath& path) { resolver.supplyValue(AJson(AJson::Object { { "path", path } })); });
         capture.onException([resolver](const AException& e) {
             resolver.supplyException(std::make_exception_ptr(RpcException(
-                rpc_code::INTERNAL_ERROR, e.getMessage(), "frame capture works with the OpenGL renderer only")));
+                rpc_code::INTERNAL_ERROR, e.getMessage(), "see the log of the application")));
         });
         capture.keepAlive();   // the frame is captured even if the client leaves; the overlay comes back
     });

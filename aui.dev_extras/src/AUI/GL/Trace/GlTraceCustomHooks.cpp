@@ -227,7 +227,8 @@ void APIENTRY hook_glAttachShader(GLuint program, GLuint shader) {
 }
 
 void APIENTRY hook_glDetachShader(GLuint program, GLuint shader) {
-    // the knowledge keeps the shader: the program is recreated in the trace from its sources
+    // the program is recreated in the trace from the copies made by glLinkProgram
+    std::erase(knowledge().programShaders[program], shader);
     if (capturing()) {
         Call("glDetachShader").obj(ObjectKind::PROGRAM, program).obj(ObjectKind::SHADER, shader).write();
     }
@@ -239,6 +240,11 @@ void APIENTRY hook_glLinkProgram(GLuint program) {
         Call("glLinkProgram").obj(ObjectKind::PROGRAM, program).write();
     }
     real::glLinkProgram(program);
+    auto& sources = knowledge().programSources[program];
+    sources.clear();
+    for (auto shader : knowledge().programShaders[program]) {
+        sources.push_back(knowledge().shaders[shader]);
+    }
     if (capturing()) {
         forgetUniforms(program);
     }

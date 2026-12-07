@@ -61,7 +61,9 @@ RenderDoc does not capture OpenGL on macOS. AUI captures a frame itself, at the 
 process (AUI's, and the application's own GL code, as long as it goes through `<AUI/Render/ARender/GL/gl.h>`) is
 written down for one frame. The result is a folder that is a program drawing the same frame. The capture is part of
 `aui::dev_extras` and works in applications that start the remote agent ([ARemoteDebug::start], see
-[agentic-development]):
+[agentic-development]). It captures OpenGL and OpenGL ES: ARender, and regfx with `GraphicsApi::OPENGL` or
+`GraphicsApi::OPENGL_ES` (see [regfx]); regfx loads GL itself, and while the agent runs AUI gives it functions that go
+through AUI's glad. Other graphics APIs (Vulkan, Direct3D 12, Metal) are refused.
 
 ```bash
 aui-remote cli capture --pid <pid> [--path frame.gntrace] [--draws]

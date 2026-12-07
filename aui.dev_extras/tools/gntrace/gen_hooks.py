@@ -49,7 +49,7 @@ CUSTOM = {
 # hooks installed for the whole life of the context: the trace needs what they see before the captured frame (shader
 # sources are deleted right after linking, labels are set at creation). They are called rarely.
 PERMANENT = {
-    "glCreateShader", "glShaderSource", "glAttachShader", "glObjectLabel",
+    "glCreateShader", "glShaderSource", "glAttachShader", "glDetachShader", "glLinkProgram", "glObjectLabel",
 }
 
 # not written to the trace: no effect on what is drawn

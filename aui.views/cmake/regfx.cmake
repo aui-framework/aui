@@ -12,7 +12,7 @@
 option(AUI_REGFX "Build the regfx renderer (Vulkan, D3D12, Metal, OpenGL, OpenGL ES)" OFF)
 set(AUI_REGFX_URL "https://github.com/aui-framework/regfx" CACHE STRING
     "Where to get regfx from: a git URL, or a path to a local checkout (e.g. ../aui-regfx)")
-set(AUI_REGFX_VERSION "master" CACHE STRING "A tag, a branch or a commit of regfx")
+set(AUI_REGFX_VERSION "d1814c2dc4af93ec32c440d5725b5842112a2c4c" CACHE STRING "A tag, a branch or a commit of regfx")
 
 if (AUI_REGFX AND (AUI_PLATFORM_ANDROID OR AUI_PLATFORM_IOS OR AUI_PLATFORM_EMSCRIPTEN))
     message(WARNING "AUI_REGFX: the regfx renderer is available on Linux, Windows and macOS only; disabled")

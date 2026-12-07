@@ -37,7 +37,11 @@ struct Knowledge {
         AString source;
     };
     std::unordered_map<GLuint, Shader> shaders;
+    /// shaders attached to a program now
     std::unordered_map<GLuint, std::vector<GLuint>> programShaders;
+    /// copies of the shaders a program was linked with: applications delete shaders after linking, and their names are
+    /// reused for other shaders
+    std::unordered_map<GLuint, std::vector<Shader>> programSources;
     std::unordered_map<GLuint, GLenum> textureTargets;
     std::map<std::pair<GLenum, GLuint>, AString> labels;
 };
