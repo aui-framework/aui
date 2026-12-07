@@ -105,6 +105,9 @@ produce frames all the time, and then `wait-idle` always ends with a timeout. Fo
 - Wait for a line in the log, not for a pause. `launch` prints the paths of `stdout` and `stderr`.
 - Look at the screen before you click a fixed point. A popup that opens only sometimes turns a blind click into a click
   on whatever is under it.
+- An application started with `launch` never shows a native message box: it answers it at once (OK, Cancel or No) and
+  logs it. `message-boxes` shows what was answered; `message-box-answer yes` before the action picks another answer.
+  When commands time out in an application started otherwise, a message box may be waiting for a person.
 - Ask the application instead of guessing from pixels. `ARemoteDebug::start()->registerFunction` exposes a function of
   your own under `#if AUI_DEBUG`, `functions` lists them and `call` runs them. A function that reports the state under a
   point or switches a feature at runtime answers in one call what screenshots do not answer at all.

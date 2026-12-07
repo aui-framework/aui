@@ -272,6 +272,24 @@ application data folder on Android, `Library/Application Support/.aui/remote/tru
 When the client launches the application itself, it passes a key in the environment variable `AUI_REMOTE_KEY`, and no
 pairing is needed. `ARemoteDebug::Options::fromEnvironment()` reads it, as in the example above.
 
+### Message boxes
+
+A native message box (`AMessageBox::show`) runs its own event loop until somebody answers it. Meanwhile the UI thread
+does nothing else, so every command that needs it (screenshots, input, functions) times out, and no command can press
+the button. An application started with `launch` has nobody in front of it, so `Options::fromEnvironment()` sets
+`Options::messageBoxes` to `MessageBoxPolicy::ANSWER` when `AUI_REMOTE_KEY` is set: the message box is not shown, it
+is answered at once and logged as a warning. The answer is the one that changes the least (OK, Cancel, or No for a
+yes/no question) unless the client has queued another one. `AUI_REMOTE_MESSAGE_BOXES=native|answer` overrides the
+policy, i.e., to answer message boxes of an application started some other way.
+
+```bash
+aui-remote cli message-boxes                 # what was answered: title, message, buttons, answer
+aui-remote cli message-box-answer yes        # the next message box offering Yes gets it
+```
+
+Both work on the network thread of the agent, so they answer even when the UI thread is busy. The hook is
+`AMessageBox::setHandler`, which tests can use as well.
+
 ### Keys of aui-remote
 
 Keys live in `~/.aui/remote/clients` (mode 0600). There are two kinds:
@@ -309,6 +327,7 @@ Text frames, JSON-RPC 2.0, protocol version 1. Errors carry `data.hint` with a s
 | `window.list`                                         | windows and their ids                                          |
 | `window.resize`                                       | resizes a window (`width`, `height`), answers when the layout is done |
 | `window.setScale`                                     | the DPI scale on top of the system one (`factor` or `reset`)   |
+| `window.vsync`                                        | reads or sets vertical sync (`interval` or `enabled`)          |
 | `view.tree`, `view.find`, `view.properties`           | inspect views; `view.find` filters by `type`, `text`, `assName`|
 | `view.hitTest`, `view.interactive`                    | the views under a point; controls, text fields and views with a `clicked` connection |
 | `view.scrollIntoView`                                 | scrolls the scroll areas around a view so that it is visible   |
@@ -372,6 +391,13 @@ density while the window keeps its size in pixels, unless the contents no longer
 minimum size and stays like that after the scale goes back. `reset: true` returns to the system scale. It answers when the layout
 has settled, with `scalingFactor` and the resulting `dpi`. `window.list` and every `frames.frame` report
 `scalingFactor` too.
+
+`window.vsync` without params answers `{ supported, interval }`: the swap interval of the window's rendering context,
+0 when vsync is off. `interval` (0, 1, 2...) or `enabled` sets it through `IRenderingContext::setSwapInterval`; the
+context applies it when it paints the next frame, and the method answers once `swapInterval()` reports the new value.
+A context without swap control (`isVsyncSupported()` is false) answers `supported: false`, and setting it is an
+error. Measuring frame rates is the usual reason: with vsync on, the rate never goes above the refresh rate of the
+display.
 
 For three seconds after every command, each window shows a pink "this AUI application is being debugged/controlled
 remotely" banner at its top edge. Hover and click also leave a pink pointer on the screen for the same time (an arrow

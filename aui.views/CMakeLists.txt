@@ -106,6 +106,10 @@ if (OPENGL_FOUND OR ANDROID OR IOS)
     if (AUI_SHOW_TOUCHES)
         target_compile_definitions(aui.views PUBLIC AUI_SHOW_TOUCHES=1)
     endif ()
+    # glad's function pointers are visible outside of the library: the frame capture of aui.dev_extras swaps them
+    set(_aui_views_shared $<STREQUAL:$<TARGET_PROPERTY:aui.views,TYPE>,SHARED_LIBRARY>)
+    target_compile_definitions(aui.views PUBLIC $<${_aui_views_shared}:GLAD_GLAPI_EXPORT=1>
+                                         PRIVATE $<${_aui_views_shared}:GLAD_GLAPI_EXPORT_BUILD=1>)
 
 
     aui_link(aui.views PUBLIC aui::core aui::image)

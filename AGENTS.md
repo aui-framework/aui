@@ -83,6 +83,8 @@ Read the relevant doc before making non-trivial changes:
 - **Packaging & platforms**: `packaging.md`, `android.md`, `ios.md`, `linux.md`, `macos.md`,
   `windows.md`, `emscripten.md`, `crosscompiling*.md`
 - **Runtime**: `runtime-dependency-resolution.md`, `devtools.md`, `agentic-development.md`, `troubleshoot-list.md`
+- **Rendering bugs**: to see what a frame does on the GPU, capture it with `aui-remote cli capture` (gntrace): the GL
+  calls of the frame as a buildable C++ program, greppable. See `render-debugging.md`.
 
 ---
 

@@ -18,6 +18,7 @@
 #include <random>
 
 #include "AUI/Crypt/ATlsIdentity.h"
+#include "AUI/GL/Trace/GlTrace.h"
 #include "AUI/Curl/AWebsocketServer.h"
 #include "AUI/IO/AFileOutputStream.h"
 #include "AUI/Json/AJson.h"
@@ -161,6 +162,7 @@ struct ARemoteDebug::Impl {
     APath discoveryFile;
     RefTable refs;
     FunctionRegistry functions;
+    MessageBoxJournal messageBoxes;
     JsonRpcDispatcher dispatcher;
     std::unique_ptr<AWebsocketServer> server;
 };
@@ -197,6 +199,10 @@ ARemoteDebug::ARemoteDebug(Options options) : mImpl(std::make_unique<Impl>()) {
     registerFrameMethods(dispatcher, impl.refs);
     registerFunctionMethods(dispatcher, impl.functions);
     registerDiagnosticsMethods(dispatcher);
+    registerMessageBoxMethods(dispatcher, impl.messageBoxes);
+    if (impl.options.messageBoxes == MessageBoxPolicy::ANSWER) {
+        impl.messageBoxes.intercept();
+    }
 
     // always encrypted: the key and everything on the screen must not be readable from the network
     impl.identity = ATlsIdentity::generateSelfSigned("aui-remote-agent");
@@ -317,6 +323,7 @@ _<ARemoteDebug> ARemoteDebug::start(Options options) {
     if (!agent) {
         agent = aui::ptr::manage_shared(new ARemoteDebug(std::move(options)));
         enableRemoteOverlay(false);
+        aui::gntrace::enable();   // render.capture
         // stop the server while sockets, curl and windows are still there; static destruction is too late for that
         ACleanup::afterEntry([] {
             std::lock_guard lock(gMutex);
@@ -403,6 +410,18 @@ ARemoteDebug::Options ARemoteDebug::Options::fromEnvironment() {
     }
     if (const char* key = std::getenv("AUI_REMOTE_KEY")) {
         options.key = key;
+        // launched by a client: nobody sits in front of the application to answer a message box
+        options.messageBoxes = MessageBoxPolicy::ANSWER;
+    }
+    if (const char* policy = std::getenv("AUI_REMOTE_MESSAGE_BOXES")) {
+        const std::string_view value = policy;
+        if (value == "native") {
+            options.messageBoxes = MessageBoxPolicy::NATIVE;
+        } else if (value == "answer") {
+            options.messageBoxes = MessageBoxPolicy::ANSWER;
+        } else {
+            ALogger::warn(LOG_TAG) << "AUI_REMOTE_MESSAGE_BOXES should be native or answer, got: " << policy;
+        }
     }
     if (const char* policy = std::getenv("AUI_REMOTE_PAIRING")) {
         const std::string_view value = policy;
