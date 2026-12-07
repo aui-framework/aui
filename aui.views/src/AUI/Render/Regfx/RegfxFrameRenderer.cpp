@@ -106,6 +106,17 @@ void RegfxFrameRenderer::runGlCallback(
         glDisable(GL_SCISSOR_TEST);
     }
 
+    // regfx samples through sampler objects, which override the parameters of whatever texture the callback binds to
+    // the unit (wrap, filtering, mipmaps). regfx forgets its GL state at the next submit, so they aren't bound back.
+    static const GLint units = [] {
+        GLint result = 0;
+        glGetIntegerv(GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS, &result);
+        return result;
+    }();
+    for (GLint unit = 0; unit < units; ++unit) {
+        glBindSampler(GLuint(unit), 0);
+    }
+
     if (const auto status = glCheckFramebufferStatus(GL_FRAMEBUFFER); status != GL_FRAMEBUFFER_COMPLETE) {
         ALogger::warn(LOG_TAG) << "enqueueGlCallback: incomplete framebuffer 0x" << AString::numberHex(int(status));
     }
