@@ -13,6 +13,7 @@
 #include "RegfxFrameRenderer.h"
 
 #include <AUI/Logging/ALogger.h>
+#include <AUI/Util/kAUI.h>
 #if defined(REGFX_GPU_OPENGL)
 #include <AUI/Render/ARender/GL/gl.h>
 #include <AUI/Render/ARender/GL/IOpenGLObserver.h>
@@ -180,5 +181,50 @@ AImage RegfxFrameRenderer::screenshot() const {
     if (!mWindowTarget) {
         return {};
     }
+#if defined(REGFX_GPU_OPENGL)
+    if (mGl) {
+        // regfx can't read textures of an OpenGL device back
+        return glReadback();
+    }
+#endif
     return mWindowTarget->readback();
 }
+
+#if defined(REGFX_GPU_OPENGL)
+AImage RegfxFrameRenderer::glReadback() const {
+    auto& device = static_cast<regfx::GLDevice&>(mRuntime->device());
+    const GLuint texture = device.getNativeHandle(mWindowTarget->renderTarget().get());
+    if (!texture) {
+        ALogger::warn(LOG_TAG) << "window texture has no OpenGL handle";
+        return {};
+    }
+    GLint prevFramebuffer = 0, prevPackBuffer = 0, prevAlignment = 4;
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &prevFramebuffer);
+    glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &prevPackBuffer);
+    glGetIntegerv(GL_PACK_ALIGNMENT, &prevAlignment);
+    GLuint framebuffer = 0;
+    glGenFramebuffers(1, &framebuffer);
+    AUI_DEFER {
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, GLuint(prevFramebuffer));
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, GLuint(prevPackBuffer));
+        glPixelStorei(GL_PACK_ALIGNMENT, prevAlignment);
+        glDeleteFramebuffers(1, &framebuffer);
+    };
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
+    glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    if (const auto status = glCheckFramebufferStatus(GL_READ_FRAMEBUFFER); status != GL_FRAMEBUFFER_COMPLETE) {
+        ALogger::warn(LOG_TAG) << "screenshot: incomplete framebuffer 0x" << AString::numberHex(int(status));
+        return {};
+    }
+    glReadBuffer(GL_COLOR_ATTACHMENT0);
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    const auto size = mWindowTarget->getSize();
+    AByteBuffer data(std::size_t(size.x) * size.y * 4);
+    glReadPixels(0, 0, GLsizei(size.x), GLsizei(size.y), GL_RGBA, GL_UNSIGNED_BYTE, data.data());
+    data.setSize(std::size_t(size.x) * size.y * 4);
+    AImage result(std::move(data), size, APixelFormat::R8G8B8A8_UNORM);
+    result.mirrorVertically();   // the surface is stored bottom-up
+    return result;
+}
+#endif
