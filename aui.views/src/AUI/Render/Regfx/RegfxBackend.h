@@ -20,16 +20,12 @@
 #include "RegfxCanvas.h"
 #include "RegfxTexture.h"
 
-namespace aui {
-class AFontCache;
-}
-
 /**
  * @brief IRendererBackend of the regfx renderer.
  * @details
  * [RegfxCanvas] draws by itself, so the batch drawing methods of IRendererBackend (solidRectangles, etc.) are never
- * called and do nothing. What the backend provides to the rest of AUI is textures, offscreen render passes, the font
- * cache and readback.
+ * called and do nothing. What the backend provides to the rest of AUI is textures, offscreen render passes, text and
+ * readback.
  */
 class RegfxBackend final : public IRendererBackend {
 public:
@@ -54,10 +50,6 @@ public:
 
     _unique<IOffscreenRenderPass> beginOffscreen(const _<ITexture>& renderTarget) override;
     void endOffscreen(_unique<IOffscreenRenderPass> pass) override;
-
-    const _<aui::AFontCache>& getFontCache() override {
-        return mFontCache;
-    }
 
     void setAllowRenderToTexture(bool allow) override {
         mAllowRenderToTexture = allow;
@@ -115,7 +107,6 @@ private:
     class OffscreenPass;
 
     _<RegfxRuntime> mRuntime;
-    _<aui::AFontCache> mFontCache;
     std::vector<_unique<OffscreenPass>> mPending;
     bool mAllowRenderToTexture = true;
     glm::uvec2 mFrameSize { 1 };

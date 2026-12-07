@@ -12,10 +12,28 @@
 #include "AFontStyle.h"
 
 #include <AUI/Platform/AFontManager.h>
+#include <AUI/Font/ITextEngine.h>
 
-int AFontStyle::getWidth(AStringView text) const { return font->length(getFontEntry(), text); }
+int AFontStyle::getWidth(AStringView text) const {
+    const auto utf32 = AString(text).toUtf32();
+    return getWidth(std::u32string_view(utf32));
+}
 
-int AFontStyle::getWidth(std::u32string_view text) const { return font->length(getFontEntry(), text); }
+int AFontStyle::getWidth(std::u32string_view text) const {
+    auto& engine = aui::ITextEngine::current();
+    float width = 0;
+    for (size_t begin = 0;; ) {
+        const auto end = text.find(U'\n', begin);
+        width = glm::max(width, engine.measureLine(*this, text.substr(begin, end - begin)));
+        if (end == std::u32string_view::npos) {
+            break;
+        }
+        begin = end + 1;
+    }
+    return int(glm::ceil(width));
+}
+
+int AFontStyle::getSpaceWidth() const { return aui::ITextEngine::current().spaceWidth(*this); }
 
 // Normally, text will be rendered as this:
     //

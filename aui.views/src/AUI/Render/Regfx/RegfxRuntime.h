@@ -19,6 +19,8 @@
 #include <AUI/Common/AString.h>
 #include <AUI/Traits/values.h>
 
+class RegfxTextEngine;
+
 /**
  * @brief State shared by every window drawn by the regfx renderer: the GPU device and the regfx context (shader
  * programs, texture and pipeline caches).
@@ -49,6 +51,14 @@ public:
     }
 
     /**
+     * @brief Fonts, shaping and the glyph atlas of regfx.
+     */
+    [[nodiscard]]
+    RegfxTextEngine& text() noexcept {
+        return *mText;
+    }
+
+    /**
      * @brief Submits the command buffer to the graphics queue and waits until it's executed.
      */
     void submit(regfx::CommandBuffer& commandBuffer);
@@ -66,4 +76,5 @@ private:
     std::unique_ptr<regfx::Device> mDevice;
     std::unique_ptr<regfx::Context> mContext;
     regfx::Arc<regfx::Fence> mFence;
+    std::unique_ptr<RegfxTextEngine> mText;
 };

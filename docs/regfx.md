@@ -19,17 +19,18 @@ Not supported: Android, iOS, Emscripten, the GTK platform abstraction (Wayland t
 
 ## Building
 
-regfx is optional and disabled by default:
+regfx is built by default on Linux, Windows and macOS; on other platforms only ARender is available. To build without
+it:
 
 ```
-cmake .. -DAUI_REGFX=TRUE
+cmake .. -DAUI_REGFX=FALSE
 ```
 
 AUI.Boot imports regfx from <https://github.com/aui-framework/regfx>. To use another location (i.e., a local
 checkout) or version, set `AUI_REGFX_URL` and `AUI_REGFX_VERSION`:
 
 ```
-cmake .. -DAUI_REGFX=TRUE -DAUI_REGFX_URL=/path/to/regfx -DAUI_REGFX_VERSION=master
+cmake .. -DAUI_REGFX_URL=/path/to/regfx -DAUI_REGFX_VERSION=master
 ```
 
 ## Using
@@ -52,13 +53,22 @@ For a priority list with fallbacks, use `ARenderingContextOptions::set` with `AR
 entries. When AUI is built with `AUI_REGFX`, the default priority starts with regfx. The log tells which renderer a
 window uses: `Renderer: regfx / Vulkan`, `Renderer: ARender / OpenGL`. See `examples/ui/regfx`.
 
+## Text
+
+Drawing text is the renderer's job (`ACanvas::newMultiStringCanvas`), and so is measuring it: `aui::ITextEngine`
+answers `AFontStyle::getWidth` and `AFontStyle::getSpaceWidth`, and the renderer in use installs its own engine, so
+layouts, cursors and selections match what is on the screen. `AFont` only describes a font file. The FreeType glyph
+rasterizer and the glyph atlas are internals of ARender (`AUI/Render/ARender/Text`).
+
 ## Differences from ARender
 
 - `ACanvas` is implemented directly on top of `regfx::Canvas`.
 - `Backdrop::LiquidFluid` and `ACustomShaderBrush` are not supported; a warning is logged once.
 - `Blending::INVERSE_SRC` is exact for solid colors. `Blending::INVERSE_DST` is exact for black and white sources
   (carets, selections).
-- Subpixel text is drawn as grayscale.
+- Text is drawn by regfx: HarfBuzz shaping, bidi, font fallback and its own glyph atlas, grayscale instead of
+  subpixel. Widths differ from ARender's, so lines may wrap elsewhere. [AText] and [ATextArea] still place words left
+  to right, so a right-to-left sentence comes out in the wrong word order. Color emoji are not drawn.
 - Frames are rendered into an intermediate texture of the window size, then copied to the swapchain.
   `makeScreenshot` reads that texture back.
 

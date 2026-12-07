@@ -12,9 +12,10 @@
 #pragma once
 
 #include <AUI/Render/IRenderer.h>
-#include <AUI/Render/Atlas.hpp>
+#include <AUI/Render/ARender/Text/Atlas.hpp>
 #include <AUI/Font/AFontStyle.h>
 #include <AUI/Font/AFont.h>
+#include <AUI/Render/ARender/Text/FreeTypeText.h>
 #include <AUI/Render/IRendererInterfaces.h>
 #include <AUI/Common/AOptional.h>
 #include <unordered_map>
@@ -47,7 +48,7 @@ class API_AUI_VIEWS FontAtlas : public aui::noncopyable {
 public:
     FontAtlas(IRendererBackend& renderer, APixelFormat format);
 
-    CharacterData* getCharacter(AChar character, const _<AFont>& font, const AFont::FontEntry& fe);
+    CharacterData* getCharacter(AChar character, const _<AFont>& font, unsigned size, const FreeTypeGlyph& glyph);
 
     void syncWithGpu() { mAtlas.syncWithGpu(); }
 

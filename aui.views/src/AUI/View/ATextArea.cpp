@@ -494,7 +494,7 @@ void ATextArea::render(ARenderContext context) {
             if (c == U' ') {
                 return getFontStyle().getSpaceWidth();
             }
-            return int(getFontStyle().getCharacter(c).horizontal.advance);
+            return getFontStyle().getWidth(std::u32string_view(&c, 1));
         };
 
         for (size_t i = s.begin; i < s.end && i < displayText.size();) {

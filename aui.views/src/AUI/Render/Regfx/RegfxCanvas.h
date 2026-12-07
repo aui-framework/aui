@@ -37,6 +37,10 @@ class RegfxTexture;
  *
  * Offscreen canvases (RegfxBackend::beginOffscreen) are separate instances.
  */
+namespace regfx {
+class Paragraph;
+}
+
 class RegfxCanvas final : public ACanvas {
 public:
     RegfxCanvas(RegfxBackend& backend, _<RegfxRuntime> runtime);
@@ -118,6 +122,11 @@ public:
     void string(const APaint& paint, glm::vec2 position, const AString& string, const AFontStyle& fs) override;
     void prerenderedString(
         const APaint& paint, glm::vec2 position, const _<aui::IPrerenderedString>& prerenderedString) override;
+    /**
+     * @brief Draws a shaped line of text with its left top corner at the position.
+     */
+    void drawText(regfx::Paragraph& paragraph, glm::vec2 position, const AColor& color);
+
     void glyphRect(
         const _<ITexture>& texture, glm::vec2 position, glm::vec2 size, glm::vec2 u1, glm::vec2 u2,
         const AColor& color, bool isSubpixel) override;

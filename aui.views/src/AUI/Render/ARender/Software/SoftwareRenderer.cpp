@@ -31,7 +31,7 @@ void SoftwareRenderer::endOffscreen(_unique<IOffscreenRenderPass> pass) {
     }
 }
 #include <AUI/Image/AImage.h>
-#include <AUI/Render/FontAtlas.hpp>
+#include <AUI/Render/ARender/Text/FontAtlas.hpp>
 #include <AUI/Platform/AFontManager.h>
 #include "SoftwareTexture.h"
 #include <AUI/Render/Brush/Gradient.h>

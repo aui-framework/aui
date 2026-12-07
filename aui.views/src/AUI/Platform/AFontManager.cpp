@@ -17,7 +17,7 @@
 #include <AUI/Common/AByteBuffer.h>
 #include <AUI/IO/AFileInputStream.h>
 #include <AUI/Util/kAUI.h>
-#include <AUI/Render/FontAtlas.hpp>
+#include <AUI/Render/ARender/Text/FontAtlas.hpp>
 
 #if AUI_PLATFORM_WIN
 // Reading a font file by its UTF-16 path (see loadOneFallbackLocked): the

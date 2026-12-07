@@ -74,13 +74,14 @@ Disables code signing step on iOS.
 ## aui.views
 
 ### AUI_REGFX
-Builds the [regfx renderer](regfx.md) (Direct3D 12, Vulkan, Metal, OpenGL, OpenGL ES). Disabled by default.
+Builds the [regfx renderer](regfx.md) (Direct3D 12, Vulkan, Metal, OpenGL, OpenGL ES). Enabled by default on Linux, Windows
+and macOS.
 
 ### AUI_REGFX_URL
 Where AUI.Boot gets regfx from. Default is <https://github.com/aui-framework/regfx>; can be a local path.
 
 ### AUI_REGFX_VERSION
-Version (tag or branch) of regfx. Default is `master`.
+Version (tag, branch or commit) of regfx. The default is pinned in `aui.views/cmake/regfx.cmake`.
 
 ## aui.boot-specific
 

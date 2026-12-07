@@ -22,12 +22,11 @@ namespace aui {
 FontAtlas::FontAtlas(IRendererBackend& renderer, APixelFormat format) : mAtlas(renderer, format, { 1024, 1024 }, (format == APixelFormat::R8G8B8A8_UNORM) ? TextureFilter::NEAREST : TextureFilter::LINEAR) {}
 
 CharacterData* FontAtlas::getCharacter(
-    AChar character, const _<AFont>& font, const AFont::FontEntry& fe) {
-    AFont::Character& ch = font->getCharacter(fe, character);
+    AChar character, const _<AFont>& font, unsigned size, const FreeTypeGlyph& ch) {
     if (ch.empty())
         return nullptr;
 
-    GlyphKey key{ font.get(), fe.first.size, character };
+    GlyphKey key{ font.get(), size, character };
     auto it = mCharData.find(key);
     if (it == mCharData.end()) {
         auto handle = mAtlas.insert(*ch.image);
@@ -64,8 +63,8 @@ void MultiStringCanvas::addStringT(const glm::ivec2& position, UnicodeString tex
         MultiStringCanvas* self;
         void onSymbolAdded(glm::ivec2 p) { self->notifySymbolAdded({ p }); }
         void onNextLine() { self->nextLine(); }
-        void onGlyph(glm::ivec2 pos, AFont::Character& ch, const AFont::FontEntry& fe, AChar c) {
-            auto data = self->mFontAtlas->getCharacter(c, self->mFontStyle.font, fe);
+        void onGlyph(glm::ivec2 pos, const FreeTypeGlyph& ch, AChar c) {
+            auto data = self->mFontAtlas->getCharacter(c, self->mFontStyle.font, self->mFontStyle.size, ch);
             if (!data) {
                 return;
             }
@@ -76,7 +75,7 @@ void MultiStringCanvas::addStringT(const glm::ivec2& position, UnicodeString tex
         }
     } cb { this };
 
-    mFontStyle.walkString(position, text, mAdvanceX, mAdvanceY, cb);
+    walkString(mFontStyle, position, text, mAdvanceX, mAdvanceY, cb);
 }
 
 void MultiStringCanvas::addString(const glm::ivec2& position, AStringView text) noexcept {
@@ -107,9 +106,6 @@ FontAtlas& AFontCache::getSubpixelFontAtlas() {
 }
 
 FontAtlas* getFontEntryData(const AFontStyle& fontStyle, const _<AFontCache>& fontCache) {
-    if (fontStyle.font && fontStyle.font->mRendererData != nullptr) {
-        return static_cast<FontAtlas*>(fontStyle.font->mRendererData);
-    }
     if (fontStyle.fontRendering == FontRendering::SUBPIXEL) {
         return &fontCache->getSubpixelFontAtlas();
     }

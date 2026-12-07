@@ -126,5 +126,8 @@ public:
 
     virtual AImage readback(const _<ITexture>& texture) = 0;
 
-    virtual const _<aui::AFontCache>& getFontCache() = 0;
+    virtual const _<aui::AFontCache>& getFontCache() {
+        static const _<aui::AFontCache> NONE;   // for backends with their own text rendering
+        return NONE;
+    }
 };

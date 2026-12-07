@@ -22,7 +22,10 @@
 #include "AUI/Font/AFont.h"
 
 class IRendererBackend;
-namespace aui { class AFontCache; }
+namespace aui {
+class AFontCache;
+class FreeTypeGlyphCache;
+}
 
 class API_AUI_VIEWS AFontManager {
 public:
@@ -115,4 +118,5 @@ private:
     _<AFont> loadFont(const AUrl& url);
 
     friend class AFont;
+    friend class aui::FreeTypeGlyphCache;
 };

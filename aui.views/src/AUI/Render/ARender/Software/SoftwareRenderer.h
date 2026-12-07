@@ -17,7 +17,7 @@
 #include <AUI/Render/ARender/IRendererBackend.h>
 #include <AUI/Platform/SoftwareRenderingContext.h>
 #include <AUI/ASS/Property/Backdrop.h>
-#include <AUI/Render/FontAtlas.hpp>
+#include <AUI/Render/ARender/Text/FontAtlas.hpp>
 #include "SoftwareTexture.h"
 #include <unordered_map>
 

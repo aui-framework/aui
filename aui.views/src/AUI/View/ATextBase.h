@@ -39,11 +39,13 @@ private:
     char32_t mChar;
     glm::ivec2 mPosition;
 
+    int charWidth() const { return mText->getFontStyle().getWidth(std::u32string_view(&mChar, 1)); }
+
 public:
     CharEntry(IFontView* text, char32_t ch) : mText(text), mChar(ch) {}
 
     glm::ivec2 getSize() override {
-        return { mText->getFontStyle().getCharacter(mChar).horizontal.advance, mText->getFontStyle().size };
+        return { charWidth(), mText->getFontStyle().size };
     }
 
     void setPosition(glm::ivec2 position) override { mPosition = position; }
@@ -56,7 +58,7 @@ public:
 
     glm::ivec2 getPosByIndex(size_t characterIndex) override {
         return mPosition + glm::ivec2 {
-            characterIndex * mText->getFontStyle().getCharacter(mChar).horizontal.advance, 0
+            characterIndex * charWidth(), 0
         };
     }
 

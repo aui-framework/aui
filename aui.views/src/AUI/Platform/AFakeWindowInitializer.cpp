@@ -14,7 +14,7 @@
 #include <AUI/Render/ARender/AUIRenderer.h>
 #include <AUI/Render/ARender/ADrawList.hpp>
 #include <AUI/Render/ARender/ADisplayListCanvas.hpp>
-#include <AUI/Render/FontAtlas.hpp>
+#include <AUI/Render/ARender/Text/FontAtlas.hpp>
 #include <AUI/Platform/AFontManager.h>
 #include <AUI/Image/AImage.h>
 

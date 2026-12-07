@@ -11,7 +11,7 @@
 
 #include "ADisplayListCanvas.hpp"
 #include <AUI/Render/ARender/IRendererBackend.h>
-#include <AUI/Render/FontAtlas.hpp>
+#include <AUI/Render/ARender/Text/FontAtlas.hpp>
 #include <AUI/Traits/callables.h>
 #include <glm/gtc/matrix_transform.hpp>
 

@@ -18,7 +18,7 @@
 #include <AUI/Image/APixelFormat.h>
 #include <AUI/Image/AImage.h>
 #include <AUI/Image/AImageView.h>
-#include <AUI/Render/RectPacker.hpp>
+#include <AUI/Render/ARender/Text/RectPacker.hpp>
 #include <AUI/Render/ITexture.h>
 
 class ITexture;

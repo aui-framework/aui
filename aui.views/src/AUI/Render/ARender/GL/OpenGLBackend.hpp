@@ -19,7 +19,7 @@
 #include <AUI/Util/APool.h>
 #include <AUI/Common/AVector.h>
 #include <AUI/Common/ADeque.h>
-#include <AUI/Render/FontAtlas.hpp>
+#include <AUI/Render/ARender/Text/FontAtlas.hpp>
 #include "AUI/Render/ABorderStyle.h"
 #include <AUI/Render/ARender/IRendererBackend.h>
 #include <glm/gtc/matrix_transform.hpp>

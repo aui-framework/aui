@@ -12,8 +12,7 @@
 
 #include "RegfxBackend.h"
 
-#include <AUI/Platform/AFontManager.h>
-#include <AUI/Render/FontAtlas.hpp>
+#include "RegfxText.h"
 #include <AUI/Logging/ALogger.h>
 
 static constexpr auto LOG_TAG = "RegfxBackend";
@@ -42,7 +41,7 @@ public:
 };
 
 RegfxBackend::RegfxBackend(_<RegfxRuntime> runtime)
-  : mRuntime(std::move(runtime)), mFontCache(AFontManager::inst().createCache(this)) {}
+  : mRuntime(std::move(runtime)) {}
 
 RegfxBackend::~RegfxBackend() = default;
 
@@ -51,13 +50,7 @@ _<ITexture> RegfxBackend::createTexture(glm::u32vec2 size, APixelFormat format, 
 }
 
 _<IRenderer::IMultiStringCanvas> RegfxBackend::newMultiStringCanvas(const AFontStyle& style) {
-    auto s = style;
-    // regfx has no per-channel (LCD) coverage output: the grayscale atlas is used
-    if (s.fontRendering == FontRendering::SUBPIXEL) {
-        s.fontRendering = FontRendering::ANTIALIASING;
-    }
-    auto entryData = aui::getFontEntryData(s, mFontCache);
-    return _new<aui::MultiStringCanvas>(*this, entryData, s);
+    return newRegfxMultiStringCanvas(mRuntime, style);
 }
 
 _<IRenderer::IPrerenderedString> RegfxBackend::prerenderString(

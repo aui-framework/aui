@@ -11,6 +11,7 @@
 
 
 #include "RegfxRuntime.h"
+#include "RegfxText.h"
 
 #include <AUI/Common/AByteBuffer.h>
 #include <AUI/Logging/ALogger.h>
@@ -61,11 +62,20 @@ RegfxRuntime::RegfxRuntime(std::unique_ptr<regfx::Device> device, std::shared_pt
         throw AException("regfx: unable to load the shaders");
     }
     mFence = mDevice->createFence();
+    mText = std::make_unique<RegfxTextEngine>(*mDevice);
+    mContext->setFontManager(&mText->fontManager());
+    aui::ITextEngine::setCurrent(mText.get());
 }
 
 RegfxRuntime::~RegfxRuntime() {
     if (mDevice) {
         mDevice->getGraphicsQueue()->waitIdle();
+    }
+    if (mText && &aui::ITextEngine::current() == mText.get()) {
+        aui::ITextEngine::setCurrent(nullptr);
+    }
+    if (mContext) {
+        mContext->setFontManager(nullptr);
     }
 }
 

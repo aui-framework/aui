@@ -29,7 +29,7 @@
 #include <AUI/Render/ARender/GL/ShaderUniforms.h>
 #include <AUI/Hash.h>
 #include <AUI/Render/Brush/Gradient.h>
-#include <AUI/Render/FontAtlas.hpp>
+#include <AUI/Render/ARender/Text/FontAtlas.hpp>
 #include <AUI/Platform/AFontManager.h>
 #include <AUI/View/AAbstractLabel.h>
 #include <AUI/Performance/APerformanceSection.h>

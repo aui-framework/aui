@@ -11,11 +11,11 @@
 
 
 #include "RegfxCanvas.h"
+#include <regfx/text.hpp>
 #include "RegfxBackend.h"
 #include "RegfxTexture.h"
 
 #include <AUI/Logging/ALogger.h>
-#include <AUI/Render/FontAtlas.hpp>
 #include <AUI/Traits/callables.h>
 #include <glm/gtc/matrix_transform.hpp>
 #include <regfx/path.hpp>
@@ -583,6 +583,16 @@ void RegfxCanvas::prerenderedString(
     if (prerenderedString) {
         prerenderedString->draw(*this);
     }
+}
+
+void RegfxCanvas::drawText(regfx::Paragraph& paragraph, glm::vec2 position, const AColor& color) {
+    if (!prepare()) {
+        return;
+    }
+    regfx::Paint p;
+    p.color = toRegfx(color, mOpacity);
+    paragraph.updateForeground(0, p);
+    paragraph.paint(mCanvas, { position.x, position.y });
 }
 
 void RegfxCanvas::glyphRect(

@@ -12,7 +12,7 @@
 #include "AUIRenderer.h"
 #include <AUI/Render/ACanvas.hpp>
 #include <AUI/Render/ARender/IRendererBackend.h>
-#include <AUI/Render/FontAtlas.hpp>
+#include <AUI/Render/ARender/Text/FontAtlas.hpp>
 #include <range/v3/all.hpp>
 #include <AUI/Render/ARender/GL/OpenGLBackend.hpp>
 #include <AUI/Render/ARender/Software/SoftwareRenderer.h>
