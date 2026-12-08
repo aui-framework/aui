@@ -15,6 +15,7 @@
 #include "AViewContainer.h"
 #include "AScrollbar.h"
 #include "glm/fwd.hpp"
+#include "impl/RedrawCache.h"
 
 
 /**
@@ -122,14 +123,12 @@ private:
     _<AView> mContents;
     glm::ivec2 mScrollSurfaceSize = {};
 
-    struct RenderToTexture {
-        _<ITexture> texture;
-        AOptional<ARect<int>> invalidArea;
-    };
-    AOptional<RenderToTexture> mRenderToTexture;
-    bool mOffscreenRedrawRequested = false;
+    aui::view::impl::RedrawCache mRedrawCache;
 
-    void drawOffscreen(ARenderContext ctx);
+    /**
+     * @brief Set while the cached pixels are being scrolled: invalidations of the contents moving are not redraws.
+     */
+    bool mScrollingCachedPixels = false;
 
     glm::uvec2 mScroll = {0, 0};
     emits<glm::uvec2> mScrollChanged;

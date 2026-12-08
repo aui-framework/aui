@@ -27,7 +27,8 @@ public:
     Inner() { addAssName("AScrollAreaViewportInner"); }
 };
 
-AScrollAreaViewport::AScrollAreaViewport() {
+AScrollAreaViewport::AScrollAreaViewport()
+  : mRedrawCache(*this, [this](ARenderContext ctx) { AViewContainerBase::render(ctx); }) {
     addAssName("AScrollAreaViewport");
     addView(mInner = _new<Inner>());
 }
@@ -69,134 +70,40 @@ void AScrollAreaViewport::onLayout(glm::ivec2 size) {
     const glm::ivec2 innerSize = glm::max(mScrollSurfaceSize, size);
     mInner->layout(-glm::ivec2(mScroll), innerSize);
 
-    if (mInner->getSize().x * mInner->getSize().y >= RENDER_TO_TEXTURE_THRESHOLD_AREA) {
-        if (!mRenderToTexture) {
-            mRenderToTexture.emplace();
-        } else if (mRenderToTexture->texture && mRenderToTexture->texture->getSize() != glm::u32vec2(getSize())) {
-            mRenderToTexture->texture = nullptr;
-            mRenderToTexture->invalidArea.reset();
-            mOffscreenRedrawRequested = false;
-        }
-    } else {
-        mRenderToTexture.reset();
-        mOffscreenRedrawRequested = false;
-    }
+    mRedrawCache.setEnabled(mInner->getSize().x * mInner->getSize().y >= RENDER_TO_TEXTURE_THRESHOLD_AREA);
 }
 
 void AScrollAreaViewport::render(ARenderContext ctx) {
-    if (mRenderToTexture && dynamic_cast<aui::ICanvasRecorder*>(&ctx.canvas)) {
-        // the cached texture holds pixels of this renderer; a recording needs the drawing itself
-        const auto bounds = ARect<float>::fromTopLeftPositionAndSize({ 0, 0 }, getSize());
-        ctx.canvas.pushClipRect(bounds);
-        ctx.clipRect = bounds;
-        AViewContainerBase::render(ctx);
-        ctx.canvas.popClipRect();
-    } else if (mRenderToTexture) {
-        if (!mRenderToTexture->texture || mRenderToTexture->texture->getSize() != glm::u32vec2(getSize())) {
-            drawOffscreen(ctx);
-        }
-        if (mRenderToTexture->texture) {
-            ctx.canvas.rectangle(APaint{ATexturedBrush{mRenderToTexture->texture, {}, {}, {}, {}, true}}, {0, 0}, getSize());
-        }
-        mRedrawRequested = false;
-    } else {
-        AViewContainerBase::render(ctx);
-    }
+    mRedrawCache.render(ctx);
+    mRedrawRequested = false;
 }
 
 void AScrollAreaViewport::markPixelDataInvalid(ARect<int> invalidArea) {
-    if (mRenderToTexture) {
-        if (mRenderToTexture->invalidArea) {
-            mRenderToTexture->invalidArea->p1 = glm::min(mRenderToTexture->invalidArea->p1, invalidArea.p1);
-            mRenderToTexture->invalidArea->p2 = glm::max(mRenderToTexture->invalidArea->p2, invalidArea.p2);
-        } else {
-            mRenderToTexture->invalidArea = invalidArea;
-        }
-        if (!std::exchange(mOffscreenRedrawRequested, true)) {
-            AWindow::current()->beforeFrameQueue().enqueue([this, self = aui::ptr::shared_from_this(this)](ARenderContext rc) {
-                if (!mRenderToTexture) {
-                    mOffscreenRedrawRequested = false;
-                    return;
-                }
-                if (!mRenderToTexture->invalidArea) {
-                    mOffscreenRedrawRequested = false;
-                    return;
-                }
-                drawOffscreen(rc);
-            });
-        }
-        AUI_NULLSAFE(mParent)->markPixelDataInvalid(ARect<int>::fromTopLeftPositionAndSize(getPosition(), getSize()));
+    if (mScrollingCachedPixels) {
+        // the cache moves the pixels; the parent only needs to compose all of them again
+        AViewContainerBase::markPixelDataInvalid(ARect<int>::fromTopLeftPositionAndSize({ 0, 0 }, getSize()));
         return;
     }
-
-    AViewContainerBase::markPixelDataInvalid(invalidArea);
-}
-
-void AScrollAreaViewport::drawOffscreen(ARenderContext rc) {
-    if (!mRenderToTexture) {
-        mOffscreenRedrawRequested = false;
-        return;
-    }
-
-    if (glm::any(glm::equal(getSize(), glm::ivec2(0)))) {
-        mRedrawRequested = false;
-        mOffscreenRedrawRequested = false;
-        mRenderToTexture->invalidArea.reset();
-        return;
-    }
-
-    if (!mRenderToTexture->texture || mRenderToTexture->texture->getSize() != glm::u32vec2(getSize())) {
-        mRenderToTexture->texture = rc.backend.createTexture(getSize());
-        mRenderToTexture->invalidArea.reset();
-    }
-
-    auto offscreenPass = rc.backend.beginOffscreen(mRenderToTexture->texture);
-    auto contextOfTheView = offscreenPass->context();
-
-    AUI_DEFER {
-        rc.backend.endOffscreen(std::move(offscreenPass));
-        mRenderToTexture->invalidArea.reset();
-        mOffscreenRedrawRequested = false;
-    };
-
-    bool highlightRedrawRequests = false;
-    if (auto window = AWindow::current()) {
-        if (auto& p = window->profiling()) [[unlikely]] {
-            highlightRedrawRequests = p->highlightRedrawRequests;
-        }
-    }
-
-    if (!highlightRedrawRequests && mRenderToTexture->invalidArea) {
-        ARect<int> expandedArea = mRenderToTexture->invalidArea.value();
-        expandedArea.p1 -= 8;
-        expandedArea.p2 += 8;
-        auto clipRect = ARect<float>::fromTopLeftPositionAndSize(expandedArea.min(), expandedArea.size());
-        contextOfTheView.clipRect = clipRect;
-        contextOfTheView.canvas.pushClipRect(clipRect);
-        APaint clear_paint;
-        clear_paint.blending = Blending::CLEAR;
-        contextOfTheView.canvas.rectangle(clear_paint, expandedArea.min(), expandedArea.size());
-    } else {
-        contextOfTheView.canvas.clear();
-    }
-
-    try {
-        AViewContainerBase::render(contextOfTheView);
-    } catch (const AException& e) {
-        ALogger::err("AScrollAreaViewport") << "Unable to render viewport: " << e;
-    }
-
-    if (highlightRedrawRequests && mRenderToTexture->invalidArea) {
-        ARect<int> expandedArea = mRenderToTexture->invalidArea.value();
-        expandedArea.p1 -= 8;
-        expandedArea.p2 += 8;
-        contextOfTheView.canvas.rectangle(APaint{ASolidBrush{0x40ff00ff_argb}}, expandedArea.min(), expandedArea.size());
+    if (auto area = mRedrawCache.invalidate(invalidArea)) {
+        AViewContainerBase::markPixelDataInvalid(*area);
     }
 }
 
 void AScrollAreaViewport::updateContentsScroll() {
     mInner->setSkipUntilLayoutUpdate(false);
-    mInner->setPosition(-glm::ivec2(mScroll));
+    const auto newPosition = -glm::ivec2(mScroll);
+    if (mRedrawCache.hasPixels()) {
+        const auto delta = mInner->getPosition() - newPosition;
+        {
+            mScrollingCachedPixels = true;
+            AUI_DEFER { mScrollingCachedPixels = false; };
+            mInner->setPosition(newPosition);
+            redraw();
+        }
+        mRedrawCache.scroll(delta);
+    } else {
+        mInner->setPosition(newPosition);
+        redraw();
+    }
     emit mScrollChanged(mScroll);
-    redraw();
 }
