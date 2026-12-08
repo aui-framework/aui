@@ -107,6 +107,10 @@ void AImeConnection::updateCaret() {
     if (!target || !mServer) {
         return;
     }
+    target->imePrepareCaret();
+    if (!mServer || client() != target) {
+        return;
+    }
     const auto rect = target->imeCaretRect();
     if (!mServer || !client() || mLastCaret == rect) {
         return;

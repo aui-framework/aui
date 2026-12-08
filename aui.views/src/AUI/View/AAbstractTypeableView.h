@@ -131,10 +131,13 @@ public:
         updateCursorBlinking();
     }
 
-    ARect<int> imeCaretRect() override {
+    void imePrepareCaret() override {
         if (auto window = this->getWindow()) {
             window->applyPendingLayout();
         }
+    }
+
+    ARect<int> imeCaretRect() override {
         auto rect = this->imeCursorRect();
         const auto position = this->getPositionInWindow();
         rect.p1 += position;

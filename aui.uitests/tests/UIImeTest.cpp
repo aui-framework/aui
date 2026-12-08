@@ -160,6 +160,47 @@ TEST_P(UIIme, ReportsEachCommittedCaretBeforeTheNextFrame) {
     }
 }
 
+TEST_P(UIIme, CaretQueryDoesNotApplyPendingLayout) {
+    uitest::frame();
+    unsigned layouts = 0;
+    AObject::connect(mWindow->layoutUpdateComplete, mWindow.get(), [&] { ++layouts; });
+    mWindow->requestLayout();
+
+    const auto previous = mEditor->imeCaretRect();
+    EXPECT_TRUE(mWindow->hasPendingLayout());
+    EXPECT_EQ(layouts, 0u);
+
+    mEditor->imePrepareCaret();
+    EXPECT_FALSE(mWindow->hasPendingLayout());
+    EXPECT_EQ(layouts, 1u);
+    EXPECT_EQ(mEditor->imeCaretRect(), previous);
+}
+
+TEST_P(UIIme, InitialNativeCaretMatchesFirstPaint) {
+    auto view = GetParam() == EditorKind::FIELD ? _<AView>(_new<ATextField>()) : _<AView>(_new<ATextArea>());
+    auto& editor = dynamic_cast<AAbstractTypeable&>(*view);
+    view->setCustomStyle({ FixedSize { 100_px, 120_px }, Padding { 8_px }, FontSize { 20_px } });
+    mWindow->setContents(Vertical { view });
+    editor.setText("first second third");
+    editor.setSelection(editor.getText().length());
+    if (auto area = _cast<ATextArea>(view)) {
+        area->setVerticalAlign(VerticalAlign::MIDDLE);
+    }
+    mWindow->setFocusedView(view);
+    auto connection = AImeConnection::create(_<AImeConnection::IClient>(view, &editor));
+    auto state = _new<NativeState>();
+    connection->setServer(std::make_unique<ControlledIme>(connection, state));
+
+    ASSERT_TRUE(state->lastCaret);
+    const auto immediate = *state->lastCaret;
+    EXPECT_FALSE(mWindow->hasPendingLayout());
+    EXPECT_GE(immediate.p1.x, view->getPositionInWindow().x);
+    EXPECT_LT(immediate.p1.x, view->getPositionInWindow().x + view->getWidth());
+    uitest::frame();
+    EXPECT_EQ(immediate, editor.imeCaretRect());
+    connection->finish();
+}
+
 TEST_P(UIIme, PreeditDoesNotPublishOrReplaceCommittedText) {
     preedit();
     EXPECT_EQ(mEditor->getText(), "ab中🙂cd");

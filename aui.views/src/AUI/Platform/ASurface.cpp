@@ -471,15 +471,14 @@ bool ASurface::hasPendingLayout() const noexcept { return mWantsLayoutUpdate || 
 
 void ASurface::applyPendingLayout() {
     AUI_ASSERT_UI_THREAD_ONLY();
+    AUI_ASSERT(!mLayoutGuard.is_locked());
+#if AUI_DEBUG
+    AUI_ASSERTX(ourRenderingDepth == 0, "Layout during rendering is forbidden");
+    AUI_ASSERTX(ourLayoutDepth == 0, "Pending layout must be applied outside layout callbacks");
+#endif
     if (!hasPendingLayout()) {
         return;
     }
-    // Focus and native caret queries can run synchronously from layoutUpdateComplete.
-    std::unique_lock guard(mLayoutGuard, std::try_to_lock);
-    if (!guard.owns_lock()) {
-        return;
-    }
-    guard.unlock();
     if (mWantsLayoutUpdate) {
         layout(getPosition(), getSize());
     }
@@ -489,6 +488,10 @@ void ASurface::applyPendingLayout() {
 void ASurface::onLayout(glm::ivec2 size) {
     APerformanceSection updateLayout("layout update");
     AViewContainer::onLayout(size);
+}
+
+void ASurface::onLayoutComplete() {
+    AViewContainer::onLayoutComplete();
     emit layoutUpdateComplete;
 }
 
@@ -502,10 +505,15 @@ void ASurface::applyPendingLayoutRoots() {
     if (mPendingLayoutRoots.empty()) {
         return;
     }
-    std::unique_lock guard(mLayoutGuard, std::try_to_lock);
-    if (!guard.owns_lock()) {
-        return;
-    }
+    AUI_ASSERT(!mLayoutGuard.is_locked());
+#if AUI_DEBUG
+    AUI_ASSERTX(ourRenderingDepth == 0, "Layout during rendering is forbidden");
+#endif
+    std::unique_lock guard(mLayoutGuard);
+#if AUI_DEBUG
+    ++ourLayoutDepth;
+    AUI_DEFER { --ourLayoutDepth; };
+#endif
     APerformanceSection section("layout roots update");
     for (const auto& weak : std::exchange(mPendingLayoutRoots, {})) {
         auto view = weak.lock();
@@ -526,50 +534,64 @@ void ASurface::applyPendingLayoutRoots() {
     }
 }
 
+void ASurface::prepareFrame(IRenderer& renderer) {
+#if AUI_DEBUG
+    AUI_ASSERTX(ourLayoutDepth == 0, "Frame preparation during layout is forbidden");
+    AUI_ASSERTX(ourRenderingDepth == 0, "Frame preparation during rendering is forbidden");
+#endif
+    currentWindowStorage() = this;
+    {
+        APerformanceSection root("before frame");
+        std::exchange(mBeforeFrameQueue, {}).processMessages(renderer);
+    }
+    processTouchscreenKeyboardRequest();
+
+    mScrolls.erase(
+        std::remove_if(
+            mScrolls.begin(), mScrolls.end(),
+            [&](Scroll& scroll) {
+                auto delta = scroll.scroller.gatherKineticScrollValue();
+                if (!delta) {
+                    return false;
+                }
+                if (*delta == glm::ivec2(0, 0)) {
+                    return true;
+                }
+
+#if AUI_SHOW_TOUCHES
+                ALogger::info("AUI_SHOW_TOUCHES")
+                    << "onScroll(pointerIndex = " << scroll.pointer << ", delta = " << *delta
+                    << ", kinetic = true)";
+#endif
+                onScroll(AScrollEvent {
+                    .origin = scroll.scroller.origin(),
+                    .delta = *delta,
+                    .kinetic = true,
+                    .pointerIndex = scroll.pointer,
+                });
+                flagRedraw();
+                return false;
+            }),
+        mScrolls.end());
+
+    applyPendingLayout();
+    if (auto connection = mImeConnection) {
+        connection->updateCaret();
+    }
+}
+
 void ASurface::render(ARenderContext context) {
+#if AUI_DEBUG
+    AUI_ASSERTX(ourLayoutDepth == 0, "Rendering during layout is forbidden");
+    ++ourRenderingDepth;
+    AUI_DEFER { --ourRenderingDepth; };
+#endif
     APerformanceSection root("render");
     currentWindowStorage() = this;
 #if AUI_PLATFORM_IOS || AUI_PLATFORM_ANDROID
     AWindow::getWindowManager().watchdog().runOperation([&] {
 #endif
-        {
-            APerformanceSection root("before frame");
-            std::exchange(mBeforeFrameQueue, {}).processMessages(context.render);
-        }
-        processTouchscreenKeyboardRequest();
-
-        mScrolls.erase(
-            std::remove_if(
-                mScrolls.begin(), mScrolls.end(),
-                [&](Scroll& scroll) {
-                    auto delta = scroll.scroller.gatherKineticScrollValue();
-                    if (!delta) {
-                        return false;
-                    }
-                    if (*delta == glm::ivec2(0, 0)) {
-                        return true;
-                    }
-
-#if AUI_SHOW_TOUCHES
-                    ALogger::info("AUI_SHOW_TOUCHES")
-                        << "onScroll(pointerIndex = " << scroll.pointer << ", delta = " << *delta
-                        << ", kinetic = true)";
-#endif
-                    onScroll(AScrollEvent {
-                        .origin = scroll.scroller.origin(),
-                        .delta = *delta,
-                        .kinetic = true,
-                        .pointerIndex = scroll.pointer,
-                    });
-                    flagRedraw();
-                    return false;
-                }),
-            mScrolls.end());
-
         AViewContainer::render(context);
-        if (auto connection = mImeConnection) {
-            connection->updateCaret();
-        }
 
         if (auto& p = profiling()) {
             if (auto v = p->highlightView->lock()) {

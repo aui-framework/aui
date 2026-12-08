@@ -60,6 +60,8 @@ public:
         virtual void imePreedit(Preedit preedit) = 0;
         virtual bool imeCommit(AString text) = 0;
         virtual void imeCancel() = 0;
+        /** @brief Completes pending geometry work before a native caret query, outside rendering. */
+        virtual void imePrepareCaret() = 0;
         virtual ARect<int> imeCaretRect() = 0;
         virtual AOptional<Surrounding> imeSurrounding() const = 0;
         virtual bool imeDeleteSurrounding(int offset, unsigned count) = 0;

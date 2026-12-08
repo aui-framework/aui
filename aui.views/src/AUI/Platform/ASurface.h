@@ -358,9 +358,15 @@ public:
     /**
      * @brief Applies pending view layout without rendering a frame.
      * @details Native input methods need current geometry, including scroll bounds, before the next frame.
-     * A query made from an ongoing layout uses the geometry already being produced instead of reentering layout.
+     * Must not be called during layout or rendering.
      */
     void applyPendingLayout();
+
+    /**
+     * @brief Processes frame work, applies pending layout and publishes the native caret before rendering.
+     * @details Called with the rendering context active, before render().
+     */
+    void prepareFrame(IRenderer& renderer);
 
     void onFocusAcquired() override;
     void onFocusLost() override;
@@ -513,6 +519,7 @@ protected:
     virtual void hideTouchscreenKeyboardImpl();
 
     void onLayout(glm::ivec2 size) override;
+    void onLayoutComplete() override;
 
     /**
      * @brief Lays out the views enqueued by ASurface::enqueueLayoutRoot.

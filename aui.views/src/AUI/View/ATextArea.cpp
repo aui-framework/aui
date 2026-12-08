@@ -517,7 +517,6 @@ void ATextArea::updateCursorPosition() {
 }
 
 ARect<int> ATextArea::imeCursorRect() {
-    updateCursorPosition();
     return ARect<int>::fromTopLeftPositionAndSize(
         mCursorPosition + mPadding.leftTop(),
         { 1, getFontStyle().size + getFontStyle().getDescenderHeight() });
@@ -563,8 +562,8 @@ void ATextArea::render(ARenderContext context) {
     AStaticVector<ARect<int>, 3> selectionRects;
     if (hasSelection() && hasFocus()) {
         auto s = selection();
-        auto beginPos = getPosByIndex(s.begin) + mPadding.leftTop();
-        auto endPos = getPosByIndex(s.end) + mPadding.leftTop();
+        auto beginPos = getCommittedPosByIndex(s.begin) + mPadding.leftTop();
+        auto endPos = getCommittedPosByIndex(s.end) + mPadding.leftTop();
         const auto LINE_RENDER_HEIGHT = int(getFontStyle().size) + getFontStyle().getDescenderHeight();
         const auto LEFT_POS = mPadding.left;
         const auto RIGHT_POS = getWidth() - mPadding.right;
@@ -599,7 +598,6 @@ void ATextArea::render(ARenderContext context) {
 }
 
 void ATextArea::renderImeComposition(ARenderContext context) {
-    performLayout();
     const int verticalOffset = imeVerticalOffset();
     const int lineHeight = getFontStyle().size + getFontStyle().getDescenderHeight();
     ImeDecorations decorations;
@@ -616,7 +614,6 @@ void ATextArea::renderImeComposition(ARenderContext context) {
     }
     drawSelectionBeforeAndAfter(context.render, decorations.selected, [&] { doDrawString(context); });
     drawImeUnderlines(context.render, decorations, textColor());
-    updateCursorPosition();
     drawCursor(context.render, mCursorPosition + mPadding.leftTop());
 }
 
@@ -654,11 +651,6 @@ AScrollArea* ATextArea::findScrollArea() {
 }
 
 void ATextArea::fillStringCanvas(const _<IRenderer::IMultiStringCanvas>& canvas) {
-    if (!mImeCommittedEntries) {
-        // prerenderString has just laid out the entries with the current font and viewport.
-        mCursorPosition = getCommittedPosByIndex(mCursorIndex);
-    }
-
     auto ascender = glm::ivec2 {0,
                                 getFontStyle().getAscenderHeight() + getFontStyle().getDescenderHeight()
     };

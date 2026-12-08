@@ -29,7 +29,6 @@ class AEmbedContext::EmbedWindow : public ASurface {
 private:
     AEmbedContext* mTheWrap;
     bool mRequiresRedraw = false;
-    bool mRequiresLayoutUpdate = false;
 
     unsigned mFrameMillis = 1;
 
@@ -65,11 +64,6 @@ public:
 
     void closeOverlappingSurfaceImpl(_<AOverlappingSurface> surface) override { removeView(surface); }
 
-    void requestLayout() override {
-        flagRedraw();
-        mRequiresLayoutUpdate = true;
-    }
-
     void flagRedraw() override {
         ASurface::flagRedraw();
         mRequiresRedraw = true;
@@ -99,12 +93,10 @@ void AEmbedContext::windowRender() {
     AThread::processMessages();
     auto& render = mContainer->getRenderingContext()->renderer();
     render.setWindow(mContainer.get());
-    if (mContainer->mRequiresLayoutUpdate) {
-        mContainer->layout(0, 0, mSize.x, mSize.y);
-        mContainer->mRequiresLayoutUpdate = false;
-    }
+    mContainer->applyPendingLayout();
     AUI_NULLSAFE(mContainer->getRenderingContext())->beginPaint(*mContainer);
     mContainer->mRequiresRedraw = false;
+    mContainer->prepareFrame(render);
     mContainer->render(
         { .clippingRects = { ARect<int> { .p1 = glm::ivec2(0), .p2 = mContainer->getSize() } }, .render = render });
     AUI_NULLSAFE(mContainer->getRenderingContext())->endPaint(*mContainer);

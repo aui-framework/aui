@@ -184,7 +184,6 @@ void AAbstractTextField::onImeCompositionChanged() {
 }
 
 ARect<int> AAbstractTextField::imeCursorRect() {
-    onCursorIndexChanged();
     const int top = getVerticalAlignmentOffset() - getFontStyle().getAscenderHeight() -
                     getFontStyle().getDescenderHeight();
     return ARect<int>::fromTopLeftPositionAndSize(
@@ -340,6 +339,10 @@ int AAbstractTextField::getPosByIndexAbsolute(size_t index) {
 
 void AAbstractTextField::onCursorIndexChanged() {
     updateTextAlignOffset();
+    // A resize can shrink the scroll range; clamp it before applying the caret's right-edge pixel correction.
+    const auto maxScroll = glm::max(
+        getPosByIndexAbsolute(displayLength()) + mTextAlignOffset - getContentWidth(), 0);
+    mHorizontalScroll = glm::clamp(mHorizontalScroll, 0, maxScroll);
     auto absoluteCursorPos = getDisplayPosByIndex(imeCursorIndex()).x;
 
     if (absoluteCursorPos < 0)
@@ -356,12 +359,6 @@ void AAbstractTextField::onCursorIndexChanged() {
         absoluteCursorPos -= 1;
     }
     mAbsoluteCursorPos = absoluteCursorPos;
-    const auto displayLength = this->displayLength();
-    auto horizontalScroll = glm::clamp(mHorizontalScroll, 0, glm::max(int(getDisplayPosByIndex(displayLength).x - this->getContentWidth()) + mHorizontalScroll, 0));
-    if (horizontalScroll != mHorizontalScroll) {
-        mAbsoluteCursorPos += mHorizontalScroll - horizontalScroll;
-        mHorizontalScroll = horizontalScroll;
-    }
 }
 
 void AAbstractTextField::refreshFocusedImeConnection() {

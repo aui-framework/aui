@@ -81,15 +81,14 @@ constexpr bool isPrintable(char32_t codepoint) {
     return codepoint >= U' ' && codepoint != U'\x7f';
 }
 
-static void updateImeSpotLocation(AWindow* window) {
-    if (!window) return;
-    if (auto connection = window->imeConnection()) {
+static void updateImeSpotLocation(AWindow& window) {
+    if (auto connection = window.imeConnection()) {
         connection->updateCaret();
         return;
     }
-    auto x11ctx = dynamic_cast<RenderingContextX11*>(window->getRenderingContext().get());
+    auto x11ctx = dynamic_cast<RenderingContextX11*>(window.getRenderingContext().get());
     if (!x11ctx || !x11ctx->ic()) return;
-    auto target = window->getFocusedView();
+    auto target = window.getFocusedView();
     if (!target) {
         return;
     }
@@ -101,8 +100,8 @@ static void updateImeSpotLocation(AWindow* window) {
     if (auto fontView = _cast<IFontView>(target)) {
         pos.y += static_cast<int>(fontView->getFontStyle().size) + fontView->getFontStyle().getDescenderHeight();
     }
-    pos.x = std::clamp(pos.x, 0, std::max(0, window->getWidth() - 10));
-    pos.y = std::clamp(pos.y, 0, std::max(0, window->getHeight() - 10));
+    pos.x = std::clamp(pos.x, 0, std::max(0, window.getWidth() - 10));
+    pos.y = std::clamp(pos.y, 0, std::max(0, window.getHeight() - 10));
     x11ctx->setImeSpotLocation(pos);
 }
 static void emitPrintableCodepoint(AWindow& window, char32_t codepoint) {
@@ -195,7 +194,7 @@ void processKeyPress(AWindow& window, XKeyEvent& event) {
         (!connection || !result.enteredText || (result.keysym != XK_Return && result.keysym != XK_KP_Enter))) {
         window.onKeyDown(AInput::fromNative(event.keycode));
     }
-    updateImeSpotLocation(&window);
+    updateImeSpotLocation(window);
 }
 
 }   // namespace
@@ -396,7 +395,7 @@ void PlatformAbstractionX11::xProcessEvent(XEvent& ev) {
                                 x11ctx->setImeFocus(true);
                             }
                             window->onFocusAcquired();
-                            updateImeSpotLocation(window.get());
+                            updateImeSpotLocation(*window);
                         } else {
                             if (x11ctx) {
                                 x11ctx->setImeFocus(false);
@@ -455,7 +454,7 @@ void PlatformAbstractionX11::xProcessEvent(XEvent& ev) {
                                 { .position = { ev.xbutton.x, ev.xbutton.y },
                                   .pointerIndex = APointerIndex::button(
                                       static_cast<AInput::Key>(AInput::LBUTTON + ev.xbutton.button - 1)) });
-                            updateImeSpotLocation(window.get());
+                            updateImeSpotLocation(*window);
                         }
                         break;
                     }

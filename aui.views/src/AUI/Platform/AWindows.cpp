@@ -263,6 +263,8 @@ void AWindow::redraw() {
         mRedrawFlag = false;
 #endif
 
+        prepareFrame(mRenderingContext->renderer());
+
         doDrawWindow();
         emit postRender;
 

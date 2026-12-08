@@ -1028,6 +1028,11 @@ protected:
     glm::ivec2 mLastLayoutSize = { -1, -1 };
     ASpinlockMutex mLayoutGuard;
 
+#if AUI_DEBUG
+    static thread_local unsigned ourLayoutDepth;
+    static thread_local unsigned ourRenderingDepth;
+#endif
+
     AFixedSizeCache<AConstraints, glm::ivec2, 8> mMeasureCache;
     AFixedSizeCache<int, AMinMaxAxis, 4> mMinMaxSizesCache;
 
@@ -1160,6 +1165,11 @@ protected:
      * @see AView::onIntrinsicMeasure
      */
     virtual void onLayout(glm::ivec2 size);
+
+    /**
+     * @brief Called after layout has released its guard and cleared the pending layout state.
+     */
+    virtual void onLayoutComplete() {}
 
     /**
      * @brief Converts touch screen events to desktop.
