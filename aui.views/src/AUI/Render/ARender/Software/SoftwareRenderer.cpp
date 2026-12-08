@@ -904,7 +904,8 @@ public:
         struct Helper : AImage {
             Helper(std::span<uint8_t> data, glm::uvec2 size) {
                 mSize = size;
-#if AUI_PLATFORM_WIN
+#if AUI_PLATFORM_WIN || AUI_PLATFORM_LINUX
+                // GDI bitmaps and X11 visuals
                 mFormat = APixelFormat::B8G8R8A8_UNORM;
 #else
                 mFormat = APixelFormat::R8G8B8A8_UNORM;

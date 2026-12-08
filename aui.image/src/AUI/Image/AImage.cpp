@@ -151,7 +151,8 @@ AImage AImageView::convert(APixelFormat format) const {
     return image;
 }
 
-AImageView::AImageView(const AImage& v): AImageView(v.mOwnedBuffer, v.mSize, v.mFormat) {
+// mData, not the owned buffer: an AImage may wrap somebody else's pixels (framebuffers of SoftwareRenderer)
+AImageView::AImageView(const AImage& v): AImageView(v.mData, v.mStride, v.mSize, v.mFormat) {
 
 }
 

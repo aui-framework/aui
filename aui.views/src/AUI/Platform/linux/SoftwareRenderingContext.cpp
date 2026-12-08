@@ -71,5 +71,5 @@ void SoftwareRenderingContext::reallocate() {
 }
 
 AImage SoftwareRenderingContext::makeScreenshot() {
-    return mRenderer->readback(mWindowTarget);
+    return mRenderer->readback(mWindowTarget).convert(APixelFormat::R8G8B8A8_UNORM);
 }
