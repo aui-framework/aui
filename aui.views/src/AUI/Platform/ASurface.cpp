@@ -33,6 +33,7 @@
 #include <AUI/Util/AViewProfiler.h>
 #include <AUI/UITestState.h>
 #include <AUI/Platform/AImeConnection.h>
+#include <AUI/View/detail/FramePhase.h>
 #if AUI_PLATFORM_LINUX
 #include <AUI/Platform/linux/IPlatformAbstraction.h>
 #endif
@@ -473,8 +474,8 @@ void ASurface::applyPendingLayout() {
     AUI_ASSERT_UI_THREAD_ONLY();
     AUI_ASSERT(!mLayoutGuard.is_locked());
 #if AUI_DEBUG
-    AUI_ASSERTX(ourRenderingDepth == 0, "Layout during rendering is forbidden");
-    AUI_ASSERTX(ourLayoutDepth == 0, "Pending layout must be applied outside layout callbacks");
+    AUI_ASSERTX(aui::view::detail::renderingDepth == 0, "Layout during rendering is forbidden");
+    AUI_ASSERTX(aui::view::detail::layoutDepth == 0, "Pending layout must be applied outside layout callbacks");
 #endif
     if (!hasPendingLayout()) {
         return;
@@ -507,12 +508,12 @@ void ASurface::applyPendingLayoutRoots() {
     }
     AUI_ASSERT(!mLayoutGuard.is_locked());
 #if AUI_DEBUG
-    AUI_ASSERTX(ourRenderingDepth == 0, "Layout during rendering is forbidden");
+    AUI_ASSERTX(aui::view::detail::renderingDepth == 0, "Layout during rendering is forbidden");
 #endif
     std::unique_lock guard(mLayoutGuard);
 #if AUI_DEBUG
-    ++ourLayoutDepth;
-    AUI_DEFER { --ourLayoutDepth; };
+    ++aui::view::detail::layoutDepth;
+    AUI_DEFER { --aui::view::detail::layoutDepth; };
 #endif
     APerformanceSection section("layout roots update");
     for (const auto& weak : std::exchange(mPendingLayoutRoots, {})) {
@@ -536,8 +537,8 @@ void ASurface::applyPendingLayoutRoots() {
 
 void ASurface::prepareFrame(IRenderer& renderer) {
 #if AUI_DEBUG
-    AUI_ASSERTX(ourLayoutDepth == 0, "Frame preparation during layout is forbidden");
-    AUI_ASSERTX(ourRenderingDepth == 0, "Frame preparation during rendering is forbidden");
+    AUI_ASSERTX(aui::view::detail::layoutDepth == 0, "Frame preparation during layout is forbidden");
+    AUI_ASSERTX(aui::view::detail::renderingDepth == 0, "Frame preparation during rendering is forbidden");
 #endif
     currentWindowStorage() = this;
     {
@@ -582,9 +583,9 @@ void ASurface::prepareFrame(IRenderer& renderer) {
 
 void ASurface::render(ARenderContext context) {
 #if AUI_DEBUG
-    AUI_ASSERTX(ourLayoutDepth == 0, "Rendering during layout is forbidden");
-    ++ourRenderingDepth;
-    AUI_DEFER { --ourRenderingDepth; };
+    AUI_ASSERTX(aui::view::detail::layoutDepth == 0, "Rendering during layout is forbidden");
+    ++aui::view::detail::renderingDepth;
+    AUI_DEFER { --aui::view::detail::renderingDepth; };
 #endif
     APerformanceSection root("render");
     currentWindowStorage() = this;

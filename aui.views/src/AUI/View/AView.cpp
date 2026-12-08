@@ -10,6 +10,7 @@
  */
 
 #include "AView.h"
+#include "detail/FramePhase.h"
 
 #include <exception>
 #include <limits>
@@ -41,8 +42,8 @@
 #include <AUI/View/ALabel.h>
 
 #if AUI_DEBUG
-thread_local unsigned AView::ourLayoutDepth = 0;
-thread_local unsigned AView::ourRenderingDepth = 0;
+thread_local unsigned aui::view::detail::layoutDepth = 0;
+thread_local unsigned aui::view::detail::renderingDepth = 0;
 #endif
 
 // windows.h
@@ -166,7 +167,7 @@ void AView::popStencilIfNeeded(ARenderContext ctx) {
 
 void AView::render(ARenderContext ctx) {
 #if AUI_DEBUG
-    AUI_ASSERTX(ourLayoutDepth == 0, "Rendering during layout is forbidden");
+    AUI_ASSERTX(aui::view::detail::layoutDepth == 0, "Rendering during layout is forbidden");
 #endif
     if (mAnimator)
         mAnimator->animate(this, ctx.render);
@@ -593,7 +594,7 @@ void AView::setSize(glm::ivec2 size) {
 
 void AView::layout(int x, int y, int w, int h) {
 #if AUI_DEBUG
-    AUI_ASSERTX(ourRenderingDepth == 0, "Layout during rendering is forbidden");
+    AUI_ASSERTX(aui::view::detail::renderingDepth == 0, "Layout during rendering is forbidden");
 #endif
     if (mPosition == glm::ivec2(x, y) && mLastLayoutSize == glm::ivec2(w, h) && !mWantsLayoutUpdate) {
         return;
@@ -602,8 +603,8 @@ void AView::layout(int x, int y, int w, int h) {
     auto oldSize = mSize;
     {
 #if AUI_DEBUG
-        ++ourLayoutDepth;
-        AUI_DEFER { --ourLayoutDepth; };
+        ++aui::view::detail::layoutDepth;
+        AUI_DEFER { --aui::view::detail::layoutDepth; };
 #endif
         setPosition({ x, y });
         setSize({ w, h });
@@ -854,9 +855,9 @@ void AView::markPixelDataInvalid(ARect<int> invalidArea) {
                 }
                 AUI_DEFER { mRenderToTexture->rendererInterface->end(renderer); };
 #if AUI_DEBUG
-                AUI_ASSERTX(ourLayoutDepth == 0, "Rendering during layout is forbidden");
-                ++ourRenderingDepth;
-                AUI_DEFER { --ourRenderingDepth; };
+    AUI_ASSERTX(aui::view::detail::layoutDepth == 0, "Rendering during layout is forbidden");
+    ++aui::view::detail::renderingDepth;
+    AUI_DEFER { --aui::view::detail::renderingDepth; };
 #endif
 
                 ARenderContext contextOfTheView {
