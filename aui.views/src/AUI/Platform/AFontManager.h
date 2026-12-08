@@ -86,7 +86,7 @@ private:
     bool loadOneFallback(FallbackCandidate candidate);
 
     /**
-     * @brief Returns the platform's CJK fallback candidates, best first.
+     * @brief Returns the platform's bounded fallback candidates, best first.
      *        Implemented per platform in
      *        AUI/Platform/<platform>/AFontManagerImpl.cpp. May log the
      *        reason and return an empty list when no candidates are available.
