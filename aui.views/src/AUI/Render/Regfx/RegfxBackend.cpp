@@ -69,6 +69,13 @@ AImage RegfxBackend::readback(const _<ITexture>& texture) {
     return {};
 }
 
+AImage RegfxBackend::textureImage(const _<ITexture>& texture) {
+    if (auto t = std::dynamic_pointer_cast<RegfxTexture>(texture); t && t->uploaded()) {
+        return *t->uploaded();
+    }
+    return readback(texture);
+}
+
 void RegfxBackend::encodeOffscreenAndSubmit() {
     if (mPending.empty()) {
         return;

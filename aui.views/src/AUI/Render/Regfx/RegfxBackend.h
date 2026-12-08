@@ -47,6 +47,7 @@ public:
     _<IRenderer::IPrerenderedString> prerenderString(glm::vec2 position, const AString& text, const AFontStyle& fs) override;
     _<ITexture> createTexture(glm::u32vec2 size, APixelFormat format, TextureFilter filter) override;
     AImage readback(const _<ITexture>& texture) override;
+    AImage textureImage(const _<ITexture>& texture) override;
 
     _unique<IOffscreenRenderPass> beginOffscreen(const _<ITexture>& renderTarget) override;
     void endOffscreen(_unique<IOffscreenRenderPass> pass) override;

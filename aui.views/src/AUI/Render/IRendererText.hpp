@@ -14,23 +14,47 @@
 #include <AUI/Common/SharedPtr.h>
 #include <AUI/Common/AStringView.h>
 #include "ATextLayoutHelper.h"
+#include "ACanvasRecording.h"
 
 class ACanvas;
 
 namespace aui {
-class IPrerenderedString {
+class API_AUI_VIEWS IPrerenderedString {
 public:
     virtual void draw(ACanvas& canvas) = 0;
     virtual ~IPrerenderedString() = default;
     virtual int getWidth() = 0;
     virtual int getHeight() = 0;
+
+    /**
+     * @return what the string was made of; null unless [aui::isCanvasRecordingEnabled] when it was made
+     */
+    [[nodiscard]]
+    const TextSource* source() const noexcept { return mSource.get(); }
+
+protected:
+    /**
+     * @brief Implementations call it first in draw(): a recording canvas takes the text instead of the drawing.
+     * @return true if there's nothing else to do
+     */
+    API_AUI_VIEWS bool drawToRecorder(ACanvas& canvas);
+
+private:
+    friend class IMultiStringCanvas;
+    _<TextSource> mSource;
 };
 
 class IMultiStringCanvas {
 private:
     AOptional<ATextLayoutHelper::Symbols> mSymbols;
+    std::vector<TextSource::Run> mRuns;
 
 protected:
+    /**
+     * @brief Implementations call it for each added string, and attachSource() for the string they finalize.
+     */
+    API_AUI_VIEWS void rememberRun(const glm::ivec2& position, std::u32string_view text);
+    API_AUI_VIEWS void attachSource(IPrerenderedString& string, const AFontStyle& style);
 
     /**
      * @brief Notifies IMultiStringCanvas than a symbol was added used to construct a ATextLayoutHelper.

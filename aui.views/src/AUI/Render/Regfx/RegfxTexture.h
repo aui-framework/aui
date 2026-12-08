@@ -86,11 +86,20 @@ public:
     [[nodiscard]]
     AImage readback() const;
 
+    /**
+     * @return the uploaded pixels, kept while [aui::isCanvasRecordingEnabled]; null otherwise
+     */
+    [[nodiscard]]
+    const _<AImage>& uploaded() const noexcept {
+        return mUploaded;
+    }
+
 private:
     _<RegfxRuntime> mRuntime;
     glm::u32vec2 mSize;
     APixelFormat mFormat;
     TextureFilter mFilter;
     regfx::Arc<regfx::Image> mImage;
+    _<AImage> mUploaded;
     regfx::Arc<regfx::Texture> mTarget;
 };

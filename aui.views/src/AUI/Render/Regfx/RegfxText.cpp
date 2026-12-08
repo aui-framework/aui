@@ -103,6 +103,9 @@ public:
       : mRuntime(std::move(runtime)), mLines(std::move(lines)), mColor(color), mWidth(width), mHeight(height) {}
 
     void draw(ACanvas& canvas) override {
+        if (drawToRecorder(canvas)) {
+            return;
+        }
         auto regfxCanvas = dynamic_cast<RegfxCanvas*>(&canvas);
         if (!regfxCanvas) {
             return;
@@ -134,6 +137,7 @@ public:
     }
 
     void addString(const glm::ivec2& position, std::u32string_view text) noexcept override {
+        rememberRun(position, text);
         int baseline = position.y;
         for (size_t begin = 0;;) {
             const auto end = text.find(U'\n', begin);
@@ -149,7 +153,9 @@ public:
     }
 
     _<IRenderer::IPrerenderedString> finalize() noexcept override {
-        return _new<RegfxPrerenderedString>(mRuntime, std::move(mLines), mStyle.color, mWidth, mHeight);
+        auto result = _new<RegfxPrerenderedString>(mRuntime, std::move(mLines), mStyle.color, mWidth, mHeight);
+        attachSource(*result, mStyle);
+        return result;
     }
 
 private:

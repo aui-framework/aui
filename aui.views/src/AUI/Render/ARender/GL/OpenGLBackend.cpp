@@ -1794,6 +1794,36 @@ OpenGLBackend::FramebufferFromPool OpenGLBackend::getFramebufferForMultiPassEffe
         FramebufferBackToPool { this });
 }
 
+AImage OpenGLBackend::textureImage(const _<ITexture>& texture) {
+    auto glTexture = _cast<OpenGLTexture2D>(texture);
+    if (!glTexture) {
+        return {};
+    }
+    GLint previous = 0;
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &previous);
+    getFbo(glTexture).bind();
+    const glm::uvec2 size = texture->getSize();
+    AImage rgba(size, APixelFormat::R8G8B8A8_UNORM);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glReadPixels(0, 0, size.x, size.y, GL_RGBA, GL_UNSIGNED_BYTE, rgba.modifiableBuffer().data());
+    glBindFramebuffer(GL_FRAMEBUFFER, previous);
+
+    // TOP_LEFT marks what was rendered to: GL keeps its bottom row first, unlike uploaded pixels
+    const bool flip = texture->getOrigin() == TextureOrigin::TOP_LEFT;
+    const bool alphaOnly = texture->getFormat() == APixelFormat::R8_UNORM;
+    const size_t channels = alphaOnly ? 1 : 4;
+    AImage result(size, alphaOnly ? APixelFormat::R8_UNORM : APixelFormat::R8G8B8A8_UNORM);
+    for (unsigned y = 0; y < size.y; ++y) {
+        const auto* in = reinterpret_cast<const uint8_t*>(rgba.modifiableBuffer().data()) +
+                         size_t(flip ? size.y - 1 - y : y) * size.x * 4;
+        auto* out = reinterpret_cast<uint8_t*>(result.modifiableBuffer().data()) + size_t(y) * size.x * channels;
+        for (unsigned x = 0; x < size.x; ++x) {
+            std::memcpy(out + x * channels, in + x * 4, channels);
+        }
+    }
+    return result;
+}
+
 AImage OpenGLBackend::readback(const _<ITexture>& texture) {
     if (auto glTexture = _cast<OpenGLTexture2D>(texture)) {
         auto& fbo = getFbo(glTexture);

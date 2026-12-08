@@ -126,6 +126,13 @@ public:
 
     virtual AImage readback(const _<ITexture>& texture) = 0;
 
+    /**
+     * @brief Pixels of the texture as they are drawn: R8 or RGBA8, the first row at the top.
+     * @details
+     * For canvas recording. Textures uploaded while [aui::isCanvasRecordingEnabled] was off may have no pixels left.
+     */
+    virtual AImage textureImage(const _<ITexture>& texture) { return readback(texture); }
+
     virtual const _<aui::AFontCache>& getFontCache() {
         static const _<aui::AFontCache> NONE;   // for backends with their own text rendering
         return NONE;

@@ -272,6 +272,7 @@ public:
     _<ITexture> createRoundedRectMask(const ARect<float>& rect, float radius, bool inverted, const ARect<float>& bounds) override;
 
     AImage readback(const _<ITexture>& texture) override;
+    AImage textureImage(const _<ITexture>& texture) override;
 
     const _<aui::AFontCache>& getFontCache() override { return mFontCache; }
 

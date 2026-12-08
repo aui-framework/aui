@@ -44,6 +44,9 @@ PrerenderedString::PrerenderedString(
   , mIsSubpixel(isSubpixel) {}
 
 void PrerenderedString::draw(ACanvas& canvas) {
+    if (drawToRecorder(canvas)) {
+        return;
+    }
     mFontAtlas->syncWithGpu();
     for (const auto& g : mGlyphs) {
         canvas.glyphRect(g.texture, g.position, g.size, g.u1, g.u2, g.color, mIsSubpixel);
@@ -79,14 +82,20 @@ void MultiStringCanvas::addStringT(const glm::ivec2& position, UnicodeString tex
 }
 
 void MultiStringCanvas::addString(const glm::ivec2& position, AStringView text) noexcept {
+    if (isCanvasRecordingEnabled()) {
+        rememberRun(position, AString(text).toUtf32());
+    }
     addStringT(position, text.utf8());
 }
 void MultiStringCanvas::addString(const glm::ivec2& position, std::u32string_view text) noexcept {
+    rememberRun(position, text);
     addStringT(position, text);
 }
 
 _<IRenderer::IPrerenderedString> MultiStringCanvas::finalize() noexcept {
-    return _new<PrerenderedString>(std::move(mGlyphs), mAdvanceX, mAdvanceY, mFontAtlas, mIsSubpixel);
+    auto result = _new<PrerenderedString>(std::move(mGlyphs), mAdvanceX, mAdvanceY, mFontAtlas, mIsSubpixel);
+    attachSource(*result, mFontStyle);
+    return result;
 }
 
 AFontCache::AFontCache(IRendererBackend& renderer) : mRenderer(renderer) {}

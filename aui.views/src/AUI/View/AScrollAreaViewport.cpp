@@ -9,6 +9,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
+#include <AUI/Render/ACanvasRecording.h>
 #include <AUI/Render/ABrush.h>
 #include <AUI/Render/APaint.hpp>
 #include <AUI/Util/ALayoutInflater.h>
@@ -83,7 +84,14 @@ void AScrollAreaViewport::onLayout(glm::ivec2 size) {
 }
 
 void AScrollAreaViewport::render(ARenderContext ctx) {
-    if (mRenderToTexture) {
+    if (mRenderToTexture && dynamic_cast<aui::ICanvasRecorder*>(&ctx.canvas)) {
+        // the cached texture holds pixels of this renderer; a recording needs the drawing itself
+        const auto bounds = ARect<float>::fromTopLeftPositionAndSize({ 0, 0 }, getSize());
+        ctx.canvas.pushClipRect(bounds);
+        ctx.clipRect = bounds;
+        AViewContainerBase::render(ctx);
+        ctx.canvas.popClipRect();
+    } else if (mRenderToTexture) {
         if (!mRenderToTexture->texture || mRenderToTexture->texture->getSize() != glm::u32vec2(getSize())) {
             drawOffscreen(ctx);
         }

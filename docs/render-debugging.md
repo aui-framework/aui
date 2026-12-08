@@ -101,6 +101,41 @@ first window, otherwise the sources of shaders compiled before it are unknown to
 by `aui.dev_extras/tools/gntrace/gen_hooks.py`; functions with pointer arguments are hooked by hand in
 `GlTraceCustomHooks.cpp`.
 
+## Recording canvas calls
+
+A gntrace is what one renderer asked of OpenGL. To compare renderers, or to draw a frame of a user on your computer,
+record what the views asked of `ACanvas` instead ([aui::canvastrace::captureFrame]):
+
+```bash
+aui-remote cli capture --canvas --pid <pid> [--path frame.canvastrace]
+aui-remote play frame.canvastrace --renderer arender --api software --screenshot software.png
+```
+
+`play` draws the folder with any renderer and graphics API of the computer it runs on; without `--screenshot` it leaves
+the window open. With it, it prints how many pixels differ from `reference.png`, the frame of the application.
+
+| File | Contents |
+|---|---|
+| `frame.json` | the size, the renderer of the application and the calls, one per line |
+| `textures/` | pixels of the textures the calls draw with |
+| `fonts/` | font files of the text, as the application loaded them |
+| `reference.png` | the frame of the application |
+
+The folder holds the application's text, images and fonts: mind what you send and to whom, fonts have licenses.
+
+What to expect:
+
+- The layout is the application's. Another renderer measures text differently, so with its glyphs words may touch or
+  gape; this is not a bug of that renderer.
+- Cached offscreen textures of scroll areas are not used: their contents are recorded as calls. Other textures the
+  application renders itself (i.e., alpha masks of views) are recorded as pixels.
+- `ACanvas::enqueueGlCallback` and custom shader brushes can't be recorded; `unsupported` of `frame.json` counts them.
+- Renderers keep the text of prerendered strings and the pixels of uploaded textures only after
+  [aui::canvastrace::enable], which [ARemoteDebug::start] calls: start the agent before the first window.
+
+A custom `aui::IPrerenderedString` or a view that caches pixels of its renderer needs to know about recording canvases,
+see [aui::ICanvasRecorder].
+
 ## Known problems
 
 ### Parts of the UI disappear for single frames

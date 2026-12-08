@@ -10,6 +10,7 @@
  */
 
 
+#include <AUI/Render/ACanvasRecording.h>
 #include "RegfxTexture.h"
 
 #include <AUI/Common/AException.h>
@@ -139,6 +140,7 @@ void RegfxTexture::upload(AImageView image) {
     }
 
     mSize = { width, height };
+    mUploaded = aui::isCanvasRecordingEnabled() ? _new<AImage>(image) : nullptr;
     regfx::ImageOptions options;
     options.label = "AUI texture";
     mImage = regfx::Image::MakeRaster(info, std::move(pixels), options);
