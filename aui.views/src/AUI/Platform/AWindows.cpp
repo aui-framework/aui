@@ -144,6 +144,8 @@ void AWindow::doDrawWindow() {
         highlightRedrawRequests = p->highlightRedrawRequests;
     }
 
+    // TODO: aui::view::impl::RedrawCache::drawOffscreen duplicates this partial redraw. The expanded area below is
+    //  meant to become the damage rect of the swapchain present (see the TODO there), so share it then.
     ARect<float> clipRect = ARect<float>::fromTopLeftPositionAndSize({0, 0}, getSize());
     if (!highlightRedrawRequests && invalidArea) {
         ARect<int> expandedArea = *invalidArea;

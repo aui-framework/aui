@@ -214,6 +214,10 @@ void RedrawCache::drawOffscreen(ARenderContext rc) {
         mInvalidArea.reset();
     };
 
+    // TODO: this partial redraw (expand the invalid area, clear it, clip by it, highlight it) duplicates
+    //  AWindow::doDrawWindow. Kept apart for now: the window is going to pass its redrawn area on as a damage rect of
+    //  the swapchain present (XPutImage/SetDIBitsToDevice of a rect, IDXGISwapChain1::Present1 dirty rects,
+    //  VK_KHR_incremental_present), so both should share one helper that returns the area actually redrawn.
     const bool highlightRedrawRequests = hasHighlightRedrawRequests();
 
     AOptional<ARect<int>> expandedArea;
