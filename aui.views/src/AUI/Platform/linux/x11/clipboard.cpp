@@ -10,10 +10,14 @@
  */
 
 #include "PlatformAbstractionX11.h"
+#include <AUI/Util/ARaiiHelper.h>
 #include <array>
+#include <cerrno>
+#include <chrono>
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <poll.h>
 #include <string_view>
 
 namespace {
@@ -45,10 +49,13 @@ struct Property {
 Property readProperty(Display* display, Window window, Atom atom, long length, bool remove = false) {
     Property result;
     unsigned char* data = nullptr;
-    XGetWindowProperty(
+    const auto status = XGetWindowProperty(
         display, window, atom, 0, length, remove, AnyPropertyType, &result.type, &result.format,
         &result.itemCount, &result.bytesAfter, &data);
     result.data.reset(data);
+    if (status != Success) {
+        return {};
+    }
     return result;
 }
 
@@ -137,13 +144,14 @@ AString PlatformAbstractionX11::getClipboardText() {
     if (owner == gClipboardOwner) {
         return AString::fromUtf8(gClipboardText);
     }
-    auto* window = getTopLevelWindow();
-    if (!window) {
-        return {};
-    }
-    auto handle = nativeHandle(*window);
-    AUI_ASSERT(handle);
+    // A private requestor keeps late replies from an earlier, timed-out conversion
+    // from satisfying this read, without allocating a new server atom per request.
+    const auto handle = XCreateSimpleWindow(ourDisplay, DefaultRootWindow(ourDisplay), 0, 0, 1, 1, 0, 0, 0);
+    ARaiiHelper destroyRequestor = [&] { XDestroyWindow(ourDisplay, handle); };
 
+    // A selection owner can stop responding while its X connection remains alive.
+    static constexpr auto CLIPBOARD_TIMEOUT = std::chrono::seconds(1);
+    const auto deadline = std::chrono::steady_clock::now() + CLIPBOARD_TIMEOUT;
     XConvertSelection(ourDisplay, ourAtoms.clipboard, ourAtoms.utf8String, ourAtoms.auiClipboard, handle, CurrentTime);
     XFlush(ourDisplay);
     struct SelectionReply {
@@ -156,15 +164,30 @@ AString PlatformAbstractionX11::getClipboardText() {
         .target = ourAtoms.utf8String,
     };
     XEvent event{};
-    // Clipboard reads are synchronous, but unrelated input/window events must stay in the queue.
-    XIfEvent(
-        ourDisplay, &event,
-        [](Display*, XEvent* candidate, XPointer argument) -> Bool {
-            const auto& expected = *reinterpret_cast<const SelectionReply*>(argument);
-            return candidate->type == SelectionNotify && candidate->xselection.requestor == expected.requestor &&
-                   candidate->xselection.selection == expected.selection && candidate->xselection.target == expected.target;
-        },
-        reinterpret_cast<XPointer>(&reply));
+    // Check without blocking so unrelated input/window events stay in Xlib's queue.
+    const auto matchesReply = [](Display*, XEvent* candidate, XPointer argument) -> Bool {
+        const auto& expected = *reinterpret_cast<const SelectionReply*>(argument);
+        return candidate->type == SelectionNotify && candidate->xselection.requestor == expected.requestor &&
+               candidate->xselection.selection == expected.selection && candidate->xselection.target == expected.target;
+    };
+    while (!XCheckIfEvent(ourDisplay, &event, matchesReply, reinterpret_cast<XPointer>(&reply))) {
+        const auto remaining = std::chrono::ceil<std::chrono::milliseconds>(
+            deadline - std::chrono::steady_clock::now());
+        if (remaining.count() <= 0) {
+            return {};
+        }
+        pollfd ready{ConnectionNumber(ourDisplay), POLLIN, 0};
+        const auto result = poll(&ready, 1, static_cast<int>(remaining.count()));
+        if (result < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            return {};
+        }
+        if (result == 0 || !(ready.revents & POLLIN)) {
+            return {};
+        }
+    }
     if (event.xselection.property == None) {
         return {};
     }
@@ -175,7 +198,7 @@ AString PlatformAbstractionX11::getClipboardText() {
     }
     auto property = readProperty(
         ourDisplay, handle, event.xselection.property, static_cast<long>((metadata.bytesAfter + 3) / 4), true);
-    if (property.type != ourAtoms.utf8String || property.format != 8 || !property.data) {
+    if (property.type != ourAtoms.utf8String || property.format != 8 || property.bytesAfter != 0 || !property.data) {
         return {};
     }
     return AString::fromUtf8(
