@@ -94,6 +94,18 @@ int answerPlusVersion();
 Steps steps();
 
 /**
+ * @brief Loops until stopSpinning(). The patch hooks it while a thread is in the loop, on the page it makes writable.
+ */
+void spin();
+
+/**
+ * @brief Whether a thread is in the loop of spin(), past the bytes the patch overwrites with a jump.
+ */
+bool spinning();
+
+void stopSpinning();
+
+/**
  * @brief Defined in ELFObjectLoaderTest.cpp, another translation unit: 40.
  */
 int answer();

@@ -26,6 +26,7 @@
 #include <link.h>
 #include <dlfcn.h>
 #include <array>
+#include <span>
 #include <range/v3/view/transform.hpp>
 #include <range/v3/range/conversion.hpp>
 #include <range/v3/algorithm.hpp>
@@ -155,22 +156,70 @@ auto extractStringTable(const AVector<Section>& allSections, const Section& targ
  */
 constexpr size_t JMP_SIZE = 5;
 
+#if AUI_ARCH_X86 || AUI_ARCH_X86_64
+/**
+ * @brief Whether `size` bytes at `at` lie in one cache line: a store of up to 8 bytes there is atomic on x86, so another
+ * core fetching the code sees either the old bytes or the new ones.
+ */
+bool fitsCacheLine(const uint8_t* at, size_t size) {
+    constexpr uintptr_t CACHE_LINE = 64;
+    return reinterpret_cast<uintptr_t>(at) % CACHE_LINE + size <= CACHE_LINE;
+}
+
+/**
+ * @brief Puts the bytes at `at` (fitsCacheLine) with one 8-byte store that keeps the bytes around them.
+ */
+void storeAtomically(uint8_t* at, std::span<const uint8_t> bytes) {
+    constexpr uintptr_t CACHE_LINE = 64;
+    const auto address = reinterpret_cast<uintptr_t>(at);
+    const auto lineEnd = (address | (CACHE_LINE - 1)) + 1;
+    auto* word = reinterpret_cast<uint64_t*>(std::min(address, lineEnd - sizeof(uint64_t)));
+    uint64_t value;
+    std::memcpy(&value, word, sizeof(value));
+    std::memcpy(reinterpret_cast<uint8_t*>(&value) + (address - reinterpret_cast<uintptr_t>(word)), bytes.data(),
+                bytes.size());
+    __atomic_store_n(word, value, __ATOMIC_SEQ_CST);
+}
+
+/**
+ * @brief Writes the jump over code that other threads may be running: they see the old instructions or the jump, never
+ * a part of it. A thread stopped inside the first JMP_SIZE bytes of the function still breaks: there is no telling where
+ * other threads are without stopping them.
+ */
+void putJump(uint8_t* at, std::span<const uint8_t, JMP_SIZE> jump) {
+    if (fitsCacheLine(at, JMP_SIZE)) {
+        storeAtomically(at, jump);
+        return;
+    }
+    if (!fitsCacheLine(at, 2)) {
+        // the last byte of a cache line: no store covers even a 2-byte instruction
+        std::memcpy(at, jump.data(), JMP_SIZE);
+        return;
+    }
+    // across two cache lines: a jump to itself holds threads coming in while the rest is written
+    static constexpr std::array<uint8_t, 2> JMP_TO_ITSELF = { 0xEB, 0xFE };
+    storeAtomically(at, JMP_TO_ITSELF);
+    std::memcpy(at + 2, jump.data() + 2, JMP_SIZE - 2);
+    storeAtomically(at, jump.first<2>());
+}
+#endif
+
 void hook(void* source, void* destination) {
     static const auto PAGE_SIZE = sysconf(_SC_PAGESIZE);
     auto alignedAddr = reinterpret_cast<uintptr_t>(source) & ~(PAGE_SIZE - 1);
     auto alignedSize = alignUpper(reinterpret_cast<uintptr_t>(source) - alignedAddr + 8, PAGE_SIZE);
-    if (mprotect(reinterpret_cast<void*>(alignedAddr), alignedSize, PROT_READ | PROT_WRITE) != 0) {
+    // other threads go on running the code of these pages (an audio thread, a thread pool): they stay executable
+    if (mprotect(reinterpret_cast<void*>(alignedAddr), alignedSize, PROT_READ | PROT_WRITE | PROT_EXEC) != 0) {
         throw AException("mprotect failed at {}"_format(reinterpret_cast<void*>(alignedAddr)));
     }
     AUI_DEFER { mprotect(reinterpret_cast<void*>(alignedAddr), alignedSize, PROT_READ | PROT_EXEC); };
 
-    auto* sourceCode = reinterpret_cast<uint8_t*>(source);
-
 #if AUI_ARCH_X86 || AUI_ARCH_X86_64
-    static constexpr auto JMP_OPCODE = 0xE9;
-    *(sourceCode++) = JMP_OPCODE;
-    int32_t offset = reinterpret_cast<uintptr_t>(destination) - (reinterpret_cast<uintptr_t>(source)) - JMP_SIZE;
-    std::memcpy(sourceCode, &offset, sizeof(offset));
+    static constexpr uint8_t JMP_OPCODE = 0xE9;
+    const int32_t offset = reinterpret_cast<uintptr_t>(destination) - reinterpret_cast<uintptr_t>(source) - JMP_SIZE;
+    std::array<uint8_t, JMP_SIZE> jump { JMP_OPCODE };
+    std::memcpy(jump.data() + 1, &offset, sizeof(offset));
+    putJump(reinterpret_cast<uint8_t*>(source), jump);
 #endif
 }
 
