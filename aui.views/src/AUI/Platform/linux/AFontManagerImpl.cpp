@@ -18,8 +18,6 @@
 #include <AUI/Util/ATokenizer.h>
 #include "AUI/Font/FreeType.h"
 #include "AUI/Util/ARaiiHelper.h"
-#include <array>
-#include <memory>
 
 static constexpr auto LOG_TAG = "FontManager";
 
@@ -94,35 +92,35 @@ AFontManager::AFontManager() :
 }
 
 AVector<AFontManager::FallbackCandidate> AFontManager::fallbackCandidates() {
-    // Keep the existing bounded CJK pool and append the generic emoji match.
+    // Use fontconfig to find a CJK-capable sans-serif font.
     // Ensure fontconfig is initialized before using default config (nullptr).
     if (!FcInit()) {
-        ALogger::warn(LOG_TAG) << "FcInit() failed; font fallback unavailable";
+        ALogger::warn(LOG_TAG) << "FcInit() failed; CJK fallback unavailable";
         return {};
     }
     // Use a charset-based query with representative codepoints from each CJK
     // script (Han, Hiragana, Hangul) so that Kana-only and Hangul-only fonts
     // can enter the candidate list, not just Han-capable ones.
-    static constexpr std::array<FcChar32, 3> PROBE_CODEPOINTS = { 0x4E2D /*中*/, 0x3042 /*あ*/, 0xAC00 /*가*/ };
-    using FontPattern = std::unique_ptr<FcPattern, decltype(&FcPatternDestroy)>;
-    using FontCharset = std::unique_ptr<FcCharSet, decltype(&FcCharSetDestroy)>;
-    using FontSet = std::unique_ptr<FcFontSet, decltype(&FcFontSetDestroy)>;
-    FontPattern pattern(FcPatternCreate(), FcPatternDestroy);
-    FontCharset charset(FcCharSetCreate(), FcCharSetDestroy);
+    static constexpr FcChar32 kProbeCodepoints[] = { 0x4E2D /*中*/, 0x3042 /*あ*/, 0xAC00 /*가*/ };
+    FcPattern* pattern = FcPatternCreate();
+    FcCharSet* charset = FcCharSetCreate();
     if (!pattern || !charset) {
         // Allocation failure (memory exhaustion): never call fontconfig APIs
         // with null handles (FcPatternAddCharSet would crash). Discovery is
         // best-effort; log and leave the fallback pool empty.
-        ALogger::warn(LOG_TAG) << "fontconfig allocation failed; font fallback unavailable";
+        if (pattern) FcPatternDestroy(pattern);
+        if (charset) FcCharSetDestroy(charset);
+        ALogger::warn(LOG_TAG) << "fontconfig allocation failed; CJK fallback unavailable";
         return {};
     }
-    for (auto probe : PROBE_CODEPOINTS) {
-        FcCharSetAddChar(charset.get(), probe);
+    for (auto probe : kProbeCodepoints) {
+        FcCharSetAddChar(charset, probe);
     }
-    FcPatternAddCharSet(pattern.get(), FC_CHARSET, charset.get());
-    FcPatternAddString(pattern.get(), FC_FAMILY, reinterpret_cast<const FcChar8*>("sans"));
-    FcConfigSubstitute(nullptr, pattern.get(), FcMatchPattern);
-    FcDefaultSubstitute(pattern.get());
+    FcPatternAddCharSet(pattern, FC_CHARSET, charset);
+    FcPatternAddString(pattern, FC_FAMILY, reinterpret_cast<const FcChar8*>("sans"));
+    FcConfigSubstitute(nullptr, pattern, FcMatchPattern);
+    FcDefaultSubstitute(pattern);
+    FcCharSetDestroy(charset);
 
     // Use FcFontSort to obtain an ordered set of CJK-capable candidates.
     // FcFontMatch would only return a single best match, which cannot populate
@@ -130,27 +128,12 @@ AVector<AFontManager::FallbackCandidate> AFontManager::fallbackCandidates() {
     // The list is capped: loaded fallback faces are never released, so an
     // unbounded candidate pool would keep opening font files for the whole
     // process lifetime on codepoint misses (e.g. emoji, rare symbols).
-    constexpr size_t MAX_CJK_FALLBACK_CANDIDATES = 8;
+    constexpr size_t kMaxFallbackCandidates = 8;
     AVector<AFontManager::FallbackCandidate> candidates;
-    auto appendCandidate = [&](FcPattern* font) {
-        FcChar8* path = nullptr;
-        int faceIndex = 0;
-        if (FcPatternGetString(font, FC_FILE, 0, &path) != FcResultMatch) {
-            return;
-        }
-        FcPatternGetInteger(font, FC_INDEX, 0, &faceIndex);
-        AString candidatePath(reinterpret_cast<const char*>(path));
-        for (const auto& candidate : candidates) {
-            if (candidate.path == candidatePath && candidate.faceIndex == faceIndex) {
-                return;
-            }
-        }
-        candidates.push_back({ std::move(candidatePath), faceIndex });
-    };
     FcResult result;
-    FontSet fontSet(FcFontSort(nullptr, pattern.get(), FcTrue, nullptr, &result), FcFontSetDestroy);
+    FcFontSet* fontSet = FcFontSort(nullptr, pattern, FcTrue, nullptr, &result);
     if (fontSet) {
-        for (int i = 0; i < fontSet->nfont && candidates.size() < MAX_CJK_FALLBACK_CANDIDATES; ++i) {
+        for (int i = 0; i < fontSet->nfont && candidates.size() < kMaxFallbackCandidates; ++i) {
             FcPattern* font = fontSet->fonts[i];
             // Verify the font covers at least one of the CJK scripts; reject
             // fonts whose charset cannot be read too — they would consume a
@@ -161,7 +144,7 @@ AVector<AFontManager::FallbackCandidate> AFontManager::fallbackCandidates() {
                 continue;
             }
             bool coversAny = false;
-            for (auto probe : PROBE_CODEPOINTS) {
+            for (auto probe : kProbeCodepoints) {
                 if (FcCharSetHasChar(fontCharset, probe)) {
                     coversAny = true;
                     break;
@@ -170,23 +153,18 @@ AVector<AFontManager::FallbackCandidate> AFontManager::fallbackCandidates() {
             if (!coversAny) {
                 continue;   // Skip fonts that cover none of the CJK scripts.
             }
-            appendCandidate(font);
+            FcChar8* path = nullptr;
+            int faceIndex = 0;
+            if (FcPatternGetString(font, FC_FILE, 0, &path) == FcResultMatch) {
+                FcPatternGetInteger(font, FC_INDEX, 0, &faceIndex);
+                candidates.push_back({ AString(reinterpret_cast<const char*>(path)), faceIndex });
+            }
         }
+        FcFontSetDestroy(fontSet);
     }
+    FcPatternDestroy(pattern);
     if (candidates.empty()) {
         ALogger::warn(LOG_TAG) << "No CJK fallback font found via fontconfig";
-    }
-    pattern.reset(FcPatternCreate());
-    if (!pattern) {
-        ALogger::warn(LOG_TAG) << "fontconfig allocation failed; emoji fallback unavailable";
-        return candidates;
-    }
-    FcPatternAddString(pattern.get(), FC_FAMILY, reinterpret_cast<const FcChar8*>("emoji"));
-    FcConfigSubstitute(nullptr, pattern.get(), FcMatchPattern);
-    FcDefaultSubstitute(pattern.get());
-    FontPattern emoji(FcFontMatch(nullptr, pattern.get(), &result), FcPatternDestroy);
-    if (emoji) {
-        appendCandidate(emoji.get());
     }
     return candidates;
 }

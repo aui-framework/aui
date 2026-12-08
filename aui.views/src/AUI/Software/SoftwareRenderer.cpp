@@ -408,40 +408,34 @@ public:
     void draw() override {
         auto finalColor = AColor(mRenderer->getColor());
         if (finalColor.isFullyTransparent()) return;
-        for (const auto& entry : mCharEntries) {
-            auto transformedPosition = glm::ivec2(mRenderer->getTransform() * glm::vec4(entry.position, 1.f, 1.f));
-            auto size = entry.image->size();
-            if (entry.image->format() == APixelFormat::RGBA_BYTE) {
-                for (int y = 0; y < size.y; ++y) {
-                    for (int x = 0; x < size.x; ++x) {
-                        auto color = entry.image->get({x, y});
-                        color.a *= finalColor.a;
-                        mRenderer->putPixel(transformedPosition + glm::ivec2{ x, y }, color, Blending::NORMAL);
-                    }
-                }
-                continue;
-            }
-            switch (mFontRendering) {
-                case FontRendering::SUBPIXEL:
+        switch (mFontRendering) {
+            case FontRendering::SUBPIXEL:
+                for (const auto& entry : mCharEntries) {
+                    auto transformedPosition = glm::ivec2(mRenderer->getTransform() * glm::vec4(entry.position, 1.f, 1.f));
+                    auto size = entry.image->size();
                     for (int y = 0; y < size.y; ++y) {
                         for (int x = 0; x < size.x; ++x) {
                             auto color = entry.image->get({x, y});
-
+                            
                             mRenderer->putPixel(transformedPosition + glm::ivec2{ x, y }, AColor{ color.r, color.g, color.b, color.a * finalColor.a }, Blending::INVERSE_SRC);
                             mRenderer->putPixel(transformedPosition + glm::ivec2{ x, y }, color * finalColor, Blending::ADDITIVE);
                         }
                     }
-                    break;
-                case FontRendering::ANTIALIASING:
+                }
+                break;
+            case FontRendering::ANTIALIASING:
+                for (const auto& entry : mCharEntries) {
+                    auto transformedPosition = glm::ivec2(mRenderer->getTransform() * glm::vec4(entry.position, 1.f, 1.f));
+                    auto size = entry.image->size();
                     for (int y = 0; y < size.y; ++y) {
                         for (int x = 0; x < size.x; ++x) {
                             mRenderer->putPixel(transformedPosition + glm::ivec2{ x, y }, { finalColor.r, finalColor.g, finalColor.b, finalColor.a * entry.image->get({x, y}).r });
                         }
                     }
-                    break;
-                case FontRendering::NEAREST:
-                    break;
-            }
+                }
+                break;
+            case FontRendering::NEAREST:
+                break;
         }
     }
 

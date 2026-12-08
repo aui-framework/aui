@@ -13,11 +13,6 @@
 #include "AUI/Font/FreeType.h"
 #include "AUI/Platform/AFontManager.h"
 #include "AUI/Logging/ALogger.h"
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
 #include <cstdlib>
 #include <fstream>
 #include <limits>
@@ -28,87 +23,51 @@
 
 namespace {
 /**
- * Programs outlines at the requested size, or selects the nearest bitmap strike.
- * Only the primary face is cached: fallback faces are shared by multiple fonts.
+ * @brief Programs the pixel size on the currently selected face.
+ *
+ * The primary face's size is cached (primaryPixelSize) so the metric-
+ * recomputing FT_Set_Pixel_Sizes call is skipped when the size is already
+ * programmed (getKerning uses the same guard). Fallback bitmap faces get
+ * the strike closest to the requested size.
  */
 bool programPixelSize(FT_Face& face,
                       FT_Face primaryFace,
                       unsigned& primaryPixelSize,
                       int size) {
-    if (face == primaryFace && primaryPixelSize == unsigned(size)) {
+    const bool sizeAlreadyProgrammed = (face == primaryFace && primaryPixelSize == unsigned(size));
+    if (sizeAlreadyProgrammed) {
         return true;
     }
     if (FT_Set_Pixel_Sizes(face, 0, size) != 0) {
         bool strikeSelected = false;
-        if (face->num_fixed_sizes > 0) {
-            FT_Int bestStrike = 0;
+        if (face != primaryFace && !(face->face_flags & FT_FACE_FLAG_SCALABLE) && face->num_fixed_sizes > 0) {
+            long bestStrike = 0;
             long bestDelta = std::numeric_limits<long>::max();
             for (FT_Int i = 0; i < face->num_fixed_sizes; ++i) {
-                const long delta = std::abs(face->available_sizes[i].y_ppem - long(size) * 64);
+                const long strikePx = face->available_sizes[i].y_ppem >> 6;
+                const long delta = std::abs(strikePx - long(size));
                 if (delta < bestDelta) {
                     bestDelta = delta;
                     bestStrike = i;
                 }
             }
-            strikeSelected = FT_Select_Size(face, bestStrike) == 0;
+            if (bestDelta == 0) {
+                strikeSelected = FT_Select_Size(face, bestStrike) == 0;
+            }
         }
-        if (!strikeSelected) {
-            if (face == primaryFace) {
+        if (!strikeSelected && face != primaryFace) {
+            face = primaryFace;
+            if (FT_Set_Pixel_Sizes(face, 0, size) != 0) {
                 return false;
             }
-            face = primaryFace;
-            return programPixelSize(face, primaryFace, primaryPixelSize, size);
+        } else if (!strikeSelected) {
+            return false;
         }
     }
     if (face == primaryFace) {
         primaryPixelSize = size;
     }
     return true;
-}
-
-float bitmapScale(FT_Face face, int size) {
-    const unsigned strikeSize = face->size->metrics.y_ppem;
-    return strikeSize != 0 && strikeSize != unsigned(size) ? float(size) / float(strikeSize) : 1.f;
-}
-
-/**
- * Area-filter reductions; interpolate enlargements at pixel centers.
- * Color channels remain premultiplied until filtering is finished.
- */
-AByteBuffer resizeBitmap(const AByteBuffer& source, int width, int height,
-                         int newWidth, int newHeight, unsigned channels) {
-    AByteBuffer result;
-    result.resize(size_t(newWidth) * newHeight * channels);
-    const auto* input = reinterpret_cast<const std::uint8_t*>(source.data());
-    auto* output = reinterpret_cast<std::uint8_t*>(result.data());
-    const float ratioX = float(width) / newWidth;
-    const float ratioY = float(height) / newHeight;
-    for (int y = 0; y < newHeight; ++y) {
-        const float top = ratioY >= 1.f ? y * ratioY : std::max(0.f, (y + 0.5f) * ratioY - 0.5f);
-        const float bottom = ratioY >= 1.f ? std::min(float(height), (y + 1) * ratioY) : top + 1.f;
-        for (int x = 0; x < newWidth; ++x) {
-            const float left = ratioX >= 1.f ? x * ratioX : std::max(0.f, (x + 0.5f) * ratioX - 0.5f);
-            const float right = ratioX >= 1.f ? std::min(float(width), (x + 1) * ratioX) : left + 1.f;
-            std::array<float, 4> sums{};
-            for (int sy = int(top); sy < int(std::ceil(bottom)); ++sy) {
-                const float weightY = std::min(bottom, float(sy + 1)) - std::max(top, float(sy));
-                for (int sx = int(left); sx < int(std::ceil(right)); ++sx) {
-                    const float weight = weightY *
-                        (std::min(right, float(sx + 1)) - std::max(left, float(sx)));
-                    const auto* pixel = input +
-                        (size_t(std::min(sy, height - 1)) * width + std::min(sx, width - 1)) * channels;
-                    for (unsigned c = 0; c < channels; ++c) {
-                        sums[c] += pixel[c] * weight;
-                    }
-                }
-            }
-            const float area = (right - left) * (bottom - top);
-            for (unsigned c = 0; c < channels; ++c) {
-                *output++ = std::uint8_t(std::clamp(std::lround(sums[c] / area), 0l, 255l));
-            }
-        }
-    }
-    return result;
 }
 }
 
@@ -157,9 +116,11 @@ bool AFont::hasGlyph(char32_t codepoint) const {
 }
 
 glm::vec2 AFont::getKerning(char32_t left, char32_t right, unsigned size) {
-    FT_Face face = mFace;
-    if (!programPixelSize(face, mFace, mFacePixelSize, size)) {
-        return {0.f, 0.f};
+    if (size != mFacePixelSize) {
+        if (FT_Set_Pixel_Sizes(mFace, 0, size) != 0) {
+            return {0.f, 0.f};
+        }
+        mFacePixelSize = size;
     }
 
     FT_UInt leftIndex = FT_Get_Char_Index(mFace, left);
@@ -173,8 +134,7 @@ glm::vec2 AFont::getKerning(char32_t left, char32_t right, unsigned size) {
         return {0.f, 0.f};
     }
 
-    const float scale = FT_IS_SCALABLE(mFace) ? 1.f : bitmapScale(mFace, size);
-    return {float(vec2.x >> 6) * scale, float(vec2.y >> 6) * scale};
+    return {vec2.x >> 6, vec2.y >> 6};
 }
 
 AFont::Character AFont::renderGlyph(const FontEntry& fs, AChar glyph) {
@@ -206,7 +166,7 @@ AFont::Character AFont::renderGlyph(const FontEntry& fs, AChar glyph) {
         };
     }
 
-    FT_Int32 flags = FT_LOAD_RENDER | FT_LOAD_COLOR;
+    FT_Int32 flags = FT_LOAD_RENDER;
 
     if (fr == FontRendering::SUBPIXEL)
         flags |= FT_LOAD_TARGET_LCD;
@@ -223,95 +183,39 @@ AFont::Character AFont::renderGlyph(const FontEntry& fs, AChar glyph) {
     }
 
     FT_GlyphSlot g = face->glyph;
-    constexpr float FIXED_TO_PIXEL = 1.f / 64.f;
-
-    int imageFormat = APixelFormat::R | APixelFormat::BYTE;
-    unsigned channels = 1;
-    if (g->bitmap.pixel_mode == FT_PIXEL_MODE_BGRA) {
-        imageFormat = APixelFormat::RGBA_BYTE;
-        channels = 4;
-    } else if (g->bitmap.pixel_mode == FT_PIXEL_MODE_LCD) {
-        imageFormat = APixelFormat::RGB_BYTE;
-        channels = 3;
-    }
+    const float div = 1.f / 64.f;
 
     if (g->bitmap.width && g->bitmap.rows) {
-        width = g->bitmap.width / (channels == 3 ? 3 : 1);
+        width = g->bitmap.width;
+        if (fr == FontRendering::SUBPIXEL)
+            width /= 3;
         height = g->bitmap.rows;
-        data.resize(size_t(width) * height * channels);
-        auto* output = reinterpret_cast<std::uint8_t*>(data.data());
-        for (int r = 0; r < height; ++r) {
-            const auto* row = g->bitmap.buffer + std::ptrdiff_t(r) * g->bitmap.pitch;
-            switch (g->bitmap.pixel_mode) {
-                case FT_PIXEL_MODE_MONO:
-                    for (int c = 0; c < width; ++c) {
-                        *output++ = (row[c / 8] & (0x80 >> (c % 8))) ? 255 : 0;
-                    }
-                    break;
-                case FT_PIXEL_MODE_GRAY:
-                    if (g->bitmap.num_grays == 256) {
-                        output = std::copy_n(row, width, output);
-                    } else {
-                        for (int c = 0; c < width; ++c) {
-                            *output++ = row[c] * 255u / std::max(1, int(g->bitmap.num_grays) - 1);
-                        }
-                    }
-                    break;
-                case FT_PIXEL_MODE_LCD:
-                    output = std::copy_n(row, width * channels, output);
-                    break;
-                case FT_PIXEL_MODE_BGRA:
-                    for (int c = 0; c < width; ++c) {
-                        *output++ = row[c * 4 + 2];
-                        *output++ = row[c * 4 + 1];
-                        *output++ = row[c * 4];
-                        *output++ = row[c * 4 + 3];
-                    }
-                    break;
-                default:
-                    ALogger::debug("Font") << "Unsupported FreeType pixel mode: " << int(g->bitmap.pixel_mode);
-                    return Character{ .glyphFailed = true };
+
+        if (fr == FontRendering::NEAREST) {
+            data.resize(g->bitmap.rows * g->bitmap.width);
+
+            for (unsigned r = 0; r < g->bitmap.rows; ++r) {
+                unsigned char* bufPtr = g->bitmap.buffer + r * g->bitmap.pitch;
+                for (unsigned c = 0; c < g->bitmap.width; ++c) {
+                    data.at<std::uint8_t>(c + r * g->bitmap.width) = (bufPtr[c / 8] & (0b10000000 >> (c % 8))) ? 255
+                                                                                                               : 0;
+                }
+            }
+        } else {
+            data.reserve(g->bitmap.rows * g->bitmap.pitch);
+
+            for (unsigned r = 0; r < g->bitmap.rows; ++r) {
+                unsigned char* bufPtr = g->bitmap.buffer + r * g->bitmap.pitch;
+                data.write(reinterpret_cast<const char*>(bufPtr), g->bitmap.width);
             }
         }
     }
 
-    const float scale = bitmapScale(face, size);
-    if (!data.empty() && scale != 1.f) {
-        const int newWidth = std::max(1l, std::lround(width * scale));
-        const int newHeight = std::max(1l, std::lround(height * scale));
-        if (newWidth != width || newHeight != height) {
-            data = resizeBitmap(data, width, height, newWidth, newHeight, channels);
-            width = newWidth;
-            height = newHeight;
-        }
-    }
-    if (channels == 4) {
-        auto* pixels = reinterpret_cast<std::uint8_t*>(data.data());
-        for (size_t i = 0; i < data.getSize(); i += 4) {
-            const unsigned alpha = pixels[i + 3];
-            for (unsigned c = 0; c < 3; ++c) {
-                pixels[i + c] = alpha == 0 ? 0 :
-                    std::min(255u, (unsigned(pixels[i + c]) * 255u + alpha / 2) / alpha);
-            }
-        }
-    }
-    if (fr == FontRendering::SUBPIXEL && channels == 1 && !data.empty()) {
-        const size_t pixelCount = data.getSize();
-        data.resize(pixelCount * 3);
-        auto* pixels = reinterpret_cast<std::uint8_t*>(data.data());
-        for (size_t i = pixelCount; i > 0; --i) {
-            const auto coverage = pixels[i - 1];
-            auto* destination = pixels + (i - 1) * 3;
-            destination[0] = destination[1] = destination[2] = coverage;
-        }
-        imageFormat = APixelFormat::RGB_BYTE;
-    }
-
-    charSize = glm::vec2{ FIXED_TO_PIXEL * g->metrics.width, FIXED_TO_PIXEL * g->metrics.height } * scale;
-    hBearing = glm::vec2{ float(g->bitmap_left), float(g->bitmap_top) } * scale;
-    hAdvance = FIXED_TO_PIXEL * g->metrics.horiAdvance * scale;
-    vBearing = glm::vec2{ FIXED_TO_PIXEL * g->metrics.vertBearingX, FIXED_TO_PIXEL * g->metrics.vertBearingY } * scale;
-    vAdvance = FIXED_TO_PIXEL * g->metrics.vertAdvance * scale;
+    charSize = { div * g->metrics.width, div * g->metrics.height };
+    hBearing = { static_cast<float>(g->bitmap_left), static_cast<float>(g->bitmap_top) };
+    hAdvance = div * g->metrics.horiAdvance;
+    vBearing = { div * g->metrics.vertBearingX, div * g->metrics.vertBearingY };
+    vAdvance = div * g->metrics.vertAdvance;
 
     if (data.empty()) {
         return Character{
@@ -328,8 +232,14 @@ AFont::Character AFont::renderGlyph(const FontEntry& fs, AChar glyph) {
         };
     }
 
+    int imageFormat = APixelFormat::BYTE;
+    if (fr == FontRendering::SUBPIXEL)
+        imageFormat |= APixelFormat::RGB;
+    else
+        imageFormat |= APixelFormat::R;
+
     return Character{
-        .image = _new<AImage>(std::move(data), glm::uvec2(width, height), imageFormat),
+        .image = _new<AImage>(data, glm::uvec2(width, height), imageFormat),
         .size = charSize,
         .horizontal = {
           .bearing = hBearing,
