@@ -433,6 +433,8 @@ void OpenGLBackend::clear(const AColor& color) {
     glDisable(GL_SCISSOR_TEST);
     glClearColor(color.r, color.g, color.b, color.a);
     glClear(GL_COLOR_BUFFER_BIT);
+    // the commands after this one are clipped by setClipRect
+    glEnable(GL_SCISSOR_TEST);
 }
 
 void OpenGLBackend::beginRenderPass(const _<ITexture>& target) {
