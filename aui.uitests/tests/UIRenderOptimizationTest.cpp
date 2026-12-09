@@ -398,6 +398,17 @@ TEST_F(UIRedrawBoundaryTest, ChildRedrawComposesOnlyItsArea) {
 }
 
 /**
+ * A view that requests a redraw while it's rendered (an animation, i.e., ASpineView) is rendered in every frame: the
+ * request is not dropped together with the area the boundary has just redrawn.
+ */
+TEST_F(UIRedrawBoundaryTest, RedrawRequestedWhileRenderingRendersAgain) {
+    ON_CALL(*mTop, render(testing::_)).WillByDefault([&](ARenderContext) { mTop->redraw(); });
+    EXPECT_CALL(*mTop, render(testing::_)).Times(testing::AtLeast(3));
+    mTop->redraw();
+    AUI_REPEAT(3) { uitest::frame(); }
+}
+
+/**
  * The contents are rendered once the boundary is shown.
  */
 TEST_F(UIRedrawBoundaryTest, ContentsAreLaidOut) {

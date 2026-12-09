@@ -182,13 +182,14 @@ void RedrawCache::drawOffscreen(ARenderContext rc) {
         }
     }
 
+    // taken before the contents are rendered: a view that requests a redraw while it's rendered (an animation, i.e.,
+    // ASpineView) invalidates its area again, and that area is redrawn in the next frame
+    const auto invalidArea = std::exchange(mInvalidArea, std::nullopt);
+
     auto offscreenPass = rc.backend.beginOffscreen(mTexture);
     auto contextOfTheView = offscreenPass->context();
 
-    AUI_DEFER {
-        rc.backend.endOffscreen(std::move(offscreenPass));
-        mInvalidArea.reset();
-    };
+    AUI_DEFER { rc.backend.endOffscreen(std::move(offscreenPass)); };
 
     // TODO: this partial redraw (expand the invalid area, clear it, clip by it, highlight it) duplicates
     //  AWindow::doDrawWindow. Kept apart for now: the window is going to pass its redrawn area on as a damage rect of
@@ -197,8 +198,8 @@ void RedrawCache::drawOffscreen(ARenderContext rc) {
     const bool highlightRedrawRequests = hasHighlightRedrawRequests();
 
     AOptional<ARect<int>> expandedArea;
-    if (mInvalidArea) {
-        expandedArea = *mInvalidArea;
+    if (invalidArea) {
+        expandedArea = *invalidArea;
         expandedArea->p1 = glm::max(expandedArea->p1 - EXTRA_OFFSET, glm::ivec2(0));
         expandedArea->p2 = glm::min(expandedArea->p2 + EXTRA_OFFSET, size);
     }
