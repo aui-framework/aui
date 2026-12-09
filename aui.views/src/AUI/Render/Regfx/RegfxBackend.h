@@ -12,6 +12,8 @@
 
 #pragma once
 
+#include <functional>
+#include <optional>
 #include <vector>
 #include <glm/gtc/matrix_transform.hpp>
 #include <AUI/Render/ARender/IRendererBackend.h>
@@ -42,6 +44,27 @@ public:
      */
     void encodeOffscreen(regfx::CommandBuffer& commandBuffer);
     void encodeOffscreenAndSubmit();
+
+    /**
+     * @brief Runs a callback of ACanvas::enqueueGlCallback recorded on the canvas of an offscreen pass.
+     * @details
+     * Called with the canvas of the pass, its render target, the callback, the transform of the canvas and the clip box
+     * in pixels of the target. Same contract as RegfxCanvas::GlCallbackRunner: the implementation renders what the pass
+     * has recorded so far before running the callback.
+     */
+    using OffscreenGlCallbackRunner = std::function<void(
+        RegfxCanvas& canvas, RegfxTexture& target, const std::function<void(const glm::mat4& transform)>& callback,
+        const glm::mat4& transform, std::optional<glm::vec4> clipBox)>;
+
+    /**
+     * @brief Enables ACanvas::enqueueGlCallback inside of offscreen passes (i.e., in ARedrawBoundary).
+     * @details
+     * Set by the frame renderer of the window being drawn, for the time of its frame: the OpenGL objects the runner
+     * uses belong to the context of that window. Passes begun without a runner skip the callbacks.
+     */
+    void setOffscreenGlCallbackRunner(OffscreenGlCallbackRunner runner) {
+        mOffscreenGlCallbackRunner = std::move(runner);
+    }
 
     _<IRenderer::IMultiStringCanvas> newMultiStringCanvas(const AFontStyle& style) override;
     _<IRenderer::IPrerenderedString> prerenderString(glm::vec2 position, const AString& text, const AFontStyle& fs) override;
@@ -110,5 +133,6 @@ private:
     _<RegfxRuntime> mRuntime;
     std::vector<_unique<OffscreenPass>> mPending;
     bool mAllowRenderToTexture = true;
+    OffscreenGlCallbackRunner mOffscreenGlCallbackRunner;
     glm::uvec2 mFrameSize { 1 };
 };

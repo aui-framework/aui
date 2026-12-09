@@ -71,20 +71,23 @@ public:
 
 private:
     /**
-     * @brief Runs a callback of ACanvas::enqueueGlCallback (OpenGL, OpenGL ES only).
-     * @details
-     * What is recorded so far is rendered and submitted first; the callback then draws with raw OpenGL calls right
-     * to the window texture (a framebuffer of it is bound, viewport and scissor box set), over the rendered part.
-     */
-    /**
      * @brief Reads the window texture back with OpenGL (OpenGL, OpenGL ES only).
      */
     [[nodiscard]]
     AImage glReadback() const;
 
+    /**
+     * @brief Runs a callback of ACanvas::enqueueGlCallback (OpenGL, OpenGL ES only).
+     * @param canvas canvas the callback was recorded on: the window's one or the one of an offscreen pass
+     * @param target render target of `canvas`
+     * @details
+     * What is recorded so far is rendered and submitted first; the callback then draws with raw OpenGL calls right
+     * to `target` (a framebuffer of it is bound, viewport and scissor box set), over the rendered part. For the time of
+     * the callback, the projection of the backend maps the pixels of `target`.
+     */
     void runGlCallback(
-        const std::function<void(const glm::mat4& transform)>& callback, const glm::mat4& transform,
-        std::optional<glm::vec4> clipBox);
+        RegfxCanvas& canvas, RegfxTexture& target, const std::function<void(const glm::mat4& transform)>& callback,
+        const glm::mat4& transform, std::optional<glm::vec4> clipBox);
 
     /// OpenGL or OpenGL ES device: frames are reported to gl::IOpenGLObserver (frame capture)
     bool mGl = false;

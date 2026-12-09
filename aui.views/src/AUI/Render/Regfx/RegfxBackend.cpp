@@ -23,6 +23,14 @@ public:
       : target(std::move(target)), canvas(backend, backend.runtime()), renderer(canvas, backend), backend(backend) {
         this->target->makeRenderTarget();
         canvas.begin(this->target->renderTarget());
+        if (backend.mOffscreenGlCallbackRunner) {
+            canvas.setGlCallbackRunner([this](const auto& callback, const glm::mat4& transform, auto clipBox) {
+                // the runner of the frame this pass belongs to; still set, since the pass is recorded within the frame
+                if (this->backend.mOffscreenGlCallbackRunner) {
+                    this->backend.mOffscreenGlCallbackRunner(canvas, *this->target, callback, transform, clipBox);
+                }
+            });
+        }
     }
 
     ARenderContext context() override {

@@ -45,7 +45,9 @@ RegfxFrameRenderer::RegfxFrameRenderer(_<RegfxRuntime> runtime)
     mGl = type == regfx::BackendType::OpenGL || type == regfx::BackendType::OpenGLES;
     if (mGl) {
         mCanvas.setGlCallbackRunner([this](const auto& callback, const glm::mat4& transform, auto clipBox) {
-            runGlCallback(callback, transform, clipBox);
+            if (mWindowTarget) {
+                runGlCallback(mCanvas, *mWindowTarget, callback, transform, clipBox);
+            }
         });
     }
 #endif
@@ -60,17 +62,15 @@ RegfxFrameRenderer::~RegfxFrameRenderer() {
 }
 
 void RegfxFrameRenderer::runGlCallback(
-    const std::function<void(const glm::mat4& transform)>& callback, const glm::mat4& transform,
-    std::optional<glm::vec4> clipBox) {
+    RegfxCanvas& canvas, RegfxTexture& target, const std::function<void(const glm::mat4& transform)>& callback,
+    const glm::mat4& transform, std::optional<glm::vec4> clipBox) {
 #if defined(REGFX_GPU_OPENGL)
-    if (!mWindowTarget) {
-        return;
-    }
-    // everything drawn before the callback
+    // everything drawn before the callback: the finished offscreen passes (the target may show them) and the part of
+    // the canvas recorded so far
     mCommandBuffer->reset();
     mCommandBuffer->begin();
     mBackend->encodeOffscreen(*mCommandBuffer);
-    mCanvas.flush(*mCommandBuffer);
+    canvas.flush(*mCommandBuffer);
     mCommandBuffer->end();
     // No waiting here: the callback draws with the same OpenGL context, and the commands of a context are executed
     // in order. And no endFrame(): the frame goes on after the callback, within the same slot of the transient
@@ -78,9 +78,9 @@ void RegfxFrameRenderer::runGlCallback(
     mRuntime->submit(*mCommandBuffer);
 
     auto& device = static_cast<regfx::GLDevice&>(mRuntime->device());
-    const GLuint texture = device.getNativeHandle(mWindowTarget->renderTarget().get());
+    const GLuint texture = device.getNativeHandle(target.renderTarget().get());
     if (!texture) {
-        ALogger::warn(LOG_TAG) << "window texture has no OpenGL handle";
+        ALogger::warn(LOG_TAG) << "enqueueGlCallback: the target has no OpenGL handle";
         return;
     }
     GLint prevFramebuffer = 0;
@@ -94,8 +94,14 @@ void RegfxFrameRenderer::runGlCallback(
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
         mGlFramebufferTexture = texture;
     }
-    const auto size = mWindowTarget->getSize();
+    const auto size = target.getSize();
     glViewport(0, 0, GLsizei(size.x), GLsizei(size.y));
+
+    // raw OpenGL of the callback (ASpineView) multiplies the transform by the projection of the backend, which maps the
+    // pixels of the window otherwise
+    const auto frameSize = mBackend->getViewportSize();
+    mBackend->setFrameSize(size);
+    AUI_DEFER { mBackend->setFrameSize(frameSize); };
     if (clipBox) {
         // the surface is stored bottom-up
         const GLint x1 = std::clamp(GLint(std::floor(clipBox->x)), 0, GLint(size.x));
@@ -156,9 +162,18 @@ void RegfxFrameRenderer::begin(glm::uvec2 size) {
     }
     mBackend->setFrameSize(size);
     mCanvas.begin(mWindowTarget->renderTarget());
+#if defined(REGFX_GPU_OPENGL)
+    if (mGl) {
+        mBackend->setOffscreenGlCallbackRunner(
+            [this](RegfxCanvas& canvas, RegfxTexture& target, const auto& callback, const glm::mat4& transform,
+                   auto clipBox) { runGlCallback(canvas, target, callback, transform, clipBox); });
+    }
+#endif
 }
 
 void RegfxFrameRenderer::end(const regfx::Arc<regfx::Texture>& target, bool flipY) {
+    // the passes of this frame are recorded; the runner refers to this renderer and its OpenGL context
+    mBackend->setOffscreenGlCallbackRunner(nullptr);
     mCommandBuffer->reset();
     mCommandBuffer->begin();
     mBackend->encodeOffscreen(*mCommandBuffer);
