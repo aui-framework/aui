@@ -42,7 +42,9 @@ struct PngInfoDeleter {
     void operator()(png_infop info) const noexcept { png_destroy_info_struct(png, &info); }
 };
 
-void readError(png_structp png, png_const_charp) noexcept { png_longjmp(png, 1); }
+// readError and readMemory leave through png_longjmp, so they must not be noexcept: on Windows, longjmp unwinds the
+// stack like an exception, and unwinding through a noexcept frame calls std::terminate.
+void readError(png_structp png, png_const_charp) { png_longjmp(png, 1); }
 
 struct PngReadState {
     explicit PngReadState(AByteBufferView source) : input(source) {}
@@ -66,13 +68,73 @@ struct PngReadState {
     png_uint_32 row = 0;
 };
 
-void readMemory(png_structp png, png_bytep output, png_size_t size) noexcept {
+void readMemory(png_structp png, png_bytep output, png_size_t size) {
     auto* state = static_cast<PngReadState*>(png_get_io_ptr(png));
     if (size > state->input.size() - state->offset) {
         png_error(png, "truncated PNG");
     }
     std::memcpy(output, state->input.data() + state->offset, size);
     state->offset += size;
+}
+
+/**
+ * Runs every libpng read call. libpng reports errors by longjmp back to the setjmp here. longjmp is only well-defined
+ * when a throw to the same place would not destroy any automatic object, so this frame and the callbacks hold none;
+ * all state lives in `state`. On Windows longjmp really does unwind like an exception.
+ */
+bool decode(PngReadState& state) {
+    if (setjmp(png_jmpbuf(state.png.get()))) {
+        return false;
+    }
+    png_set_read_fn(state.png.get(), &state, readMemory);
+    // libpng otherwise treats an IEND CRC failure as a warning, despite IEND being a critical chunk.
+    png_set_crc_action(state.png.get(), PNG_CRC_ERROR_QUIT, PNG_CRC_ERROR_QUIT);
+    png_set_user_limits(state.png.get(), MAX_PNG_DIMENSION, MAX_PNG_DIMENSION);
+    png_read_info(state.png.get(), state.info.get());
+    state.width = png_get_image_width(state.png.get(), state.info.get());
+    state.height = png_get_image_height(state.png.get(), state.info.get());
+    state.colorType = png_get_color_type(state.png.get(), state.info.get());
+    state.bitDepth = png_get_bit_depth(state.png.get(), state.info.get());
+    state.transparency = png_get_valid(state.png.get(), state.info.get(), PNG_INFO_tRNS) != 0;
+    if (!isSupportedLayout(
+            state.width, state.height,
+            state.colorType == PNG_COLOR_TYPE_PALETTE ? 4U : png_get_channels(state.png.get(), state.info.get()),
+            state.bitDepth)) {
+        return false;
+    }
+
+    // Match stb's RGBA8 samples: ignore color-space metadata and discard the low byte of 16-bit components.
+    if (state.bitDepth == 16) {
+        png_set_strip_16(state.png.get());
+    }
+    if (state.colorType == PNG_COLOR_TYPE_PALETTE) {
+        png_set_palette_to_rgb(state.png.get());
+    }
+    if (state.colorType == PNG_COLOR_TYPE_GRAY && state.bitDepth < 8) {
+        png_set_expand_gray_1_2_4_to_8(state.png.get());
+    }
+    if (state.transparency) {
+        png_set_tRNS_to_alpha(state.png.get());
+    }
+    if (state.colorType == PNG_COLOR_TYPE_GRAY || state.colorType == PNG_COLOR_TYPE_GRAY_ALPHA) {
+        png_set_gray_to_rgb(state.png.get());
+    }
+    if ((state.colorType & PNG_COLOR_MASK_ALPHA) == 0 && !state.transparency) {
+        png_set_add_alpha(state.png.get(), 255, PNG_FILLER_AFTER);
+    }
+    state.passes = png_set_interlace_handling(state.png.get());
+    png_read_update_info(state.png.get(), state.info.get());
+    state.rowBytes = png_get_rowbytes(state.png.get(), state.info.get());
+    state.pixels.resize(state.rowBytes * state.height);
+    for (state.pass = 0; state.pass < state.passes; ++state.pass) {
+        for (state.row = 0; state.row < state.height; ++state.row) {
+            png_read_row(
+                state.png.get(), reinterpret_cast<png_bytep>(state.pixels.data() + state.row * state.rowBytes),
+                nullptr);
+        }
+    }
+    png_read_end(state.png.get(), state.info.get());
+    return true;
 }
 }   // namespace
 
@@ -81,63 +143,11 @@ bool PngImageLoader::matches(AByteBufferView buffer) {
 }
 
 _<AImage> PngImageLoader::getRasterImage(AByteBufferView buffer) {
-    // All mutable decoding state lives on the heap, including the pixel buffer and interlace counters.
-    // A libpng longjmp therefore never skips C++ object construction or invalidates changed stack locals.
+    // All decoding state lives on the heap, so a libpng longjmp never skips construction or destruction of an object.
     const auto state = std::make_unique<PngReadState>(buffer);
-    if (!state->png || !state->info) {
+    if (!state->png || !state->info || !decode(*state)) {
         return nullptr;
     }
-    if (setjmp(png_jmpbuf(state->png.get()))) {
-        return nullptr;
-    }
-    png_set_read_fn(state->png.get(), state.get(), readMemory);
-    // libpng otherwise treats an IEND CRC failure as a warning, despite IEND being a critical chunk.
-    png_set_crc_action(state->png.get(), PNG_CRC_ERROR_QUIT, PNG_CRC_ERROR_QUIT);
-    png_set_user_limits(state->png.get(), MAX_PNG_DIMENSION, MAX_PNG_DIMENSION);
-    png_read_info(state->png.get(), state->info.get());
-    state->width = png_get_image_width(state->png.get(), state->info.get());
-    state->height = png_get_image_height(state->png.get(), state->info.get());
-    state->colorType = png_get_color_type(state->png.get(), state->info.get());
-    state->bitDepth = png_get_bit_depth(state->png.get(), state->info.get());
-    state->transparency = png_get_valid(state->png.get(), state->info.get(), PNG_INFO_tRNS) != 0;
-    if (!isSupportedLayout(
-            state->width, state->height,
-            state->colorType == PNG_COLOR_TYPE_PALETTE ? 4U : png_get_channels(state->png.get(), state->info.get()),
-            state->bitDepth)) {
-        return nullptr;
-    }
-
-    // Match stb's RGBA8 samples: ignore color-space metadata and discard the low byte of 16-bit components.
-    if (state->bitDepth == 16) {
-        png_set_strip_16(state->png.get());
-    }
-    if (state->colorType == PNG_COLOR_TYPE_PALETTE) {
-        png_set_palette_to_rgb(state->png.get());
-    }
-    if (state->colorType == PNG_COLOR_TYPE_GRAY && state->bitDepth < 8) {
-        png_set_expand_gray_1_2_4_to_8(state->png.get());
-    }
-    if (state->transparency) {
-        png_set_tRNS_to_alpha(state->png.get());
-    }
-    if (state->colorType == PNG_COLOR_TYPE_GRAY || state->colorType == PNG_COLOR_TYPE_GRAY_ALPHA) {
-        png_set_gray_to_rgb(state->png.get());
-    }
-    if ((state->colorType & PNG_COLOR_MASK_ALPHA) == 0 && !state->transparency) {
-        png_set_add_alpha(state->png.get(), 255, PNG_FILLER_AFTER);
-    }
-    state->passes = png_set_interlace_handling(state->png.get());
-    png_read_update_info(state->png.get(), state->info.get());
-    state->rowBytes = png_get_rowbytes(state->png.get(), state->info.get());
-    state->pixels.resize(state->rowBytes * state->height);
-    for (state->pass = 0; state->pass < state->passes; ++state->pass) {
-        for (state->row = 0; state->row < state->height; ++state->row) {
-            png_read_row(
-                state->png.get(), reinterpret_cast<png_bytep>(state->pixels.data() + state->row * state->rowBytes),
-                nullptr);
-        }
-    }
-    png_read_end(state->png.get(), state->info.get());
     return _new<AImage>(std::move(state->pixels), glm::uvec2 { state->width, state->height }, APixelFormat::RGBA_BYTE);
 }
 
