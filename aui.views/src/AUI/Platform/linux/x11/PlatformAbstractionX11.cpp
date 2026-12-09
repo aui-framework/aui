@@ -104,8 +104,14 @@ static void updateImeSpotLocation(AWindow& window) {
     pos.y = std::clamp(pos.y, 0, std::max(0, window.getHeight() - 10));
     x11ctx->setImeSpotLocation(pos);
 }
-static void emitPrintableCodepoint(AWindow& window, char32_t codepoint) {
-    if (isPrintable(codepoint)) {
+
+// Return looks up as '\r', which text views turn into a line break, as they do with Return from WM_CHAR and AppKit.
+constexpr bool isTypedText(char32_t codepoint) {
+    return isPrintable(codepoint) || codepoint == U'\r';
+}
+
+static void emitTypedCodepoint(AWindow& window, char32_t codepoint) {
+    if (isTypedText(codepoint)) {
         window.onCharEntered(AChar(codepoint));
     }
 }
@@ -114,15 +120,21 @@ static bool emitCommittedUtf8(
     AWindow& window, const _<AImeConnection>& connection, AStringView text, bool nativeCommit = false) {
     if (!connection) {
         for (const auto& character : text.utf8()) {
-            emitPrintableCodepoint(window, character.codepoint());
+            emitTypedCodepoint(window, character.codepoint());
         }
         return false;
     }
-    // Return, Backspace and Ctrl-letter lookup results remain key events, not text transactions.
+    // Return, Backspace and Ctrl-letter lookup results remain key events, not text transactions. Return still types
+    // its line break.
     const bool printable = ranges::any_of(text.utf8(), [](AChar character) {
         return isPrintable(character.codepoint());
     });
     if (!nativeCommit && !printable) {
+        for (const auto& character : text.utf8()) {
+            if (character.codepoint() == U'\r') {
+                window.onCharEntered(character);
+            }
+        }
         return false;
     }
     connection->commit(AString(text));
@@ -164,7 +176,7 @@ KeyLookup lookupKey(AWindow& window, const _<AImeConnection>& connection, XIC ic
             result.enteredText = emitCommittedUtf8(window, connection, text);
         } else {
             for (const auto byte : bytes) {
-                emitPrintableCodepoint(window, static_cast<uint8_t>(byte));
+                emitTypedCodepoint(window, static_cast<uint8_t>(byte));
             }
         }
     } else if (count == 0 && (!ic || status == XLookupKeySym) && result.keysym >= 0x80 &&
@@ -174,7 +186,7 @@ KeyLookup lookupKey(AWindow& window, const _<AImeConnection>& connection, XIC ic
             if (connection) {
                 result.enteredText = emitCommittedUtf8(window, connection, AString(AChar(codepoint)));
             } else {
-                emitPrintableCodepoint(window, codepoint);
+                emitTypedCodepoint(window, codepoint);
             }
         }
     }

@@ -13,6 +13,7 @@
 #include <string_view>
 #include <AUI/Platform/linux/gtk/RenderingContextGtk.h>
 #include <AUI/Platform/linux/gtk/PlatformAbstractionGtk.h>
+#include <AUI/Platform/linux/gtk/gdkkeysyms.h>
 
 using namespace aui::gtk4_fake;
 
@@ -142,6 +143,10 @@ static void aui_widget_init(AUIWidget* myWidget) {
             }
             auto key = PlatformAbstractionGtk::inputFromNative2(keyval);
             widget->renderingContext->window().onKeyDown(key);
+            // The IM context did not take this press. Return types a line break, as on the other platforms.
+            if (keyval == GDK_KEY_Return || keyval == GDK_KEY_KP_Enter) {
+                widget->renderingContext->window().onCharEntered('\r');
+            }
             return true;
         };
         auto keyReleased =
