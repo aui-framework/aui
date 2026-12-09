@@ -13,6 +13,8 @@
 #pragma once
 
 #include <memory>
+#include <deque>
+#include <vector>
 #include <regfx/backend.hpp>
 #include <regfx/context.hpp>
 #include <AUI/Common/SharedPtr.h>
@@ -27,8 +29,9 @@ class RegfxTextEngine;
  * @details
  * Created by the rendering context of the first window; later windows join it (see RegfxBackend::shared()).
  *
- * Frames are synchronous: a frame is submitted and waited for before the next one is recorded, so the transient
- * buffers of the context can be recycled right after.
+ * The CPU doesn't wait for the GPU to finish a frame: up to FRAMES_IN_FLIGHT frames are queued, and the CPU only waits
+ * (in endFrame()) for the frame whose slot of the transient buffers of the context comes round. Every submit is
+ * guarded by its own fence for that.
  */
 class RegfxRuntime : public aui::noncopyable {
 public:
@@ -74,14 +77,32 @@ public:
     }
 
     /**
-     * @brief Submits the command buffer to the graphics queue and waits until it's executed.
+     * @brief How many frames the GPU may be behind the CPU. Equals to the number of slots of the transient buffers of
+     * regfx (TRANSIENT_FRAME_SLOTS): a slot is written again after FRAMES_IN_FLIGHT calls of endFrame().
+     */
+    static constexpr unsigned FRAMES_IN_FLIGHT = 3;
+
+    /**
+     * @brief Submits the command buffer to the graphics queue. Doesn't wait for it to be executed.
+     * @details
+     * Several command buffers may be submitted within a frame (i.e., before a GL callback); they share the slot of the
+     * transient buffers and are not separated by endFrame().
      */
     void submit(regfx::CommandBuffer& commandBuffer);
 
     /**
-     * @brief Recycles the per-frame resources of the context. Call after submit.
+     * @brief Ends the frame: recycles the per-frame resources of the context. Call after submit.
+     * @details
+     * Waits for the frame that used the slot of the transient buffers which comes round (FRAMES_IN_FLIGHT - 1 frames
+     * back), which usually is long finished.
      */
     void endFrame();
+
+    /**
+     * @brief Waits until the GPU is done with everything submitted. For places where the CPU needs the result (reading
+     * a texture back).
+     */
+    void waitIdle();
 
 private:
     RegfxRuntime(std::unique_ptr<regfx::Device> device, std::shared_ptr<void> keepAlive, ContextScope contextScope);
@@ -92,6 +113,15 @@ private:
     std::shared_ptr<void> mKeepAlive;
     std::unique_ptr<regfx::Device> mDevice;
     std::unique_ptr<regfx::Context> mContext;
-    regfx::Arc<regfx::Fence> mFence;
+    struct InFlight {
+        regfx::Arc<regfx::Fence> fence;
+        uint64_t frame;   // the value of mFrame at the submit
+    };
+    std::deque<InFlight> mInFlight;   // in the order of submits
+    std::vector<regfx::Arc<regfx::Fence>> mFreeFences;
+    uint64_t mFrame = 0;   // the number of endFrame() calls
     std::unique_ptr<RegfxTextEngine> mText;
+
+    /// Waits for the submits of frames up to the given one.
+    void waitFrames(uint64_t lastFrame);
 };

@@ -62,7 +62,6 @@ RegfxRuntime::RegfxRuntime(std::unique_ptr<regfx::Device> device, std::shared_pt
     if (!mContext->createObjects({nullptr, loadResource}, {nullptr, onError})) {
         throw AException("regfx: unable to load the shaders");
     }
-    mFence = mDevice->createFence();
     mText = std::make_unique<RegfxTextEngine>(*mDevice);
     mContext->setFontManager(&mText->fontManager());
     aui::ITextEngine::setCurrent(mText.get());
@@ -81,7 +80,9 @@ RegfxRuntime::~RegfxRuntime() {
     }
     // while the scope is alive
     mText.reset();
-    mFence = nullptr;
+    // while the scope is alive: the fences hold the device
+    mInFlight.clear();
+    mFreeFences.clear();
     mContext.reset();
     mDevice.reset();
 }
@@ -95,12 +96,39 @@ _<RegfxRuntime> RegfxRuntime::make(std::unique_ptr<regfx::Device> device, std::s
 }
 
 void RegfxRuntime::submit(regfx::CommandBuffer& commandBuffer) {
-    mDevice->getGraphicsQueue()->submit(&commandBuffer, mFence.get());
-    mFence->wait();
-    mFence->reset();
+    regfx::Arc<regfx::Fence> fence;
+    if (!mFreeFences.empty()) {
+        fence = std::move(mFreeFences.back());
+        mFreeFences.pop_back();
+    } else {
+        fence = mDevice->createFence();
+    }
+    mDevice->getGraphicsQueue()->submit(&commandBuffer, fence.get());
+    mInFlight.push_back({ std::move(fence), mFrame });
+}
+
+void RegfxRuntime::waitFrames(uint64_t lastFrame) {
+    // The queue is in-order: the fence of the last submit of a frame is signaled after all that was submitted before.
+    while (!mInFlight.empty() && mInFlight.front().frame <= lastFrame) {
+        auto fence = std::move(mInFlight.front().fence);
+        mInFlight.pop_front();
+        fence->wait();
+        fence->reset();
+        mFreeFences.push_back(std::move(fence));
+    }
 }
 
 void RegfxRuntime::endFrame() {
+    // The next frame writes the slot of the transient buffers that the frame FRAMES_IN_FLIGHT - 1 frames back has
+    // written (and that the GPU may still read) and drops its garbage: the GPU must be done with that frame.
+    if (mFrame + 1 >= FRAMES_IN_FLIGHT) {
+        waitFrames(mFrame + 1 - FRAMES_IN_FLIGHT);
+    }
     mContext->resetTransientsBuffers();
     mContext->processEvents();
+    ++mFrame;
+}
+
+void RegfxRuntime::waitIdle() {
+    waitFrames(UINT64_MAX);
 }

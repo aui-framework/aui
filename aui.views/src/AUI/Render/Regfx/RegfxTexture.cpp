@@ -154,6 +154,8 @@ AImage RegfxTexture::readback() const {
     if (!gpu) {
         return {};
     }
+    // the frames are queued: the texture may still be drawn to
+    mRuntime->waitIdle();
     regfx::TextureReadback result;
     std::string error;
     if (!mRuntime->device().readTexture(gpu, &result, &error)) {

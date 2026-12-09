@@ -72,8 +72,10 @@ void RegfxFrameRenderer::runGlCallback(
     mBackend->encodeOffscreen(*mCommandBuffer);
     mCanvas.flush(*mCommandBuffer);
     mCommandBuffer->end();
+    // No waiting here: the callback draws with the same OpenGL context, and the commands of a context are executed
+    // in order. And no endFrame(): the frame goes on after the callback, within the same slot of the transient
+    // buffers.
     mRuntime->submit(*mCommandBuffer);
-    mRuntime->endFrame();
 
     auto& device = static_cast<regfx::GLDevice&>(mRuntime->device());
     const GLuint texture = device.getNativeHandle(mWindowTarget->renderTarget().get());

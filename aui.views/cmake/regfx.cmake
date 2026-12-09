@@ -12,7 +12,7 @@
 option(AUI_REGFX "Build the regfx renderer (Vulkan, D3D12, Metal, OpenGL, OpenGL ES)" ON)
 set(AUI_REGFX_URL "https://github.com/aui-framework/regfx" CACHE STRING
     "Where to get regfx from: a git URL, or a path to a local checkout (e.g. ../aui-regfx)")
-set(AUI_REGFX_VERSION "ca1ebf8e04db425843e2995566c625a6336fabd6" CACHE STRING "A tag, a branch or a commit of regfx")
+set(AUI_REGFX_VERSION "6def21eb9fb8d761f8a9bbacc7c34f6d83dc11da" CACHE STRING "A tag, a branch or a commit of regfx")
 
 if (AUI_REGFX AND (AUI_PLATFORM_ANDROID OR AUI_PLATFORM_IOS OR AUI_PLATFORM_EMSCRIPTEN))
     message(STATUS "AUI_REGFX: regfx has no rendering context in AUI for this platform yet, ARender is used")
