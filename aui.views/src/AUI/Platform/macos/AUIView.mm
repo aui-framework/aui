@@ -173,6 +173,12 @@ AOptional<NSEventModifierFlags> modifierFlagOf(AInput::Key key) {
 
 - (void)doCommandBySelector:(SEL)selector {
     ALOG_DEBUG(LOG_TAG) << "doCommandBySelector";
+    // Return reaches a text input client as a command, not as text. Other platforms deliver it as '\r', which is
+    // what the text views expect.
+    if (selector == @selector(insertNewline:) || selector == @selector(insertLineBreak:) ||
+        selector == @selector(insertNewlineIgnoringFieldEditor:)) {
+        mAWindow->onCharEntered('\r');
+    }
 }
 
 - (void)setMarkedText:(id)string selectedRange:(NSRange)selectedRange replacementRange:(NSRange)replacementRange {
