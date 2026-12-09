@@ -1,6 +1,20 @@
 cmake_minimum_required(VERSION 3.10)
 
 if(AUIB_DISABLE)
+    find_package(PNG REQUIRED)
+else()
+    auib_import(PNG https://github.com/pnggroup/libpng
+                VERSION v1.6.59
+                CMAKE_ARGS
+                  -DPNG_SHARED=OFF
+                  -DPNG_STATIC=ON
+                  -DPNG_FRAMEWORK=OFF
+                  -DPNG_TESTS=OFF
+                  -DPNG_TOOLS=OFF
+    )
+endif()
+
+if(AUIB_DISABLE)
     find_package(lunasvg REQUIRED CONFIG)
 else()
     auib_import(lunasvg https://github.com/sammycage/lunasvg
@@ -33,6 +47,6 @@ endif()
 
 add_subdirectory(3rdparty)
 
-aui_link(aui.image PRIVATE aui::core lunasvg::lunasvg WebP::webp WebP::webpdemux)
+aui_link(aui.image PRIVATE aui::core PNG::PNG lunasvg::lunasvg WebP::webp WebP::webpdemux)
 
 aui_enable_tests(aui.image)

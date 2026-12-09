@@ -16,7 +16,6 @@
 #include "StbImageLoader.h"
 
 #include <stb_image.h>
-#include <stb_image_write.h>
 #include <AUI/Util/ARaiiHelper.h>
 
 _<AImage> StbImageLoader::getRasterImage(AByteBufferView buffer) {
