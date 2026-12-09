@@ -7,6 +7,9 @@
 #  License, v. 2.0. If a copy of the MPL was not distributed with this
 #  file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
+import os
+import re
+
 from conan import ConanFile
 from conan.tools.build import check_min_cppstd
 from conan.tools.cmake import CMakeToolchain, CMake, cmake_layout, CMakeDeps
@@ -41,6 +44,8 @@ class AUIRecipe(ConanFile):
 
     # Sources are located in the same place as this recipe, copy them to the recipe
     exports_sources = "CMakeLists.txt", "aui.*", "cmake/*", "platform/*"
+    # the regfx commit, see requirements()
+    exports = "aui.views/cmake/regfx.cmake"
 
     @property
     def _min_cppstd(self):
@@ -77,8 +82,19 @@ class AUIRecipe(ConanFile):
         self.requires("libwebp/1.5.0")
         # Views
         self.requires("freetype/2.14.1")
-        if str(self.settings.os) in {"Windows", "Linux", "Macos"}:
-            self.requires("glew/2.2.0")
+        if self._regfx:
+            # the recipes of regfx and its dependencies ConanCenter has no recipes of are in conan/: export them first
+            # (conan export conan/<name>)
+            self.requires(f"regfx/{self._regfx_version}")
+
+    @property
+    def _regfx(self):
+        return str(self.settings.os) in {"Windows", "Linux", "Macos"}
+
+    @property
+    def _regfx_version(self):
+        with open(os.path.join(self.recipe_folder, "aui.views", "cmake", "regfx.cmake")) as f:
+            return re.search(r'set\(AUI_REGFX_VERSION "([0-9a-f]+)"', f.read()).group(1)
 
     def validate(self):
         if self.settings.get_safe("compiler.cppstd"):
@@ -92,6 +108,7 @@ class AUIRecipe(ConanFile):
         tc.cache_variables["AUI_INSTALL_RUNTIME_DEPENDENCIES"] = False
         tc.cache_variables["AUIB_NO_PRECOMPILED"] = True
         tc.cache_variables["AUIB_DISABLE"] = True
+        tc.cache_variables["AUI_REGFX"] = self._regfx
         if self.settings.os == "iOS":
             tc.cache_variables["AUI_IOS_CODE_SIGNING_REQUIRED"] = self.options.ios_sign
         tc.generate()

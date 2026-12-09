@@ -100,7 +100,8 @@ target_compile_definitions(aui.views PRIVATE "REGFX_GL_HEADER=<AUI/GL/gl.h>")
 
 # The precompiled shaders (*.rgsh) go into the binary: regfx asks for "<backend>/NAME.rgsh", AUI serves them as
 # the assets ":regfx/<backend>/NAME.rgsh".
-set(_regfx_shader_dir "${regfx_ROOT}/share/regfx/shaders")
+# set by regfx's package config on its target (a variable would stay in the scope of auib_import under AUIB_DISABLE)
+get_target_property(_regfx_shader_dir regfx::regfx REGFX_SHADER_DIR)
 set(_regfx_shader_backends gl gles)
 if (AUI_PLATFORM_WIN)
     list(APPEND _regfx_shader_backends d3d12 vulkan)
