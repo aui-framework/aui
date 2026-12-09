@@ -14,7 +14,7 @@ Knowing the pipeline narrows most bugs down to one stage.
 3. Views do not draw. They *record* commands through `ACanvas` (`ADisplayListCanvas`) into an `ADrawList`. While
    recording, the draw list tracks the current clip rect and **drops commands that fall outside of it**.
 4. `endPaint` optimizes the draw list (reorders and batches commands between barriers) and executes it through
-   `IRendererBackend` (`OpenGLBackend` or `SoftwareRenderer`) into an offscreen window texture.
+   `IRendererBackend` (`SoftwareRenderer`) into an offscreen window texture.
 5. The window texture is presented to the backbuffer.
 
 Raw OpenGL is allowed only inside `ACanvas::enqueueGlCallback`. The callback runs at step 4, not when it is enqueued.
@@ -58,10 +58,10 @@ culled count jumps.
 ## Capturing a frame (gntrace)
 
 RenderDoc does not capture OpenGL on macOS. AUI captures a frame itself, at the level of GL calls: every GL call of the
-process (AUI's, and the application's own GL code, as long as it goes through `<AUI/Render/ARender/GL/gl.h>`) is
+process (AUI's, and the application's own GL code, as long as it goes through `<AUI/GL/gl.h>`) is
 written down for one frame. The result is a folder that is a program drawing the same frame. The capture is part of
 `aui::dev_extras` and works in applications that start the remote agent ([ARemoteDebug::start], see
-[agentic-development]). It captures OpenGL and OpenGL ES: ARender, and regfx with `GraphicsApi::OPENGL` or
+[agentic-development]). It captures OpenGL and OpenGL ES: regfx with `GraphicsApi::OPENGL` or
 `GraphicsApi::OPENGL_ES` (see [regfx]); regfx loads GL itself, and while the agent runs AUI gives it functions that go
 through AUI's glad. Other graphics APIs (Vulkan, Direct3D 12, Metal) are refused.
 
@@ -104,7 +104,7 @@ by `aui.dev_extras/tools/gntrace/gen_hooks.py`; functions with pointer arguments
 ## Recording canvas calls
 
 A gntrace is what one renderer asked of OpenGL. To compare renderers, or to draw a frame of a user on your computer,
-record what the views asked of `ACanvas` instead ([aui::canvastrace::captureFrame]):
+record what the views asked of `ACanvas` instead (`aui::canvastrace::captureFrame`):
 
 ```bash
 aui-remote cli capture --canvas --pid <pid> [--path frame.canvastrace]
@@ -131,7 +131,7 @@ What to expect:
   application renders itself (i.e., alpha masks of views) are recorded as pixels.
 - `ACanvas::enqueueGlCallback` and custom shader brushes can't be recorded; `unsupported` of `frame.json` counts them.
 - Renderers keep the text of prerendered strings and the pixels of uploaded textures only after
-  [aui::canvastrace::enable], which [ARemoteDebug::start] calls: start the agent before the first window.
+  `aui::canvastrace::enable`, which [ARemoteDebug::start] calls: start the agent before the first window.
 
 A custom `aui::IPrerenderedString` or a view that caches pixels of its renderer needs to know about recording canvases,
 see [aui::ICanvasRecorder].

@@ -161,8 +161,8 @@ public:
      *   and disables depth, stencil and face culling; other state you touch (programs, textures, buffers)
      *   must not be relied upon by AUI's own state caches - see `examples/ui/opengl_simple` for the
      *   cleanup pattern.
-     * - `enqueueGlCallback` is only ever meaningful together with the OpenGL backend
-     *   ([OpenGLBackend], under `AUI/Render/ARender/GL`). It is the one sanctioned crack in that
+     * - `enqueueGlCallback` is only ever meaningful with the regfx renderer on OpenGL or
+     *   OpenGL ES (`ARenderingContextOptions::Regfx`); other renderers drop it. It is the one sanctioned crack in that
      *   boundary - everything else in the framework is written against [IRenderer]/[ACanvas] and does not
      *   know OpenGL exists.
      */

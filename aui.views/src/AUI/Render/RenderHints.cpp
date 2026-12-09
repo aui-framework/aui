@@ -10,4 +10,4 @@
  */
 
 #include "RenderHints.h"
-#include "AUI/Render/ARender/GL/gl.h"
+#include "AUI/GL/gl.h"

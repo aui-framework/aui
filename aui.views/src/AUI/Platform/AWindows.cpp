@@ -35,12 +35,13 @@
 #include <AUI/Util/UIBuildingHelpers.h>
 #include <AUI/Devtools/DevtoolsPanel.h>
 #include <AUI/Util/ALayoutInflater.h>
-#include <AUI/Platform/OpenGLRenderingContext.h>
 #include <AUI/Platform/SoftwareRenderingContext.h>
 #if AUI_REGFX && AUI_PLATFORM_WIN
 #include "win32/RegfxRenderingContextWin32.h"
 #elif AUI_REGFX && AUI_PLATFORM_MACOS
 #include "macos/RegfxRenderingContextMacOS.h"
+#elif AUI_REGFX && (AUI_PLATFORM_ANDROID || AUI_PLATFORM_IOS || AUI_PLATFORM_EMSCRIPTEN)
+#include "Regfx/RegfxExternalGLContext.h"
 #endif
 
 #ifdef AUI_PLATFORM_LINUX
@@ -616,11 +617,6 @@ void AWindowManager::initNativeWindow(const IRenderingContext::Init& init) {
             std::visit(
                 aui::lambda_overloaded {
                     [](const ARenderingContextOptions::DirectX11&) { throw AException("DirectX is not supported"); },
-                    [&](const ARenderingContextOptions::OpenGL& config) {
-                        auto context = std::make_unique<OpenGLRenderingContext>(config);
-                        context->init(init);
-                        init.setRenderingContext(std::move(context));
-                    },
                     [&](const ARenderingContextOptions::Regfx& config) {
 #if AUI_REGFX && AUI_PLATFORM_WIN
                         auto context = std::make_unique<RegfxRenderingContextWin32>(config.resolvedApi());
@@ -630,6 +626,13 @@ void AWindowManager::initNativeWindow(const IRenderingContext::Init& init) {
                         auto context = makeRegfxRenderingContextMacOS(config.resolvedApi());
                         context->init(init);
                         init.setRenderingContext(std::move(context));
+#elif AUI_REGFX && (AUI_PLATFORM_ANDROID || AUI_PLATFORM_IOS || AUI_PLATFORM_EMSCRIPTEN)
+                        // OpenGL means OpenGL ES here, so that applications drawing with GL don't have to tell
+                        if (const auto api = config.resolvedApi(); api != ARenderingContextOptions::Regfx::Api::OPENGL_ES &&
+                                                                   api != ARenderingContextOptions::Regfx::Api::OPENGL) {
+                            throw AException("regfx: this platform has OpenGL ES only");
+                        }
+                        init.setRenderingContext(makeRegfxPlatformContext(init));
 #else
                         throw AException("regfx: this graphics API is not supported on this platform");
 #endif

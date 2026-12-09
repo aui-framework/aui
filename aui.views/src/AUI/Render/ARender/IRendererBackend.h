@@ -36,10 +36,9 @@ public:
  * @brief Stateless batch-oriented rendering backend for [AUIRenderer].
  * @details
  * This is internal to AUI's own renderer, not a general extension point: it executes the primitives
- * `ADrawList` produces (rectangles, glyphs, masks, ...) against a concrete graphics API. The two
- * implementations are `OpenGLBackend` (`AUI/Render/ARender/GL`) and `SoftwareRenderer`
- * (`AUI/Render/ARender/Software`). A from-scratch renderer (e.g. Skia-based) has no use for this
- * interface - it implements [IRenderer] directly instead.
+ * `ADrawList` produces (rectangles, glyphs, masks, ...) against a concrete graphics API. The only
+ * implementation is `SoftwareRenderer` (`AUI/Render/ARender/Software`), the CPU fallback. A from-scratch renderer
+ * (e.g. Skia-based) has no use for this interface - it implements [IRenderer] directly instead.
  */
 class API_AUI_VIEWS IRendererBackend {
 public:
@@ -96,7 +95,7 @@ public:
      * restores the render target, the viewport and the tests it relies upon.
      *
      * The default implementation logs a warning and does nothing, since it's only meaningful on backends
-     * that actually have an OpenGL context (see `OpenGLBackend`). A backend that cannot execute raw GL
+     * that actually have an OpenGL context. A backend that cannot execute raw GL
      * (e.g. a software rasterizer) silently drops it instead of asserting, so the same UI tree can still
      * render - just without whatever the callback was supposed to draw.
      */
@@ -129,7 +128,7 @@ public:
     /**
      * @brief Pixels of the texture as they are drawn: R8 or RGBA8, the first row at the top.
      * @details
-     * For canvas recording. Textures uploaded while [aui::isCanvasRecordingEnabled] was off may have no pixels left.
+     * For canvas recording. Textures uploaded while `aui::isCanvasRecordingEnabled` was off may have no pixels left.
      */
     virtual AImage textureImage(const _<ITexture>& texture) { return readback(texture); }
 

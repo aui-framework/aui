@@ -13,8 +13,8 @@
 
 #include <AUI/Common/AException.h>
 #include <regfx/backend_gl.hpp>
-#include <AUI/Render/ARender/GL/OpenGLBackend.hpp>
-#include <AUI/Render/ARender/GL/IOpenGLObserver.h>
+#include <AUI/GL/Loader.h>
+#include <AUI/GL/IOpenGLObserver.h>
 
 namespace {
 _weak<RegfxRuntime> gRuntimeWeak;
@@ -37,12 +37,7 @@ _unique<RegfxGLPresenter> RegfxGLPresenter::make(LoadProc loader, RegfxRuntime::
         result->mRuntime = std::move(existing);
     } else {
         // AUI's glad goes first: the forwarders of resolve() call it
-        OpenGLBackend::loadGL(loader);
-        // sampler objects are core in OpenGL ES 3.0, but the loader takes them for OpenGL 3.3 and leaves them null
-        // there; enqueueGlCallback needs glBindSampler
-        if (!glad_glBindSampler) {
-            glad_glBindSampler = reinterpret_cast<PFNGLBINDSAMPLERPROC>(loader("glBindSampler"));
-        }
+        gl::load(loader);
         if (const auto& observer = gl::IOpenGLObserver::current()) {
             observer->onContextCreated();
         }
@@ -56,7 +51,7 @@ _unique<RegfxGLPresenter> RegfxGLPresenter::make(LoadProc loader, RegfxRuntime::
     }
     result->mEs = static_cast<regfx::GLDevice&>(result->mRuntime->device()).isES();
     // raw OpenGL calls of ACanvas::enqueueGlCallback
-    OpenGLBackend::setES(result->mEs);
+    gl::setES(result->mEs);
     return result;
 }
 

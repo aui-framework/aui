@@ -13,10 +13,8 @@
 
 #include <glm/fwd.hpp>
 #include <glm/ext/matrix_clip_space.hpp>
-#include <AUI/Render/ARender/GL/State.h>
 #include <AUI/Platform/ASurface.h>
 #include <AUI/Platform/AWindow.h>
-#include <AUI/Render/ARender/GL/OpenGLBackend.hpp>
 #include <AUI/Util/ALayoutInflater.h>
 #include <AUI/Render/ARender/ADrawList.hpp>
 #include <AUI/Render/ARender/ADisplayListCanvas.hpp>

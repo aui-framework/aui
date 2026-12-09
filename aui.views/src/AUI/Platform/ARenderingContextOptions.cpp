@@ -25,6 +25,8 @@ ARenderingContextOptions::Regfx::Api ARenderingContextOptions::Regfx::resolvedAp
     return Api::D3D12;
 #elif AUI_PLATFORM_MACOS
     return Api::METAL;
+#elif AUI_PLATFORM_ANDROID || AUI_PLATFORM_IOS || AUI_PLATFORM_EMSCRIPTEN
+    return Api::OPENGL_ES;
 #else
     return Api::VULKAN;
 #endif
@@ -34,19 +36,10 @@ void ARenderingContextOptions::selectRendering(Renderer renderer, GraphicsApi ap
     AVector<InitializationVariant> order;
     switch (renderer) {
         case Renderer::ARENDER:
-            switch (api) {
-                case GraphicsApi::AUTO:
-                    order = { OpenGL {}, Software {} };
-                    break;
-                case GraphicsApi::OPENGL:
-                    order = { OpenGL {} };
-                    break;
-                case GraphicsApi::SOFTWARE:
-                    order = { Software {} };
-                    break;
-                default:
-                    throw AException("ARender supports OpenGL and software rendering only");
+            if (api != GraphicsApi::AUTO && api != GraphicsApi::SOFTWARE) {
+                throw AException("ARender supports software rendering only");
             }
+            order = { Software {} };
             break;
         case Renderer::REGFX: {
 #if AUI_REGFX
@@ -76,7 +69,6 @@ ARenderingContextOptions& ARenderingContextOptions::inst() {
 #if AUI_REGFX
             Regfx {},
 #endif
-            OpenGL {},
             Software {},
         },
     };

@@ -9,7 +9,8 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-#include "AUI/Render/ARender/GL/State.h"
+#include "AUI/GL/gl.h"
+#include "AUI/GL/Loader.h"
 #include "AUI/Platform/ARenderingContextOptions.h"
 
 #include <AUI/Platform/Entry.h>
@@ -34,6 +35,10 @@ public:
             glDeleteBuffers(1, &mVertexBufferObject);
             mVertexBufferObject = 0;
         }
+        if (mVertexArray) {
+            glDeleteVertexArrays(1, &mVertexArray);
+            mVertexArray = 0;
+        }
         if (mProgram) {
             if (mShaderVertex)
                 glDetachShader(mProgram, mShaderVertex);
@@ -53,38 +58,38 @@ public:
     }
 
     void cleanupAUIGLState() {
-        gl::State::activeTexture(0);
-        gl::State::bindTexture(GL_TEXTURE_2D, 0);
-        gl::State::bindVertexArray(0);
-        gl::State::useProgram(0);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        glBindVertexArray(0);
+        glUseProgram(0);
     }
 
     // GL objects are created on the first draw: the constructor may run before there is a GL context (under GTK, the
     // context appears when the window is shown)
     void initGl() {
-        // Simple passthrough shaders. `precision` is required by OpenGL ES and is a syntax error on a desktop GL
-        // compatibility profile without an explicit `#version` directive, hence `#ifdef`.
-        const char* vsSrc =
-            "attribute vec2 aPos;\n"
+        // Simple passthrough shaders. The version depends on the context: OpenGL or OpenGL ES.
+        const std::string version = gl::isES() ? "#version 300 es\nprecision mediump float;\n" : "#version 330 core\n";
+        const std::string vsSrc = version +
+            "in vec2 aPos;\n"
             "void main(){\n"
             "  gl_Position = vec4(aPos, 0.0, 1.0);\n"
             "}\n";
-        const char* fsSrc =
-            "#ifdef GL_ES\n"
-            "precision mediump float;\n"
-            "#endif\n"
+        const std::string fsSrc = version +
+            "out vec4 color;\n"
             "void main(){\n"
-            "  gl_FragColor = vec4(1.0, 0.4, 0.2, 1.0);\n"
+            "  color = vec4(1.0, 0.4, 0.2, 1.0);\n"
             "}\n";
 
         // Compile vertex shader
         mShaderVertex = glCreateShader(GL_VERTEX_SHADER);
-        glShaderSource(mShaderVertex, 1, &vsSrc, nullptr);
+        const char* vsData = vsSrc.c_str();
+        glShaderSource(mShaderVertex, 1, &vsData, nullptr);
         glCompileShader(mShaderVertex);
 
         // Compile fragment shader
         mShaderFragment = glCreateShader(GL_FRAGMENT_SHADER);
-        glShaderSource(mShaderFragment, 1, &fsSrc, nullptr);
+        const char* fsData = fsSrc.c_str();
+        glShaderSource(mShaderFragment, 1, &fsData, nullptr);
         glCompileShader(mShaderFragment);
 
         // Link program
@@ -99,7 +104,8 @@ public:
             -0.6f, -0.6f, 0.0f, 0.6f, 0.6f, -0.6f,
         };
 
-        // Create VBO
+        // Create VAO and VBO
+        glGenVertexArrays(1, &mVertexArray);
         glGenBuffers(1, &mVertexBufferObject);
         glBindBuffer(GL_ARRAY_BUFFER, mVertexBufferObject);
         glBufferData(GL_ARRAY_BUFFER, sizeof(verts), verts, GL_STATIC_DRAW);
@@ -117,6 +123,7 @@ public:
 
             // Draw triangle
             glUseProgram(mProgram);
+            glBindVertexArray(mVertexArray);
             glBindBuffer(GL_ARRAY_BUFFER, mVertexBufferObject);
             glEnableVertexAttribArray(0);
             glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(GLfloat), (const void*) 0);
@@ -141,14 +148,15 @@ private:
     GLuint mShaderVertex {};
     GLuint mShaderFragment {};
     GLuint mVertexBufferObject {};
+    GLuint mVertexArray {};
 };
 }   // namespace
 
 AUI_ENTRY {
-    // ask aui to provide opengl context for us. (no fallback to software rendering)
+    // raw OpenGL needs an OpenGL device (no fallback)
     ARenderingContextOptions::set({
         .initializationOrder = {
-            ARenderingContextOptions::OpenGL{},
+            ARenderingContextOptions::Regfx { .api = ARenderingContextOptions::Regfx::Api::OPENGL },
         },
         .flags = ARenderContextFlags::NO_SMOOTH | ARenderContextFlags::NO_VSYNC,
     });

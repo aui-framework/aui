@@ -14,7 +14,6 @@
 #include <AUI/Render/ARender/IRendererBackend.h>
 #include <AUI/Render/ARender/Text/FontAtlas.hpp>
 #include <range/v3/all.hpp>
-#include <AUI/Render/ARender/GL/OpenGLBackend.hpp>
 #include <AUI/Render/ARender/Software/SoftwareRenderer.h>
 
 AUIRenderer::AUIRenderer(ACanvas& canvas, IRendererBackend& backend) : mCanvas(canvas), mBackend(backend) {}

@@ -16,7 +16,7 @@
 #include <cstdint>
 #include <optional>
 #include <AUI/Common/AString.h>
-#include <AUI/Render/ARender/GL/gl.h>
+#include <AUI/GL/gl.h>
 
 /**
  * Recording side of gntrace, used by the GL hooks. See GlTrace.h.

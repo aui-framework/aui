@@ -15,8 +15,8 @@
 #include <AUI/Logging/ALogger.h>
 #include <AUI/Util/kAUI.h>
 #if defined(REGFX_GPU_OPENGL)
-#include <AUI/Render/ARender/GL/gl.h>
-#include <AUI/Render/ARender/GL/IOpenGLObserver.h>
+#include <AUI/GL/gl.h>
+#include <AUI/GL/IOpenGLObserver.h>
 #include <regfx/backend_gl.hpp>
 #endif
 
@@ -171,7 +171,7 @@ void RegfxFrameRenderer::begin(glm::uvec2 size) {
 #endif
 }
 
-void RegfxFrameRenderer::end(const regfx::Arc<regfx::Texture>& target, bool flipY) {
+void RegfxFrameRenderer::end(const regfx::Arc<regfx::Texture>& target, bool flipY, bool overContent) {
     // the passes of this frame are recorded; the runner refers to this renderer and its OpenGL context
     mBackend->setOffscreenGlCallbackRunner(nullptr);
     mCommandBuffer->reset();
@@ -188,7 +188,7 @@ void RegfxFrameRenderer::end(const regfx::Arc<regfx::Texture>& target, bool flip
             mPresentCanvas.scale(1, -1);
         }
         regfx::Paint paint;
-        paint.blend_mode = regfx::BlendMode::Src;
+        paint.blend_mode = overContent ? regfx::BlendMode::SrcOver : regfx::BlendMode::Src;
         mPresentCanvas.drawImageRect(
             mWindowTarget->image(),
             regfx::Rect::MakeXYWH(0, 0, float(desc.size.width), float(desc.size.height)), regfx::SamplingOptions::Linear(),

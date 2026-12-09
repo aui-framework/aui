@@ -15,7 +15,7 @@
 #include <ranges>
 #include <fmt/chrono.h>
 #include <fmt/format.h>
-#include <AUI/Render/ARender/GL/IOpenGLObserver.h>
+#include <AUI/GL/IOpenGLObserver.h>
 #include <AUI/Image/png/PngImageLoader.h>
 #include <AUI/IO/AFileOutputStream.h>
 #include <AUI/Logging/ALogger.h>

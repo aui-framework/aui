@@ -27,7 +27,7 @@ public:
     virtual int getHeight() = 0;
 
     /**
-     * @return what the string was made of; null unless [aui::isCanvasRecordingEnabled] when it was made
+     * @return what the string was made of; null unless `aui::isCanvasRecordingEnabled` when it was made
      */
     [[nodiscard]]
     const TextSource* source() const noexcept { return mSource.get(); }

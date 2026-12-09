@@ -15,7 +15,7 @@
 #include <cmath>
 #include <dlfcn.h>
 #include <AUI/Platform/AWindow.h>
-#include <AUI/Render/ARender/GL/gl.h>
+#include <AUI/GL/gl.h>
 #include <AUI/Platform/linux/gtk/epoxy_map.hpp>
 #include "PlatformAbstractionGtk.h"
 

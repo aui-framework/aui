@@ -197,7 +197,7 @@ private:
     _unique<RegfxGLPresenter> mGL;
 
     void applyGlSwapInterval() {
-        // the context is shared by the windows: the last window to set it wins, as with OpenGLRenderingContext
+        // the context is shared by the windows: the last window to set it wins
         const GLint value = mSwapInterval;
         [gGlContext setValues:&value forParameter:NSOpenGLContextParameterSwapInterval];
     }

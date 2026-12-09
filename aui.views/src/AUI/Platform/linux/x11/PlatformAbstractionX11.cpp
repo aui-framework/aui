@@ -23,7 +23,6 @@
 #include "AUI/Platform/AWindowManager.h"
 #include "AUI/Platform/ErrorToException.h"
 #include "AUI/Platform/ARenderingContextOptions.h"
-#include "OpenGLRenderingContextX11.h"
 #include "SoftwareRenderingContextX11.h"
 #if AUI_REGFX
 #include "RegfxVulkanRenderingContextX11.h"
@@ -678,11 +677,6 @@ void PlatformAbstractionX11::windowManagerInitNativeWindow(const IRenderingConte
             std::visit(aui::lambda_overloaded{
                 [](const ARenderingContextOptions::DirectX11&) {
                   throw AException("DirectX is not supported on linux");
-                },
-                [&](const ARenderingContextOptions::OpenGL& config) {
-                  auto context = std::make_unique<OpenGLRenderingContextX11>(config);
-                  context->init(init);
-                  init.setRenderingContext(std::move(context));
                 },
                 [&](const ARenderingContextOptions::Regfx& config) {
 #if AUI_REGFX

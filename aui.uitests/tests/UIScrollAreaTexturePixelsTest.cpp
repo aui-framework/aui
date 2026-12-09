@@ -144,7 +144,6 @@ TEST_P(UIScrollAreaTexturePixelsTest, ScrolledPixelsMatchFullRedraw) {
 INSTANTIATE_TEST_SUITE_P(
     Renderers, UIScrollAreaTexturePixelsTest,
     testing::Values(
-        Renderer { "OpenGL", ARenderingContextOptions::OpenGL {} },
         Renderer { "Software", ARenderingContextOptions::Software {} },
         Renderer { "Regfx", ARenderingContextOptions::Regfx {} }),
     [](const testing::TestParamInfo<Renderer>& info) { return std::string(info.param.name); });

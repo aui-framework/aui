@@ -25,7 +25,7 @@
 /**
  * @brief IRendererBackend of the regfx renderer.
  * @details
- * [RegfxCanvas] draws by itself, so the batch drawing methods of IRendererBackend (solidRectangles, etc.) are never
+ * `RegfxCanvas` draws by itself, so the batch drawing methods of IRendererBackend (solidRectangles, etc.) are never
  * called and do nothing. What the backend provides to the rest of AUI is textures, offscreen render passes, text and
  * readback.
  */
@@ -108,7 +108,7 @@ public:
     void endRenderPass() override {}
     void flush() override {}
     /**
-     * @brief Pixels of the window to the clip space, as in OpenGLBackend: raw OpenGL of ACanvas::enqueueGlCallback
+     * @brief Pixels of the window to the clip space: raw OpenGL of ACanvas::enqueueGlCallback
      * (ASpineView) multiplies the canvas transform by it.
      */
     glm::mat4 getProjectionMatrix() const override {

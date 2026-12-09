@@ -37,7 +37,7 @@ struct TextSource {
  * @brief Implemented by an `ACanvas` that records calls to play them with any renderer.
  * @details
  * Such canvas can't take what a renderer has prepared for itself (glyphs of a prerendered string, cached offscreen
- * textures of views): views give it what they are made of instead. See [aui::canvastrace::captureFrame].
+ * textures of views): views give it what they are made of instead. See `aui::canvastrace::captureFrame`.
  */
 class ICanvasRecorder {
 public:

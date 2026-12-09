@@ -11,7 +11,7 @@
 
 #include "PlatformAbstractionGtk.h"
 #include "AUI/Platform/ARenderingContextOptions.h"
-#include "OpenGLRenderingContextGtk.h"
+#include "SoftwareRenderingContextGtk.h"
 #if AUI_REGFX
 #include "RegfxRenderingContextGtk.h"
 #endif
@@ -220,12 +220,6 @@ GtkWidget* PlatformAbstractionGtk::windowManagerInitGtkBox(const IRenderingConte
                       throw AException("DirectX is not supported on linux");
                       return nullptr;
                   },
-                  [&](const ARenderingContextOptions::OpenGL& config) -> RenderingContextGtk* {
-                      auto context = std::make_unique<OpenGLRenderingContextGtk>(config, init.window);
-                      auto contextRef = context.get();
-                      init.setRenderingContext(std::move(context));
-                      return contextRef;
-                  },
                   [&](const ARenderingContextOptions::Regfx& config) -> RenderingContextGtk* {
 #if AUI_REGFX
                       // AUTO stays as is: the platform's native API is Vulkan, which GTK can't take frames of
@@ -238,11 +232,8 @@ GtkWidget* PlatformAbstractionGtk::windowManagerInitGtkBox(const IRenderingConte
 #endif
                   },
                   [&](const ARenderingContextOptions::Software&) -> RenderingContextGtk* {
-                      // linux provides decent software gles impl
-                      auto context = std::make_unique<OpenGLRenderingContextGtk>(ARenderingContextOptions::OpenGL {
-                        .majorVersion = 2,
-                        .minorVersion = 0,
-                      }, init.window);
+                      auto context = std::make_unique<SoftwareRenderingContextGtk>(init.window);
+                      context->init(init);
                       auto contextRef = context.get();
                       init.setRenderingContext(std::move(context));
                       return contextRef;

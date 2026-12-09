@@ -11,6 +11,7 @@
 
 #include "SoftwareRenderer.h"
 #include <AUI/Render/IRenderer.h>
+#include <AUI/Font/ITextEngine.h>
 #include <AUI/Traits/callables.h>
 #include <AUI/Platform/ASurface.h>
 #include <AUI/ASS/Property/Backdrop.h>
@@ -230,7 +231,10 @@ void gaussianBlur(AImage& image, int radius) {
 }
 
 SoftwareRenderer::SoftwareRenderer() :
-    mFontCache(AFontManager::inst().createCache(this)) {}
+    mFontCache(AFontManager::inst().createCache(this)) {
+    // text is measured by FreeType here, even if a regfx window was created earlier and its engine is still installed
+    aui::ITextEngine::setCurrent(nullptr);
+}
 
 float SoftwareRenderer::getMaskVal(glm::ivec2 pos) {
     if (!mMask) return 1.f;

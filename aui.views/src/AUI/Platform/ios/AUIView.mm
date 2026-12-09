@@ -11,7 +11,7 @@
 
 #include <AUI/Platform/AWindowManager.h>
 #include <AUI/Platform/AWindow.h>
-#include <AUI/Render/ARender/GL/gl.h>
+#include <AUI/GL/gl.h>
 #import "AUIView.h"
 #include <cmath>
 #include <string>

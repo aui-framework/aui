@@ -16,6 +16,14 @@ endif()
 
 if(AUIB_DISABLE)
     find_package(lunasvg REQUIRED CONFIG)
+elseif(AUI_PLATFORM_EMSCRIPTEN OR AUI_PLATFORM_IOS OR AUI_PLATFORM_ANDROID)
+    # these platforms are linked statically, and so is regfx there: a single lunasvg, the one regfx needs (its version
+    # and patch, see cmake/dependencies.cmake of regfx)
+    auib_import(lunasvg https://github.com/sammycage/lunasvg
+                VERSION efcc2a130dc079fe57ce21edcb557c88830f8228
+                LINK STATIC
+                PATCHES cmake/lunasvg.patch
+                CMAKE_ARGS -DLUNASVG_DISABLE_LOAD_SYSTEM_FONTS=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5)
 else()
     auib_import(lunasvg https://github.com/sammycage/lunasvg
                 VERSION v3.3.0

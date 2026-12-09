@@ -17,7 +17,7 @@
 namespace aui_remote::play {
 
 /**
- * @brief `aui-remote play <folder.canvastrace>`: draws a captured frame (see [aui::canvastrace]).
+ * @brief `aui-remote play <folder.canvastrace>`: draws a captured frame (see `aui::canvastrace`).
  * @return nothing if the arguments are not of `play`; the exit code of AUI_ENTRY otherwise (0 keeps running while the
  * window is open)
  */

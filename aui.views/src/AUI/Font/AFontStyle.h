@@ -38,7 +38,7 @@ struct API_AUI_VIEWS AFontStyle {
     int lineSpacing = 0;
 
     /**
-     * @return width of the widest line of the text, as [aui::ITextEngine::current] measures it
+     * @return width of the widest line of the text, as `aui::ITextEngine::current` measures it
      */
     template <class Iterator>
     int getWidth(Iterator begin, Iterator end) const {

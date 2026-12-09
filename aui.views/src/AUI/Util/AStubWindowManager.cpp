@@ -15,6 +15,7 @@
 
 #include <AUI/Platform/SoftwareRenderingContext.h>
 #include <AUI/Render/ARender/Software/SoftwareRenderer.h>
+#include <AUI/Font/ITextEngine.h>
 #include "AStubWindowManager.h"
 
 static aui::lazy<AStubWindowManager::Config> gStubWindowManagerConfig = [] {
@@ -37,6 +38,9 @@ public:
         mRenderer = std::static_pointer_cast<SoftwareRenderer>(gStubWindowManagerConfig->renderer);
         mCanvas = std::make_unique<ADisplayListCanvas>(mDrawList, *gStubWindowManagerConfig->renderer);
         mRendererWrapper = std::make_unique<AUIRenderer>(*mCanvas, *gStubWindowManagerConfig->renderer);
+        // the renderer is shared by every stub window and made once: a regfx window opened since then has installed
+        // its text engine, and text drawn by the software renderer is measured by FreeType
+        aui::ITextEngine::setCurrent(nullptr);
     }
 
     ~StubRenderingContext() override = default;

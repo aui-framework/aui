@@ -14,11 +14,6 @@ set(AUI_REGFX_URL "https://github.com/aui-framework/regfx" CACHE STRING
     "Where to get regfx from: a git URL, or a path to a local checkout (e.g. ../aui-regfx)")
 set(AUI_REGFX_VERSION "6def21eb9fb8d761f8a9bbacc7c34f6d83dc11da" CACHE STRING "A tag, a branch or a commit of regfx")
 
-if (AUI_REGFX AND (AUI_PLATFORM_ANDROID OR AUI_PLATFORM_IOS OR AUI_PLATFORM_EMSCRIPTEN))
-    message(STATUS "AUI_REGFX: regfx has no rendering context in AUI for this platform yet, ARender is used")
-    set(AUI_REGFX OFF)
-endif ()
-
 if (NOT AUI_REGFX)
     get_target_property(_aui_views_srcs aui.views SOURCES)
     list(FILTER _aui_views_srcs EXCLUDE REGEX "/Regfx[^/]*$|/Regfx/")
@@ -26,18 +21,20 @@ if (NOT AUI_REGFX)
     return()
 endif ()
 
-# regfx brings its own FreeType, HarfBuzz, etc. It is built as a shared library with hidden symbols (see its
-# README), so none of them clashes with AUI's.
+# regfx brings its own FreeType, HarfBuzz, etc. On desktop it is built as a shared library with hidden symbols (see
+# its README), so none of them clashes with AUI's.
 set(_regfx_gpu_args -DREGFX_GPU_OPENGL=ON)
 if (AUI_PLATFORM_WIN)
     list(APPEND _regfx_gpu_args -DREGFX_GPU_D3D12=ON -DREGFX_GPU_VULKAN=ON -DREGFX_GPU_METAL=OFF)
 elseif (AUI_PLATFORM_MACOS)
     list(APPEND _regfx_gpu_args -DREGFX_GPU_D3D12=OFF -DREGFX_GPU_VULKAN=OFF -DREGFX_GPU_METAL=ON)
+elseif (AUI_PLATFORM_ANDROID OR AUI_PLATFORM_IOS OR AUI_PLATFORM_EMSCRIPTEN)
+    list(APPEND _regfx_gpu_args -DREGFX_GPU_D3D12=OFF -DREGFX_GPU_VULKAN=OFF -DREGFX_GPU_METAL=OFF)
 else ()
     list(APPEND _regfx_gpu_args -DREGFX_GPU_D3D12=OFF -DREGFX_GPU_VULKAN=ON -DREGFX_GPU_METAL=OFF)
 endif ()
 
-# the Vulkan glue includes vulkan/vulkan.h unconditionally: drop it where regfx has no Vulkan backend (macOS)
+# the Vulkan glue includes vulkan/vulkan.h unconditionally: drop it where regfx has no Vulkan backend
 if (NOT "-DREGFX_GPU_VULKAN=ON" IN_LIST _regfx_gpu_args)
     get_target_property(_aui_views_srcs aui.views SOURCES)
     list(FILTER _aui_views_srcs EXCLUDE REGEX "/Regfx/RegfxVulkan[^/]*$")
@@ -57,9 +54,23 @@ if ("-DREGFX_GPU_VULKAN=ON" IN_LIST _regfx_gpu_args)
                        -DCMAKE_POLICY_VERSION_MINIMUM=3.5)
 endif ()
 
+# web pages, Android and iOS applications are linked statically (see aui.image for lunasvg)
+set(_regfx_link SHARED)
+set(_regfx_patches)
+if (AUI_PLATFORM_EMSCRIPTEN OR AUI_PLATFORM_IOS OR AUI_PLATFORM_ANDROID)
+    set(_regfx_link STATIC)
+    # a static regfx finds its dependencies from the application: FreeType is AUI's one
+    find_package(freetype CONFIG REQUIRED PATHS "${Freetype_DIR}" NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
+    set(AUIB_REGFX_VALIDATE OFF)
+    # the package config of a static regfx has to know where HarfBuzz and SheenBidi are; WebGL does not take a buffer
+    # that holds both vertices and indices
+    set(_regfx_patches PATCHES cmake/regfx-web.patch)
+endif ()
+
 auib_import(regfx ${AUI_REGFX_URL}
         VERSION ${AUI_REGFX_VERSION}
-        LINK SHARED
+        LINK ${_regfx_link}
+        ${_regfx_patches}
         CMAKE_ARGS
             ${_regfx_gpu_args}
             -DREGFX_VIDEO=OFF
@@ -85,7 +96,7 @@ foreach (_def REGFX_GPU_OPENGL REGFX_GPU_VULKAN REGFX_GPU_D3D12 REGFX_GPU_METAL)
     endif ()
 endforeach ()
 # regfx/backend_gl.hpp includes this instead of its own glad, which would clash with AUI's
-target_compile_definitions(aui.views PRIVATE "REGFX_GL_HEADER=<AUI/Render/ARender/GL/gl.h>")
+target_compile_definitions(aui.views PRIVATE "REGFX_GL_HEADER=<AUI/GL/gl.h>")
 
 # The precompiled shaders (*.rgsh) go into the binary: regfx asks for "<backend>/NAME.rgsh", AUI serves them as
 # the assets ":regfx/<backend>/NAME.rgsh".
@@ -95,7 +106,7 @@ if (AUI_PLATFORM_WIN)
     list(APPEND _regfx_shader_backends d3d12 vulkan)
 elseif (AUI_PLATFORM_MACOS)
     list(APPEND _regfx_shader_backends metal)
-else ()
+elseif (NOT AUI_PLATFORM_ANDROID AND NOT AUI_PLATFORM_IOS AND NOT AUI_PLATFORM_EMSCRIPTEN)
     list(APPEND _regfx_shader_backends vulkan)
 endif ()
 foreach (_backend ${_regfx_shader_backends})

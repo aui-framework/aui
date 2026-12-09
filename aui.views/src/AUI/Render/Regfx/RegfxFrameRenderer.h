@@ -40,8 +40,9 @@ public:
     /**
      * @param target where to copy the frame to; can be null (the frame is rendered and dropped)
      * @param flipY the origin of the target is the bottom left corner (OpenGL default framebuffer)
+     * @param overContent blend the frame over the target instead of replacing its contents (embedding)
      */
-    void end(const regfx::Arc<regfx::Texture>& target, bool flipY = false);
+    void end(const regfx::Arc<regfx::Texture>& target, bool flipY = false, bool overContent = false);
 
     [[nodiscard]]
     RegfxCanvas& canvas() noexcept {

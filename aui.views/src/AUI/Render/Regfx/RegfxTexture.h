@@ -87,7 +87,7 @@ public:
     AImage readback() const;
 
     /**
-     * @return the uploaded pixels, kept while [aui::isCanvasRecordingEnabled]; null otherwise
+     * @return the uploaded pixels, kept while `aui::isCanvasRecordingEnabled`; null otherwise
      */
     [[nodiscard]]
     const _<AImage>& uploaded() const noexcept {

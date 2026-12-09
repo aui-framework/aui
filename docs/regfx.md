@@ -24,7 +24,7 @@ Vulkan. `GraphicsApi::AUTO` is whichever of OpenGL and OpenGL ES GDK prefers; th
 
 ## Building
 
-regfx is built by default on Linux, Windows and macOS; on other platforms only ARender is available. To build without
+regfx is built by default on Linux, Windows and macOS; on other platforms only the software renderer of ARender is available. To build without
 it:
 
 ```
@@ -51,12 +51,12 @@ AUI_ENTRY {
 ```
 
 Call it before the first window is created. The selection is final: there is no fallback to another renderer or graphics
-API. `GraphicsApi::AUTO` is Direct3D 12 on Windows, Metal on macOS and Vulkan elsewhere (see above for GTK). ARender is selected with
-`Renderer::ARENDER` (OpenGL or software).
+API. `GraphicsApi::AUTO` is Direct3D 12 on Windows, Metal on macOS and Vulkan elsewhere (see above for GTK). The software renderer of ARender
+(the CPU fallback) is selected with `Renderer::ARENDER`.
 
 For a priority list with fallbacks, use `ARenderingContextOptions::set` with `ARenderingContextOptions::Regfx {}`
 entries. When AUI is built with `AUI_REGFX`, the default priority starts with regfx. The log tells which renderer a
-window uses: `Renderer: regfx / Vulkan`, `Renderer: ARender / OpenGL`. See `examples/ui/regfx`.
+window uses: `Renderer: regfx / Vulkan`, `Renderer: ARender / Software`. See `examples/ui/regfx`.
 
 ## Text
 

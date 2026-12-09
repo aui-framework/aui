@@ -10,8 +10,7 @@
  */
 
 
-#include "AUI/Render/ARender/GL/gl.h"
-#include "AUI/Render/ARender/GL/GLDebug.h"
+#include "AUI/GL/gl.h"
 #include "AUI/Common/AString.h"
 #include "AUI/Platform/AWindow.h"
 #include "AUI/Util/AImageDrawable.h"
@@ -21,7 +20,6 @@
 
 
 #include "AUI/Util/ARandom.h"
-#include "AUI/Render/ARender/GL/State.h"
 #include "AUI/Thread/AThread.h"
 #include "Ole.h"
 #include "Win32Util.h"
@@ -43,7 +41,6 @@
 #include <AUI/Util/UIBuildingHelpers.h>
 #include <AUI/Devtools/DevtoolsPanel.h>
 #include <AUI/Util/ALayoutInflater.h>
-#include <AUI/Render/ARender/GL/OpenGLBackend.hpp>
 
 #include <AUI/Util/Cache.h>
 #include <AUI/Action/AMenu.h>
@@ -69,7 +66,7 @@ LRESULT AWindow::winProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 #define POS glm::ivec2(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam))
 
     if (mHandle != hwnd) {
-        // TODO: reimplement destroyNativeWindow so throwing an exception in OpenGLRenderingContext::init actually
+        // TODO: reimplement destroyNativeWindow so throwing an exception in IRenderingContext::init actually
         // matters
         return DefWindowProc(hwnd, uMsg, wParam, lParam);
     }

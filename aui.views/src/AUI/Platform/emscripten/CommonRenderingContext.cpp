@@ -15,7 +15,6 @@
 
 #include <AUI/Platform/CommonRenderingContext.h>
 #include <AUI/Util/ARandom.h>
-#include "AUI/Render/ARender/GL/OpenGLBackend.hpp"
 #include "AUI/Util/kAUI.h"
 #include <emscripten.h>
 #include <emscripten/html5.h>

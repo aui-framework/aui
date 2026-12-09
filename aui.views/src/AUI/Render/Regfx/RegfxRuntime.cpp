@@ -96,6 +96,12 @@ _<RegfxRuntime> RegfxRuntime::make(std::unique_ptr<regfx::Device> device, std::s
 }
 
 void RegfxRuntime::submit(regfx::CommandBuffer& commandBuffer) {
+#if AUI_PLATFORM_EMSCRIPTEN
+    // a fence is signaled only after the control returns to the browser: waiting for it would hang. WebGL orders
+    // buffer updates after the draws that use them by itself
+    mDevice->getGraphicsQueue()->submit(&commandBuffer, nullptr);
+    return;
+#endif
     regfx::Arc<regfx::Fence> fence;
     if (!mFreeFences.empty()) {
         fence = std::move(mFreeFences.back());

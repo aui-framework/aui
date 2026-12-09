@@ -23,7 +23,7 @@ namespace aui {
  * @details
  * Layouts, cursors and selections are computed with these numbers, so the engine has to match the renderer: ARender
  * rasterizes glyphs one by one with FreeType, the regfx renderer shapes whole lines. Drawing itself goes through
- * [ACanvas::newMultiStringCanvas].
+ * `ACanvas::newMultiStringCanvas`.
  *
  * The FreeType engine of ARender is current unless a renderer installs its own. UI thread only.
  */

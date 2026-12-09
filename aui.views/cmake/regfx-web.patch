@@ -1,0 +1,83 @@
+diff --git a/cmake/regfxConfig.cmake.in b/cmake/regfxConfig.cmake.in
+index 5628ef6..7519c9c 100644
+--- a/cmake/regfxConfig.cmake.in
++++ b/cmake/regfxConfig.cmake.in
+@@ -11,14 +11,15 @@ include(CMakeFindDependencyMacro)
+ 
+ if("@REGFX_LIB_TYPE@" STREQUAL "STATIC_LIBRARY")
+     find_dependency(lunasvg CONFIG)
+-    find_dependency(SheenBidi CONFIG)
++    # HINTS: where this build of regfx got the dependency; the application's own <name>_DIR comes first
++    find_dependency(SheenBidi CONFIG HINTS "@SheenBidi_DIR@" NO_CMAKE_FIND_ROOT_PATH)
+     # Bundled FreeType / HarfBuzz are installed packages of their own; HarfBuzz links the
+     # `freetype` target, so FreeType goes first.
+     if(NOT @REGFX_EXTERNAL_FREETYPE@)
+         find_dependency(freetype CONFIG)
+     endif()
+     if(NOT @REGFX_EXTERNAL_HARFBUZZ@)
+-        find_dependency(harfbuzz CONFIG)
++        find_dependency(harfbuzz CONFIG HINTS "@harfbuzz_DIR@" NO_CMAKE_FIND_ROOT_PATH)
+     endif()
+ endif()
+ if("@REGFX_ENABLE_TRACY@" AND "@REGFX_LIB_TYPE@" STREQUAL "STATIC_LIBRARY" AND NOT TARGET Tracy::TracyClient)
+diff --git a/src/backend_gl.cpp b/src/backend_gl.cpp
+index 2608d75..1b5ed4a 100644
+--- a/src/backend_gl.cpp
++++ b/src/backend_gl.cpp
+@@ -404,6 +404,8 @@ reinterpret_cast<decltype(proc_ivar.function)>(fn_ptr); \
+     return !is_es || norm16;
+   }
+ 
++  auto canLabel() const -> bool { return ObjectLabel || ObjectLabelKHR; }
++
+   void setObjectLabel(GLenum identifier, GLuint name, std::string_view label) const {
+     if (ObjectLabel) {
+       ObjectLabel(identifier, name, label.size(), label.data());
+@@ -2368,7 +2370,8 @@ auto GLDevice::createBuffer(BufferDesc desc) -> Arc<Buffer> {
+   if (!gl_buffer) {
+     return nullptr;
+   }
+-  if (!desc.label.empty()) {
++  // The first binding decides in WebGL what the buffer may hold: don't bind just to set a label that nobody takes.
++  if (!desc.label.empty() && gl.canLabel()) {
+     gl.BindBuffer(GL_ARRAY_BUFFER, gl_buffer);
+     gl.setObjectLabel(GL_BUFFER, gl_buffer, desc.label);
+     gl.BindBuffer(GL_ARRAY_BUFFER, 0);
+diff --git a/src/context.cpp b/src/context.cpp
+index f8fcba9..2cf64aa 100644
+--- a/src/context.cpp
++++ b/src/context.cpp
+@@ -660,14 +660,20 @@ auto ContextPrivate::createObjects(Resources resources, ErrorCallback error_call
+   const ByteView quad_verts = bytesOf(POSITIVE_QUAD_VERTS);
+   const ByteView quad_inds = bytesOf(POSITIVE_QUAD_INDS);
+ 
++  // two buffers: WebGL does not let a buffer hold both vertices and indices
+   BufferDesc desc;
+-  desc.size = quad_verts.size() + quad_inds.size();
+-  desc.usage = RG_BUFFER_USAGE_VERTEX | RG_BUFFER_USAGE_INDEX;
++  desc.size = quad_verts.size();
++  desc.usage = RG_BUFFER_USAGE_VERTEX;
+   if (auto buffer = device->createBuffer(std::move(desc))) {
+     buffer->copyHostBuffer(0, quad_verts);
+-    buffer->copyHostBuffer(quad_verts.size(), quad_inds);
+     positive_quad_verts = BufferView {buffer, Range {0, quad_verts.size()}};
+-    positive_quad_inds = BufferView {buffer, Range {quad_verts.size(), quad_inds.size()}};
++  }
++  BufferDesc index_desc;
++  index_desc.size = quad_inds.size();
++  index_desc.usage = RG_BUFFER_USAGE_INDEX;
++  if (auto buffer = device->createBuffer(std::move(index_desc))) {
++    buffer->copyHostBuffer(0, quad_inds);
++    positive_quad_inds = BufferView {buffer, Range {0, quad_inds.size()}};
+   }
+ 
+   TextureDesc dummy_desc;
+@@ -688,7 +694,7 @@ auto ContextPrivate::createObjects(Resources resources, ErrorCallback error_call
+ 
+   return font_alpha && sdf_color &&
+          sdf_texture && image && shadow && fx_blur && fx_morph &&
+-         fx_effect && positive_quad_verts.buffer && dummy_texture &&
++         fx_effect && positive_quad_verts.buffer && positive_quad_inds.buffer && dummy_texture &&
+          simple_edge_mask;
+ }
+ 

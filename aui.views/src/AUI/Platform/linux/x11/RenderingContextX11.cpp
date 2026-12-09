@@ -11,7 +11,6 @@
 
 #include "RenderingContextX11.h"
 #include <AUI/Util/ARandom.h>
-#include "AUI/Render/ARender/GL/OpenGLBackend.hpp"
 #include "AUI/Util/kAUI.h"
 #include "AUI/Logging/ALogger.h"
 #include <AUI/UITestState.h>
