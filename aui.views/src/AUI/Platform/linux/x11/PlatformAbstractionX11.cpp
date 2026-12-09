@@ -313,12 +313,29 @@ void PlatformAbstractionX11::xProcessEvent(XEvent& ev) {
                         break;
                     }
                     case ButtonRelease: {
-                        if (ev.xbutton.button < 4) {
-                            window = locateWindow(ev.xbutton.window);
-                            window->onPointerReleased(
-                                { .position = { ev.xbutton.x, ev.xbutton.y },
-                                  .pointerIndex = APointerIndex::button(
-                                      static_cast<AInput::Key>(AInput::LBUTTON + ev.xbutton.button - 1)) });
+                        window = locateWindow(ev.xbutton.window);
+
+                        switch(ev.xbutton.button) {
+                            case 1:
+                            case 2:
+                            case 3:
+                                window->onPointerReleased(
+                                    { .position = { ev.xbutton.x, ev.xbutton.y },
+                                      .pointerIndex = APointerIndex::button(
+                                          static_cast<AInput::Key>(AInput::LBUTTON + ev.xbutton.button - 1)) });
+                                break;
+                            case 8:   // back (mouse4)
+                                window->onPointerReleased(
+                                    { .position = { ev.xbutton.x, ev.xbutton.y },
+                                      .pointerIndex = APointerIndex::button(
+                                          static_cast<AInput::Key>(AInput::BBUTTON)) });
+                                break;
+                            case 9:   // forward (mouse5)
+                                window->onPointerReleased(
+                                    { .position = { ev.xbutton.x, ev.xbutton.y },
+                                      .pointerIndex = APointerIndex::button(
+                                          static_cast<AInput::Key>(AInput::FBUTTON)) });
+                                break;
                         }
                         break;
                     }
