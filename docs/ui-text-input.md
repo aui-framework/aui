@@ -84,7 +84,10 @@ window and goes into the field once committed.
 | Accents               | Hold a letter key to get a popup with its accented variants                                    |
 | Dead keys             | ++option+e++, then ++e++ → `é`                                                                  |
 | Unicode code point    | Add the "Unicode Hex Input" input source in System Settings → Keyboard → Input Sources, then hold ++option++ and type the hex code |
-| Chinese, Japanese, Korean | Add the input source (Pinyin, Japanese, 2-Set Korean) and switch with ++ctrl+space++; the composition is shown inline |
+| Chinese, Japanese, Korean | Add the input source (Pinyin, Japanese, 2-Set Korean) and switch with ++ctrl+space++ |
+
+AUI receives text on macOS as committed characters, as on Windows. The composition is shown by the input source in
+its candidate window, not inline in the field.
 
 ## Testing input methods
 
