@@ -160,6 +160,7 @@ AFuture<AJson> captureCanvas(_<AWindow> window, APath directory) {
 void registerScreenshotMethods(JsonRpcDispatcher& dispatcher, RefTable& refs) {
     // params: windowId?, path? (the .gntrace folder to create; a new one in the working directory by default),
     //         draws? (save the target after each draw),
+    //         frames? (capture that many consecutive frames, each into path/frame-NNN; 1 by default),
     //         canvas? (record ACanvas calls into a .canvastrace folder instead, any renderer)
     // result: { path }
     dispatcher.registerMethod("render.capture", JsonRpcDispatcher::Handler([&refs](const AJson& params) {
@@ -172,6 +173,9 @@ void registerScreenshotMethods(JsonRpcDispatcher& dispatcher, RefTable& refs) {
                 }
             }
             options.drawSnapshots = params.containsOpt("draws") && params["draws"].asBool();
+            if (auto frames = params.containsOpt("frames"); frames && frames->isInt()) {
+                options.frames = std::size_t(std::max(frames->asInt(), 1));
+            }
             if (params.containsOpt("canvas") && params["canvas"].asBool()) {
                 return captureCanvas(windowFromParams(params, refs), std::move(options.directory));
             }

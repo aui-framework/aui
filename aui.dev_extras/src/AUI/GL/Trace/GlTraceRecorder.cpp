@@ -140,8 +140,40 @@ void detail::checkApplicationError() {
     capture()->errors++;
 }
 
-Call::Call(AStringView function) : mFunction(function) {
+Call::Call(AStringView function) : mFunction(function), mStart(Clock::now()), mRecordStart(mStart) {
     checkApplicationError();
+}
+
+// timeline -------------------------------------------------------------------------------------------------------------
+
+Clock::duration detail::applicationTime(Clock::time_point now) {
+    auto c = capture();
+    return now - c->frameStart - c->overhead;
+}
+
+AString detail::timelineMark(Clock::duration at) {
+    return "@ {:.3f} ms"_format(std::chrono::duration<double, std::milli>(at).count());
+}
+
+detail::OverheadScope::~OverheadScope() {
+    if (auto c = capture()) {
+        c->overhead += Clock::now() - mStart;
+    }
+}
+
+Call& Call::at(Clock::time_point start) {
+    mStart = start;
+    return *this;
+}
+
+Call& Call::took(Clock::duration duration) {
+    mTook = duration;
+    return *this;
+}
+
+Call& Call::assignTo(AStringView variable) {
+    mAssignTo = variable;
+    return *this;
 }
 
 void Call::separator() {
@@ -279,17 +311,45 @@ private:
 };
 }   // namespace
 
+namespace {
+AString formatMs(Clock::duration d) {
+    return "{:.3f} ms"_format(std::chrono::duration<double, std::milli>(d).count());
+}
+}   // namespace
+
+bool Call::addToTimeline() {
+    // a call of the application in the frame (not the recorder's own, not a snapshot)
+    if (gSection != Section::FRAME || !capturing()) {
+        return false;
+    }
+    auto c = capture();
+    const auto at = mStart - c->frameStart - c->overhead;
+    c->timeline.push_back({ .name = mFunction, .at = at, .depth = c->frameIndent - 1, .took = mTook });
+    comment(timelineMark(at));
+    if (mTook) {
+        comment("took " + formatMs(*mTook));
+    }
+    return true;
+}
+
+void Call::endRecording() {
+    // the time since the construction is of gntrace; the time of the real call is of the application
+    capture()->overhead += Clock::now() - mRecordStart;
+}
+
 void Call::write() {
     auto c = capture();
     if (!c) {
         return;
     }
     c->functions.insert(mFunction);
+    const bool timed = addToTimeline();
     auto& out = sectionText(gSection);
-    if (gSection == Section::FRAME && capturing()) {
+    if (timed) {
         gLastLine = &out;
     }
-    out += "{}{}({});"_format(indentation(gSection), mFunction, mArgs);
+    out += "{}{}{}({});"_format(indentation(gSection), mAssignTo.empty() ? AString() : mAssignTo + " = ", mFunction,
+                                mArgs);
     if (!mComment.empty()) {
         out += " // " + mComment;
     }
@@ -297,6 +357,9 @@ void Call::write() {
         gLastLineEnd = out.size();
     }
     out += '\n';
+    if (timed) {
+        endRecording();
+    }
 }
 
 void Call::unsupported() {
@@ -305,7 +368,24 @@ void Call::unsupported() {
         return;
     }
     c->unsupported++;
-    sectionText(gSection) += "{}// UNSUPPORTED: {}(...)\n"_format(indentation(gSection), mFunction);
+    const bool timed = addToTimeline();
+    sectionText(gSection) += "{}// UNSUPPORTED: {}(...){}\n"_format(indentation(gSection), mFunction,
+                                                                  mComment.empty() ? AString() : " // " + mComment);
+    if (timed) {
+        endRecording();
+    }
+}
+
+void Call::writeComment() {
+    auto c = capture();
+    if (!c) {
+        return;
+    }
+    const bool timed = addToTimeline();
+    sectionText(gSection) += "{}// {}({}); // {}\n"_format(indentation(gSection), mFunction, mArgs, mComment);
+    if (timed) {
+        endRecording();
+    }
 }
 
 // objects --------------------------------------------------------------------------------------------------------------

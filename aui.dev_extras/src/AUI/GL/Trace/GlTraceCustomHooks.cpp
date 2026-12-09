@@ -575,6 +575,94 @@ void APIENTRY hook_glInvalidateFramebuffer(GLenum target, GLsizei numAttachments
     real::glInvalidateFramebuffer(target, numAttachments, attachments);
 }
 
+// sync objects ---------------------------------------------------------------------------------------------------------
+
+// The sync objects go to the trace for the timeline: a wait of the application on the GPU (glClientWaitSync) is the
+// time the frame stands still. A sync created before the frame is not in the trace: the calls with it are comments.
+
+namespace {
+std::optional<AString> syncRef(GLsync sync) {
+    const auto& syncs = capture()->syncs;
+    if (auto it = syncs.find(sync); it != syncs.end()) {
+        return "sync_{}"_format(it->second);
+    }
+    return std::nullopt;
+}
+
+constexpr AStringView SYNC_BEFORE_FRAME = "/* a sync from before the frame */ nullptr";
+
+AStringView waitResultName(GLenum result) {
+    switch (result) {
+        case GL_ALREADY_SIGNALED: return "GL_ALREADY_SIGNALED";
+        case GL_CONDITION_SATISFIED: return "GL_CONDITION_SATISFIED";
+        case GL_TIMEOUT_EXPIRED: return "GL_TIMEOUT_EXPIRED";
+        case GL_WAIT_FAILED: return "GL_WAIT_FAILED";
+        default: return "unknown result";
+    }
+}
+}   // namespace
+
+GLsync APIENTRY hook_glFenceSync(GLenum condition, GLbitfield flags) {
+    if (!capturing()) {
+        return real::glFenceSync(condition, flags);
+    }
+    const auto start = Clock::now();
+    auto sync = real::glFenceSync(condition, flags);
+    auto c = capture();
+    const auto index = c->syncCount++;
+    c->syncs[sync] = index;
+    Call("glFenceSync").at(start).e(condition).bits(flags, BitsKind::OTHER).assignTo("sync_{}"_format(index)).write();
+    return sync;
+}
+
+GLenum APIENTRY hook_glClientWaitSync(GLsync sync, GLbitfield flags, GLuint64 timeout) {
+    if (!capturing()) {
+        return real::glClientWaitSync(sync, flags, timeout);
+    }
+    const auto start = Clock::now();
+    auto result = real::glClientWaitSync(sync, flags, timeout);
+    const auto took = Clock::now() - start;
+    auto ref = syncRef(sync);
+    Call call("glClientWaitSync");
+    call.at(start).took(took).raw(ref.value_or(SYNC_BEFORE_FRAME)).bits(flags, BitsKind::OTHER).u(timeout)
+        .comment(waitResultName(result));
+    if (ref) {
+        call.write();
+    } else {
+        call.writeComment();
+    }
+    return result;
+}
+
+void APIENTRY hook_glWaitSync(GLsync sync, GLbitfield flags, GLuint64 timeout) {
+    if (capturing()) {
+        auto ref = syncRef(sync);
+        Call call("glWaitSync");
+        call.raw(ref.value_or(SYNC_BEFORE_FRAME)).bits(flags, BitsKind::OTHER).u(timeout);
+        if (ref) {
+            call.write();
+        } else {
+            call.writeComment();
+        }
+    }
+    real::glWaitSync(sync, flags, timeout);
+}
+
+void APIENTRY hook_glDeleteSync(GLsync sync) {
+    if (capturing() && sync) {
+        auto ref = syncRef(sync);
+        Call call("glDeleteSync");
+        call.raw(ref.value_or(SYNC_BEFORE_FRAME));
+        if (ref) {
+            call.write();
+            capture()->syncs.erase(sync);   // the driver may give the handle to the next sync
+        } else {
+            call.writeComment();
+        }
+    }
+    real::glDeleteSync(sync);
+}
+
 // annotations ----------------------------------------------------------------------------------------------------------
 
 // These hooks are installed even if the driver has no KHR_debug (i.e., macOS): the trace gets the groups and labels
@@ -583,9 +671,12 @@ void APIENTRY hook_glInvalidateFramebuffer(GLenum target, GLsizei numAttachments
 void APIENTRY hook_glPushDebugGroup(GLenum source, GLuint id, GLsizei length, const GLchar* message) {
     if (capturing()) {
         auto c = capture();
+        const auto at = applicationTime();
+        OverheadScope overhead;
         AString text = length < 0 ? AString(message) : AString(message, length);
+        c->timeline.push_back({ .name = "{ " + text, .at = at, .depth = c->frameIndent - 1 });
         auto indent = AString(c->frameIndent * 4, ' ');
-        c->frame += "{}// {}\n{}{{\n"_format(indent, text, indent);
+        c->frame += "{}// {} {}\n{}{{\n"_format(indent, text, timelineMark(at), indent);
         c->frameIndent++;
     }
     if (real::glPushDebugGroup) {
@@ -596,8 +687,11 @@ void APIENTRY hook_glPushDebugGroup(GLenum source, GLuint id, GLsizei length, co
 void APIENTRY hook_glPopDebugGroup() {
     if (capturing()) {
         auto c = capture();
+        const auto at = applicationTime();
+        OverheadScope overhead;
         c->frameIndent = std::max(c->frameIndent - 1, 1);
-        c->frame += AString(c->frameIndent * 4, ' ') + "}\n";
+        c->timeline.push_back({ .name = "}", .at = at, .depth = c->frameIndent - 1 });
+        c->frame += AString(c->frameIndent * 4, ' ') + "} // " + timelineMark(at) + "\n";
     }
     if (real::glPopDebugGroup) {
         real::glPopDebugGroup();

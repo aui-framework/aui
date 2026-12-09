@@ -10,7 +10,9 @@
  */
 
 #include "GlTrace.h"
+#include <algorithm>
 #include <chrono>
+#include <ranges>
 #include <fmt/chrono.h>
 #include <fmt/format.h>
 #include <AUI/Render/ARender/GL/IOpenGLObserver.h>
@@ -29,13 +31,23 @@ using namespace aui::gntrace;
 using namespace aui::gntrace::detail;
 
 namespace {
-struct Pending {
+/// a capture of one or several consecutive frames
+struct Sequence {
     CaptureOptions options;
     AFuture<APath>::Resolver resolver;
+    std::weak_ptr<AObject> window;
+    std::size_t frame = 0;
+
+    [[nodiscard]]
+    APath frameDirectory() const {
+        return options.frames > 1 ? options.directory / "frame-{:03}"_format(frame) : options.directory;
+    }
 };
 std::unique_ptr<Capture> gCapture;
-AOptional<Pending> gPending;
-AOptional<AFuture<APath>::Resolver> gResolver;
+/// the sequence waiting for its next frame
+AOptional<Sequence> gPending;
+/// the sequence of the frame being captured
+AOptional<Sequence> gSequence;
 
 AString indent() {
     return AString(gCapture->frameIndent * 4, ' ');
@@ -177,7 +189,11 @@ std::vector<std::uint8_t> detail::readDrawTarget(glm::uvec2 size) {
 
 void aui::gntrace::afterDraw() {
     auto c = capture();
+    OverheadScope overhead;
     const auto draw = c->draws++;
+    if (!c->timeline.empty()) {
+        c->timeline.back().draw = draw;
+    }
     InternalScope internal;
     const auto size = drawTargetSize();
     c->functions.insert("checkpoint");
@@ -209,8 +225,13 @@ AFuture<APath> aui::gntrace::captureFrame(AWindow& window, CaptureOptions option
         const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
         options.directory = APath::workingDir() / "{:%Y-%m-%d_%H-%M-%S}.gntrace"_format(now);
     }
+    if (gPending || gSequence) {
+        throw AException("gntrace: a capture is in progress already");
+    }
+    options.frames = std::max<std::size_t>(options.frames, 1);
     auto future = AFuture<APath>::create([&](AFuture<APath>::Resolver resolver) {
-        gPending = Pending { .options = std::move(options), .resolver = std::move(resolver) };
+        gPending = Sequence {
+            .options = std::move(options), .resolver = std::move(resolver), .window = window.weak_from_this() };
     });
     window.flagRedraw();
     return future;
@@ -222,31 +243,33 @@ void beginFrame(glm::uvec2 framebufferSize) {
     if (!gPending) {
         return;
     }
-    auto pending = std::move(*gPending);
+    gSequence = std::move(*gPending);
     gPending.reset();
-    gResolver = std::move(pending.resolver);
     gCapture = std::make_unique<Capture>();
-    gCapture->options = std::move(pending.options);
+    gCapture->options = gSequence->options;
+    gCapture->options.directory = gSequence->frameDirectory();
     gCapture->framebufferSize = framebufferSize;
     gCapture->options.directory.makeDirs();
     installCaptureHooks();
     snapshotState();
     while (glGetError() != GL_NO_ERROR) {}   // errors of the previous frames are not of this one
+    gCapture->frameStart = Clock::now();   // the snapshot above is not of the frame
     gCapturing = true;
-    ALogger::info(LOG_TAG) << "Capturing a frame into " << gCapture->options.directory;
+    ALogger::info(LOG_TAG) << "Capturing frame " << gSequence->frame + 1 << "/" << gSequence->options.frames << " into "
+                           << gCapture->options.directory;
 }
 
 void endFrame() {
     if (!gCapture) {
         return;
     }
+    gCapture->frameEnd = applicationTime();
     checkApplicationError();
     gCapturing = false;
     uninstallCaptureHooks();
-    AUI_DEFER {
-        gCapture.reset();
-        gResolver.reset();
-    };
+    auto sequence = std::move(*gSequence);
+    gSequence.reset();
+    AUI_DEFER { gCapture.reset(); };
 
     try {
         {
@@ -260,13 +283,24 @@ void endFrame() {
         writeTrace(gCapture->options.directory);
     } catch (const AException& e) {
         ALogger::err(LOG_TAG) << "Failed to write the trace: " << e;
-        gResolver->supplyException();
+        sequence.resolver.supplyException();
         return;
     }
-    gResolver->supplyValue(gCapture->options.directory);
     ALogger::info(LOG_TAG) << "Captured " << gCapture->draws << " draws into " << gCapture->options.directory << ": "
                            << gCapture->errors << " GL errors (// ERROR), " << gCapture->unsupported
                            << " unsupported calls (// UNSUPPORTED)";
+    if (++sequence.frame < sequence.options.frames) {
+        auto window = std::dynamic_pointer_cast<AWindow>(sequence.window.lock());
+        if (!window) {
+            ALogger::warn(LOG_TAG) << "The window is gone; captured " << sequence.frame << " frames";
+            sequence.resolver.supplyValue(sequence.options.directory);
+            return;
+        }
+        gPending = std::move(sequence);
+        window->flagRedraw();
+        return;
+    }
+    sequence.resolver.supplyValue(sequence.options.directory);
 }
 
 class Observer : public gl::IOpenGLObserver {
@@ -365,6 +399,58 @@ AString glString(GLenum name) {
 
 }   // namespace
 
+namespace {
+double ms(Clock::duration d) {
+    return std::chrono::duration<double, std::milli>(d).count();
+}
+
+/**
+ * timeline.csv: each call and debug group of the frame with its moment and the time until the next one; returns the
+ * summary for trace.h.
+ */
+AString writeTimeline(const Capture& c, const APath& directory) {
+    AString csv = "index,name,start_ms,until_next_ms,took_ms,draw,depth\n";
+    Clock::duration waited{};
+    int waits = 0;
+    struct Stretch {
+        Clock::duration length;
+        AString what;
+    };
+    std::vector<Stretch> stretches;
+    const auto& events = c.timeline;
+    if (!events.empty()) {
+        stretches.push_back({ events.front().at, "from onFrameBegin to the first call" });
+    }
+    for (std::size_t i = 0; i < events.size(); ++i) {
+        const auto& e = events[i];
+        const auto next = i + 1 < events.size() ? events[i + 1].at : c.frameEnd;
+        auto name = e.name;
+        name.replaceAll("\"", "\"\"");
+        csv += "{},\"{}\",{:.4f},{:.4f},{},{},{}\n"_format(
+            i, name, ms(e.at), ms(next - e.at), e.took ? "{:.4f}"_format(ms(*e.took)) : AString(),
+            e.draw >= 0 ? std::to_string(e.draw) : "", e.depth);
+        if (e.took) {
+            waited += *e.took;
+            waits++;
+        }
+        stretches.push_back({ next - e.at, i + 1 < events.size() ? "after {} {}"_format(e.name, timelineMark(e.at))
+                                                                 : "after the last call until onFrameEnd" });
+    }
+    writeFile(directory / "timeline.csv", csv);
+
+    std::ranges::sort(stretches, std::greater {}, &Stretch::length);
+    AString summary = "// timeline.csv: the moments of the calls ('@ t' in the comments below). The frame took {:.3f} ms of "
+                      "the application\n// from onFrameBegin to onFrameEnd ({:.3f} ms of gntrace itself excluded). The "
+                      "longest stretches until the next call\n// (the call and the work of the application after it):\n"_format(
+                          ms(c.frameEnd), ms(c.overhead));
+    for (const auto& s : stretches | std::views::take(8)) {
+        summary += "//   {:8.3f} ms {}\n"_format(ms(s.length), s.what);
+    }
+    summary += "// Waits on the GPU (glClientWaitSync, grep \"took\"): {}, {:.3f} ms.\n"_format(waits, ms(waited));
+    return summary;
+}
+}   // namespace
+
 void detail::writeTrace(const APath& directory) {
     auto c = capture();
     const bool es = !GLAD_GL_VERSION_2_0;
@@ -437,10 +523,11 @@ void detail::writeTrace(const APath& directory) {
         "// traceSetup() recreates the objects the frame uses and the state before the frame; traceFrame() is the frame.\n"
         "// checkpoint(n, width, height) follows each draw: the replay compares the target with draws/n.png, if any.\n"
         "// {} calls raised GL errors in the application (grep \"// ERROR\"), {} calls are not replayed (grep "
-        "UNSUPPORTED).\n"
-        "#pragma once\n\n"_format(
+        "UNSUPPORTED).\n"_format(
             c->framebufferSize.x, c->framebufferSize.y, glString(GL_RENDERER), glString(GL_VERSION), c->errors,
             c->unsupported);
+    trace += writeTimeline(*c, directory);
+    trace += "#pragma once\n\n";
     for (const auto& [kind, name] : c->objects) {
         AString comment;
         static constexpr std::pair<ObjectKind, GLenum> IDENTIFIERS[] = {
@@ -458,6 +545,9 @@ void detail::writeTrace(const APath& directory) {
             }
         }
         trace += "inline GLuint {} = 0;{}\n"_format(variableName(kind, name), comment);
+    }
+    for (int i = 0; i < c->syncCount; ++i) {
+        trace += "inline GLsync sync_{} = nullptr;\n"_format(i);
     }
     trace += "\ninline void traceSetup() {\n"
              "    // unpacking of the snapshots below\n"

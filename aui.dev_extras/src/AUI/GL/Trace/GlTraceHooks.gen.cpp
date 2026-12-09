@@ -579,6 +579,10 @@ PFNGLDRAWRANGEELEMENTSBASEVERTEXPROC glDrawRangeElementsBaseVertex = nullptr;
 PFNGLDRAWELEMENTSINSTANCEDBASEVERTEXPROC glDrawElementsInstancedBaseVertex = nullptr;
 PFNGLMULTIDRAWELEMENTSBASEVERTEXPROC glMultiDrawElementsBaseVertex = nullptr;
 PFNGLPROVOKINGVERTEXPROC glProvokingVertex = nullptr;
+PFNGLFENCESYNCPROC glFenceSync = nullptr;
+PFNGLDELETESYNCPROC glDeleteSync = nullptr;
+PFNGLCLIENTWAITSYNCPROC glClientWaitSync = nullptr;
+PFNGLWAITSYNCPROC glWaitSync = nullptr;
 PFNGLFRAMEBUFFERTEXTUREPROC glFramebufferTexture = nullptr;
 PFNGLTEXIMAGE2DMULTISAMPLEPROC glTexImage2DMultisample = nullptr;
 PFNGLTEXIMAGE3DMULTISAMPLEPROC glTexImage3DMultisample = nullptr;
@@ -5649,6 +5653,10 @@ void APIENTRY forward_glDrawRangeElementsBaseVertex(GLenum mode, GLuint start, G
 void APIENTRY forward_glDrawElementsInstancedBaseVertex(GLenum mode, GLsizei count, GLenum type, const void *indices, GLsizei instancecount, GLint basevertex) { return glad_glDrawElementsInstancedBaseVertex(mode, count, type, indices, instancecount, basevertex); }
 void APIENTRY forward_glMultiDrawElementsBaseVertex(GLenum mode, const GLsizei *count, GLenum type, const void *const*indices, GLsizei drawcount, const GLint *basevertex) { return glad_glMultiDrawElementsBaseVertex(mode, count, type, indices, drawcount, basevertex); }
 void APIENTRY forward_glProvokingVertex(GLenum mode) { return glad_glProvokingVertex(mode); }
+GLsync APIENTRY forward_glFenceSync(GLenum condition, GLbitfield flags) { return glad_glFenceSync(condition, flags); }
+void APIENTRY forward_glDeleteSync(GLsync sync) { return glad_glDeleteSync(sync); }
+GLenum APIENTRY forward_glClientWaitSync(GLsync sync, GLbitfield flags, GLuint64 timeout) { return glad_glClientWaitSync(sync, flags, timeout); }
+void APIENTRY forward_glWaitSync(GLsync sync, GLbitfield flags, GLuint64 timeout) { return glad_glWaitSync(sync, flags, timeout); }
 void APIENTRY forward_glFramebufferTexture(GLenum target, GLenum attachment, GLuint texture, GLint level) { return glad_glFramebufferTexture(target, attachment, texture, level); }
 void APIENTRY forward_glTexImage2DMultisample(GLenum target, GLsizei samples, GLenum internalformat, GLsizei width, GLsizei height, GLboolean fixedsamplelocations) { return glad_glTexImage2DMultisample(target, samples, internalformat, width, height, fixedsamplelocations); }
 void APIENTRY forward_glTexImage3DMultisample(GLenum target, GLsizei samples, GLenum internalformat, GLsizei width, GLsizei height, GLsizei depth, GLboolean fixedsamplelocations) { return glad_glTexImage3DMultisample(target, samples, internalformat, width, height, depth, fixedsamplelocations); }
@@ -6548,6 +6556,10 @@ const HookEntry HOOKS[] = {
     { "glDrawElementsInstancedBaseVertex", reinterpret_cast<void**>(&glad_glDrawElementsInstancedBaseVertex), reinterpret_cast<void**>(&real::glDrawElementsInstancedBaseVertex), reinterpret_cast<void*>(&hook_glDrawElementsInstancedBaseVertex), reinterpret_cast<void*>(&forward_glDrawElementsInstancedBaseVertex), false },
     { "glMultiDrawElementsBaseVertex", reinterpret_cast<void**>(&glad_glMultiDrawElementsBaseVertex), reinterpret_cast<void**>(&real::glMultiDrawElementsBaseVertex), reinterpret_cast<void*>(&hook_glMultiDrawElementsBaseVertex), reinterpret_cast<void*>(&forward_glMultiDrawElementsBaseVertex), false },
     { "glProvokingVertex", reinterpret_cast<void**>(&glad_glProvokingVertex), reinterpret_cast<void**>(&real::glProvokingVertex), reinterpret_cast<void*>(&hook_glProvokingVertex), reinterpret_cast<void*>(&forward_glProvokingVertex), false },
+    { "glFenceSync", reinterpret_cast<void**>(&glad_glFenceSync), reinterpret_cast<void**>(&real::glFenceSync), reinterpret_cast<void*>(&hook_glFenceSync), reinterpret_cast<void*>(&forward_glFenceSync), false },
+    { "glDeleteSync", reinterpret_cast<void**>(&glad_glDeleteSync), reinterpret_cast<void**>(&real::glDeleteSync), reinterpret_cast<void*>(&hook_glDeleteSync), reinterpret_cast<void*>(&forward_glDeleteSync), false },
+    { "glClientWaitSync", reinterpret_cast<void**>(&glad_glClientWaitSync), reinterpret_cast<void**>(&real::glClientWaitSync), reinterpret_cast<void*>(&hook_glClientWaitSync), reinterpret_cast<void*>(&forward_glClientWaitSync), false },
+    { "glWaitSync", reinterpret_cast<void**>(&glad_glWaitSync), reinterpret_cast<void**>(&real::glWaitSync), reinterpret_cast<void*>(&hook_glWaitSync), reinterpret_cast<void*>(&forward_glWaitSync), false },
     { "glFramebufferTexture", reinterpret_cast<void**>(&glad_glFramebufferTexture), reinterpret_cast<void**>(&real::glFramebufferTexture), reinterpret_cast<void*>(&hook_glFramebufferTexture), reinterpret_cast<void*>(&forward_glFramebufferTexture), false },
     { "glTexImage2DMultisample", reinterpret_cast<void**>(&glad_glTexImage2DMultisample), reinterpret_cast<void**>(&real::glTexImage2DMultisample), reinterpret_cast<void*>(&hook_glTexImage2DMultisample), reinterpret_cast<void*>(&forward_glTexImage2DMultisample), false },
     { "glTexImage3DMultisample", reinterpret_cast<void**>(&glad_glTexImage3DMultisample), reinterpret_cast<void**>(&real::glTexImage3DMultisample), reinterpret_cast<void*>(&hook_glTexImage3DMultisample), reinterpret_cast<void*>(&forward_glTexImage3DMultisample), false },
