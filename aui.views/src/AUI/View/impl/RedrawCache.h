@@ -25,8 +25,8 @@ namespace aui::view::impl {
 /**
  * @brief Keeps the pixels of a view in a texture of the view's size and renders again only what was invalidated.
  * @details
- * Used by [ARedrawBoundary] and [AScrollAreaViewport]. The owner forwards its markPixelDataInvalid() to invalidate()
- * and its render() to render(); the contents are drawn with the callback given to the constructor.
+ * Used by [declarative::RedrawBoundary] and [AScrollAreaViewport]. The owner forwards its markPixelDataInvalid() to
+ * invalidate() and its render() to render(); the contents are drawn with the callback given to the constructor.
  *
  * The owner must be managed by a shared pointer: redrawing the texture is deferred to the before frame queue of the
  * surface, which keeps the owner alive.

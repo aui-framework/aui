@@ -333,11 +333,15 @@ protected:
         mWindow = _new<InvalidAreaWindow>("RedrawBoundary", 400_dp, 400_dp);
         mWindow->setContents(Centered {
             mOuter = Centered {
-                mBoundary = _new<ARedrawBoundary>(Vertical {
-                    mTop = _new<testing::NiceMock<ViewMock>>() AUI_OVERRIDE_STYLE { ass::FixedSize { 100_px, 50_px } },
-                    _new<AView>() AUI_OVERRIDE_STYLE { ass::FixedSize { 100_px, 50_px } },
-                    mBottom = _new<testing::NiceMock<ViewMock>>() AUI_OVERRIDE_STYLE { ass::FixedSize { 100_px, 50_px } },
-                }),
+                mBoundary = RedrawBoundary {
+                    .content = Vertical {
+                        mTop = _new<testing::NiceMock<ViewMock>>()
+                            AUI_OVERRIDE_STYLE { ass::FixedSize { 100_px, 50_px } },
+                        _new<AView>() AUI_OVERRIDE_STYLE { ass::FixedSize { 100_px, 50_px } },
+                        mBottom = _new<testing::NiceMock<ViewMock>>()
+                            AUI_OVERRIDE_STYLE { ass::FixedSize { 100_px, 50_px } },
+                    },
+                },
             },
         });
         mWindow->show();
@@ -357,7 +361,7 @@ protected:
 
     _<InvalidAreaWindow> mWindow;
     _<AView> mOuter;
-    _<ARedrawBoundary> mBoundary;
+    _<AView> mBoundary;
     _<testing::NiceMock<ViewMock>> mTop;
     _<testing::NiceMock<ViewMock>> mBottom;
 };

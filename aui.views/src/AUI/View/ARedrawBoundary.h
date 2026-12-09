@@ -12,7 +12,8 @@
 #pragma once
 
 #include "AViewContainerBase.h"
-#include "impl/RedrawCache.h"
+
+namespace declarative {
 
 /**
  * @brief Renders its contents to a texture and redraws only the parts of it that were invalidated.
@@ -28,37 +29,25 @@
  * often, so it does not make its surroundings render again. The texture costs `width * height * 4` bytes of video
  * memory, so do not wrap what is cheap to render anyway.
  *
- * The contents occupy the whole boundary and are clipped by its bounds.
- *
  * ```cpp
- * _new<ARedrawBoundary>(Vertical {
- *     Label { "Rendered once" },
- *     _new<AExpensiveChart>(),
- * })
+ * RedrawBoundary {
+ *     .content = Vertical {
+ *         Label { "Rendered once" },
+ *         _new<AExpensiveChart>(),
+ *     },
+ * }
  * ```
  *
  * [AScrollArea] does the same for its viewport, and also moves the pixels when scrolled.
  */
-class API_AUI_VIEWS ARedrawBoundary : public AViewContainerBase {
-public:
-    ARedrawBoundary();
-    explicit ARedrawBoundary(_<AView> contents);
-    ~ARedrawBoundary() override;
+struct API_AUI_VIEWS RedrawBoundary {
+    /**
+     * @brief Contents rendered to the texture.
+     * @details
+     * Occupy the whole boundary and are clipped by its bounds.
+     */
+    _<AView> content;
 
-    void setContents(_<AView> contents);
-
-    [[nodiscard]]
-    const _<AView>& contents() const noexcept {
-        return mContents;
-    }
-
-    glm::ivec2 onIntrinsicMeasure(AConstraints constraints) override;
-    AMinMaxAxis onComputeIntrinsicMinMaxAxis(int height) override;
-    void onLayout(glm::ivec2 size) override;
-    void render(ARenderContext ctx) override;
-    void markPixelDataInvalid(ARect<int> invalidArea) override;
-
-private:
-    _<AView> mContents;
-    aui::view::impl::RedrawCache mRedrawCache;
+    _<AView> operator()();
 };
+}   // namespace declarative

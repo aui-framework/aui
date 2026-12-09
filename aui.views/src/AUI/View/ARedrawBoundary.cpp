@@ -10,56 +10,56 @@
  */
 
 #include "ARedrawBoundary.h"
+#include "impl/RedrawCache.h"
 
-ARedrawBoundary::ARedrawBoundary()
-  : mRedrawCache(*this, [this](ARenderContext ctx) { AViewContainerBase::render(ctx); }) {
-    addAssName("ARedrawBoundary");
-    mRedrawCache.setEnabled(true);
-}
-
-ARedrawBoundary::ARedrawBoundary(_<AView> contents) : ARedrawBoundary() { setContents(std::move(contents)); }
-
-ARedrawBoundary::~ARedrawBoundary() = default;
-
-void ARedrawBoundary::setContents(_<AView> contents) {
-    if (mContents) {
-        removeView(mContents);
+namespace {
+class RedrawBoundaryView : public AViewContainerBase {
+public:
+    explicit RedrawBoundaryView(_<AView> contents)
+      : mContents(std::move(contents))
+      , mRedrawCache(*this, [this](ARenderContext ctx) { AViewContainerBase::render(ctx); }) {
+        addAssName("RedrawBoundary");
+        mRedrawCache.setEnabled(true);
+        if (mContents) {
+            addView(mContents);
+        }
     }
-    mContents = std::move(contents);
-    if (mContents) {
-        addView(mContents);
-    }
-    requestLayout();
-    redraw();
-}
 
-glm::ivec2 ARedrawBoundary::onIntrinsicMeasure(AConstraints constraints) {
-    if (!mContents) {
-        return { constraints.minInline, constraints.minBlock };
+    glm::ivec2 onIntrinsicMeasure(AConstraints constraints) override {
+        if (!mContents) {
+            return { constraints.minInline, constraints.minBlock };
+        }
+        return mContents->measure(constraints);
     }
-    return mContents->measure(constraints);
-}
 
-AMinMaxAxis ARedrawBoundary::onComputeIntrinsicMinMaxAxis(int height) {
-    if (!mContents) {
-        return {};
+    AMinMaxAxis onComputeIntrinsicMinMaxAxis(int height) override {
+        if (!mContents) {
+            return {};
+        }
+        return mContents->computeMinMaxAxis(height);
     }
-    return mContents->computeMinMaxAxis(height);
-}
 
-void ARedrawBoundary::onLayout(glm::ivec2 size) {
-    if (mContents) {
-        mContents->layout({ 0, 0 }, size);
+    void onLayout(glm::ivec2 size) override {
+        if (mContents) {
+            mContents->layout({ 0, 0 }, size);
+        }
     }
-}
 
-void ARedrawBoundary::render(ARenderContext ctx) {
-    mRedrawCache.render(ctx);
-    mRedrawRequested = false;
-}
-
-void ARedrawBoundary::markPixelDataInvalid(ARect<int> invalidArea) {
-    if (auto area = mRedrawCache.invalidate(invalidArea)) {
-        AViewContainerBase::markPixelDataInvalid(*area);
+    void render(ARenderContext ctx) override {
+        mRedrawCache.render(ctx);
+        mRedrawRequested = false;
     }
-}
+
+    void markPixelDataInvalid(ARect<int> invalidArea) override {
+        if (auto area = mRedrawCache.invalidate(invalidArea)) {
+            AViewContainerBase::markPixelDataInvalid(*area);
+        }
+    }
+
+private:
+    _<AView> mContents;
+    aui::view::impl::RedrawCache mRedrawCache;
+};
+}   // namespace
+
+_<AView> declarative::RedrawBoundary::operator()() { return _new<RedrawBoundaryView>(std::move(content)); }
