@@ -11,9 +11,11 @@
 
 #pragma once
 
+#include <deque>
 #include <functional>
 #include <mutex>
 
+#include "AUI/Platform/AMessageBox.h"
 #include "JsonRpc.h"
 #include "RefTable.h"
 
@@ -98,5 +100,52 @@ void registerFunctionMethods(JsonRpcDispatcher& dispatcher, FunctionRegistry& fu
  * `diag.log`: the recent log entries.
  */
 void registerDiagnosticsMethods(JsonRpcDispatcher& dispatcher);
+
+/**
+ * @brief Message boxes the agent has answered instead of the user (ARemoteDebug::MessageBoxPolicy::ANSWER).
+ */
+class API_AUI_DEV_EXTRAS MessageBoxJournal {
+public:
+    ~MessageBoxJournal();
+
+    /**
+     * @brief Makes AMessageBox::show answer through this journal until it is destroyed.
+     */
+    void intercept();
+
+    [[nodiscard]] bool intercepting() const noexcept { return mIntercepting; }
+
+    /**
+     * @brief Answers a message box: the next queued answer or the default one; records it.
+     */
+    AMessageBox::ResultButton answer(const AMessageBox::Request& request);
+
+    /**
+     * @brief Queues the answer to the next message box.
+     * @return how many answers are queued.
+     */
+    std::size_t enqueue(AMessageBox::ResultButton answer);
+
+    void clearQueue();
+
+    /**
+     * @brief `{ policy, queued, boxes: [{ seq, title, message, icon, buttons, answer }] }` of the boxes from `since`.
+     */
+    [[nodiscard]] AJson query(std::uint64_t since) const;
+
+private:
+    struct Stored {
+        std::uint64_t seq;
+        AMessageBox::Request request;
+        AMessageBox::ResultButton answer;
+    };
+    mutable std::mutex mMutex;
+    std::deque<Stored> mBoxes;
+    std::deque<AMessageBox::ResultButton> mQueue;
+    std::uint64_t mNext = 1;
+    bool mIntercepting = false;
+};
+
+API_AUI_DEV_EXTRAS void registerMessageBoxMethods(JsonRpcDispatcher& dispatcher, MessageBoxJournal& journal);
 
 }   // namespace aui::remote

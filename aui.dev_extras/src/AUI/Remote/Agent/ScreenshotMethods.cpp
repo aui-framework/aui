@@ -9,6 +9,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
+#include <AUI/GL/Trace/GlTrace.h>
 #include "Methods.h"
 
 #include <algorithm>
@@ -105,7 +106,44 @@ AVector<Candidate> interactiveCandidates(const _<AWindow>& window) {
 
 }   // namespace
 
+namespace {
+AFuture<AJson> captureFrame(_<AWindow> window, aui::gntrace::CaptureOptions options) {
+    // the remote control overlay must not appear in the trace
+    RemoteOverlay::setHidden(*window, true);
+    return AFuture<AJson>::create([&](AFuture<AJson>::Resolver resolver) {
+        const auto& capture = aui::gntrace::captureFrame(*window, std::move(options));
+        capture.onFinally([window] {
+            RemoteOverlay::setHidden(*window, false);
+            window->flagRedraw();
+        });
+        capture.onValue([resolver](const APath& path) { resolver.supplyValue(AJson(AJson::Object { { "path", path } })); });
+        capture.onException([resolver](const AException& e) {
+            resolver.supplyException(std::make_exception_ptr(RpcException(
+                rpc_code::INTERNAL_ERROR, e.getMessage(), "frame capture works with the OpenGL renderer only")));
+        });
+        capture.keepAlive();   // the frame is captured even if the client leaves; the overlay comes back
+    });
+}
+}   // namespace
+
 void registerScreenshotMethods(JsonRpcDispatcher& dispatcher, RefTable& refs) {
+    // params: windowId?, path? (the .gntrace folder to create; a new one in the working directory by default),
+    //         draws? (save the target after each draw)
+    // result: { path }
+    dispatcher.registerMethod("render.capture", JsonRpcDispatcher::Handler([&refs](const AJson& params) {
+        return AThread::main()->async([&refs, params = params] {
+            aui::gntrace::CaptureOptions options;
+            if (auto path = params.containsOpt("path"); path && path->isString()) {
+                options.directory = APath(path->asString());
+                if (options.directory.isRelative()) {
+                    options.directory = APath::workingDir() / options.directory;
+                }
+            }
+            options.drawSnapshots = params.containsOpt("draws") && params["draws"].asBool();
+            return captureFrame(windowFromParams(params, refs), std::move(options));
+        });
+    }));
+
     // params: windowId?, ref? (crop to the view), padding? (logical pixels around the view, default 0),
     //         crop? ({ x, y, width, height } in logical pixels, instead of ref), scale? (downscale, (0, 1]),
     //         annotate? (numbered boxes over the interactive views, listed in `marks`),

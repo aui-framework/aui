@@ -25,10 +25,16 @@
 #include <AUI/Util/kAUI.h>
 #include <tuple>
 #include <string_view>
+#include <vector>
 
 HGLRC OpenGLRenderingContext::ourHrc = nullptr;
 
 static constexpr auto LOG_TAG = "OpenGL";
+
+// Pointer is borrowed in OpenGLRenderingContext::OpenGLRenderingContext till OpenGLRenderingContext::~OpenGLRenderingContext. AWindow owns a rendering context exclusively; On event of destruction of AWindow, the underlying OpenGLRenderingContext will be destroyed, thus, eliminating possibility of a dangling pointer.
+static std::vector<AWindow*> gVsyncTargets;
+static bool gVsyncSupported = false;
+static int gRequestedSwapInterval = 1;
 
 void OpenGLRenderingContext::makeCurrent(HDC hdc) noexcept {
     static HDC prev = nullptr;
@@ -84,7 +90,8 @@ void OpenGLRenderingContext::init(const Init& init) {
         // context initialization
         ourHrc = wglCreateContext(fakeWindow.mDC);
         makeCurrent(fakeWindow.mDC);
-        gladLoadWGL(fakeWindow.mDC);
+        gVsyncSupported = gladLoadWGL(fakeWindow.mDC) != 0 && GLAD_WGL_EXT_swap_control &&
+                          wglSwapIntervalEXT && wglGetSwapIntervalEXT;
 
         ALogger::info(LOG_TAG) << ("Initialized temporary context");
 
@@ -211,22 +218,76 @@ void OpenGLRenderingContext::init(const Init& init) {
 
     mRenderer = ourRenderer();
     makeCurrent(mWindowDC);
+
     // vsync
-    wglSwapIntervalEXT(!(ARenderingContextOptions::get().flags & ARenderContextFlags::NO_VSYNC));
+    if (gVsyncSupported) {
+        AUI_DO_ONCE {
+            gRequestedSwapInterval =
+                (ARenderingContextOptions::get().flags & ARenderContextFlags::NO_VSYNC) == ARenderContextFlags::DEFAULT ? 1 : 0;
+        }
+        mUpdateVsync = true;
+        applyVsyncState();
+        gVsyncTargets.push_back(&init.window);
+    }
 
     GLint stencilBits = 0;
     glGetIntegerv(GL_STENCIL_BITS, &stencilBits);
 }
 
 void OpenGLRenderingContext::destroyNativeWindow(ASurface& window) {
+    std::erase(gVsyncTargets, dynamic_cast<AWindow*>(&window));
     CommonRenderingContext::destroyNativeWindow(window);
     makeCurrent(nullptr);
+}
+
+bool OpenGLRenderingContext::isVsyncSupported() const noexcept {
+    return gVsyncSupported;
+}
+
+int OpenGLRenderingContext::swapInterval() const {
+    if (!isVsyncSupported()) {
+        throw AException("VSync is unsupported");
+    }
+    return mSwapInterval;
+}
+
+void OpenGLRenderingContext::setSwapInterval(int interval) {
+    if (!isVsyncSupported()) {
+        throw AException("VSync is unsupported");
+    }
+    if (interval < 0) {
+        throw AException("Swap interval must be non-negative");
+    }
+    gRequestedSwapInterval = interval;
+    updateVsyncTargets();
+}
+
+void OpenGLRenderingContext::updateVsyncTargets() {
+    for (auto* window : gVsyncTargets) {
+        if (auto* context = static_cast<OpenGLRenderingContext*>(window->getRenderingContext().get())) {
+            context->mUpdateVsync = true;
+            window->flagRedraw();
+        }
+    }
+}
+
+void OpenGLRenderingContext::applyVsyncState() {
+    if (!mUpdateVsync) {
+        return;
+    }
+    mUpdateVsync = false;
+    if (not wglSwapIntervalEXT(gRequestedSwapInterval)) {
+        const auto error = GetLastError();
+        ALogger::warn(LOG_TAG) << "Couldn't change VSync: " << error;
+    }
+    mSwapInterval = wglGetSwapIntervalEXT();
 }
 
 void OpenGLRenderingContext::beginPaint(ASurface& window) {
     CommonRenderingContext::beginPaint(window);
 
     makeCurrent(mSmoothResize ? mPainterDC : mWindowDC);
+    applyVsyncState();
     beginFramebuffer(window.getSize());
     mRenderer->beginPaint(window.getSize());
 }

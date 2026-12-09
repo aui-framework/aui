@@ -784,6 +784,16 @@ TEST_F(AgentTest, ScrollIntoView) {
     EXPECT_EQ(errorCode("view.scrollIntoView", AJson { { "ref", "v0:99999" } }), rpc_code::STALE_REF);
 }
 
+TEST_F(AgentTest, WindowVsyncOfAContextWithoutControl) {
+    // the rendering context of uitests has no swap control: the state is readable, setting it is an error
+    showWindow(Label { "hi" });
+    auto state = ok("window.vsync");
+    EXPECT_FALSE(state["supported"].asBool()) << AJson::toString(state);
+    EXPECT_EQ(errorCode("window.vsync", AJson { { "interval", 0 } }), rpc_code::INVALID_PARAMS);
+    EXPECT_EQ(errorCode("window.vsync", AJson { { "enabled", true } }), rpc_code::INVALID_PARAMS);
+    EXPECT_EQ(errorCode("window.vsync", AJson { { "interval", -1 } }), rpc_code::INVALID_PARAMS);
+}
+
 TEST_F(AgentTest, WindowSetScale) {
     auto window = showWindow(Label { "hi" });
     const auto systemDpi = window->getDpiRatio();

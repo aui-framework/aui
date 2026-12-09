@@ -6,7 +6,7 @@ namespace aui_remote::cli {
 
 namespace {
 
-const std::set<std::string> FLAGS = { "interactive", "include-invisible", "inspector", "json", "annotate", "help", "adb", "lan", "ios" };
+const std::set<std::string> FLAGS = { "interactive", "include-invisible", "inspector", "json", "annotate", "draws", "help", "adb", "lan", "ios", "clear" };
 
 /// number if the text looks like one, string otherwise.
 AJson numberOrString(const AString& text) {
@@ -215,12 +215,14 @@ const AVector<CommandHelp>& commandHelp() {
         { R"(windows)", R"(windows and their ids)" },
         { R"(resize <width> <height> [--window W])", R"(resizes the window, prints the size it got)" },
         { R"(scale <factor|reset> [--window W])", R"(DPI scale on top of the system one (0.25..4; `reset` = 1))" },
+        { R"(vsync [on|off|N] [--window W])", R"(vertical sync: without an argument prints the state, `N` is the swap interval (0 = off); prints {supported, interval})" },
         { R"(tree [--ref R] [--depth N] [--json] [--inspector] [--window W])", R"(view hierarchy, compact text (`--json` or `--inspector`: JSON))" },
         { R"(find [--type T] [--text S] [--ass NAME] [--ref R] [--interactive] [--include-invisible] [--window W])", R"(search views)" },
         { R"(props <ref>)", R"(properties of a view)" },
         { R"(hit <x> <y> [--window W])", R"(views under a point)" },
         { R"(scroll-into-view <ref>)", R"(scrolls the scroll areas so the view is visible; prints `visible`)" },
         { R"(interactive [--window W])", R"(clickable and typeable views)" },
+        { R"(capture [--window W] [--path DIR] [--draws] [--timeout ms])", R"(captures the next OpenGL frame into a .gntrace folder (a program that replays the frame), prints `path`; `--draws` also saves the target after each draw)" },
         { R"(screenshot [--window W] [--ref R] [--padding N] [--crop x,y,w,h] [--scale 0..1] [--annotate])", R"(saves a PNG, prints `path`; `--ref` crops to a view, `--crop` to an area of the window; `--scale` downscales; `--annotate` numbers the interactive views and prints `marks` (number -> ref))" },
         { R"(click|dblclick|press|release|move <ref | x y> [--pointer mouse|finger] [--button b] [--mod m]...)", R"(pointer; without `--pointer` the app uses its native one (mouse on desktop, finger on Android/iOS))" },
         { R"(drag <ref | x y> <ref | x y>)", R"(drag from one point to another)" },
@@ -235,6 +237,7 @@ const AVector<CommandHelp>& commandHelp() {
         { R"(wait-view <find filters> [--state visible|gone] [--timeout ms])", R"(until a view appears or disappears)" },
         { R"(logs [--since N] [--level L] [--limit N])", R"(log of the app; `next` of the result is the next `since`)" },
         { R"(functions / call <name> [--args '{"k":1}'])", R"(application specific functions)" },
+        { R"(message-boxes [--since N] / message-box-answer <ok|cancel|yes|no> [--clear])", R"(message boxes the app answered instead of the user (an app started with `launch` never shows them: a native one would block it); `message-box-answer` queues the answer to the next one, otherwise it is the one that changes the least)" },
         { R"(compare <a.png> <b.png> [--threshold 0..255])", R"(percentage of different pixels)" },
     };
     return result;
@@ -249,10 +252,11 @@ AString commandHelpTable() {
 }
 
 AStringVector commandNames() {
-    return { "list",     "pair",  "hello",    "windows", "resize", "scale", "scroll-into-view", "tree",      "find",     "props",     "hit",
-             "screenshot", "interactive", "click", "dblclick", "press", "release", "drag",       "scroll",
+    return { "list",     "pair",  "hello",    "windows", "resize", "scale", "vsync", "scroll-into-view", "tree",      "find",     "props",     "hit",
+             "screenshot", "capture", "interactive", "click", "dblclick", "press", "release", "drag",       "scroll",
              "long-press", "fling", "pinch", "rotate", "touch",
              "move",     "type",  "key",      "wait-idle", "wait-view", "logs",     "functions", "call",
+             "message-boxes", "message-box-answer",
              "launch",   "attach", "detach", "stop",  "compare" };
 }
 
@@ -275,6 +279,26 @@ AOptional<CommandRequest> buildRequest(const ParsedArgs& args) {
                 throw ArgsError("{} must be a positive integer, got '{}'"_format(name, args.positional[i]));
             }
             params[name] = *value;
+        }
+        if (args.has("timeout")) {
+            const int timeout = intOption(args, "timeout", 0);
+            params["timeoutMs"] = timeout;
+            request.timeout = std::chrono::milliseconds(timeout) + WAIT_MARGIN;
+        }
+        copyWindow(args, params);
+    } else if (cmd == "vsync") {
+        request.method = "window.vsync";
+        if (!args.positional.empty()) {
+            const auto& value = args.positional[0];
+            if (value == "on") {
+                params["interval"] = 1;
+            } else if (value == "off") {
+                params["interval"] = 0;
+            } else if (auto interval = value.toInt(); interval && *interval >= 0) {
+                params["interval"] = *interval;
+            } else {
+                throw ArgsError("vsync takes on, off or a swap interval (0, 1, 2...), got '{}'"_format(value));
+            }
         }
         if (args.has("timeout")) {
             const int timeout = intOption(args, "timeout", 0);
@@ -329,6 +353,17 @@ AOptional<CommandRequest> buildRequest(const ParsedArgs& args) {
         copyWindow(args, params);
     } else if (cmd == "interactive") {
         request.method = "view.interactive";
+        copyWindow(args, params);
+    } else if (cmd == "capture") {
+        request.method = "render.capture";
+        // snapshots of draws take minutes in a heavy frame
+        request.timeout = std::chrono::milliseconds(intOption(args, "timeout", 600000));
+        if (auto v = args.get("path")) {
+            params["path"] = *v;
+        }
+        if (args.has("draws")) {
+            params["draws"] = true;
+        }
         copyWindow(args, params);
     } else if (cmd == "screenshot") {
         request.method = "screenshot";
@@ -485,6 +520,21 @@ AOptional<CommandRequest> buildRequest(const ParsedArgs& args) {
         }
     } else if (cmd == "functions") {
         request.method = "fn.list";
+    } else if (cmd == "message-boxes") {
+        request.method = "messageBox.list";
+        if (args.has("since")) {
+            params["since"] = intOption(args, "since", 0);
+        }
+    } else if (cmd == "message-box-answer") {
+        request.method = "messageBox.answer";
+        if (!args.positional.empty()) {
+            params["answer"] = args.positional[0];
+        } else if (!args.has("clear")) {
+            throw ArgsError("usage: message-box-answer <ok|cancel|yes|no> [--clear]");
+        }
+        if (args.has("clear")) {
+            params["clear"] = true;
+        }
     } else if (cmd == "call") {
         requirePositional(args, 1, "call <name> [--args '{\"json\":true}']");
         request.method = "fn.call";

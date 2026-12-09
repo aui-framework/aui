@@ -172,6 +172,7 @@ nav:
   - 'Tools & Debugging':
     - devtools.md
     - agentic-development.md
+    - render-debugging.md
     - 'Hot Code Reload': ahotcodereload.md
     - ide-plugins.md
     - troubleshoot-list.md
