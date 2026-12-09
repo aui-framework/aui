@@ -25,6 +25,8 @@ public:
     static constexpr APointerIndex button(AInput::Key button) {
         assert((button == AInput::LBUTTON ||
                 button == AInput::RBUTTON ||
+                button == AInput::FBUTTON ||
+                button == AInput::BBUTTON ||
                 button == AInput::CBUTTON));
         return APointerIndex((int)button);
     }
@@ -81,7 +83,7 @@ public:
 
 private:
     int mValue;
-    static constexpr int MAX_BUTTON_VALUE = AInput::RBUTTON;
+    static constexpr int MAX_BUTTON_VALUE = AInput::FBUTTON;
 
     explicit constexpr APointerIndex(int value) : mValue(value) {}
 };
@@ -100,6 +102,12 @@ inline std::ostream& operator<<(std::ostream& o, const APointerIndex& color) {
                 break;
             case AInput::CBUTTON:
                 o << "c";
+                break;
+            case AInput::FBUTTON:
+                o << "f";
+                break;
+            case AInput::BBUTTON:
+                o << "b";
                 break;
             default:
                 o << (int)*b;

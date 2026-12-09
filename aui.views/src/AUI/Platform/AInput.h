@@ -21,9 +21,12 @@ namespace AInput {
         LBUTTON = 0,      /// Left Mouse Button
         CBUTTON = 1,      /// Center Mouse Button
         RBUTTON = 2,      /// Right Mouse Button
+        BBUTTON = 3,     /// Back Mouse Button
+        FBUTTON = 4,     /// Forward Mouse Button
         /* check APointerIndex for index values */
 
-        ANDROID_BACK_BUTTON = 3, ///< The BACK key on android
+        ANDROID_BACK_BUTTON = 5, ///< The BACK key on android
+
 
         A = 'A',                 ///< The A key
         B,                       ///< The B key
