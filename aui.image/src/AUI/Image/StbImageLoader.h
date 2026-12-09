@@ -14,9 +14,20 @@
 
 #include "IImageLoader.h"
 
+/**
+ * @brief Loader backed by stb_image.
+ * @details
+ * aui.image keeps stb_image and stb_image_write to StbImageLoader.cpp, with internal linkage. Applications often carry
+ * their own stb, built with other options (aui.image leaves PNG to libpng, for one); a shared stbi_load_from_memory
+ * would resolve to either copy at link time.
+ */
 class StbImageLoader: public IImageLoader {
 public:
     _<AImage> getRasterImage(AByteBufferView buffer) override;
+
+protected:
+    static void writeBmp(IOutputStream& output, AImageView image);
+    static void writeJpg(IOutputStream& output, AImageView image, int quality);
 };
 
 

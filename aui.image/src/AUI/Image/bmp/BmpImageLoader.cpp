@@ -15,7 +15,6 @@
 
 #include "BmpImageLoader.h"
 #include <AUI/Common/AByteBuffer.h>
-#include <stb_image_write.h>
 
 bool BmpImageLoader::matches(AByteBufferView buffer) {
     const uint8_t bmp_header[] = {'B', 'M'};
@@ -23,7 +22,5 @@ bool BmpImageLoader::matches(AByteBufferView buffer) {
 }
 
 void BmpImageLoader::save(aui::no_escape<IOutputStream> outputStream, AImageView image) {
-    stbi_write_bmp_to_func([](void *context, void *data, int size) {
-      reinterpret_cast<IOutputStream*>(context)->write(reinterpret_cast<char*>(data), size);
-    }, reinterpret_cast<void*>(outputStream.ptr()), image.width(), image.height(), image.bytesPerPixel(), image.data());
+    writeBmp(*outputStream.ptr(), image);
 }
