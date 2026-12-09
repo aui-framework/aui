@@ -32,6 +32,7 @@
 #include <AUI/Platform/ASurface.h>
 #include <AUI/View/ATitlebar.h>
 
+#include <utility>
 #include <chrono>
 #include <AUI/Logging/ALogger.h>
 #include <AUI/Util/kAUI.h>
@@ -280,7 +281,22 @@ LRESULT AWindow::winProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
             return 0;
 
         case WM_CHAR: {
-            onCharEntered(static_cast<char32_t>(wParam));
+            // WM_CHAR carries UTF-16 code units: a character outside the BMP (emoji from Win+Period, some IME
+            // commits) arrives as two messages, a high and then a low surrogate.
+            const auto unit = static_cast<char16_t>(wParam);
+            if (unit >= 0xD800 && unit <= 0xDBFF) {
+                mPendingHighSurrogate = unit;
+                return 0;
+            }
+            const auto high = std::exchange(mPendingHighSurrogate, char16_t(0));
+            if (unit >= 0xDC00 && unit <= 0xDFFF) {
+                if (high != 0) {
+                    const char32_t codePoint = 0x10000 + ((char32_t(high) - 0xD800) << 10) + (char32_t(unit) - 0xDC00);
+                    onCharEntered(codePoint);
+                }
+                return 0;
+            }
+            onCharEntered(char32_t(unit));
             return 0;
         }
 
