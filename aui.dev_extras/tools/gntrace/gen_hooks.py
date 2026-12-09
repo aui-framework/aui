@@ -44,6 +44,7 @@ CUSTOM = {
     "glInvalidateFramebuffer",
     "glPushDebugGroup", "glPopDebugGroup", "glObjectLabel",
     "glBindTexture",
+    "glFenceSync", "glClientWaitSync", "glWaitSync", "glDeleteSync",
 }
 
 # hooks installed for the whole life of the context: the trace needs what they see before the captured frame (shader
@@ -52,7 +53,8 @@ PERMANENT = {
     "glCreateShader", "glShaderSource", "glAttachShader", "glDetachShader", "glLinkProgram", "glObjectLabel",
 }
 
-# not written to the trace: no effect on what is drawn
+# not written to the trace: no effect on what is drawn (the sync functions are in CUSTOM anyway: their waits are on the
+# timeline)
 SKIP = re.compile(
     r"^gl(Get|Is|CheckFramebufferStatus|ReadPixels|ReadnPixels|FenceSync|ClientWaitSync|WaitSync|DeleteSync|"
     r"DebugMessage|QueryCounter|BeginQuery|EndQuery|ObjectPtrLabel|FlushMappedBufferRange|ValidateProgram|"
