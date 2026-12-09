@@ -83,6 +83,10 @@ if (NOT TARGET regfx::regfx)
 endif ()
 
 aui_link(aui.views PRIVATE regfx::regfx)
+if (AUI_PLATFORM_WIN)
+    # RegfxD3D12 makes the device and the swap chain itself; regfx links these privately
+    target_link_libraries(aui.views PRIVATE d3d12 dxgi)
+endif ()
 if (AUI_PLATFORM_MACOS)
     # RegfxMetalMacOS (metal-cpp)
     target_link_libraries(aui.views PUBLIC "-framework Metal")
