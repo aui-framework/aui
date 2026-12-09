@@ -766,6 +766,11 @@ void AView::setVisibility(Visibility visibility) noexcept {
     if (mVisibility == visibility) {
         return;
     }
+    if ((mVisibility & Visibility::FLAG_RENDER_NEEDED) && !(visibility & Visibility::FLAG_RENDER_NEEDED)) {
+        // while the view is still drawn: markPixelDataInvalid ignores views that are not, and the pixels it leaves
+        // would stay on screen
+        redraw();
+    }
     auto prev = std::exchange(mVisibility, visibility);
     if ((mVisibility & Visibility::FLAG_CONSUME_SPACE) != (prev & Visibility::FLAG_CONSUME_SPACE)) {
         markLayoutContributionChanged();
@@ -780,6 +785,11 @@ ARect<int> transformedBounds(const glm::mat4& transform, const ARect<int>& rect)
 }
 
 void AView::markPixelDataInvalid(ARect<int> invalidArea) {
+    if (!(mVisibility & Visibility::FLAG_RENDER_NEEDED)) {
+        // not drawn (i.e., a hidden page of APageView): nothing changes on screen
+        return;
+    }
+
     if (getOverflow() != AOverflow::VISIBLE) {
         // clip by overflow
         invalidArea.p1 = glm::max(invalidArea.p1, glm::ivec2(0));

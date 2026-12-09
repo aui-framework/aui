@@ -75,7 +75,6 @@ AOptional<ARect<int>> RedrawCache::invalidate(ARect<int> area) {
         return std::nullopt;
     }
     addInvalidArea(area);
-    requestOffscreenRedraw();
     return area;
 }
 
@@ -107,7 +106,6 @@ void RedrawCache::scroll(glm::ivec2 delta) {
     } else if (delta.x < 0) {
         addInvalidArea({ .p1 = { 0, 0 }, .p2 = { -delta.x, size.y } });
     }
-    requestOffscreenRedraw();
 }
 
 void RedrawCache::render(ARenderContext ctx) {
@@ -124,7 +122,8 @@ void RedrawCache::render(ARenderContext ctx) {
         ctx.canvas.popClipRect();
         return;
     }
-    if (!hasPixels() || mPendingScroll != glm::ivec2(0)) {
+    // updated only when drawn: a view that is not on screen (i.e., on a hidden page) costs nothing
+    if (!hasPixels() || mPendingScroll != glm::ivec2(0) || mInvalidArea) {
         drawOffscreen(ctx);
     }
     if (mTexture) {
@@ -143,28 +142,6 @@ void RedrawCache::addInvalidArea(ARect<int> area) {
 
 void RedrawCache::invalidateAll() {
     mInvalidArea = ARect<int>::fromTopLeftPositionAndSize({ 0, 0 }, mOwner.getSize());
-    requestOffscreenRedraw();
-}
-
-void RedrawCache::requestOffscreenRedraw() {
-    if (std::exchange(mOffscreenRedrawRequested, true)) {
-        return;
-    }
-    auto surface = ASurface::current();
-    // not owned by a shared pointer yet (e.g., invalidated in a constructor): there are no pixels to update anyway,
-    // render() draws everything
-    auto self = mOwner.weak_from_this().lock();
-    if (!surface || !self) {
-        mOffscreenRedrawRequested = false;
-        return;
-    }
-    surface->beforeFrameQueue().enqueue([this, self = std::move(self)](ARenderContext rc) {
-        if (!mEnabled || (!mInvalidArea && mPendingScroll == glm::ivec2(0))) {
-            mOffscreenRedrawRequested = false;
-            return;
-        }
-        drawOffscreen(rc);
-    });
 }
 
 void RedrawCache::applyPendingScroll(ARenderContext rc) {
@@ -187,7 +164,6 @@ void RedrawCache::applyPendingScroll(ARenderContext rc) {
 }
 
 void RedrawCache::drawOffscreen(ARenderContext rc) {
-    AUI_DEFER { mOffscreenRedrawRequested = false; };
     const auto size = mOwner.getSize();
     if (glm::any(glm::equal(size, glm::ivec2(0)))) {
         releaseTextures();

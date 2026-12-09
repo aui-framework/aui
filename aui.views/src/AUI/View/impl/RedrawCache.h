@@ -28,8 +28,8 @@ namespace aui::view::impl {
  * Used by [ARedrawBoundary] and [AScrollAreaViewport]. The owner forwards its markPixelDataInvalid() to invalidate()
  * and its render() to render(); the contents are drawn with the callback given to the constructor.
  *
- * The owner must be managed by a shared pointer: redrawing the texture is deferred to the before frame queue of the
- * surface, which keeps the owner alive.
+ * The texture is updated in render(), so a view that is not drawn (i.e., on a hidden page or out of the window's
+ * redrawn area) does not update it.
  */
 class API_AUI_VIEWS RedrawCache {
 public:
@@ -85,11 +85,9 @@ private:
     _<ITexture> mSpareTexture;
     AOptional<ARect<int>> mInvalidArea;
     glm::ivec2 mPendingScroll{ 0 };
-    bool mOffscreenRedrawRequested = false;
 
     void addInvalidArea(ARect<int> area);
     void invalidateAll();
-    void requestOffscreenRedraw();
     void drawOffscreen(ARenderContext ctx);
     void applyPendingScroll(ARenderContext ctx);
     void releaseTextures();

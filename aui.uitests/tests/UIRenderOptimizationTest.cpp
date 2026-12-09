@@ -23,6 +23,7 @@
 #include <AUI/View/AButton.h>
 #include <AUI/View/AScrollArea.h>
 #include <AUI/View/ARedrawBoundary.h>
+#include <AUI/View/APageView.h>
 #include <gtest/gtest.h>
 
 using namespace declarative;
@@ -398,4 +399,94 @@ TEST_F(UIRedrawBoundaryTest, ChildRedrawComposesOnlyItsArea) {
 TEST_F(UIRedrawBoundaryTest, ContentsAreLaidOut) {
     EXPECT_EQ(mBoundary->getSize(), glm::ivec2(100, 150));
     EXPECT_EQ(mBottom->getPositionInWindow() - mBoundary->getPositionInWindow(), glm::ivec2(0, 100));
+}
+
+namespace {
+class UIHiddenPageRedrawTest: public testing::UITest {
+protected:
+    void SetUp() override {
+        UITest::SetUp();
+
+        mWindow = _new<InvalidAreaWindow>("Pages", 400_dp, 400_dp);
+        mPages = _new<APageView>();
+        mPages->addPage(Centered {
+            mShown = _new<testing::NiceMock<ViewMock>>() AUI_OVERRIDE_STYLE { ass::FixedSize { 100_px } },
+        });
+        mPages->addPage(Centered {
+            mHidden = _new<testing::NiceMock<ViewMock>>() AUI_OVERRIDE_STYLE { ass::FixedSize { 100_px } },
+        });
+        mWindow->setContents(Centered { mPages });
+        mWindow->show();
+        AUI_REPEAT(2) { uitest::frame(); }
+        testing::Mock::VerifyAndClearExpectations(mShown.get());
+        testing::Mock::VerifyAndClearExpectations(mHidden.get());
+        mWindow->resetInvalidArea();
+    }
+
+    void TearDown() override {
+        mShown = nullptr;
+        mHidden = nullptr;
+        mPages = nullptr;
+        mWindow = nullptr;
+        UITest::TearDown();
+    }
+
+    _<InvalidAreaWindow> mWindow;
+    _<APageView> mPages;
+    _<testing::NiceMock<ViewMock>> mShown;
+    _<testing::NiceMock<ViewMock>> mHidden;
+};
+}
+
+/**
+ * A view on a hidden page is not on screen: its redraw must not make the window draw the page that is shown there.
+ */
+TEST_F(UIHiddenPageRedrawTest, RedrawOnHiddenPageDrawsNothing) {
+    ASSERT_FALSE(mWindow->isFrameScheduled());
+    mHidden->redraw();
+    EXPECT_FALSE(mWindow->getInvalidArea());
+    // uitest::frame() draws a frame anyway, so check that the window does not ask for one
+    EXPECT_FALSE(mWindow->isFrameScheduled());
+}
+
+/**
+ * Switching pages draws the page that is shown now.
+ */
+TEST_F(UIHiddenPageRedrawTest, SwitchingPageDrawsIt) {
+    EXPECT_CALL(*mShown, render(testing::_)).Times(0);
+    EXPECT_CALL(*mHidden, render(testing::_)).Times(testing::AtLeast(1));
+    mPages->setPageId(1);
+    EXPECT_TRUE(mWindow->getInvalidArea());
+    AUI_REPEAT(2) { uitest::frame(); }
+}
+
+/**
+ * Hiding a view makes the window draw the area it leaves, or its pixels would stay on screen.
+ */
+TEST_F(UIHiddenPageRedrawTest, HidingViewDrawsAreaItLeaves) {
+    mShown->setVisibility(Visibility::INVISIBLE);
+    EXPECT_TRUE(invalidAreaIsWithin(mWindow->getInvalidArea(), mShown));
+    EXPECT_TRUE(mWindow->getInvalidArea());
+}
+
+/**
+ * A scroll area on a hidden page does not update its texture: it is updated when the page is shown.
+ */
+TEST_F(UIHiddenPageRedrawTest, ScrollAreaOnHiddenPageDrawsNothing) {
+    auto row = _new<testing::NiceMock<ViewMock>>();
+    row->setCustomStyle({ ass::FixedSize { 300_px } });
+    mPages->addPage(Centered {
+        AScrollArea::Builder().withContents(Centered { row }).build() AUI_OVERRIDE_STYLE { ass::FixedSize { 200_px } },
+    });
+    AUI_REPEAT(2) { uitest::frame(); }
+    testing::Mock::VerifyAndClearExpectations(row.get());
+
+    EXPECT_CALL(*row, render(testing::_)).Times(0);
+    row->redraw();
+    AUI_REPEAT(2) { uitest::frame(); }
+    testing::Mock::VerifyAndClearExpectations(row.get());
+
+    EXPECT_CALL(*row, render(testing::_)).Times(testing::AtLeast(1));
+    mPages->setPageId(2);
+    AUI_REPEAT(2) { uitest::frame(); }
 }
