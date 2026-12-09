@@ -159,6 +159,14 @@ public:
     }
 
     /**
+     * @return Bytes between adjacent rows.
+     */
+    [[nodiscard]]
+    size_t stride() const noexcept {
+        return mStride;
+    }
+
+    /**
      * @brief Retrieves pixel color data.
      * @param position position
      * @return color of specified pixel
