@@ -29,13 +29,23 @@ using namespace aui::gntrace;
 using namespace aui::gntrace::detail;
 
 namespace {
-struct Pending {
+/// a capture of one or several consecutive frames
+struct Sequence {
     CaptureOptions options;
     AFuture<APath>::Resolver resolver;
+    std::weak_ptr<AObject> window;
+    std::size_t frame = 0;
+
+    [[nodiscard]]
+    APath frameDirectory() const {
+        return options.frames > 1 ? options.directory / "frame-{:03}"_format(frame) : options.directory;
+    }
 };
 std::unique_ptr<Capture> gCapture;
-AOptional<Pending> gPending;
-AOptional<AFuture<APath>::Resolver> gResolver;
+/// the sequence waiting for its next frame
+AOptional<Sequence> gPending;
+/// the sequence of the frame being captured
+AOptional<Sequence> gSequence;
 
 AString indent() {
     return AString(gCapture->frameIndent * 4, ' ');
@@ -209,8 +219,13 @@ AFuture<APath> aui::gntrace::captureFrame(AWindow& window, CaptureOptions option
         const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
         options.directory = APath::workingDir() / "{:%Y-%m-%d_%H-%M-%S}.gntrace"_format(now);
     }
+    if (gPending || gSequence) {
+        throw AException("gntrace: a capture is in progress already");
+    }
+    options.frames = std::max<std::size_t>(options.frames, 1);
     auto future = AFuture<APath>::create([&](AFuture<APath>::Resolver resolver) {
-        gPending = Pending { .options = std::move(options), .resolver = std::move(resolver) };
+        gPending = Sequence {
+            .options = std::move(options), .resolver = std::move(resolver), .window = window.weak_from_this() };
     });
     window.flagRedraw();
     return future;
@@ -222,18 +237,19 @@ void beginFrame(glm::uvec2 framebufferSize) {
     if (!gPending) {
         return;
     }
-    auto pending = std::move(*gPending);
+    gSequence = std::move(*gPending);
     gPending.reset();
-    gResolver = std::move(pending.resolver);
     gCapture = std::make_unique<Capture>();
-    gCapture->options = std::move(pending.options);
+    gCapture->options = gSequence->options;
+    gCapture->options.directory = gSequence->frameDirectory();
     gCapture->framebufferSize = framebufferSize;
     gCapture->options.directory.makeDirs();
     installCaptureHooks();
     snapshotState();
     while (glGetError() != GL_NO_ERROR) {}   // errors of the previous frames are not of this one
     gCapturing = true;
-    ALogger::info(LOG_TAG) << "Capturing a frame into " << gCapture->options.directory;
+    ALogger::info(LOG_TAG) << "Capturing frame " << gSequence->frame + 1 << "/" << gSequence->options.frames << " into "
+                           << gCapture->options.directory;
 }
 
 void endFrame() {
@@ -243,10 +259,9 @@ void endFrame() {
     checkApplicationError();
     gCapturing = false;
     uninstallCaptureHooks();
-    AUI_DEFER {
-        gCapture.reset();
-        gResolver.reset();
-    };
+    auto sequence = std::move(*gSequence);
+    gSequence.reset();
+    AUI_DEFER { gCapture.reset(); };
 
     try {
         {
@@ -260,13 +275,24 @@ void endFrame() {
         writeTrace(gCapture->options.directory);
     } catch (const AException& e) {
         ALogger::err(LOG_TAG) << "Failed to write the trace: " << e;
-        gResolver->supplyException();
+        sequence.resolver.supplyException();
         return;
     }
-    gResolver->supplyValue(gCapture->options.directory);
     ALogger::info(LOG_TAG) << "Captured " << gCapture->draws << " draws into " << gCapture->options.directory << ": "
                            << gCapture->errors << " GL errors (// ERROR), " << gCapture->unsupported
                            << " unsupported calls (// UNSUPPORTED)";
+    if (++sequence.frame < sequence.options.frames) {
+        auto window = std::dynamic_pointer_cast<AWindow>(sequence.window.lock());
+        if (!window) {
+            ALogger::warn(LOG_TAG) << "The window is gone; captured " << sequence.frame << " frames";
+            sequence.resolver.supplyValue(sequence.options.directory);
+            return;
+        }
+        gPending = std::move(sequence);
+        window->flagRedraw();
+        return;
+    }
+    sequence.resolver.supplyValue(sequence.options.directory);
 }
 
 class Observer : public gl::IOpenGLObserver {

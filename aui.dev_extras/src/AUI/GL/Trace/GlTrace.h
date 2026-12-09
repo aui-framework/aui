@@ -51,6 +51,13 @@ struct CaptureOptions {
      * Read the target back after each draw into draws/. Slow; lets the replay find the first draw that differs.
      */
     bool drawSnapshots = false;
+
+    /**
+     * Number of consecutive frames to capture. With more than one, each frame is a trace of its own in
+     * `directory/frame-NNN`, replayable alone. For a frame whose moment can't be hit exactly (a window that opens a few
+     * frames after the key press, a texture that is rendered once): start the capture and do the action right away.
+     */
+    std::size_t frames = 1;
 };
 
 /**
@@ -60,8 +67,8 @@ struct CaptureOptions {
 API_AUI_DEV_EXTRAS void enable();
 
 /**
- * Captures the next frame the window draws (it is asked to redraw). The future gets the folder of the trace. Needs
- * `enable()`.
+ * Captures the next `options.frames` frames the window draws (it is asked to redraw each). The future gets the folder
+ * of the trace, after the last frame. Needs `enable()`.
  */
 API_AUI_DEV_EXTRAS AFuture<APath> captureFrame(AWindow& window, CaptureOptions options);
 
