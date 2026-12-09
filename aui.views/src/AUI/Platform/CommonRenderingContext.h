@@ -56,6 +56,19 @@ protected:
     AWindow* mWindow;
     void* mDisplayLink;
     bool mFrameScheduled = false;
+
+    /**
+     * @brief Whether frames go as fast as they are rendered (swap interval 0) instead of following the display link.
+     */
+    [[nodiscard]]
+    bool isUnthrottled() const noexcept;
+
+    /**
+     * @brief Draws the next frame as soon as the main queue gets to it; used instead of the display link when
+     * isUnthrottled().
+     * @return false if the frame can't be scheduled this way (the window isn't owned by a shared pointer yet)
+     */
+    bool scheduleFrameNow();
 #endif
 
     bool mSmoothResize = !(ARenderingContextOptions::get().flags & ARenderContextFlags::NO_SMOOTH);

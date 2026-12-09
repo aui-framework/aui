@@ -38,7 +38,11 @@ void* glLoader(const char* name) {
 
 class RegfxRenderingContextMacOS final : public CommonRenderingContext {
 public:
-    explicit RegfxRenderingContextMacOS(ARenderingContextOptions::Regfx::Api api) : mApi(api) {}
+    explicit RegfxRenderingContextMacOS(ARenderingContextOptions::Regfx::Api api)
+      : mApi(api)
+      , mSwapInterval(
+            (ARenderingContextOptions::get().flags & ARenderContextFlags::NO_VSYNC) == ARenderContextFlags::DEFAULT ? 1
+                                                                                                                 : 0) {}
 
     ~RegfxRenderingContextMacOS() override {
         mFrame.reset();
@@ -84,6 +88,7 @@ public:
                 [view setWantsBestResolutionOpenGLSurface:YES];
                 [gGlContext setView:view];
                 [gGlContext makeCurrentContext];
+                applyGlSwapInterval();
                 mGL = RegfxGLPresenter::make(glLoader);
                 mFrame = std::make_unique<RegfxFrameRenderer>(mGL->runtime());
                 break;
@@ -171,21 +176,31 @@ public:
     IRendererBackend& backend() override { return mFrame->backend(); }
     ACanvas& canvas() override { return mFrame->canvas(); }
 
-    bool isVsyncSupported() const noexcept override { return mLayer != nullptr; }
+    bool isVsyncSupported() const noexcept override { return mLayer != nullptr || mGL != nullptr; }
     int swapInterval() const override { return mSwapInterval; }
     void setSwapInterval(int interval) override {
         if (!isVsyncSupported()) {
             throw AException("VSync is unsupported");
         }
         mSwapInterval = interval;
+        if (mGL) {
+            applyGlSwapInterval();
+        }
     }
 
 private:
     ARenderingContextOptions::Regfx::Api mApi;
-    int mSwapInterval = 1;
+    /// 0 lets frames go as fast as they are rendered; Metal applies it to the layer at each frame
+    int mSwapInterval;
     _unique<RegfxMetalMacOS> mMetal;
     void* mLayer = nullptr;
     _unique<RegfxGLPresenter> mGL;
+
+    void applyGlSwapInterval() {
+        // the context is shared by the windows: the last window to set it wins, as with OpenGLRenderingContext
+        const GLint value = mSwapInterval;
+        [gGlContext setValues:&value forParameter:NSOpenGLContextParameterSwapInterval];
+    }
     _unique<RegfxFrameRenderer> mFrame;
 };
 

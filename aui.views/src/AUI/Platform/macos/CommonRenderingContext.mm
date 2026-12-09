@@ -21,8 +21,48 @@
 #import "AUIView.h"
 
 void CommonRenderingContext::requestFrame() {
+    // the display link ticks at the refresh rate of the display, which caps the frame rate whatever the swap interval is
+    if (isUnthrottled() && scheduleFrameNow()) {
+        CVDisplayLinkStop(static_cast<CVDisplayLinkRef>(mDisplayLink));
+        return;
+    }
     if (!CVDisplayLinkIsRunning(static_cast<CVDisplayLinkRef>(mDisplayLink)))
         CVDisplayLinkStart(static_cast<CVDisplayLinkRef>(mDisplayLink));
+}
+
+bool CommonRenderingContext::isUnthrottled() const noexcept {
+    try {
+        return isVsyncSupported() && swapInterval() == 0;
+    } catch (...) {
+        return false;
+    }
+}
+
+bool CommonRenderingContext::scheduleFrameNow() {
+    if (mFrameScheduled) {
+        return true;
+    }
+    _<AWindow> window;
+    try {
+        window = aui::ptr::shared_from_this(mWindow);
+    } catch (...) {
+        // not owned by a shared pointer yet (the window is being created)
+    }
+    if (!window) {
+        return false;
+    }
+    mFrameScheduled = true;
+    // the main queue drains the events between the frames
+    dispatch_async(dispatch_get_main_queue(), ^{
+        (void) window;   // keeps the window alive until the frame
+        mWindow->mRedrawFlag = false;
+        mWindow->redraw();
+        mFrameScheduled = false;
+        if (mWindow->mRedrawFlag) {
+            requestFrame();
+        }
+    });
+    return true;
 }
 
 void CommonRenderingContext::init(const Init& init) {
@@ -140,6 +180,9 @@ void CommonRenderingContext::init(const Init& init) {
                     if (!myCtx->mWindow->mRedrawFlag) {
                         // next redraw is not needed
                         CVDisplayLinkStop(static_cast<CVDisplayLinkRef>(myCtx->mDisplayLink));
+                    } else if (myCtx->isUnthrottled()) {
+                        // vsync was turned off meanwhile
+                        myCtx->requestFrame();
                     }
                 });
             }
