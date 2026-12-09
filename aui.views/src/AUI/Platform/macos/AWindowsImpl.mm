@@ -11,6 +11,7 @@
 
 #include "AUI/GL/gl.h"
 #include "AUI/Platform/AWindow.h"
+#include "AUI/Platform/CommonRenderingContext.h"
 #include "AUI/Platform/detail/WindowGeometry.h"
 #import <Cocoa/Cocoa.h>
 #include "AUI/Common/AString.h"
