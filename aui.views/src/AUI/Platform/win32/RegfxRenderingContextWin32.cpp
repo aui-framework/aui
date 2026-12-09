@@ -111,7 +111,7 @@ void RegfxRenderingContextWin32::makeGlCurrent() {
 void RegfxRenderingContextWin32::init(const Init& init) {
     CommonRenderingContext::init(init);
     using Api = ARenderingContextOptions::Regfx::Api;
-    HWND hwnd = init.window.mHandle;
+    HWND hwnd = init.window.nativeHandle();
 
     switch (mApi) {
         case Api::VULKAN: {
