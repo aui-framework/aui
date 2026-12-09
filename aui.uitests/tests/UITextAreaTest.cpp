@@ -196,6 +196,15 @@ TEST_F(UITextArea, TypeNonAscii) {
     EXPECT_EQ(mTextArea->text(), "Привет мир! こんにちは");
 }
 
+TEST_F(UITextArea, ControlCharactersAreNotTyped) {
+    // regression: Escape arrived through WM_CHAR as 0x1B and was inserted into the text
+    mTextArea->clear();
+    By::type<ATextArea>().perform(type(
+        "a\x1b\t\b\x7f"
+        "b\rc"));
+    EXPECT_EQ(mTextArea->text(), "ab\nc");
+}
+
 TEST_F(UITextArea, TypeIntoLongText) {
     // longer than the 512 symbols an ATextField takes
     mTextArea->setText(AString(1000, 'a'));

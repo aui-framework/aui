@@ -258,14 +258,15 @@ void AAbstractTypeable::enterChar(AChar c)
     cancelImeComposition();
     if (AInput::isKeyDown(AInput::LBUTTON) ||
         AInput::isKeyDown(AInput::LCONTROL) ||
-        AInput::isKeyDown(AInput::RCONTROL) ||
-        c == '\t')
+        AInput::isKeyDown(AInput::RCONTROL))
         return;
-    if (c == '\b') { // some OSes report backspace as char event.
-        return;
-    }
     if (c == '\r') {
         c = '\n';
+    }
+    // Platforms also report some keys as control characters (WM_CHAR sends Escape as 0x1B, Backspace as 0x08,
+    // Ctrl+Backspace as 0x7F); those keys are handled as key events, and only a line break is text.
+    if ((c.codepoint() < U' ' && c != '\n') || c.codepoint() == U'\x7f') {
+        return;
     }
 
     mTextChangedFlag = true;
