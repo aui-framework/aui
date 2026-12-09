@@ -45,9 +45,6 @@ public:
     struct Character {
         /**
          * @brief Bitmap of the glyph.
-         * @details
-         * Coverage glyphs use R (antialiasing/nearest) or RGB (subpixel) channels.
-         * Intrinsic-color glyphs use RGBA bytes with straight alpha; renderers apply text opacity without tinting RGB.
          */
         _<AImage> image;
 

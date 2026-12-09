@@ -18,11 +18,9 @@ if (OPENGL_FOUND OR ANDROID OR IOS)
         auib_import(Freetype https://github.com/freetype/freetype
                     VERSION VER-2-14-1
                     CONFIG_ONLY
-                    OVERRIDE PNG
                     CMAKE_ARGS
                       -DFT_DISABLE_BZIP2=ON
-                      -DFT_DISABLE_PNG=OFF
-                      -DFT_REQUIRE_PNG=ON
+                      -DFT_DISABLE_PNG=ON
                       -DFT_DISABLE_HARFBUZZ=ON
                       -DFT_DISABLE_BROTLI=ON
                       -DCMAKE_POLICY_VERSION_MINIMUM=3.5
@@ -57,11 +55,10 @@ if (OPENGL_FOUND OR ANDROID OR IOS)
                 PkgConfig::GIO
         )
         if (TARGET Tests)
-            # ADBusTest and emoji fallback tests use these libraries directly.
-            # Tests is declared in another directory, hence properties instead of target_link_libraries.
+            # ADBusTest uses libdbus API directly to build messages. Tests target is declared in another directory,
+            # hence properties instead of target_link_libraries.
             set_property(TARGET Tests APPEND PROPERTY INCLUDE_DIRECTORIES ${DBUS_INCLUDE_DIRS})
-            set_property(TARGET Tests APPEND PROPERTY LINK_LIBRARIES
-                         ${DBUS_LINK_LIBRARIES} Fontconfig::Fontconfig)
+            set_property(TARGET Tests APPEND PROPERTY LINK_LIBRARIES ${DBUS_LINK_LIBRARIES})
         endif ()
 
         file(GLOB_RECURSE sigs src/ *.sigs)
