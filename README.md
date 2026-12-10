@@ -153,46 +153,47 @@ Result:
  - `+` equals has naive implementation that may contain issues
  - `#` equals fully supported
 
-| Feature or module | Windows Vista+ | Windows XP | Linux | Android | MacOS | iOS |
-|-------------------|----------------|------------|-------|---------|-------|-----|
-| aui.core          | #              | #          |   #   |    #    |   #   |  #  |
-| aui.crypt         | #              | #          |   #   |    #    |   #   |  #  |
-| aui.curl          | #              | #          |   #   |    #    |   #   |  #  |
-| aui.image         | #              | #          |   #   |    #    |   #   |  #  |
-| aui.json          | #              | #          |   #   |    #    |   #   |  #  |
-| aui.network       | #              | #          |   #   |    #    |   +   |  +  |
-| aui.toolbox       | #              | #          |   #   |         |   #   |     |
-| aui.views         | #              | ?          |   +   |    +    |   +   |  +  |
-| aui.xml           | #              | #          |   #   |    #    |   #   |  #  |
-| Assets            | #              | #          |   #   |    #    |   #   |  #  |
-| App packaging     | #              | #          |   #   |    #    |   #   |  #  |
-| HiDPI             | #              | #          |   #   |    #    |   #   |  #  |
-| Filesystem        | #              | #          |   #   |    #    |   +   |  +  |
-| Prebuilt binaries | #              | -          |   #   |    ?    |   ?   |  ?  |
-| Process creation  | #              | #          |   #   |         |   ?   |     |
-| AUI Devtools      | #              | #          |   #   |    -    |   #   |  -  |
-| Custom window     | #              | #          |   #   |    ?    |   ?   |  ?  |
-| IME               | -              | -          |   +   |    -    |   +   |  -  |
-| Touch             | -              | -          |   -   |    #    |   -   |  #  |
-| Drag n drop       | +              | -          |   -   |         |   -   |  -  |
-| Global menu       |                |            |   ?   |         |   ?   |     |
-| OpenGL renderer   | #              | #          |   #   |    #    |   #   |  #  |
-| Software renderer | #              | #          |   #   |         |   ?   |     |
-| Hot Code Reload   | -              | -          |   #   |    -    |   -   |  -  |
+| Feature or module    | Windows Vista+ | Windows XP | Linux | Android | MacOS | iOS |
+|----------------------|----------------|------------|-------|---------|-------|-----|
+| aui.core             | #              | #          |   #   |    #    |   #   |  #  |
+| aui.crypt            | #              | #          |   #   |    #    |   #   |  #  |
+| aui.curl             | #              | #          |   #   |    #    |   #   |  #  |
+| aui.image            | #              | #          |   #   |    #    |   #   |  #  |
+| aui.json             | #              | #          |   #   |    #    |   #   |  #  |
+| aui.network          | #              | #          |   #   |    #    |   +   |  +  |
+| aui.toolbox          | #              | #          |   #   |         |   #   |     |
+| aui.views            | #              | ?          |   +   |    +    |   +   |  +  |
+| aui.xml              | #              | #          |   #   |    #    |   #   |  #  |
+| Assets               | #              | #          |   #   |    #    |   #   |  #  |
+| App packaging        | #              | #          |   #   |    #    |   #   |  #  |
+| HiDPI                | #              | #          |   #   |    #    |   #   |  #  |
+| Filesystem           | #              | #          |   #   |    #    |   +   |  +  |
+| Prebuilt binaries    | #              | -          |   #   |    ?    |   ?   |  ?  |
+| Process creation     | #              | #          |   #   |         |   ?   |     |
+| AUI Devtools         | #              | #          |   #   |    -    |   #   |  -  |
+| Custom window        | #              | #          |   #   |    ?    |   ?   |  ?  |
+| IME                  | -              | -          |   +   |    -    |   +   |  -  |
+| Touch                | -              | -          |   -   |    #    |   -   |  #  |
+| Drag n drop          | +              | -          |   -   |         |   -   |  -  |
+| Global menu          |                |            |   ?   |         |   ?   |     |
+| OpenGL renderer      | #              | #          |   #   |    #    |   #   |  #  |
+| Native GAPI renderer | -              | -          |   #   |    #    |   +   |  +  |
+| Software renderer    | #              | #          |   #   |         |   ?   |     |
+| Hot Code Reload      | -              | -          |   #   |    -    |   -   |  -  |
 
 | Compiler                     | Support       |
 |------------------------------|---------------|
 | MSVC 19+ (Visual Studio 20+) | Full          |
-| gcc (13+)                    | Full          |
+| GCC (13+)                    | Full          |
 | MinGW (13+)                  | Static only*  |
 | Cross-compile MinGW          | Static only*  |
-| clang                        | Full          |
+| Clang                        | Full          |
 \* Use `-DBUILD_SHARED_LIBS=OFF`
 
 ## Used libraries
 - [libcurl](https://curl.se/) for http/https requests
 - [MbedTLS](https://github.com/Mbed-TLS/mbedtls) for encryption
-- `OpenGL 2.0+` as graphics hardware acceleration backend
+- `OpenGL 3.3+ / OpenGL ES 3.0+` as graphics hardware acceleration backend
 - [glm](https://github.com/g-truc/glm) for linear algebra
 - [stbimage](https://github.com/nothings/stb) for image loading
 - [freetype2](https://github.com/freetype/freetype) for font rendering
