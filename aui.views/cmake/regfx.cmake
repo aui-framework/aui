@@ -12,7 +12,7 @@
 option(AUI_REGFX "Build the regfx renderer (Vulkan, D3D12, Metal, OpenGL, OpenGL ES)" ON)
 set(AUI_REGFX_URL "https://github.com/aui-framework/regfx" CACHE STRING
     "Where to get regfx from: a git URL, or a path to a local checkout (e.g. ../aui-regfx)")
-set(AUI_REGFX_VERSION "929642a406330dee9a9c45485f0bf4697a0dfba7" CACHE STRING "A tag, a branch or a commit of regfx")
+set(AUI_REGFX_VERSION "13dfea0dae893043eea91a6f5e13b1d0d0af894a" CACHE STRING "A tag, a branch or a commit of regfx")
 
 if (NOT AUI_REGFX)
     get_target_property(_aui_views_srcs aui.views SOURCES)
@@ -56,21 +56,16 @@ endif ()
 
 # web pages, Android and iOS applications are linked statically (see aui.image for lunasvg)
 set(_regfx_link SHARED)
-set(_regfx_patches)
 if (AUI_PLATFORM_EMSCRIPTEN OR AUI_PLATFORM_IOS OR AUI_PLATFORM_ANDROID)
     set(_regfx_link STATIC)
     # a static regfx finds its dependencies from the application: FreeType is AUI's one
     find_package(freetype CONFIG REQUIRED PATHS "${Freetype_DIR}" NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
     set(AUIB_REGFX_VALIDATE OFF)
-    # the package config of a static regfx has to know where HarfBuzz and SheenBidi are; WebGL does not take a buffer
-    # that holds both vertices and indices
-    set(_regfx_patches PATCHES cmake/regfx-web.patch)
 endif ()
 
 auib_import(regfx ${AUI_REGFX_URL}
         VERSION ${AUI_REGFX_VERSION}
         LINK ${_regfx_link}
-        ${_regfx_patches}
         CMAKE_ARGS
             ${_regfx_gpu_args}
             -DREGFX_VIDEO=OFF
