@@ -20,9 +20,10 @@
  */
 class AFakeWindowInitializer: public IRenderingContext {
 public:
-    void init(const Init& init);
+    AFakeWindowInitializer();
+    ~AFakeWindowInitializer() override;
 
-    ~AFakeWindowInitializer() override = default;
+    void init(const Init& init);
 
     void beginPaint(ASurface& window) override;
 

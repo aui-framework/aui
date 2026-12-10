@@ -159,10 +159,9 @@ void ADisplayListCanvas::rectangle(const APaint& paint, glm::vec2 position, glm:
             add(ADrawList::GradientRectangles{{ {position, size, AColor::WHITE} }, std::move(colors), b.rotation}, paint);
         },
         [&](const ATexturedBrush& b) {
+            // a texture whose first row is at the bottom is flipped by ADrawList::draw, same as in roundedRectangle
             glm::vec2 uv1 = b.uv1.valueOr(glm::vec2(0.f, 0.f));
             glm::vec2 uv2 = b.uv2.valueOr(glm::vec2(1.f, 1.f));
-            uv1.y = 1.f - uv1.y;
-            uv2.y = 1.f - uv2.y;
             add(ADrawList::TexturedRectangles{{ {position, size, combinedColor} }, b.texture, uv1, uv2, b.premultiplied}, paint);
         },
         [&](const auto&) {}
@@ -247,19 +246,36 @@ void ADisplayListCanvas::glyphRect(const _<ITexture>& texture, glm::vec2 positio
     add(ADrawList::Glyphs{{{position, size, u1, u2, color}}, texture, AColor::WHITE, isSubpixel}, {});
 }
 
+namespace {
+/**
+ * Lines, points and sectors carry no color of their own: the backend draws them with paint.color, so the color of a
+ * solid brush and the opacity of the paint go there.
+ */
+APaint withSolidColor(const APaint& paint) {
+    APaint result = paint;
+    result.color.a *= paint.opacity;
+    result.opacity = 1.f;
+    if (auto b = std::get_if<ASolidBrush>(&paint.brush)) {
+        result.color = b->solidColor * result.color;
+    }
+    result.brush = ASolidBrush {};
+    return result;
+}
+}   // namespace
+
 void ADisplayListCanvas::lines(const APaint& paint, AArrayView<glm::vec2> points, const ABorderStyle& style, AMetric width) {
-    add(ADrawList::Lines{{points.begin(), points.end()}, style, width}, paint);
+    add(ADrawList::Lines{{points.begin(), points.end()}, style, width}, withSolidColor(paint));
 }
 
 void ADisplayListCanvas::points(const APaint& paint, AArrayView<glm::vec2> points, AMetric size) {
-    add(ADrawList::Points{{points.begin(), points.end()}, size}, paint);
+    add(ADrawList::Points{{points.begin(), points.end()}, size}, withSolidColor(paint));
 }
 
 void ADisplayListCanvas::lines(const APaint& paint,
                                AArrayView<std::pair<glm::vec2, glm::vec2>> points,
                                const ABorderStyle& style,
                                AMetric width) {
-    add(ADrawList::LineBatches{{points.begin(), points.end()}, style, width}, paint);
+    add(ADrawList::LineBatches{{points.begin(), points.end()}, style, width}, withSolidColor(paint));
 }
 
 void ADisplayListCanvas::squareSector(const APaint& paint,
@@ -267,7 +283,7 @@ void ADisplayListCanvas::squareSector(const APaint& paint,
                                       const glm::vec2& size,
                                       AAngleRadians begin,
                                       AAngleRadians end) {
-    add(ADrawList::SquareSector{position, size, begin, end}, paint);
+    add(ADrawList::SquareSector{position, size, begin, end}, withSolidColor(paint));
 }
 
 void ADisplayListCanvas::backdrops(glm::ivec2 position, glm::ivec2 size, std::span<const ass::Backdrop::Any> backdrops) {

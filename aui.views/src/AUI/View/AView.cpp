@@ -193,6 +193,12 @@ void AView::pushOverflowMask(ARenderContext ctx) {
             break;
     }
 
+    if (glm::any(glm::equal(getSize(), glm::ivec2(0)))) {
+        // nothing to make a mask of, and nothing inside of it is visible
+        mMaskTexture = nullptr;
+        ctx.canvas.pushClipRect(bounds);
+        return;
+    }
     if (!mMaskTexture || mMaskTexture->getSize() != glm::u32vec2(getSize())) {
         mMaskTexture = ctx.backend.createTexture(getSize(), APixelFormat::R8_UNORM);
         mRedrawRequested = true;

@@ -385,6 +385,7 @@ TEST_F(UITextArea, SelectionHighlightsWholeLines) {
         Padding { 10_px, 20_px },
     });
     mTextArea->setText("hello world!\nsecond line");
+    By::type<ATextArea>().perform(click({ 0, 0 }));   // the selection is shown while focused
     mTextArea->selectAll();
     uitest::frame();
 
@@ -405,4 +406,12 @@ TEST_F(UITextArea, SelectionHighlightsWholeLines) {
         EXPECT_FALSE(isSelection({ begin.x - 2, begin.y })) << "line from " << lineBegin;
         EXPECT_FALSE(isSelection({ endX + 2, begin.y })) << "line from " << lineBegin;
     }
+
+    // unfocused, the selection is not shown
+    AWindow::current()->setFocusedView(nullptr);
+    uitest::frame();
+    const auto unfocused = ScreenshotAnalyzer::makeScreenshot().clip(mTextArea);
+    const auto begin = mTextArea->getPosByIndex(0) + padding;
+    const auto c = glm::vec3(AColor(unfocused.image().get(glm::uvec2(begin + glm::ivec2(2, 0)))));
+    EXPECT_FALSE(c.b > 0.6f && c.r < 0.3f);
 }

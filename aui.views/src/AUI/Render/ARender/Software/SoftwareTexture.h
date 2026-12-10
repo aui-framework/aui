@@ -19,6 +19,11 @@ protected:
     TextureFilter mFilter = TextureFilter::LINEAR;
 
 public:
+    SoftwareTexture() {
+        // the image is stored and sampled top row first
+        mOrigin = TextureOrigin::TOP_LEFT;
+    }
+
     void upload(AImageView image) override;
     void upload(AImage&& image) {
         mImage = std::move(image);

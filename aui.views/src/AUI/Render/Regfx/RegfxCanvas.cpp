@@ -143,9 +143,14 @@ void RegfxCanvas::flush(regfx::CommandBuffer& commandBuffer) {
     mBaseSaveCount = mCanvas.getSaveCount();
     mApplied = mCanvas.getTransform();
 
-    // regfx::Canvas starts over: replay the clips
+    // regfx::Canvas starts over: replay the clips. A mask or a layer would have to be reopened with what was drawn into
+    // it so far; enqueueGlCallback, the only reason to flush in the middle of a frame, refuses to run inside of them.
     for (auto& entry : mStack) {
+        AUI_ASSERTX(entry.kind == Kind::CLIP, "RegfxCanvas::flush inside of a mask or a layer");
         entry.regfxPosition = mCanvas.save();
+        if (entry.kind != Kind::CLIP) {
+            continue;
+        }
         auto inverse = mCanvas.getTransform();
         if (inverse.invert()) {
             mCanvas.concat(inverse * entry.clip.transform);
@@ -268,7 +273,11 @@ void RegfxCanvas::popKind(Kind kind) {
 }
 
 void RegfxCanvas::pushClipRect(const ARect<float>& rect, AClipOp op) {
-    if (!mHasSurface) return;
+    if (!mHasSurface) {
+        // pushed anyway: the pop that follows must find it
+        mStack.push_back({ Kind::CLIP, 0, nullptr, {}, {} });
+        return;
+    }
     prepare();
     auto pos = mCanvas.save();
     mCanvas.clipRect(
@@ -281,7 +290,10 @@ void RegfxCanvas::pushClipRect(const ARect<float>& rect, AClipOp op) {
 }
 
 void RegfxCanvas::pushClipRoundedRect(const ARect<float>& rect, float radius, AClipOp op) {
-    if (!mHasSurface) return;
+    if (!mHasSurface) {
+        mStack.push_back({ Kind::CLIP, 0, nullptr, {}, {} });
+        return;
+    }
     prepare();
     auto pos = mCanvas.save();
     mCanvas.clipRoundedRect(
@@ -298,7 +310,10 @@ void RegfxCanvas::popClipRect() {
 }
 
 void RegfxCanvas::pushMask(const _<ITexture>& maskTexture, const glm::vec4& maskRect) {
-    if (!mHasSurface) return;
+    if (!mHasSurface) {
+        mStack.push_back({ Kind::MASK, 0, nullptr, {}, {} });
+        return;
+    }
     prepare();
     regfx::LayerRec rec;
     rec.bounds = toRect({ maskRect.x, maskRect.y }, { maskRect.z, maskRect.w });
@@ -314,7 +329,10 @@ void RegfxCanvas::popMask() {
 }
 
 void RegfxCanvas::pushLayer() {
-    if (!mHasSurface) return;
+    if (!mHasSurface) {
+        mStack.push_back({ Kind::LAYER, 0, nullptr, {}, {} });
+        return;
+    }
     prepare();
     auto pos = mCanvas.saveLayer(regfx::LayerRec {});
     mStack.push_back({ Kind::LAYER, pos, nullptr, {}, {} });

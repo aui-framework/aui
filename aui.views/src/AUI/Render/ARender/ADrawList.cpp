@@ -113,6 +113,12 @@ std::size_t hashLogicalMask(const ADrawList::LogicalMask& m) {
     hash_combine(seed, std::hash<int>()(static_cast<int>(m.type)));
     hash_combine(seed, std::hash<int>()(static_cast<int>(m.op)));
 
+    for (int i = 0; i < 4; ++i) {
+        for (int j = 0; j < 4; ++j) {
+            hash_combine(seed, std::hash<float>()(m.transform[i][j]));
+        }
+    }
+
     if (m.type == ADrawList::LogicalMask::Type::Rect || m.type == ADrawList::LogicalMask::Type::RoundedRect) {
         hash_combine(seed, std::hash<float>()(m.rect.p1.x));
         hash_combine(seed, std::hash<float>()(m.rect.p1.y));
@@ -164,9 +170,17 @@ ADrawList::LogicalMask::Type effectiveMaskType(const ADrawList::LogicalMask& mas
     return mask.type;
 }
 
+/**
+ * Whether the transform keeps rects axis aligned rects: then the world rect of a clip is the clip itself, not just its
+ * bounding box.
+ */
+bool keepsRectsAxisAligned(const glm::mat4& transform) {
+    return ACanvas::isSimple(transform);
+}
+
 bool isMaskScissorOnly(const ADrawList::LogicalMask& mask) {
     return effectiveMaskType(mask) == ADrawList::LogicalMask::Type::Rect &&
-           mask.op == AClipOp::OP_INTERSECT;
+           mask.op == AClipOp::OP_INTERSECT && keepsRectsAxisAligned(mask.transform);
 }
 
 bool overlaps(const ADrawList::StoredCommand& command, const ARect<float>& rect) {
@@ -453,17 +467,24 @@ ARect<float> ADrawList::boundingBoxOfCommand(const StoredCommand::Command& cmd, 
         [&](const ADrawList::BoxShadowInner& v) {
             lo = v.position; hi = v.position + v.size;
         },
+        // a stroke and a point reach half of their width beyond their points
         [&](const ADrawList::Lines& v) {
             for (auto p : v.points) { lo = glm::min(lo, p); hi = glm::max(hi, p); }
+            const auto half = glm::vec2(v.width.getValuePx() * 0.5f + 1.f);
+            lo -= half; hi += half;
         },
         [&](const ADrawList::LineBatches& v) {
             for (auto& p : v.points) {
                 lo = glm::min(lo, p.first);  lo = glm::min(lo, p.second);
                 hi = glm::max(hi, p.first);  hi = glm::max(hi, p.second);
             }
+            const auto half = glm::vec2(v.width.getValuePx() * 0.5f + 1.f);
+            lo -= half; hi += half;
         },
         [&](const ADrawList::Points& v) {
             for (auto p : v.points) { lo = glm::min(lo, p); hi = glm::max(hi, p); }
+            const auto half = glm::vec2(v.size.getValuePx() * 0.5f + 1.f);
+            lo -= half; hi += half;
         },
         [&](const ADrawList::SquareSector& v) {
             lo = v.position; hi = v.position + v.size;
@@ -491,11 +512,14 @@ void ADrawList::add(StoredCommand::Command cmd, const glm::mat4& transform, APai
             mClipStack << mCurrentClipRect;
             mClipRawStack << (intersects ? world_rect : NO_CLIP);
             if (intersects) {
+                // the bounding box of a rotated clip is a scissor around it; the mask below cuts the rest
                 mCurrentClipRect = mCurrentClipRect.intersect(world_rect);
-            } else {
+            }
+            const bool pushesMask = !intersects || !keepsRectsAxisAligned(transform);
+            if (pushesMask) {
                 mMaskStack.push_back({ LogicalMask::Type::Rect, v.op, v.rect, 0.f, nullptr, {}, transform });
             }
-            mClipPushedMask << !intersects;
+            mClipPushedMask << pushesMask;
             return true;
         },
         [&](const PushClipRoundedRect& v) {
@@ -630,8 +654,13 @@ void ADrawList::add(StoredCommand::Command cmd, const glm::mat4& transform, APai
             mask_world = transformRect(mask.rect, mask.transform);
         }
 
-        if (eff_type == LogicalMask::Type::RoundedRect) {
-            ARect<float> safe_inner = { mask_world.p1 + glm::vec2(mask.radius), mask_world.p2 - glm::vec2(mask.radius) };
+        if (!keepsRectsAxisAligned(mask.transform) && eff_type != LogicalMask::Type::Texture) {
+            // mask_world is only the bounding box of the shape: nothing is known to be inside of it
+            if (mask.op == AClipOp::OP_INTERSECT && isFullyOutside(bbox, mask_world)) return;
+            if (mask.op == AClipOp::OP_DIFFERENCE && isFullyOutside(bbox, mask_world)) continue;
+        } else if (eff_type == LogicalMask::Type::RoundedRect) {
+            const float radius = mask.radius * std::max(mask.transform[0][0], mask.transform[1][1]);
+            ARect<float> safe_inner = { mask_world.p1 + glm::vec2(radius), mask_world.p2 - glm::vec2(radius) };
 
             if (mask.op == AClipOp::OP_INTERSECT) {
                 if (isFullyOutside(bbox, mask_world))  return;
@@ -798,16 +827,17 @@ void ADrawList::resolvePhysicalMasks(IRendererBackend& renderer) {
                     glm::vec4   rect_for_apply(mask_bounds.p1.x, mask_bounds.p1.y,
                                                mask_bounds.size().x, mask_bounds.size().y);
 
+                    // the shape is drawn in its own space, so that rotated and scaled clips (and their radii) are exact
                     if (eff_type == LogicalMask::Type::RoundedRect) {
                         generated_mask = renderer.createRoundedRectMask(
-                            world_rect, mask.radius,
+                            mask.rect, mask.radius,
                             mask.op == AClipOp::OP_DIFFERENCE,
-                            mask_bounds);
+                            mask_bounds, mask.transform);
                     } else {
                         generated_mask = renderer.createRectMask(
-                            world_rect,
-                            true,
-                            mask_bounds);
+                            mask.rect,
+                            mask.op == AClipOp::OP_DIFFERENCE,
+                            mask_bounds, mask.transform);
                     }
 
                     if (generated_mask) {

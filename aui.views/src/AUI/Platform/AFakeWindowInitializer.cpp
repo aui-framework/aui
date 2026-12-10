@@ -9,6 +9,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
+#include "AFakeWindowInitializer.h"
 #include <AUI/Render/ARender/IRendererBackend.h>
 #include <AUI/Render/ACanvas.hpp>
 #include <AUI/Render/ARender/AUIRenderer.h>
@@ -76,10 +77,12 @@ namespace {
                                const _<ITexture>& mask2, const glm::vec4& mask2Rect) override {
             return { nullptr, glm::vec4(0.f) };
         }
-        _<ITexture> createRectMask(const ARect<float>& rect, bool inverted, const ARect<float>& bounds) override {
+        _<ITexture> createRectMask(const ARect<float>& rect, bool inverted, const ARect<float>& bounds,
+                                   const glm::mat4& transform) override {
             return nullptr;
         }
-        _<ITexture> createRoundedRectMask(const ARect<float>& rect, float radius, bool inverted, const ARect<float>& bounds) override {
+        _<ITexture> createRoundedRectMask(const ARect<float>& rect, float radius, bool inverted,
+                                          const ARect<float>& bounds, const glm::mat4& transform) override {
             return nullptr;
         }
 
@@ -88,10 +91,41 @@ namespace {
     };
 }
 
-struct AFakeWindowInitializer {
+struct AFakeWindowInitializer::Data {
     FakeBackend backend;
     ADrawList dl;
     ADisplayListCanvas canvas;
     AUIRenderer renderer;
-    AFakeWindowInitializer(): canvas(dl, backend), renderer(canvas, backend) {}
+    Data(): canvas(dl, backend), renderer(canvas, backend) {}
 };
+
+AFakeWindowInitializer::AFakeWindowInitializer() : mData(std::make_unique<Data>()) {}
+
+AFakeWindowInitializer::~AFakeWindowInitializer() = default;
+
+void AFakeWindowInitializer::init(const Init& init) {}
+
+void AFakeWindowInitializer::beginPaint(ASurface& window) {}
+
+void AFakeWindowInitializer::endPaint(ASurface& window) {
+    // nothing is presented: what was recorded is dropped
+    mData->dl.clear();
+}
+
+void AFakeWindowInitializer::beginResize(ASurface& window) {}
+
+void AFakeWindowInitializer::endResize(ASurface& window) {}
+
+void AFakeWindowInitializer::destroyNativeWindow(ASurface& window) {}
+
+IRenderer& AFakeWindowInitializer::renderer() {
+    return mData->renderer;
+}
+
+IRendererBackend& AFakeWindowInitializer::backend() {
+    return mData->backend;
+}
+
+ACanvas& AFakeWindowInitializer::canvas() {
+    return mData->canvas;
+}

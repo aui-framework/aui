@@ -120,8 +120,20 @@ public:
     virtual AMergedMask mergeMasks(const _<ITexture>& mask1, const glm::vec4& mask1Rect,
                                    const _<ITexture>& mask2, const glm::vec4& mask2Rect) = 0;
 
-    virtual _<ITexture> createRectMask(const ARect<float>& rect, bool inverted, const ARect<float>& bounds) = 0;
-    virtual _<ITexture> createRoundedRectMask(const ARect<float>& rect, float radius, bool inverted, const ARect<float>& bounds) = 0;
+    /**
+     * @brief A single channel mask of the rect, covering `bounds`.
+     * @param rect the rect in its local space.
+     * @param transform maps the local space of `rect` to the space of `bounds` (i.e., the rect of a rotated view).
+     * @param bounds the area of the mask texture.
+     */
+    virtual _<ITexture> createRectMask(const ARect<float>& rect, bool inverted, const ARect<float>& bounds,
+                                       const glm::mat4& transform) = 0;
+
+    /**
+     * @brief Same as createRectMask, with rounded corners. The radius is in the local space of `rect`.
+     */
+    virtual _<ITexture> createRoundedRectMask(const ARect<float>& rect, float radius, bool inverted,
+                                              const ARect<float>& bounds, const glm::mat4& transform) = 0;
 
     virtual AImage readback(const _<ITexture>& texture) = 0;
 

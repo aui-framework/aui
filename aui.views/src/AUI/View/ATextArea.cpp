@@ -483,7 +483,7 @@ void ATextArea::onLayout(glm::ivec2 size) {
 void ATextArea::render(ARenderContext context) {
     AViewContainerBase::render(context);
     AVector<ARect<int>> selectionRects;
-    if (hasSelection()) {
+    if (hasSelection() && hasFocus()) {
         const auto s = selection();
         const size_t selBegin = s.begin, selEnd = s.end;
         const auto SELECTION_HEIGHT = int(getFontStyle().size);

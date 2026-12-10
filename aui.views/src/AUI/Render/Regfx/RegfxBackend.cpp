@@ -14,6 +14,7 @@
 
 #include "RegfxText.h"
 #include <AUI/Logging/ALogger.h>
+#include <glm/gtc/matrix_transform.hpp>
 
 static constexpr auto LOG_TAG = "RegfxBackend";
 
@@ -114,7 +115,7 @@ void RegfxBackend::endOffscreen(_unique<IOffscreenRenderPass> pass) {
 }
 
 _<ITexture> RegfxBackend::createRoundedRectMask(
-    const ARect<float>& rect, float radius, bool inverted, const ARect<float>& bounds) {
+    const ARect<float>& rect, float radius, bool inverted, const ARect<float>& bounds, const glm::mat4& transform) {
     const glm::u32vec2 size(
         std::max(1u, unsigned(std::ceil(bounds.size().x))), std::max(1u, unsigned(std::ceil(bounds.size().y))));
     auto texture = createTexture(size, APixelFormat::R8_UNORM, TextureFilter::NEAREST);
@@ -126,13 +127,16 @@ _<ITexture> RegfxBackend::createRoundedRectMask(
     if (inverted) {
         paint.blending = Blending::CLEAR;
     }
-    ctx.canvas.roundedRectangle(paint, rect.min() - bounds.min(), rect.size(), radius);
+    ctx.canvas.setTransform(
+        glm::translate(ctx.canvas.getTransform(), glm::vec3(-bounds.min(), 0.f)) * transform);
+    ctx.canvas.roundedRectangle(paint, rect.min(), rect.size(), radius);
     endOffscreen(std::move(pass));
     return texture;
 }
 
-_<ITexture> RegfxBackend::createRectMask(const ARect<float>& rect, bool inverted, const ARect<float>& bounds) {
-    return createRoundedRectMask(rect, 0.f, inverted, bounds);
+_<ITexture> RegfxBackend::createRectMask(
+    const ARect<float>& rect, bool inverted, const ARect<float>& bounds, const glm::mat4& transform) {
+    return createRoundedRectMask(rect, 0.f, inverted, bounds, transform);
 }
 
 IRendererBackend::AMergedMask RegfxBackend::mergeMasks(

@@ -68,12 +68,16 @@ void hashVec4(std::size_t& seed, const glm::vec4& value) {
     hashFloat(seed, value.w);
 }
 
-std::size_t roundedRectMaskCacheKey(const ARect<float>& rect, float radius, bool inverted, const ARect<float>& bounds) {
+std::size_t roundedRectMaskCacheKey(const ARect<float>& rect, float radius, bool inverted, const ARect<float>& bounds,
+                                    const glm::mat4& transform) {
     std::size_t seed = 0;
     hashVec4(seed, toVec4(rect));
     hashFloat(seed, radius);
     aui::hash_combine(seed, inverted);
     hashVec4(seed, toVec4(bounds));
+    for (int i = 0; i < 4; ++i) {
+        hashVec4(seed, transform[i]);
+    }
     return seed;
 }
 
@@ -956,17 +960,17 @@ void SoftwareRenderer::setMask(const _<ITexture>& mask, const glm::vec4& maskRec
     mMaskRect = maskRect;
 }
 
-_<ITexture> SoftwareRenderer::createRectMask(const ARect<float>& rect, bool inverted, const ARect<float>& bounds) {
+_<ITexture> SoftwareRenderer::createRectMask(const ARect<float>& rect, bool inverted, const ARect<float>& bounds,
+                                             const glm::mat4& transform) {
     glm::u32vec2 size(std::max(1u, (unsigned)std::ceil(bounds.size().x)), std::max(1u, (unsigned)std::ceil(bounds.size().y)));
     auto destTexture = createTexture(size, APixelFormat::R8_UNORM);
     AImage destImg(size, APixelFormat::R8_UNORM);
-    
+    const glm::mat4 inverse = glm::inverse(transform);
+
     for (unsigned dy = 0; dy < size.y; ++dy) {
         for (unsigned dx = 0; dx < size.x; ++dx) {
-            float ax = bounds.p1.x + dx + 0.5f;
-            float ay = bounds.p1.y + dy + 0.5f;
-            
-            float val = roundedRectCoverage({ax - rect.p1.x, ay - rect.p1.y}, rect.size(), 0.f, 1.f);
+            const auto local = glm::vec2(inverse * glm::vec4(bounds.p1.x + dx + 0.5f, bounds.p1.y + dy + 0.5f, 0.f, 1.f));
+            float val = roundedRectCoverage(local - rect.p1, rect.size(), 0.f, 1.f);
             if (inverted) val = 1.f - val;
             destImg.set({dx, dy}, AColor(val, 0.f, 0.f, 1.f));
         }
@@ -975,8 +979,9 @@ _<ITexture> SoftwareRenderer::createRectMask(const ARect<float>& rect, bool inve
     return destTexture;
 }
 
-_<ITexture> SoftwareRenderer::createRoundedRectMask(const ARect<float>& rect, float radius, bool inverted, const ARect<float>& bounds) {
-    const auto cacheKey = roundedRectMaskCacheKey(rect, radius, inverted, bounds);
+_<ITexture> SoftwareRenderer::createRoundedRectMask(const ARect<float>& rect, float radius, bool inverted,
+                                                    const ARect<float>& bounds, const glm::mat4& transform) {
+    const auto cacheKey = roundedRectMaskCacheKey(rect, radius, inverted, bounds, transform);
     if (auto it = mRoundedRectMaskCache.find(cacheKey); it != mRoundedRectMaskCache.end()) {
         if (auto texture = it->second.texture.lock()) {
             return texture;
@@ -990,12 +995,12 @@ _<ITexture> SoftwareRenderer::createRoundedRectMask(const ARect<float>& rect, fl
 
     const auto rectSize = rect.size();
     radius = std::max(0.f, std::min(radius, std::min(rectSize.x, rectSize.y) * 0.5f));
+    const glm::mat4 inverse = glm::inverse(transform);
 
     for (unsigned dy = 0; dy < size.y; ++dy) {
         for (unsigned dx = 0; dx < size.x; ++dx) {
-            float ax = bounds.p1.x + dx + 0.5f;
-            float ay = bounds.p1.y + dy + 0.5f;
-            float val = roundedRectCoverage({ax - rect.p1.x, ay - rect.p1.y}, rectSize, radius, 1.f);
+            const auto local = glm::vec2(inverse * glm::vec4(bounds.p1.x + dx + 0.5f, bounds.p1.y + dy + 0.5f, 0.f, 1.f));
+            float val = roundedRectCoverage(local - rect.p1, rectSize, radius, 1.f);
             if (inverted) val = 1.f - val;
             destImg.set({dx, dy}, AColor(val, 0.f, 0.f, 1.f));
         }
