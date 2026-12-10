@@ -13,6 +13,7 @@
 
 #include <X11/Xlib.h>
 #include <X11/XKBlib.h>
+#include "AUI/Platform/AInput.h"
 
 static bool isMouseKeyDown(AInput::Key button) {
     if (PlatformAbstractionX11::ourDisplay == nullptr)
@@ -32,7 +33,12 @@ static bool isMouseKeyDown(AInput::Key button) {
             return buttons & Button1Mask;
         case AInput::RBUTTON:
             return buttons & Button3Mask;
-            // scase Key::MButton:   return buttons & Button2Mask;
+        case AInput::CBUTTON:
+            return buttons & Button2Mask;
+        case AInput::BBUTTON:
+            return buttons & Button4Mask;
+        case AInput::FBUTTON:
+            return buttons & Button5Mask;
         default:
             return false;
     }
@@ -672,7 +678,7 @@ int PlatformAbstractionX11::inputToNative(AInput::Key key) {
 bool PlatformAbstractionX11::inputIsKeyDown(AInput::Key k) {
     if (PlatformAbstractionX11::ourDisplay == nullptr)
         return false;
-    if (k == AInput::Key::LBUTTON || k == AInput::Key::RBUTTON) {
+    if (k == AInput::Key::LBUTTON || k == AInput::Key::RBUTTON || k == AInput::Key::CBUTTON || k == AInput::Key::BBUTTON || k == AInput::Key::FBUTTON) {
         return isMouseKeyDown(k);
     }
     auto keysym = (KeySym) toNative(k);
