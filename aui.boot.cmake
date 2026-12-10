@@ -353,6 +353,7 @@ auib_import(<PackageName> <URL>
             [LINK <STATIC|SHARED>]
             [OVERRIDE packages...]
             [PATCHES patches...]
+            [PRIVATE]
             [VERSION version])
 ```
 
@@ -475,6 +476,17 @@ imported before the dependency. Every package root variable (`${PACKAGE}_ROOT`) 
 build.
 
 `REQUIRES` is a deprecated name of `OVERRIDE`.
+
+#### PRIVATE { #AUIB_PRIVATE }
+
+The package is a part of your binary and nobody else sees it: a shared library that links it statically and exports
+none of its symbols. Your project's parent can then use another copy of the package itself, so the checks below do not
+fail on it. If the parent passes the package via [OVERRIDE](#AUIB_OVERRIDE), its copy is used anyway.
+
+```cmake
+# a static FreeType inside libregfx.so, hidden from the application
+auib_import(freetype https://gitlab.freedesktop.org/freetype/freetype.git VERSION VER-2-13-3 LINK STATIC PRIVATE)
+```
 
 A package must have a single build in your project, otherwise two ABIs of it are mixed in one binary. AUI.Boot fails the
 configure in these cases, suggesting OVERRIDE:
@@ -1050,7 +1062,7 @@ endif()
 # Every project vendors its own copy of aui.boot.cmake, but the whole dependency tree must agree on how packages are
 # resolved and reused (see OVERRIDE), so the newest copy in the tree is used. Increment _auib_script_version on every
 # change of this file's behaviour; copies without it are older than any copy with it.
-set(_auib_script_version 3)
+set(_auib_script_version 4)
 get_filename_component(_auib_this_script "${CMAKE_CURRENT_LIST_FILE}" REALPATH)
 
 # A dependency's build: the parent passes its copy.
@@ -1061,6 +1073,11 @@ if (AUIB_PARENT_BOOT_SCRIPT AND EXISTS "${AUIB_PARENT_BOOT_SCRIPT}" AND NOT AUIB
         return()
     endif()
 endif()
+
+# Lists the parent passes to a dependency's build are joined with "|": a ";" does not survive the way to the command line
+# of cmake.
+string(REPLACE "|" ";" AUIB_INHERITED_PACKAGES "${AUIB_INHERITED_PACKAGES}")
+string(REPLACE "|" ";" AUIB_PARENT_PACKAGES "${AUIB_PARENT_PACKAGES}")
 
 # A subdirectory (i.e., ADD_SUBDIRECTORY import) including its copy after the project's one: functions are global, so
 # an older copy must not redefine them.
@@ -2038,7 +2055,7 @@ function(auib_import AUI_MODULE_NAME URL)
     set(CMAKE_FIND_USE_CMAKE_SYSTEM_PATH FALSE)
     set(CMAKE_FIND_USE_SYSTEM_ENVIRONMENT_PATH FALSE)
 
-    set(options ADD_SUBDIRECTORY ARCHIVE CONFIG_ONLY IMPORTED_FROM_CONFIG)
+    set(options ADD_SUBDIRECTORY ARCHIVE CONFIG_ONLY IMPORTED_FROM_CONFIG PRIVATE)
     set(oneValueArgs VERSION CMAKE_WORKING_DIR PRECOMPILED_URL_PREFIX LINK EXPECTED_BUILD_SPECIFIER)
 
     set(multiValueArgs CMAKE_ARGS COMPONENTS OVERRIDE PATCHES REQUIRES)
@@ -2229,13 +2246,21 @@ function(auib_import AUI_MODULE_NAME URL)
             endif()
         endforeach()
         # an import replayed from a package config takes the producer's exact build (see EXPECTED_BUILD_SPECIFIER above)
-        if (NOT _inherited_prefix AND NOT AUIB_IMPORT_IMPORTED_FROM_CONFIG
+        if (NOT _inherited_prefix AND NOT AUIB_IMPORT_IMPORTED_FROM_CONFIG AND NOT AUIB_IMPORT_PRIVATE
                 AND AUI_MODULE_NAME_LOWER IN_LIST AUIB_PARENT_PACKAGES)
             message(FATAL_ERROR "${AUIB_PARENT_IMPORTING} imports ${AUI_MODULE_NAME}, which the parent project has "
                     "already imported, but the parent did not pass it. Building another copy of ${AUI_MODULE_NAME} "
                     "would mix two ABIs of it in one binary. Add OVERRIDE ${AUI_MODULE_NAME} to "
                     "auib_import(${AUIB_PARENT_IMPORTING} ...) in the parent project.")
         endif()
+    endif()
+    if (AUIB_IMPORT_PRIVATE AND NOT _inherited_prefix)
+        # for the parent: not a package it may not import after this project (see RESOLVED_PACKAGES)
+        get_property(_private GLOBAL PROPERTY AUIB_PRIVATE_PACKAGES)
+        list(APPEND _private ${AUI_MODULE_NAME_LOWER})
+        list(REMOVE_DUPLICATES _private)
+        set_property(GLOBAL PROPERTY AUIB_PRIVATE_PACKAGES ${_private})
+        set(AUIB_PRIVATE_PACKAGES "${_private}" CACHE INTERNAL "Packages imported with PRIVATE")
     endif()
     if (_inherited_prefix)
         if (NOT EXISTS "${_inherited_prefix}/INSTALLED")
@@ -2445,8 +2470,8 @@ function(auib_import AUI_MODULE_NAME URL)
                     endif()
                 endforeach()
                 # the child uses these to reuse OVERRIDE packages and to reject its own copies of the other ones
-                string(REPLACE ";" "\\;" _inherited_arg "${_inherited}")
-                string(REPLACE ";" "\\;" _parent_packages "${_parent_packages}")
+                list(JOIN _inherited "|" _inherited_arg)
+                list(JOIN _parent_packages "|" _parent_packages)
                 get_property(_boot_script GLOBAL PROPERTY AUIB_BOOT_SCRIPT)
                 get_property(_boot_version GLOBAL PROPERTY AUIB_BOOT_SCRIPT_VERSION)
                 list(APPEND FORWARDED_LIBS
@@ -2588,10 +2613,17 @@ function(auib_import AUI_MODULE_NAME URL)
 
                 # Packages the dependency has imported by itself, for the check of the project's later imports of them
                 # (see AUIB_RESOLVED_BY_).
+                # PRIVATE ones are hidden in the dependency's binary.
                 unset(_child_roots)
+                unset(_child_private)
                 unset(_resolved_packages)
                 if (EXISTS "${DEP_BINARY_DIR}/CMakeCache.txt")
                     file(STRINGS "${DEP_BINARY_DIR}/CMakeCache.txt" _child_roots REGEX "^[^:]+_ROOT:FILEPATH=")
+                    file(STRINGS "${DEP_BINARY_DIR}/CMakeCache.txt" _child_private
+                         REGEX "^AUIB_PRIVATE_PACKAGES:INTERNAL=")
+                    string(REGEX REPLACE "^AUIB_PRIVATE_PACKAGES:INTERNAL=" "" _child_private "${_child_private}")
+                    # file(STRINGS) escapes the ";" of the line
+                    string(REPLACE "\\;" ";" _child_private "${_child_private}")
                 endif()
                 foreach (_line ${_child_roots})
                     if (NOT _line MATCHES "^(.+)_ROOT:FILEPATH=(.*)$")
@@ -2599,7 +2631,7 @@ function(auib_import AUI_MODULE_NAME URL)
                     endif()
                     string(TOLOWER "${CMAKE_MATCH_1}" _child_name)
                     set(_child_prefix "${CMAKE_MATCH_2}")
-                    if (EXISTS "${_child_prefix}/INSTALLED")
+                    if (EXISTS "${_child_prefix}/INSTALLED" AND NOT _child_name IN_LIST _child_private)
                         list(APPEND _resolved_packages "${_child_name}=${_child_prefix}")
                     endif()
                 endforeach()

@@ -12,7 +12,7 @@
 option(AUI_REGFX "Build the regfx renderer (Vulkan, D3D12, Metal, OpenGL, OpenGL ES)" ON)
 set(AUI_REGFX_URL "https://github.com/aui-framework/regfx" CACHE STRING
     "Where to get regfx from: a git URL, or a path to a local checkout (e.g. ../aui-regfx)")
-set(AUI_REGFX_VERSION "bffe8855f94e5f8452db248a7a153f150e23a63a" CACHE STRING "A tag, a branch or a commit of regfx")
+set(AUI_REGFX_VERSION "aaca84698471a6a99b61fa6d0fe91423d9d712a2" CACHE STRING "A tag, a branch or a commit of regfx")
 
 if (NOT AUI_REGFX)
     get_target_property(_aui_views_srcs aui.views SOURCES)
@@ -55,9 +55,16 @@ if ("-DREGFX_GPU_VULKAN=ON" IN_LIST _regfx_gpu_args)
 endif ()
 
 # web pages, Android and iOS applications are linked statically (see aui.image for lunasvg)
+# regfx is built against AUI's copies of the packages both import. A shared regfx hides its own FreeType and lunasvg
+# (they are PRIVATE there), a static one is linked with AUI's.
 set(_regfx_link SHARED)
+set(_regfx_override ZLIB PNG)
+if ("-DREGFX_GPU_VULKAN=ON" IN_LIST _regfx_gpu_args)
+    list(APPEND _regfx_override VulkanHeaders)
+endif ()
 if (AUI_PLATFORM_EMSCRIPTEN OR AUI_PLATFORM_IOS OR AUI_PLATFORM_ANDROID)
     set(_regfx_link STATIC)
+    list(APPEND _regfx_override Freetype lunasvg)
     # a static regfx finds its dependencies from the application: FreeType is AUI's one
     find_package(freetype CONFIG REQUIRED PATHS "${Freetype_DIR}" NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
     set(AUIB_REGFX_VALIDATE OFF)
@@ -66,6 +73,7 @@ endif ()
 auib_import(regfx ${AUI_REGFX_URL}
         VERSION ${AUI_REGFX_VERSION}
         LINK ${_regfx_link}
+        OVERRIDE ${_regfx_override}
         CMAKE_ARGS
             ${_regfx_gpu_args}
             -DREGFX_VIDEO=OFF

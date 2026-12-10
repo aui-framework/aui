@@ -1,0 +1,30 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index ce70f6b..005f1c8 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -672,8 +672,24 @@ if (NOT SKIP_INSTALL_LIBRARIES AND NOT SKIP_INSTALL_ALL)
+   install(
+     EXPORT freetype-targets
+       DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/freetype
+-      FILE freetype-config.cmake
++      FILE freetype-targets.cmake
+       COMPONENT headers)
++  # AUI: a static FreeType links ZLIB::ZLIB and PNG::PNG, the package finds them before its targets
++  file(WRITE ${PROJECT_BINARY_DIR}/freetype-config.cmake.in [=[
++include(CMakeFindDependencyMacro)
++if (@ZLIB_FOUND@ AND NOT TARGET ZLIB::ZLIB)
++  find_dependency(ZLIB)
++endif ()
++if (@PNG_FOUND@ AND NOT TARGET PNG::PNG)
++  find_dependency(PNG)
++endif ()
++include("${CMAKE_CURRENT_LIST_DIR}/freetype-targets.cmake")
++]=])
++  configure_file(${PROJECT_BINARY_DIR}/freetype-config.cmake.in ${PROJECT_BINARY_DIR}/freetype-config.cmake @ONLY)
++  install(
++    FILES ${PROJECT_BINARY_DIR}/freetype-config.cmake
++    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/freetype
++    COMPONENT headers)
+   install(
+     FILES ${PROJECT_BINARY_DIR}/freetype-config-version.cmake
+     DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/freetype

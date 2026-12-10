@@ -18,6 +18,8 @@ if (OPENGL_FOUND OR ANDROID OR IOS)
         auib_import(Freetype https://github.com/freetype/freetype
                     VERSION VER-2-14-1
                     CONFIG_ONLY
+                    # the package config of a static FreeType finds zlib and libpng
+                    PATCHES cmake/freetype.patch
                     CMAKE_ARGS
                       -DFT_DISABLE_BZIP2=ON
                       # the color emoji of bitmap fonts (CBDT, sbix) are PNG; libpng is the one of aui.image
