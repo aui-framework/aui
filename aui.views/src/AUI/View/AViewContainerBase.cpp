@@ -55,20 +55,12 @@ ARect<int> transformedBounds(const glm::mat4& transform, const ARect<int>& rect)
 
 void AViewContainerBase::onLayout(glm::ivec2 size) {
     AView::onLayout(size);
-    AUI_ASSERT(!mRepaintTrap.hasValue());
-    mRepaintTrap.emplace();
-    AUI_DEFER { mRepaintTrap.reset(); };
     if (mLayout) {
         std::unique_lock lock(mViewsSafeIteration, std::try_to_lock);
         if (!lock) {
             throw AException("onLayout: can't ensure safe iteration");
         }
         mLayout->layout(mPadding.left, mPadding.top, size.x - mPadding.horizontal(), size.y - mPadding.vertical());
-    }
-    if (mRepaintTrap->triggered) {
-        // if the trap is triggered during resize, it means at least one view has changed its position or size hence
-        // we would like to repaint whole container
-        redraw();
     }
     mConsumesClickCache.reset();
 }
@@ -98,6 +90,8 @@ void AViewContainerBase::drawView(const _<AView>& view, ARenderContext ctx) {
     }
 
     auto saved = ctx.canvas.save();
+    // the view may leave its clips and masks pushed, or throw in the middle of drawing
+    AUI_DEFER { ctx.canvas.restore(saved); };
     ctx.canvas.setOpacity(ctx.canvas.getOpacity() * view->getOpacity());
 
     auto shiftedContext = ctx.withShiftedPosition(view->getPosition());
@@ -114,10 +108,7 @@ void AViewContainerBase::drawView(const _<AView>& view, ARenderContext ctx) {
         view->postRender(shiftedContext);
     } catch (const AException& e) {
         ALogger::err(LOG_TAG) << "Unable to render view: " << e;
-        return;
     }
-
-    ctx.canvas.restore(saved);
 }
 
 AViewContainerBase::AViewContainerBase() {}
@@ -298,9 +289,6 @@ void AViewContainerBase::removeView(size_t index) {
 }
 
 void AViewContainerBase::render(ARenderContext context) {
-    if (mOverflow == AOverflow::HIDDEN || mOverflow == AOverflow::HIDDEN_FROM_THIS) {
-        //context.clipRect = context.clipRect.intersect(ARect<float>::fromTopLeftPositionAndSize({0, 0}, getSize()));
-    }
     AView::render(context);
     renderChildren(context);
 }

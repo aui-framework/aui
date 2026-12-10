@@ -154,29 +154,9 @@ void AView::render(ARenderContext ctx) {
         }
     }
 
-    // mask
-    if (mOverflow == AOverflow::HIDDEN_FROM_THIS || mOverflow == AOverflow::HIDDEN) {
-        if (mOverflowMask == AOverflowMask::ROUNDED_RECT) {
-            ctx.canvas.pushClipRoundedRect(ARect<float>::fromTopLeftPositionAndSize({0, 0}, getSize()), getBorderRadius());
-        } else if (mOverflowMask == AOverflowMask::RECT) {
-            ctx.canvas.pushClipRect(ARect<float>::fromTopLeftPositionAndSize({0, 0}, getSize()));
-        } else {
-            if (!mMaskTexture || mMaskTexture->getSize() != glm::u32vec2(getSize())) {
-                mMaskTexture = ctx.backend.createTexture(getSize(), APixelFormat::R8_UNORM);
-                mRedrawRequested = true;
-            }
-            if (mRedrawRequested) {
-                auto pass = ctx.backend.beginOffscreen(mMaskTexture);
-                auto offctx = pass->context();
-                offctx.canvas.clear();
-                APaint maskPaint;
-                maskPaint.brush = ASolidBrush{AColor::WHITE};
-                offctx.canvas.roundedRectangle(maskPaint, {0, 0}, getSize(), getBorderRadius());
-                ctx.backend.endOffscreen(std::move(pass));
-                mRedrawRequested = false;
-            }
-            ctx.canvas.pushMask(mMaskTexture, glm::vec4(0.f, 0.f, getSize()));
-        }
+    // HIDDEN_FROM_THIS clips the view's own styles as well as its children
+    if (mOverflow == AOverflow::HIDDEN_FROM_THIS) {
+        pushOverflowMask(ctx);
     }
 
     // draw list
@@ -189,10 +169,45 @@ void AView::render(ARenderContext ctx) {
         }
     }
 
+    // HIDDEN clips the children only
+    if (mOverflow == AOverflow::HIDDEN) {
+        pushOverflowMask(ctx);
+    }
+
     if (auto w = mAss[int(ass::prop::PropertySlot::BACKGROUND_EFFECT)]) {
         w->renderFor(this, ctx);
     }
     mRedrawRequested = false;
+}
+
+void AView::pushOverflowMask(ARenderContext ctx) {
+    const auto bounds = ARect<float>::fromTopLeftPositionAndSize({ 0, 0 }, getSize());
+    switch (mOverflowMask) {
+        case AOverflowMask::ROUNDED_RECT:
+            ctx.canvas.pushClipRoundedRect(bounds, getBorderRadius());
+            return;
+        case AOverflowMask::RECT:
+            ctx.canvas.pushClipRect(bounds);
+            return;
+        case AOverflowMask::BACKGROUND_IMAGE_ALPHA:
+            break;
+    }
+
+    if (!mMaskTexture || mMaskTexture->getSize() != glm::u32vec2(getSize())) {
+        mMaskTexture = ctx.backend.createTexture(getSize(), APixelFormat::R8_UNORM);
+        mRedrawRequested = true;
+    }
+    if (mRedrawRequested) {
+        // a single channel target keeps the alpha of what is drawn to it
+        auto pass = ctx.backend.beginOffscreen(mMaskTexture);
+        auto maskContext = pass->context();
+        maskContext.canvas.clear();
+        if (auto backgroundImage = mAss[int(ass::prop::PropertySlot::BACKGROUND_IMAGE)]) {
+            backgroundImage->renderFor(this, maskContext);
+        }
+        ctx.backend.endOffscreen(std::move(pass));
+    }
+    ctx.canvas.pushMask(mMaskTexture, glm::vec4(0.f, 0.f, getSize()));
 }
 
 static void walkToParentStack(AView* view, aui::invocable<AView*> auto&& callback) {
@@ -555,6 +570,8 @@ void AView::setPosition(glm::ivec2 position) {
     if (mPosition == position) [[unlikely]] {
         return;
     }
+    // the window redraws only what is invalidated: the pixels at the old position, too
+    redraw();
     mPosition = position;
     redraw();
     emit mPositionChanged(position);
@@ -576,6 +593,8 @@ void AView::setSize(glm::ivec2 size) {
     if (mSize == newSize) [[unlikely]] {
         return;
     }
+    // the pixels outside of the new size, if it shrinks
+    redraw();
     mSize = newSize;
     redraw();
     emit mSizeChanged(newSize);
@@ -718,8 +737,13 @@ ALayoutDirection AView::parentLayoutDirection() const noexcept {
 
 void AView::setCustomStyle(ass::PropertyListRecursive rule) {
     AUI_ASSERT_UI_THREAD_ONLY();
-    mCustomStyleRule = std::move(rule);
+    // mAss points to the properties of the old rule, and the restyle reads them to redraw where the view was shown:
+    // they live until then
+    const auto oldRule = std::exchange(mCustomStyleRule, std::move(rule));
     if (mAssHelper == nullptr) {
+        // no restyle until the next ensureAssUpdated, which reads mAss too
+        redraw();
+        aui::zero(mAss);
         return;
     }
     AUI_ASSERTX(mAssHelper != nullptr, "invalidateAllStyles requires mAssHelper to be initialized");

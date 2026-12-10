@@ -1220,7 +1220,15 @@ private:
      */
     AOverflowMask mOverflowMask = AOverflowMask::ROUNDED_RECT;
 
+    /**
+     * @brief The mask of AOverflowMask::BACKGROUND_IMAGE_ALPHA.
+     */
     _<ITexture> mMaskTexture;
+
+    /**
+     * @brief Clips what is drawn afterwards by mOverflowMask; ACanvas::restore of the caller pops it.
+     */
+    void pushOverflowMask(ARenderContext ctx);
 
     /**
      * @see Visibility
