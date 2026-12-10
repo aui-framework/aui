@@ -23,7 +23,9 @@ elseif(AUI_PLATFORM_EMSCRIPTEN OR AUI_PLATFORM_IOS OR AUI_PLATFORM_ANDROID)
                 VERSION efcc2a130dc079fe57ce21edcb557c88830f8228
                 LINK STATIC
                 PATCHES cmake/lunasvg.patch
-                CMAKE_ARGS -DLUNASVG_DISABLE_LOAD_SYSTEM_FONTS=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5)
+                # svg2png would need a signing team on iOS
+                CMAKE_ARGS -DLUNASVG_DISABLE_LOAD_SYSTEM_FONTS=ON -DLUNASVG_BUILD_EXAMPLES=OFF
+                           -DCMAKE_POLICY_VERSION_MINIMUM=3.5)
 else()
     auib_import(lunasvg https://github.com/sammycage/lunasvg
                 VERSION v3.3.0
