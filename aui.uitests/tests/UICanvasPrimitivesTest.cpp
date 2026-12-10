@@ -22,7 +22,7 @@ using namespace declarative;
 using namespace ass;
 
 namespace {
-constexpr int SIZE = 100;
+constexpr int VIEW_SIZE = 100;
 
 /**
  * Draws with the canvas whatever the test gives it.
@@ -58,7 +58,7 @@ protected:
         mWindow = _new<AWindow>();
         mWindow->setContents(Centered {
           mView AUI_OVERRIDE_STYLE {
-            FixedSize { AMetric(SIZE, AMetric::T_PX) },
+            FixedSize { AMetric(VIEW_SIZE, AMetric::T_PX) },
             BackgroundSolid { AColor::WHITE },
           },
         });
@@ -89,7 +89,7 @@ TEST_F(UICanvasPrimitives, LinesUseBrushColor) {
  */
 TEST_F(UICanvasPrimitives, ThickLineNearClipEdge) {
     show([](ARenderContext ctx) {
-        ctx.canvas.pushClipRect(ARect<float>::fromTopLeftPositionAndSize({ 0, 50 }, { SIZE, 50 }));
+        ctx.canvas.pushClipRect(ARect<float>::fromTopLeftPositionAndSize({ 0, 50 }, { VIEW_SIZE, 50 }));
         const glm::vec2 line[] = { { 10, 46 }, { 90, 46 } };
         ctx.canvas.lines(APaint { ASolidBrush { AColor::RED } }, line, ABorderStyle::Solid {}, 16_px);
         ctx.canvas.popClipRect();
@@ -104,16 +104,16 @@ TEST_F(UICanvasPrimitives, ThickLineNearClipEdge) {
 TEST_F(UICanvasPrimitives, RotatedClip) {
     show([](ARenderContext ctx) {
         auto saved = ctx.canvas.save();
-        ctx.canvas.translate({ SIZE / 2, SIZE / 2 });
+        ctx.canvas.translate({ VIEW_SIZE / 2, VIEW_SIZE / 2 });
         ctx.canvas.rotate(AAngleRadians(glm::radians(45.f)));
-        ctx.canvas.translate({ -SIZE / 4, -SIZE / 4 });
+        ctx.canvas.translate({ -VIEW_SIZE / 4, -VIEW_SIZE / 4 });
         // a diamond of the diagonal ~71px around the center
-        ctx.canvas.pushClipRect(ARect<float>::fromTopLeftPositionAndSize({ 0, 0 }, { SIZE / 2, SIZE / 2 }));
+        ctx.canvas.pushClipRect(ARect<float>::fromTopLeftPositionAndSize({ 0, 0 }, { VIEW_SIZE / 2, VIEW_SIZE / 2 }));
         ctx.canvas.setTransformForced(glm::mat4(1.f));
-        ctx.canvas.rectangle(APaint { ASolidBrush { AColor::RED } }, { -SIZE, -SIZE }, { SIZE * 4, SIZE * 4 });
+        ctx.canvas.rectangle(APaint { ASolidBrush { AColor::RED } }, { -VIEW_SIZE, -VIEW_SIZE }, { VIEW_SIZE * 4, VIEW_SIZE * 4 });
         ctx.canvas.restore(saved);
     });
-    EXPECT_TRUE(isRed(pixel({ SIZE / 2, SIZE / 2 }))) << "center";
+    EXPECT_TRUE(isRed(pixel({ VIEW_SIZE / 2, VIEW_SIZE / 2 }))) << "center";
     // inside of the bounding box of the diamond, outside of the diamond
     EXPECT_FALSE(isRed(pixel({ 20, 20 }))) << pixel({ 20, 20 });
     EXPECT_FALSE(isRed(pixel({ 80, 80 }))) << pixel({ 80, 80 });
