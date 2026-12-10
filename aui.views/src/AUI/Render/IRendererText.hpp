@@ -37,7 +37,7 @@ protected:
      * @brief Implementations call it first in draw(): a recording canvas takes the text instead of the drawing.
      * @return true if there's nothing else to do
      */
-    API_AUI_VIEWS bool drawToRecorder(ACanvas& canvas);
+    bool drawToRecorder(ACanvas& canvas);
 
 private:
     friend class IMultiStringCanvas;

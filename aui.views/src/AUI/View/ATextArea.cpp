@@ -484,54 +484,39 @@ void ATextArea::render(ARenderContext context) {
     AViewContainerBase::render(context);
     AVector<ARect<int>> selectionRects;
     if (hasSelection()) {
-        auto s = selection();
+        const auto s = selection();
+        const size_t selBegin = s.begin, selEnd = s.end;
         const auto SELECTION_HEIGHT = int(getFontStyle().size);
-        auto displayText = getDisplayText();
-        auto glyphWidth = [&](char32_t c) {
-            if (c == U'\n') {
-                return 0;
-            }
-            if (c == U' ') {
-                return getFontStyle().getSpaceWidth();
-            }
-            return getFontStyle().getWidth(std::u32string_view(&c, 1));
-        };
+        performLayout();
 
-        for (size_t i = s.begin; i < s.end && i < displayText.size();) {
-            if (displayText[i] == U'\n') {
-                ++i;
+        // one pass over the entities: the selected part of each one is a span, and the spans of the same line are
+        // merged into one rectangle. Entity positions are in view coordinates, padding included.
+        size_t entityBegin = 0;
+        for (const auto& e : entities()) {
+            if (entityBegin >= selEnd) {
+                break;
+            }
+            const auto count = e->getCharacterCount();
+            const auto entityEnd = entityBegin + count;
+            if (entityEnd <= selBegin || e->forcesNextLine()) {
+                entityBegin = entityEnd;
                 continue;
             }
-
-            auto beginPos = getPosByIndex(i) + mPadding.leftTop();
-            auto lineY = beginPos.y;
-            auto lineEnd = i;
-
-            for (; lineEnd < s.end && lineEnd < displayText.size(); ++lineEnd) {
-                if (displayText[lineEnd] == U'\n') {
-                    break;
-                }
-                if (lineEnd != i && getPosByIndex(lineEnd).y != lineY) {
-                    break;
-                }
-            }
-
-            auto lastCharIndex = lineEnd - 1;
-            auto endPos = getPosByIndex(lineEnd) + mPadding.leftTop();
-            if (endPos.y != lineY) {
-                endPos = (getPosByIndex(lastCharIndex) + mPadding.leftTop()) + glm::ivec2(glyphWidth(displayText[lastCharIndex]), 0);
-            }
-
-            if (endPos.x <= beginPos.x) {
-                i = lineEnd + (lineEnd < displayText.size() && displayText[lineEnd] == U'\n');
+            const auto from = e->getPosByIndex(std::max(selBegin, entityBegin) - entityBegin);
+            const auto toX = e->getPosByIndex(std::min(selEnd, entityEnd) - entityBegin).x;
+            entityBegin = entityEnd;
+            if (toX <= from.x) {
                 continue;
             }
-
-            selectionRects << ARect<int>{
-                .p1 = beginPos,
-                .p2 = {endPos.x, beginPos.y + SELECTION_HEIGHT},
+            if (!selectionRects.empty() && selectionRects.last().p1.y == from.y &&
+                selectionRects.last().p2.x >= from.x) {
+                selectionRects.last().p2.x = glm::max(selectionRects.last().p2.x, toX);
+                continue;
+            }
+            selectionRects << ARect<int> {
+                .p1 = from,
+                .p2 = { toX, from.y + SELECTION_HEIGHT },
             };
-            i = lineEnd + (lineEnd < displayText.size() && displayText[lineEnd] == U'\n');
         }
     }
     drawSelectionBeforeAndAfter(context.canvas, selectionRects, [&] {
