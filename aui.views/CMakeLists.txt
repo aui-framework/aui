@@ -84,7 +84,6 @@ if (OPENGL_FOUND OR ANDROID OR IOS)
     else ()
         aui_compile_assets(aui.views EXCLUDE uni/font/Roboto.ttf)
     endif ()
-    aui_compile_assets(aui.views DIR shaders)
 
     target_compile_definitions(aui.views PRIVATE
         $<$<OR:$<PLATFORM_ID:MinGW>,$<PLATFORM_ID:Windows>>:UNICODE=1>
