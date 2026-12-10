@@ -20,7 +20,8 @@ if (OPENGL_FOUND OR ANDROID OR IOS)
                     CONFIG_ONLY
                     CMAKE_ARGS
                       -DFT_DISABLE_BZIP2=ON
-                      -DFT_DISABLE_PNG=ON
+                      # the color emoji of bitmap fonts (CBDT, sbix) are PNG; libpng is the one of aui.image
+                      -DFT_REQUIRE_PNG=ON
                       -DFT_DISABLE_HARFBUZZ=ON
                       -DFT_DISABLE_BROTLI=ON
                       -DCMAKE_POLICY_VERSION_MINIMUM=3.5
