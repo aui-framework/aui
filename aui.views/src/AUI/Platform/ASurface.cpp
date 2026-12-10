@@ -34,9 +34,6 @@
 #include <AUI/UITestState.h>
 #include <AUI/Platform/AImeConnection.h>
 #include <AUI/View/detail/FramePhase.h>
-#if AUI_PLATFORM_LINUX
-#include <AUI/Platform/linux/IPlatformAbstraction.h>
-#endif
 
 static constexpr auto LOG_TAG = "ASurface";
 
@@ -648,7 +645,6 @@ ASurface*& ASurface::currentWindowStorage() {
 }
 
 void ASurface::openImeConnection() {
-#if AUI_PLATFORM_LINUX
     if (mImeConnection || !mIsFocused || UITestState::isTesting()) {
         return;
     }
@@ -659,14 +655,13 @@ void ASurface::openImeConnection() {
         return;
     }
     auto connection = AImeConnection::create(_<AImeConnection::IClient>(view, client));
-    auto server = IPlatformAbstraction::current().createImeConnection(*window, connection);
+    auto server = window->createImeServer(connection);
     if (!server || !connection->active() || mFocusedView.lock() != view || !mIsFocused) {
         connection->finish();
         return;
     }
     mImeConnection = connection;
     connection->setServer(std::move(server));
-#endif
 }
 
 void ASurface::closeImeConnection() {

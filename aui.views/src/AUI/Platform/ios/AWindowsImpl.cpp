@@ -165,3 +165,4 @@ void AWindow::setMobileScreenOrientation(AScreenOrientation screenOrientation) {
     _aui_ios_setMobileScreenOrientation(screenOrientation);
 }
 
+_unique<AImeConnection::IServer> AWindow::createImeServer(const _<AImeConnection>& connection) { return nullptr; }

@@ -20,6 +20,43 @@ _<AImeConnection> AImeConnection::create(const _<IClient>& client) {
 
 AImeConnection::AImeConnection(const _<IClient>& client) : mClient(client) {}
 
+AImeConnection::Preedit
+AImeConnection::preeditFromUtf16(std::u16string_view text, size_t cursor, size_t targetBegin, size_t targetEnd) {
+    Preedit preedit;
+    preedit.text.reserve(text.size());
+    // codePointAt[i]: index of the code point containing UTF-16 unit i; codePointAt[text.size()] is the length.
+    AVector<size_t> codePointAt;
+    codePointAt.reserve(text.size() + 1);
+    for (size_t i = 0; i < text.size(); ++i) {
+        const char16_t unit = text[i];
+        codePointAt << preedit.text.size();
+        if (unit >= 0xD800 && unit <= 0xDBFF && i + 1 < text.size() && text[i + 1] >= 0xDC00 && text[i + 1] <= 0xDFFF) {
+            codePointAt << preedit.text.size();
+            preedit.text.push_back(0x10000 + ((char32_t(unit) - 0xD800) << 10) + (char32_t(text[i + 1]) - 0xDC00));
+            ++i;
+            continue;
+        }
+        preedit.text.push_back(unit >= 0xD800 && unit <= 0xDFFF ? U'\uFFFD' : char32_t(unit));
+    }
+    codePointAt << preedit.text.size();
+    const auto toCodePoints = [&](size_t offset) { return codePointAt[std::min(offset, text.size())]; };
+
+    preedit.cursor = toCodePoints(cursor);
+    const auto begin = toCodePoints(std::min(targetBegin, targetEnd));
+    const auto end = toCodePoints(std::max(targetBegin, targetEnd));
+    const auto length = preedit.text.size();
+    if (begin > 0) {
+        preedit.spans << Span { 0, begin, Span::Style::UNDERLINE };
+    }
+    if (end > begin) {
+        preedit.spans << Span { begin, end, Span::Style::SELECTED };
+    }
+    if (length > end) {
+        preedit.spans << Span { end, length, Span::Style::UNDERLINE };
+    }
+    return preedit;
+}
+
 AImeConnection::~AImeConnection() { finish(); }
 
 _<AImeConnection::IClient> AImeConnection::client() const noexcept {

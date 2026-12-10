@@ -92,6 +92,18 @@ public:
     };
 
     static _<AImeConnection> create(const _<IClient>& client);
+
+    /**
+     * @brief Builds a preedit from UTF-16 offsets, as Win32 IMM and AppKit report a composition.
+     * @param text composition text.
+     * @param cursor caret offset in UTF-16 units.
+     * @param targetBegin start of the clause being converted, in UTF-16 units.
+     * @param targetEnd end of that clause; equal to `targetBegin` when no clause is targeted.
+     * @details The targeted clause is drawn selected and the rest of the composition underlined. Offsets past the end
+     * of `text` or inside a surrogate pair are clamped to a code point boundary.
+     */
+    static Preedit preeditFromUtf16(std::u16string_view text, size_t cursor, size_t targetBegin, size_t targetEnd);
+
     ~AImeConnection();
     AImeConnection(const AImeConnection&) = delete;
     AImeConnection& operator=(const AImeConnection&) = delete;

@@ -149,7 +149,7 @@ if (OPENGL_FOUND OR ANDROID OR IOS)
 
         if (WIN32)
             aui_link(aui.views PRIVATE dwmapi)
-            aui_link(aui.views PRIVATE winmm)
+            aui_link(aui.views PRIVATE winmm imm32)
             aui_link(aui.views PRIVATE shlwapi shell32 ole32)
             if (MINGW)
                 find_package(ZLIB REQUIRED)

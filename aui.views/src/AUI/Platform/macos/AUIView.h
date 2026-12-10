@@ -12,6 +12,7 @@
 #pragma once
 
 #import <Cocoa/Cocoa.h>
+#include <AUI/Platform/AImeConnection.h>
 
 class AWindow;
 
@@ -22,4 +23,8 @@ class AWindow;
  */
 @interface AUIView : NSView<NSTextInputClient>
     - (AUIView*) initWithWindow:(AWindow*)window;
+    /**
+     * @brief Creates the input method adapter of the focused editor; AppKit composes into the view's input context.
+     */
+    - (_unique<AImeConnection::IServer>) createImeServer;
 @end

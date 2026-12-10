@@ -68,13 +68,80 @@ AOptional<NSEventModifierFlags> modifierFlagOf(AInput::Key key) {
             return std::nullopt;
     }
 }
+
+std::u16string toUtf16(id string) {
+    // Could be NSString or NSAttributedString.
+    NSString* text = [string isKindOfClass:[NSAttributedString class]] ? [string string] : string;
+    std::u16string result([text length], u'\0');
+    [text getCharacters:reinterpret_cast<unichar*>(result.data()) range:NSMakeRange(0, [text length])];
+    return result;
 }
+
+/**
+ * @return UTF-16 length of the first codePoints code points of text, as AppKit counts text ranges.
+ */
+size_t utf16Offset(const AString& text, size_t codePoints) {
+    size_t result = 0;
+    for (const auto c : text.utf8()) {
+        if (codePoints-- == 0) {
+            break;
+        }
+        result += c.codepoint() >= 0x10000 ? 2 : 1;
+    }
+    return result;
+}
+
+/**
+ * @return number of code points in the first utf16 units of text.
+ */
+size_t codePointOffset(const AString& text, size_t utf16) {
+    size_t result = 0;
+    for (const auto c : text.utf8()) {
+        const size_t units = c.codepoint() >= 0x10000 ? 2 : 1;
+        if (utf16 < units) {
+            break;
+        }
+        utf16 -= units;
+        ++result;
+    }
+    return result;
+}
+}
+
+@interface AUIView ()
+- (void)imeCancel;
+- (void)imeSetCaret:(ARect<int>)caret;
+@end
+
+namespace {
+/**
+ * @brief AppKit adapter of an input method connection. AppKit's input context belongs to the view, so this only relays
+ * caret and cancellation; the connection is closed before the native window is destroyed.
+ */
+class AppKitImeServer final : public AImeConnection::IServer {
+public:
+    explicit AppKitImeServer(AUIView* view) : mView(view) {}
+
+    void cancel() override { [mView imeCancel]; }
+    void focusOut() override {}
+    void updateCaret(ARect<int> rect) override { [mView imeSetCaret:rect]; }
+
+private:
+    AUIView* mView;
+};
+}   // namespace
 
 @implementation AUIView {
     AWindow* mAWindow;
 
     BOOL _hasMarkedText;
     int _currentKeyDownCode;
+
+    // Composition shown by the focused editor, in AppKit's UTF-16 units.
+    std::u16string mMarkedText;
+    NSRange mMarkedSelection;
+    // Caret of the focused editor in window pixels from the top-left corner, as AImeConnection reports it.
+    AOptional<ARect<int>> mCaret;
 
   // The set of key codes from key down events that we haven't seen the matching
   // key up events yet.
@@ -158,15 +225,41 @@ AOptional<NSEventModifierFlags> modifierFlagOf(AInput::Key key) {
   return YES;
 }
 
+- (void)clearMarkedText {
+    mMarkedText.clear();
+    mMarkedSelection = NSMakeRange(0, 0);
+    _hasMarkedText = NO;
+}
+
+/**
+ * Removes committed text AppKit asks to replace, i.e. the letter under the accent popup of a held key. Marked text is
+ * replaced by the composition itself.
+ */
+- (void)deleteReplacementRange:(NSRange)range connection:(AImeConnection&)connection {
+    if (range.location == NSNotFound || _hasMarkedText) {
+        return;
+    }
+    const auto surrounding = connection.surrounding();
+    if (!surrounding) {
+        return;
+    }
+    const auto begin = codePointOffset(surrounding->text, range.location);
+    const auto end = codePointOffset(surrounding->text, NSMaxRange(range));
+    connection.deleteSurrounding(int(begin) - int(surrounding->cursor), unsigned(end - begin));
+}
+
 - (void)insertText:(id)string replacementRange:(NSRange)replacementRange {
     ALOG_DEBUG(LOG_TAG) << "insertText";
-    // Could be NSString or NSAttributedString, so we have
-    // to test and convert.
-    NSString* text = [string isKindOfClass:[NSAttributedString class]] ? [string string] : string;
-
-    // AUtf8View decodes UTF-8 into code points; iterating the bytes directly would
-    // feed each byte to onCharEntered as a Latin-1 char.
-    for (const auto c : AUtf8View([text UTF8String])) {
+    const AString text(toUtf16(string));
+    auto connection = mAWindow->imeConnection();
+    if (connection && (_hasMarkedText || replacementRange.location != NSNotFound)) {
+        [self deleteReplacementRange:replacementRange connection:*connection];
+        [self clearMarkedText];
+        connection->commit(text);
+        return;
+    }
+    [self clearMarkedText];
+    for (const auto c : text.utf8()) {
         mAWindow->onCharEntered(c);
     }
 }
@@ -183,20 +276,53 @@ AOptional<NSEventModifierFlags> modifierFlagOf(AInput::Key key) {
 
 - (void)setMarkedText:(id)string selectedRange:(NSRange)selectedRange replacementRange:(NSRange)replacementRange {
     ALOG_DEBUG(LOG_TAG) << "setMarkedText";
+    auto connection = mAWindow->imeConnection();
+    if (!connection) {
+        return;
+    }
+    [self deleteReplacementRange:replacementRange connection:*connection];
+    mMarkedText = toUtf16(string);
+    mMarkedSelection = selectedRange;
+    _hasMarkedText = !mMarkedText.empty();
+    // selectedRange is the clause being converted, or the caret when its length is 0
+    connection->preedit(AImeConnection::preeditFromUtf16(
+        mMarkedText, NSMaxRange(selectedRange), selectedRange.location, NSMaxRange(selectedRange)));
 }
 
 - (void)unmarkText {
     ALOG_DEBUG(LOG_TAG) << "unmarkText";
+    // the marked text is accepted as if it was inserted
+    const AString text(mMarkedText);
+    [self clearMarkedText];
+    if (auto connection = mAWindow->imeConnection(); connection && !text.empty()) {
+        connection->commit(text);
+    }
 }
 
 - (NSRange)selectedRange {
     ALOG_DEBUG(LOG_TAG) << "selectedRange";
-    return NSMakeRange(0, 0);
+    auto connection = mAWindow->imeConnection();
+    const auto surrounding = connection ? connection->surrounding() : std::nullopt;
+    if (!surrounding) {
+        return NSMakeRange(NSNotFound, 0);
+    }
+    const auto begin = utf16Offset(surrounding->text, std::min(surrounding->cursor, surrounding->anchor));
+    if (_hasMarkedText) {
+        return NSMakeRange(begin + mMarkedSelection.location, mMarkedSelection.length);
+    }
+    const auto end = utf16Offset(surrounding->text, std::max(surrounding->cursor, surrounding->anchor));
+    return NSMakeRange(begin, end - begin);
 }
 
 - (NSRange)markedRange {
     ALOG_DEBUG(LOG_TAG) << "markedRange";
-    return NSMakeRange(0, 0);
+    auto connection = mAWindow->imeConnection();
+    const auto surrounding = connection ? connection->surrounding() : std::nullopt;
+    if (!_hasMarkedText || !surrounding) {
+        return NSMakeRange(NSNotFound, 0);
+    }
+    const auto begin = utf16Offset(surrounding->text, std::min(surrounding->cursor, surrounding->anchor));
+    return NSMakeRange(begin, mMarkedText.size());
 }
 
 - (BOOL)hasMarkedText {
@@ -228,12 +354,43 @@ AOptional<NSEventModifierFlags> modifierFlagOf(AInput::Key key) {
 
 - (NSRect)firstRectForCharacterRange:(NSRange)range actualRange:(NSRangePointer)actualRange {
     ALOG_DEBUG(LOG_TAG) << "firstRectForCharacterRange";
-    return NSMakeRect(0, 0, 0, 0);
+    // Input methods place their candidate window below this rect. The caret is the only rect editors report.
+    if (actualRange) {
+        *actualRange = range;
+    }
+    NSWindow* window = [self window];
+    if (!mCaret || !window) {
+        return NSZeroRect;
+    }
+    // window pixels from the top-left corner to points from the bottom-left corner of the view
+    const CGFloat scale = [window backingScaleFactor];
+    const NSRect rect = NSMakeRect(mCaret->p1.x / scale,
+                                   [self bounds].size.height - mCaret->p2.y / scale,
+                                   std::max(1, mCaret->p2.x - mCaret->p1.x) / scale,
+                                   (mCaret->p2.y - mCaret->p1.y) / scale);
+    return [window convertRectToScreen:[self convertRect:rect toView:nil]];
 }
 
 - (NSUInteger)characterIndexForPoint:(NSPoint)point {
     ALOG_DEBUG(LOG_TAG) << "characterIndexForPoint";
-    return 0;
+    return NSNotFound;
+}
+
+- (void)imeCancel {
+    if (!_hasMarkedText) {
+        return;
+    }
+    [self clearMarkedText];
+    [[self inputContext] discardMarkedText];
+}
+
+- (void)imeSetCaret:(ARect<int>)caret {
+    mCaret = caret;
+    [[self inputContext] invalidateCharacterCoordinates];
+}
+
+- (_unique<AImeConnection::IServer>)createImeServer {
+    return std::make_unique<AppKitImeServer>(self);
 }
 
 - (void)keyEvent:(NSEvent*)theEvent wasKeyEquivalent:(BOOL)equiv {
@@ -329,10 +486,15 @@ AOptional<NSEventModifierFlags> modifierFlagOf(AInput::Key key) {
       [NSCursor setHiddenUntilMouseMoves:YES];
     }
 
-
+    if (oldHasMarkedText || _hasMarkedText) {
+        // The input method took the key (composing, choosing a candidate, committing); the editor must not see it.
+        // Its release is dropped too, as for any key down that was not forwarded.
+        mUnmatchedKeyDownCodes.erase(keyCode);
+        return;
+    }
     auto key = AInput::fromNative(keyCode);
     gKeyStates[key] = true;
-    mAWindow->onKeyDown(AInput::fromNative(keyCode));
+    mAWindow->onKeyDown(key);
 }
 
 

@@ -25,6 +25,7 @@
 #include "AUI/Thread/AThread.h"
 #include "Ole.h"
 #include "Win32Util.h"
+#include "Win32Ime.h"
 #include "AUI/Platform/APlatform.h"
 #include <AUI/Platform/AMessageBox.h>
 #include <AUI/Platform/AWindowManager.h>
@@ -261,6 +262,10 @@ LRESULT AWindow::winProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 
         case WM_SYSKEYDOWN:
         case WM_KEYDOWN:
+            if (wParam == VK_PROCESSKEY) {
+                // the input method took the key; the composition arrives as WM_IME_COMPOSITION
+                return 0;
+            }
             if (lParam & (1 << 30)) {
                 // autoupdate
                 onKeyRepeat(AInput::fromNative(wParam));
@@ -299,6 +304,33 @@ LRESULT AWindow::winProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
             onCharEntered(char32_t(unit));
             return 0;
         }
+
+        case WM_IME_SETCONTEXT:
+            // AUI editors draw the composition; the IME keeps its candidate window
+            lParam &= ~ISC_SHOWUICOMPOSITIONWINDOW;
+            break;
+
+        // Passed on to DefWindowProc, these show the IME's own composition window and turn the result into WM_CHAR.
+        case WM_IME_STARTCOMPOSITION:
+            if (auto connection = imeConnection()) {
+                connection->updateCaret();
+                return 0;
+            }
+            break;
+
+        case WM_IME_COMPOSITION:
+            if (auto connection = imeConnection()) {
+                aui::win32::ime::handleComposition(hwnd, *connection, lParam);
+                return 0;
+            }
+            break;
+
+        case WM_IME_ENDCOMPOSITION:
+            if (auto connection = imeConnection()) {
+                connection->preedit({});
+                return 0;
+            }
+            break;
 
         case WM_SIZE: {
 
@@ -756,4 +788,11 @@ void AWindow::moveToCenter() {
 
 void AWindow::setMobileScreenOrientation(AScreenOrientation screenOrientation) {
 
+}
+
+_unique<AImeConnection::IServer> AWindow::createImeServer(const _<AImeConnection>& connection) {
+    if (!mHandle) {
+        return nullptr;
+    }
+    return aui::win32::ime::createServer(mHandle);
 }

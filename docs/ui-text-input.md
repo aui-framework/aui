@@ -73,8 +73,8 @@ Dictation goes through the same path:
 | Compose key           | Not built in; [WinCompose](https://github.com/samhocevar/wincompose) adds one                  |
 | Chinese, Japanese, Korean | Add a language with its Microsoft IME in Settings → Time & language, switch with ++win+space++ |
 
-AUI receives text on Windows as committed characters. The composition of an IME is drawn by the system in its own
-window and goes into the field once committed.
+AUI talks to the IME through IMM32 (Text Services Framework IMEs support it as well). The field draws the composition
+inline, and the IME opens its candidate window at the caret.
 
 ## macOS
 
@@ -84,10 +84,10 @@ window and goes into the field once committed.
 | Accents               | Hold a letter key to get a popup with its accented variants                                    |
 | Dead keys             | ++option+e++, then ++e++ → `é`                                                                  |
 | Unicode code point    | Add the "Unicode Hex Input" input source in System Settings → Keyboard → Input Sources, then hold ++option++ and type the hex code |
-| Chinese, Japanese, Korean | Add the input source (Pinyin, Japanese, 2-Set Korean) and switch with ++ctrl+space++ |
+| Chinese, Japanese, Korean | Add the input source (Pinyin, Japanese, 2-Set Korean) and switch with ++ctrl+space++; the composition is shown inline |
 
-AUI receives text on macOS as committed characters, as on Windows. The composition is shown by the input source in
-its candidate window, not inline in the field.
+AUI implements `NSTextInputClient` in its view. The field draws the composition (marked text) inline, and the input
+source opens its candidate window at the caret.
 
 ## Testing input methods
 
