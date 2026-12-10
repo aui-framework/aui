@@ -678,7 +678,7 @@ int PlatformAbstractionX11::inputToNative(AInput::Key key) {
 bool PlatformAbstractionX11::inputIsKeyDown(AInput::Key k) {
     if (PlatformAbstractionX11::ourDisplay == nullptr)
         return false;
-    if (k == AInput::Key::LBUTTON || k == AInput::Key::RBUTTON || k == AInput::Key::CBUTTON || k == AInput::Key::BBUTTON || k == AInput::Key::FBUTTON) {
+    if (k >= AInput::Key::LBUTTON && k <= AInput::Key::FBUTTON) {
         return isMouseKeyDown(k);
     }
     auto keysym = (KeySym) toNative(k);

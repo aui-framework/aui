@@ -23,11 +23,7 @@ public:
     constexpr APointerIndex() noexcept: mValue(AInput::LBUTTON) {}
 
     static constexpr APointerIndex button(AInput::Key button) {
-        assert((button == AInput::LBUTTON ||
-                button == AInput::RBUTTON ||
-                button == AInput::FBUTTON ||
-                button == AInput::BBUTTON ||
-                button == AInput::CBUTTON));
+        assert((button >= AInput::LBUTTON || button <= AInput::FBUTTON));
         return APointerIndex((int)button);
     }
 
