@@ -202,6 +202,15 @@ private:
         if ([[NSApp mainMenu] performKeyEquivalent:theEvent]) {
             return YES;
         }
+        // AppKit binds Ctrl+Cmd+Space to the "Emoji & Symbols" item it adds to a menu titled "Edit"; AUI has no such
+        // menu, so open the Character Viewer for a focused editor directly.
+        constexpr unsigned short KEY_CODE_SPACE = 49; // kVK_Space
+        const auto modifiers = [theEvent modifierFlags] & NSEventModifierFlagDeviceIndependentFlagsMask;
+        if ([theEvent keyCode] == KEY_CODE_SPACE &&
+            modifiers == (NSEventModifierFlagControl | NSEventModifierFlagCommand) && mAWindow->imeConnection()) {
+            [NSApp orderFrontCharacterPalette:self];
+            return YES;
+        }
     }
     [self keyEvent:theEvent wasKeyEquivalent:YES];
     return YES;
