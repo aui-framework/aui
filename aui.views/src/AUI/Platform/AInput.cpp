@@ -147,6 +147,8 @@ AString AInput::getName(Key k)
         case AInput::LBUTTON: return "LButton";
         case AInput::RBUTTON: return "RButton";
         case AInput::CBUTTON: return "CButton";
+        case AInput::BBUTTON: return "BButton";
+        case AInput::FBUTTON: return "FButton";
     }
 }
 
