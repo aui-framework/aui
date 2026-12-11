@@ -13,6 +13,7 @@
 #include "AUI/GL/gl.h"
 #include "AUI/GL/GLDebug.h"
 #include "AUI/Common/AString.h"
+#include "AUI/Platform/AInput.h"
 #include "AUI/Platform/AWindow.h"
 #include "AUI/Util/AImageDrawable.h"
 #include "AUI/Render/IRenderer.h"
@@ -382,7 +383,30 @@ LRESULT AWindow::winProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
             });
             ReleaseCapture();
             return 0;
-
+        case WM_XBUTTONDOWN: {
+            const auto button = GET_XBUTTON_WPARAM(wParam) == XBUTTON1 ? AInput::BBUTTON : AInput::FBUTTON;
+            if (isPressed(APointerIndex::button(button))) {
+                onPointerReleased({
+                    .position = POS,
+                    .pointerIndex = APointerIndex::button(button)
+                });
+            }
+            onPointerPressed({
+                .position = POS,
+                .pointerIndex = APointerIndex::button(button)
+            });
+            SetCapture(mHandle);
+            return true;
+        }
+        case WM_XBUTTONUP: {
+            const auto button = GET_XBUTTON_WPARAM(wParam) == XBUTTON1 ? AInput::BBUTTON : AInput::FBUTTON;
+            onPointerReleased({
+                .position = POS,
+                .pointerIndex = APointerIndex::button(button)
+            });
+            ReleaseCapture();
+            return true;
+        }
         case WM_DPICHANGED: {
             auto prevDpi = getDpiRatio();
             updateDpi();

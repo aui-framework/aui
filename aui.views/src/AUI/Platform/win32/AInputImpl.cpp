@@ -126,6 +126,8 @@ AInput::Key AInput::fromNative(int key) {
 	case VK_LBUTTON:    vkey = AInput::LBUTTON;    break;
 	case VK_RBUTTON:    vkey = AInput::RBUTTON;    break;
 	case VK_MBUTTON:    vkey = AInput::CBUTTON;    break;
+	case VK_XBUTTON1:   vkey = AInput::BBUTTON;    break;
+	case VK_XBUTTON2:   vkey = AInput::FBUTTON;    break;
 	}
 	return vkey;
 }
@@ -238,6 +240,8 @@ int AInput::toNative(Key key) {
 	case AInput::LBUTTON: vkey = VK_LBUTTON;    break;
 	case AInput::RBUTTON: vkey = VK_RBUTTON;    break;
 	case AInput::CBUTTON: vkey = VK_MBUTTON;    break;
+	case AInput::BBUTTON: vkey = VK_XBUTTON1;    break;
+	case AInput::FBUTTON: vkey = VK_XBUTTON2;    break;
 	}
 	return vkey;
 }

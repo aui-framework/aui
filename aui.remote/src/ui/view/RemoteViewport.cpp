@@ -226,7 +226,26 @@ void RemoteViewport::sendPointer(const char* action, glm::vec2 windowPos, AOptio
         { "y", windowPos.y },
     };
     if (mPointer == Pointer::MOUSE && button) {
-        params["button"] = *button == AInput::RBUTTON ? "right" : *button == AInput::CBUTTON ? "middle" : "left";
+        switch (*button) {
+            case AInput::LBUTTON:
+                params["button"] = "left";
+                break;
+            case AInput::RBUTTON:
+                params["button"] = "right";
+                break;
+            case AInput::CBUTTON:
+                params["button"] = "middle";
+                break;
+            case AInput::BBUTTON:
+                params["button"] = "back";
+                break;
+            case AInput::FBUTTON:
+                params["button"] = "forward";
+                break;
+            default:
+                params["button"] = "left";
+                break;
+        }
     }
     if (auto m = modifiers(); !m.asArray().empty()) {
         params["modifiers"] = std::move(m);
