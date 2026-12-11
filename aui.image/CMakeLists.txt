@@ -16,8 +16,8 @@ endif()
 
 if(AUIB_DISABLE)
     find_package(lunasvg REQUIRED CONFIG)
-elseif(AUI_PLATFORM_EMSCRIPTEN OR AUI_PLATFORM_IOS OR AUI_PLATFORM_ANDROID)
-    # these platforms are linked statically, and so is regfx there: a single lunasvg, the one regfx needs (its version
+elseif(NOT BUILD_SHARED_LIBS OR AUI_PLATFORM_EMSCRIPTEN OR AUI_PLATFORM_IOS OR AUI_PLATFORM_ANDROID)
+    # static builds (always on these platforms) link regfx statically, and so is regfx there: a single lunasvg, the one regfx needs (its version
     # and patch, see cmake/dependencies.cmake of regfx)
     auib_import(lunasvg https://github.com/sammycage/lunasvg
                 VERSION efcc2a130dc079fe57ce21edcb557c88830f8228

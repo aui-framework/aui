@@ -54,7 +54,7 @@ if ("-DREGFX_GPU_VULKAN=ON" IN_LIST _regfx_gpu_args)
                        -DCMAKE_POLICY_VERSION_MINIMUM=3.5)
 endif ()
 
-# web pages, Android and iOS applications are linked statically (see aui.image for lunasvg)
+# static builds (always on web pages, Android and iOS) get a static regfx (see aui.image for lunasvg)
 # regfx is built against AUI's copies of the packages both import. A shared regfx hides its own FreeType and lunasvg
 # (they are PRIVATE there), a static one is linked with AUI's.
 set(_regfx_link SHARED)
@@ -62,7 +62,7 @@ set(_regfx_override ZLIB PNG)
 if ("-DREGFX_GPU_VULKAN=ON" IN_LIST _regfx_gpu_args)
     list(APPEND _regfx_override VulkanHeaders)
 endif ()
-if (AUI_PLATFORM_EMSCRIPTEN OR AUI_PLATFORM_IOS OR AUI_PLATFORM_ANDROID)
+if (NOT BUILD_SHARED_LIBS OR AUI_PLATFORM_EMSCRIPTEN OR AUI_PLATFORM_IOS OR AUI_PLATFORM_ANDROID)
     set(_regfx_link STATIC)
     list(APPEND _regfx_override Freetype lunasvg)
     # a static regfx finds its dependencies from the application: FreeType is AUI's one
