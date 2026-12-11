@@ -793,7 +793,8 @@ void RegfxCanvas::enqueueGlCallback(std::function<void(const glm::mat4& transfor
     prepare();
 
     // the box of the clips in the pixels of the surface
-    std::optional<glm::vec4> box;
+    glm::vec4 box(-1e30f, -1e30f, 1e30f, 1e30f);   // an intersection of the clips
+    bool clipped = false;
     for (const auto& entry : mStack) {
         if (entry.clip.op != regfx::ClipOp::Intersect) {
             continue;
@@ -806,13 +807,8 @@ void RegfxCanvas::enqueueGlCallback(std::function<void(const glm::mat4& transfor
             const glm::vec2 p(m.a * c.x + m.c * c.y + m.tx, m.b * c.x + m.d * c.y + m.ty);
             b = { std::min(b.x, p.x), std::min(b.y, p.y), std::max(b.z, p.x), std::max(b.w, p.y) };
         }
-        if (box) {
-            const auto previous = *box;
-            box = glm::vec4(std::max(previous.x, b.x), std::max(previous.y, b.y), std::min(previous.z, b.z),
-                            std::min(previous.w, b.w));
-        } else {
-            box = b;
-        }
+        box = glm::vec4(std::max(box.x, b.x), std::max(box.y, b.y), std::min(box.z, b.z), std::min(box.w, b.w));
+        clipped = true;
     }
-    mGlCallbackRunner(callback, getTransform(), box);
+    mGlCallbackRunner(callback, getTransform(), clipped ? std::optional<glm::vec4>(box) : std::nullopt);
 }
