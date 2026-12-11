@@ -239,8 +239,7 @@ void ATextArea::onImeCompositionChanged() {
         if (!mImeCommittedEntries) {
             mImeCommittedEntries.emplace(std::move(mEngine.entries()));
         }
-        auto display = getDisplayText();
-        mEngine.setEntries(display | stringToEntriesView(this) | ranges::to<Entries>());
+        mEngine.setEntries(compositionEntries());
     } else if (mImeCommittedEntries) {
         mEngine.setEntries(std::move(*mImeCommittedEntries));
         mImeCommittedEntries.reset();
@@ -248,6 +247,45 @@ void ATextArea::onImeCompositionChanged() {
     invalidateFont();
     onCursorIndexChanged();
     redraw();
+}
+
+ATextArea::Entries ATextArea::compositionEntries() {
+    // Rebuilding the entries from the display text would split them only at spaces, merging a run of committed CJK
+    // into one word that cannot wrap. Keep the committed boundaries and put the preedit between them, as a commit
+    // does.
+    const auto& composition = *imeComposition();
+    const auto [begin, end] = composition.replacement;
+    Entries result;
+    auto append = [&](const std::u32string& text) {
+        for (auto&& entry : text | stringToEntriesView(this)) {
+            result.push_back(std::move(entry));
+        }
+    };
+    bool preeditAppended = false;
+    auto appendPreedit = [&] {
+        if (!std::exchange(preeditAppended, true)) {
+            append(composition.preedit.text);
+        }
+    };
+    size_t entryBegin = 0;
+    std::u32string text;
+    for (const auto& entry : *mImeCommittedEntries) {
+        text.clear();
+        entry->appendTo(text);
+        const size_t entryEnd = entryBegin + text.size();
+        if (entryBegin < begin) {
+            append(text.substr(0, std::min<size_t>(begin, entryEnd) - entryBegin));
+        }
+        if (begin <= entryEnd) {
+            appendPreedit();
+        }
+        if (end < entryEnd) {
+            append(text.substr(std::max<size_t>(end, entryBegin) - entryBegin));
+        }
+        entryBegin = entryEnd;
+    }
+    appendPreedit();
+    return result;
 }
 
 bool ATextArea::typeableReplace(Selection range, AStringView text) {

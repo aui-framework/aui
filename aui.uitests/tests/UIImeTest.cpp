@@ -449,4 +449,41 @@ TEST_F(UIImeArea, CaretStaysVisibleInScrollAreaDuringPreeditAndResize) {
     }
 }
 
+TEST_F(UIImeArea, CompositionKeepsCommittedTextWrapped) {
+    // regression: composing rebuilt the text area split only at spaces, so committed CJK became one word that stopped
+    // wrapping while composing and wrapped again on commit
+    auto area = _new<ATextArea>();
+    area->setCustomStyle({ FixedSize { 200_px, 120_px }, FontSize { 20_px } });
+    auto window = _new<AWindow>();
+    window->setContents(Vertical {
+        area,
+    });
+    window->setSize({ 500, 300 });
+    window->show();
+    uitest::frame();
+    area->focus();
+    uitest::frame();
+    auto connection = AImeConnection::create(area);
+    const auto firstLine = area->imeCaretRect();
+    for (int i = 0; i < 7; ++i) {
+        ASSERT_TRUE(connection->commit("你好"));
+    }
+    uitest::frame();
+    const auto committed = area->imeCaretRect();
+    ASSERT_GT(committed.p1.y, firstLine.p1.y) << "the committed text must wrap for this test";
+
+    for (std::u32string preedit : { U"n", U"ni", U"ni hao", U"你好" }) {
+        SCOPED_TRACE(preedit.size());
+        connection->preedit({ preedit, preedit.size(), {} });
+        uitest::frame();
+        const auto caret = area->imeCaretRect();
+        EXPECT_GE(caret.p1.y, committed.p1.y);
+        EXPECT_LT(caret.p1.x, area->getPositionInWindow().x + area->getWidth());
+    }
+    connection->cancel();
+    uitest::frame();
+    EXPECT_EQ(area->imeCaretRect(), committed);
+    connection->finish();
+}
+
 }   // namespace

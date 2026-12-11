@@ -123,6 +123,10 @@ private:
     int imeVerticalOffset();
     void updateCursorPosition();
     bool insertText(size_t at, AStringView text);
+    /**
+     * @brief Entries for display during composition: the committed entries with the preedit at the replacement.
+     */
+    Entries compositionEntries();
     void renderImeComposition(ARenderContext context);
 
     AScrollArea* findScrollArea();
