@@ -17,8 +17,6 @@
 #include <AUI/Common/AOptional.h>
 #include "AUIView.h"
 
-static constexpr auto LOG_TAG = "AUIView";
-
 extern bool gKeyStates[AInput::KEYCOUNT + 1];
 
 namespace {
@@ -150,7 +148,6 @@ private:
 }
 
 - (AUIView*)initWithWindow:(AWindow*)window {
-    ALOG_DEBUG(LOG_TAG) << "initWithWindow";
     [super init];
     mAWindow = window;
 
@@ -161,17 +158,14 @@ private:
 }
 
 - (BOOL)isOpaque {
-    ALOG_DEBUG(LOG_TAG) << "isOpaque";
     return YES;
 }
 
 - (BOOL)canBecomeKeyView {
-    ALOG_DEBUG(LOG_TAG) << "canBecomeKeyView";
     return YES;
 }
 
 - (BOOL)acceptsFirstResponder {
-    ALOG_DEBUG(LOG_TAG) << "acceptsFirstResponder";
     return YES;
 }
 
@@ -184,17 +178,14 @@ private:
 }
 
 - (BOOL)becomeFirstResponder {
-    ALOG_DEBUG(LOG_TAG) << "becomeFirstResponder";
     return YES;
 }
 
 - (BOOL)resignFirstResponder {
-    ALOG_DEBUG(LOG_TAG) << "resignFirstResponder";
     return YES;
 }
 
 - (BOOL)performKeyEquivalent:(NSEvent*)theEvent {
-    ALOG_DEBUG(LOG_TAG) << "performKeyEquivalent";
     // Command key combinations are sent via performKeyEquivalent rather than
     // keyDown:. Offer the event to the main menu first (Cmd+Q, etc.); otherwise the YES returned below swallows the
     // combination and the menu item never fires.
@@ -258,7 +249,6 @@ private:
 }
 
 - (void)insertText:(id)string replacementRange:(NSRange)replacementRange {
-    ALOG_DEBUG(LOG_TAG) << "insertText";
     const AString text(toUtf16(string));
     auto connection = mAWindow->imeConnection();
     if (connection && (_hasMarkedText || replacementRange.location != NSNotFound)) {
@@ -274,7 +264,6 @@ private:
 }
 
 - (void)doCommandBySelector:(SEL)selector {
-    ALOG_DEBUG(LOG_TAG) << "doCommandBySelector";
     // Return reaches a text input client as a command, not as text. Other platforms deliver it as '\r', which is
     // what the text views expect.
     if (selector == @selector(insertNewline:) || selector == @selector(insertLineBreak:) ||
@@ -284,7 +273,6 @@ private:
 }
 
 - (void)setMarkedText:(id)string selectedRange:(NSRange)selectedRange replacementRange:(NSRange)replacementRange {
-    ALOG_DEBUG(LOG_TAG) << "setMarkedText";
     auto connection = mAWindow->imeConnection();
     if (!connection) {
         return;
@@ -299,7 +287,6 @@ private:
 }
 
 - (void)unmarkText {
-    ALOG_DEBUG(LOG_TAG) << "unmarkText";
     // the marked text is accepted as if it was inserted
     const AString text(mMarkedText);
     [self clearMarkedText];
@@ -309,7 +296,6 @@ private:
 }
 
 - (NSRange)selectedRange {
-    ALOG_DEBUG(LOG_TAG) << "selectedRange";
     auto connection = mAWindow->imeConnection();
     const auto surrounding = connection ? connection->surrounding() : std::nullopt;
     if (!surrounding) {
@@ -324,7 +310,6 @@ private:
 }
 
 - (NSRange)markedRange {
-    ALOG_DEBUG(LOG_TAG) << "markedRange";
     auto connection = mAWindow->imeConnection();
     const auto surrounding = connection ? connection->surrounding() : std::nullopt;
     if (!_hasMarkedText || !surrounding) {
@@ -335,7 +320,6 @@ private:
 }
 
 - (BOOL)hasMarkedText {
-    ALOG_DEBUG(LOG_TAG) << "hasMarkedText";
     // An input method calls this function to figure out whether or not an
   // application is really composing a text. If it is composing, it calls
   // the markedRange method, and maybe calls the setMarkedText method.
@@ -346,12 +330,10 @@ private:
 }
 
 - (nullable NSAttributedString *)attributedSubstringForProposedRange:(NSRange)range actualRange:(NSRangePointer)actualRange {
-    ALOG_DEBUG(LOG_TAG) << "attributedSubstringForProposedRange";
     return nil;
 }
 
 - (NSArray<NSAttributedStringKey> *)validAttributesForMarkedText {
-    ALOG_DEBUG(LOG_TAG) << "validAttributesForMarkedText";
     // This code is just copied from WebKit except renaming variables.
     static auto array = @[
       NSUnderlineStyleAttributeName, NSUnderlineColorAttributeName,
@@ -362,7 +344,6 @@ private:
 }
 
 - (NSRect)firstRectForCharacterRange:(NSRange)range actualRange:(NSRangePointer)actualRange {
-    ALOG_DEBUG(LOG_TAG) << "firstRectForCharacterRange";
     // Input methods place their candidate window below this rect. The caret is the only rect editors report.
     if (actualRange) {
         *actualRange = range;
@@ -381,7 +362,6 @@ private:
 }
 
 - (NSUInteger)characterIndexForPoint:(NSPoint)point {
-    ALOG_DEBUG(LOG_TAG) << "characterIndexForPoint";
     return NSNotFound;
 }
 
@@ -404,7 +384,6 @@ private:
 
 - (void)keyEvent:(NSEvent*)theEvent wasKeyEquivalent:(BOOL)equiv {
     if (mAWindow->isUserInputBlocked()) return;
-    ALOG_DEBUG(LOG_TAG) << "keyEvent";
     NSEventType eventType = [theEvent type];
     NSEventModifierFlags modifierFlags = [theEvent modifierFlags];
     int keyCode = [theEvent keyCode];
