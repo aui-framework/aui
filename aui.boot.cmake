@@ -445,7 +445,8 @@ Overrides `BUILD_SHARED_LIBS` of the dependency, specifying `SHARED` or `STATIC`
 #### PATCHES
 
 Patch files (relative to the calling `CMakeLists.txt`) applied with `git apply` to the fetched sources of the
-dependency. Their contents are a part of the build specifier.
+dependency. Their contents are a part of the build specifier. The patches are installed with your package
+(`patches/<dependency>/`), so that `auib_import` calls replayed by its package config find them.
 
 #### OVERRIDE { #AUIB_OVERRIDE }
 
@@ -2850,7 +2851,27 @@ function(auib_import AUI_MODULE_NAME URL)
 
     # save arguments for later use by dependent modules
     if (NOT AUIB_IMPORT_IMPORTED_FROM_CONFIG)
-        string(REPLACE ";" " " _forwarded_import_args "${ARGV}")
+        # the patches are relative to the producer's CMakeLists.txt, which the consumer does not have: they are installed
+        # next to the package config and referred from there
+        set(_forwarded_import_args "")
+        set(_in_patches FALSE)
+        set(_patch_index 0)
+        foreach (_arg ${ARGV})
+            if (_arg IN_LIST options OR _arg IN_LIST oneValueArgs OR _arg IN_LIST multiValueArgs)
+                set(_in_patches FALSE)
+                if (_arg STREQUAL "PATCHES")
+                    set(_in_patches TRUE)
+                endif()
+            elseif (_in_patches)
+                list(GET _patches_abs ${_patch_index} _patch)
+                math(EXPR _patch_index "${_patch_index} + 1")
+                get_filename_component(_patch_name "${_patch}" NAME)
+                install(FILES "${_patch}" DESTINATION "patches/${AUI_MODULE_NAME_LOWER}")
+                set(_arg "\${CMAKE_CURRENT_LIST_DIR}/patches/${AUI_MODULE_NAME_LOWER}/${_patch_name}")
+            endif()
+            list(APPEND _forwarded_import_args "${_arg}")
+        endforeach()
+        string(REPLACE ";" " " _forwarded_import_args "${_forwarded_import_args}")
         set(_precompiled_url "")
         if (EXISTS ${DEP_INSTALL_PREFIX})
             if (AUIB_PRODUCED_PACKAGES_SELF_SUFFICIENT)
