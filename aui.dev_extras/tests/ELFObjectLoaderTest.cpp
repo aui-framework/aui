@@ -43,20 +43,37 @@ protected:
     static inline int callsBefore = 0;
     static inline int counterBefore = 0;
 
+    // ran spin() while the patch hooked it
+    static inline bool spinnerWentOn = false;
+
     static void SetUpTestSuite() {
         suspended.emplace(steps());
         firstStep = suspended->next();
         callsBefore = countCall();
         counterBefore = bumpCounter();
 
+        std::thread spinner([] {
+            spin();
+            spinnerWentOn = true;
+        });
+        while (!spinning()) {
+            std::this_thread::yield();
+        }
+
         loader.emplace(AProcess::self()->getPathToExecutable());
         loaded = loader->load(AUI_ELF_LOADER_PATCH_OBJECT);
+
+        stopSpinning();
+        spinner.join();
     }
 };
 
 }   // namespace
 
 TEST_F(ELFObjectLoaderTest, Links) { EXPECT_TRUE(loaded); }
+
+// an audio thread mixing while the game patched a scene got SIGSEGV: the page of a hooked function was not executable
+TEST_F(ELFObjectLoaderTest, AThreadRunningAHookedFunctionGoesOn) { EXPECT_TRUE(spinnerWentOn); }
 
 TEST_F(ELFObjectLoaderTest, FunctionsRunTheNewCode) { EXPECT_EQ(version(), 2); }
 

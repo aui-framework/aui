@@ -26,6 +26,8 @@ namespace elf_loader_target {
 
 int calls = 0;
 thread_local int counter = 0;
+bool inLoop = false;
+bool stop = false;
 
 }   // namespace elf_loader_target
 
@@ -44,6 +46,20 @@ int elf_loader_target::answerPlusVersion() {
     int (*volatile function)() = &answer;   // volatile: the address is taken, not a direct call
     return function() + VERSION;
 }
+
+// the GCC builtins, not std::atomic: its member functions would be hooked as well, under the running thread's feet.
+// The patch is built for Linux only (aui.dev_extras/CMakeLists.txt), MSVC compiles version 1 without these.
+#ifdef __GNUC__
+void elf_loader_target::spin() {
+    __atomic_store_n(&inLoop, true, __ATOMIC_RELEASE);
+    while (!__atomic_load_n(&stop, __ATOMIC_ACQUIRE)) {
+    }
+}
+
+bool elf_loader_target::spinning() { return __atomic_load_n(&inLoop, __ATOMIC_ACQUIRE); }
+
+void elf_loader_target::stopSpinning() { __atomic_store_n(&stop, true, __ATOMIC_RELEASE); }
+#endif
 
 elf_loader_target::Steps elf_loader_target::steps() {
 #ifdef AUI_ELF_LOADER_PATCH

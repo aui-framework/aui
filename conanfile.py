@@ -72,6 +72,7 @@ class AUIRecipe(ConanFile):
         # CURL
         self.requires("libcurl/8.15.0")
         # Image
+        self.requires("libpng/1.6.59")
         self.requires("lunasvg/3.0.1")
         self.requires("libwebp/1.5.0")
         # Views
