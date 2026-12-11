@@ -15,6 +15,8 @@
 
 #pragma once
 
+#include <chrono>
+
 #include <AUI/Reflect/AEnumerate.h>
 #include <AUI/Common/AString.h>
 #include <AUI/Common/ADeque.h>
@@ -352,6 +354,18 @@ public:
     }
 
     time_t fileModifyTime() const;
+
+    /**
+     * @brief Modification time of the file in nanoseconds since the Unix epoch.
+     * @return Nanoseconds since the epoch. If there's no file on this path, zero is returned, exactly as
+     *         `fileModifyTime()` reports it.
+     * @details
+     * `fileModifyTime()` has whole-second resolution, which is not enough to notice a file that changed twice within
+     * one second. This function exposes the nanosecond field of `stat()` where the platform provides it
+     * (`st_mtim`/`st_mtimespec`); on Windows the resolution is limited to 1 second.
+     */
+    std::chrono::nanoseconds fileModifyTimeNanos() const;
+
     size_t fileSize() const;
 
     /**

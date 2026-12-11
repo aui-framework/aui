@@ -328,12 +328,18 @@ APath APathView::withoutUppermostFolder() const {
 }
 
 time_t APathView::fileModifyTime() const {
+    return std::chrono::duration_cast<std::chrono::seconds>(fileModifyTimeNanos()).count();
+}
+
+std::chrono::nanoseconds APathView::fileModifyTimeNanos() const {
 #if AUI_PLATFORM_WIN
-    return stat().st_mtime;
+    return std::chrono::seconds(stat().st_mtime);
 #elif AUI_PLATFORM_APPLE
-    return stat().st_mtimespec.tv_sec;
+    const auto mtime = stat().st_mtimespec;
+    return std::chrono::seconds(mtime.tv_sec) + std::chrono::nanoseconds(mtime.tv_nsec);
 #else
-    return stat().st_mtim.tv_sec;
+    const auto mtime = stat().st_mtim;
+    return std::chrono::seconds(mtime.tv_sec) + std::chrono::nanoseconds(mtime.tv_nsec);
 #endif
 }
 
