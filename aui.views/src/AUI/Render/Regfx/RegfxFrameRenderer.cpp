@@ -77,6 +77,7 @@ void RegfxFrameRenderer::runGlCallback(
     // buffers.
     mRuntime->submit(*mCommandBuffer);
 
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-static-cast-downcast): the device is made by this backend
     auto& device = static_cast<regfx::GLDevice&>(mRuntime->device());
     const GLuint texture = device.getNativeHandle(target.renderTarget().get());
     if (!texture) {
@@ -221,6 +222,7 @@ AImage RegfxFrameRenderer::screenshot() const {
 
 #if defined(REGFX_GPU_OPENGL)
 AImage RegfxFrameRenderer::glReadback() const {
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-static-cast-downcast): the device is made by this backend
     auto& device = static_cast<regfx::GLDevice&>(mRuntime->device());
     const GLuint texture = device.getNativeHandle(mWindowTarget->renderTarget().get());
     if (!texture) {

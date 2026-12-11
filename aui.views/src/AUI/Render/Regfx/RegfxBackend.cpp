@@ -13,6 +13,7 @@
 #include "RegfxBackend.h"
 
 #include "RegfxText.h"
+#include <tuple>
 #include <AUI/Logging/ALogger.h>
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -110,7 +111,7 @@ void RegfxBackend::endOffscreen(_unique<IOffscreenRenderPass> pass) {
     if (!p) {
         return;
     }
-    pass.release();
+    std::ignore = pass.release();   // owned by mPending now
     mPending.emplace_back(p);
 }
 

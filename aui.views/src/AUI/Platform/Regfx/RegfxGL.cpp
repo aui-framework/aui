@@ -49,6 +49,7 @@ _unique<RegfxGLPresenter> RegfxGLPresenter::make(LoadProc loader, RegfxRuntime::
         result->mRuntime = RegfxRuntime::make(std::move(device), nullptr, contextScope);
         gRuntimeWeak = result->mRuntime;
     }
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-static-cast-downcast): the device is made by this backend
     result->mEs = static_cast<regfx::GLDevice&>(result->mRuntime->device()).isES();
     // raw OpenGL calls of ACanvas::enqueueGlCallback
     gl::setES(result->mEs);
@@ -56,6 +57,7 @@ _unique<RegfxGLPresenter> RegfxGLPresenter::make(LoadProc loader, RegfxRuntime::
 }
 
 regfx::Arc<regfx::Texture> RegfxGLPresenter::acquire(glm::uvec2 size, unsigned framebuffer) {
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-static-cast-downcast): the device is made by this backend
     return static_cast<regfx::GLDevice&>(mRuntime->device())
         .wrapFramebuffer(framebuffer, regfx::Ownership::Borrowed, { size.x, size.y });
 }

@@ -806,8 +806,13 @@ void RegfxCanvas::enqueueGlCallback(std::function<void(const glm::mat4& transfor
             const glm::vec2 p(m.a * c.x + m.c * c.y + m.tx, m.b * c.x + m.d * c.y + m.ty);
             b = { std::min(b.x, p.x), std::min(b.y, p.y), std::max(b.z, p.x), std::max(b.w, p.y) };
         }
-        box = box ? glm::vec4(std::max(box->x, b.x), std::max(box->y, b.y), std::min(box->z, b.z), std::min(box->w, b.w))
-                  : b;
+        if (box) {
+            const auto previous = *box;
+            box = glm::vec4(std::max(previous.x, b.x), std::max(previous.y, b.y), std::min(previous.z, b.z),
+                            std::min(previous.w, b.w));
+        } else {
+            box = b;
+        }
     }
     mGlCallbackRunner(callback, getTransform(), box);
 }

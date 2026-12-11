@@ -91,7 +91,8 @@ void walkString(const AFontStyle& style, const glm::ivec2& position, const Unico
                 int& outAdvanceY, Callback& callback) {
     auto& cache = style.font->glyphCache();
     const bool hasKerning = style.font->isHasKerning();
-    const float spaceWidth = float(style.size * 10 / 23);
+    const int spaceWidthPx = style.size * 10 / 23;
+    const float spaceWidth = float(spaceWidthPx);
     const int lineHeight = style.getLineHeight();
 
     // Positions are floored, not truncated: advance can be negative when

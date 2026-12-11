@@ -319,7 +319,7 @@ _<Trace> Trace::load(const APath& directory) {
             impl->fonts.push_back(_new<AFont>(&AFontManager::inst(), fileOf(entry)));
         } catch (const AException& e) {
             ALogger::warn(LOG_TAG) << "the default font is used instead of an unreadable one: " << e.getMessage();
-            impl->fonts.push_back(nullptr);
+            impl->fonts.emplace_back(nullptr);
         }
     }
 

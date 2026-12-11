@@ -344,6 +344,7 @@ _unique<RegfxVulkanPresenter> RegfxVulkanPresenter::make(const RegfxVulkanSurfac
         gDeviceWeak = vk;
     }
     impl->vk = vk;
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-static-cast-downcast): the device is made by this backend
     impl->regfxDevice = static_cast<regfx::VKDevice*>(&runtime->device());
     impl->vsync = (ARenderingContextOptions::get().flags & ARenderContextFlags::NO_VSYNC) == ARenderContextFlags::DEFAULT;
 
