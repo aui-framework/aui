@@ -35,10 +35,6 @@ static bool isMouseKeyDown(AInput::Key button) {
             return buttons & Button3Mask;
         case AInput::CBUTTON:
             return buttons & Button2Mask;
-        case AInput::BBUTTON:
-            return buttons & Button4Mask;
-        case AInput::FBUTTON:
-            return buttons & Button5Mask;
         default:
             return false;
     }
