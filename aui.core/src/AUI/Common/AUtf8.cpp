@@ -40,10 +40,18 @@ bool AUtf8View::endsWith(AChar suffix) const noexcept {
 
 AString AUtf8View::uppercase() const {
     std::string buf{bytes()};
+    // the byte tables below assume well-formed UTF-8 (their per-case advances are only safe when every lead byte
+    // is followed by its continuation bytes), so anything else - a trailing truncated sequence, a stray
+    // continuation byte - passes through unchanged, byte for byte
+    if (!isValidUtf8()) {
+        return buf;
+    }
     {
+        // on well-formed input the walk cannot step past the buffer end; the bound keeps that invariant local
+        const unsigned char* end = reinterpret_cast<const unsigned char*>(buf.data()) + buf.size();
         auto p = reinterpret_cast<unsigned char *>(buf.data());
         unsigned char* pExtChar = 0;
-        while (*p) {
+        while (p < end) {
             if ((*p >= 0x61) && (*p <= 0x7a)) // US ASCII
                 (*p) -= 0x20;
             else if (*p > 0xc0) {
@@ -446,10 +454,18 @@ AString AUtf8View::uppercase() const {
 
 AString AUtf8View::lowercase() const {
     std::string buf{bytes()};
+    // the byte tables below assume well-formed UTF-8 (their per-case advances are only safe when every lead byte
+    // is followed by its continuation bytes), so anything else - a trailing truncated sequence, a stray
+    // continuation byte - passes through unchanged, byte for byte
+    if (!isValidUtf8()) {
+        return buf;
+    }
     {
+        // on well-formed input the walk cannot step past the buffer end; the bound keeps that invariant local
+        const unsigned char* end = reinterpret_cast<const unsigned char*>(buf.data()) + buf.size();
         auto p = reinterpret_cast<unsigned char *>(buf.data());
         unsigned char* pExtChar = 0;
-        while (*p) {
+        while (p < end) {
             if ((*p >= 0x41) && (*p <= 0x5a)) // US ASCII
                 (*p) += 0x20;
             else if (*p > 0xc0) {
