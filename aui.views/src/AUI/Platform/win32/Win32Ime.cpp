@@ -1,6 +1,6 @@
 /*
  * AUI Framework - Declarative UI toolkit for modern C++20
- * Copyright (C) 2020-2026 Alex2772 and Contributors
+ * Copyright (C) 2020-2025 Alex2772 and Contributors
  *
  * SPDX-License-Identifier: MPL-2.0
  *
@@ -10,10 +10,10 @@
  */
 
 #include "Win32Ime.h"
+#include <AUI/Common/AVector.h>
 #include <imm.h>
 #include <algorithm>
 #include <string>
-#include <vector>
 
 namespace {
 
@@ -57,7 +57,7 @@ std::pair<size_t, size_t> targetClause(HIMC context) {
     if (count <= 0) {
         return {};
     }
-    std::vector<BYTE> attributes(static_cast<size_t>(count));
+    AVector<BYTE> attributes(static_cast<size_t>(count));
     ImmGetCompositionStringW(context, GCS_COMPATTR, attributes.data(), DWORD(count));
     const auto isTarget = [](BYTE attribute) {
         return attribute == ATTR_TARGET_CONVERTED || attribute == ATTR_TARGET_NOTCONVERTED;

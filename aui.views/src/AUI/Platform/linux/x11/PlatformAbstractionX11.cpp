@@ -77,10 +77,6 @@ WindowProperty xGetWindowProperty(AWindow& window, Atom property, Atom type) {
     return { .data = aui::ptr::manage_unique(value, XFree), .count = itemCount };
 }
 
-constexpr bool isPrintable(char32_t codepoint) {
-    return codepoint >= U' ' && codepoint != U'\x7f';
-}
-
 static void updateImeSpotLocation(AWindow& window) {
     if (auto connection = window.imeConnection()) {
         connection->updateCaret();
@@ -107,7 +103,7 @@ static void updateImeSpotLocation(AWindow& window) {
 
 // Return looks up as '\r', which text views turn into a line break, as they do with Return from WM_CHAR and AppKit.
 constexpr bool isTypedText(char32_t codepoint) {
-    return isPrintable(codepoint) || codepoint == U'\r';
+    return !AChar(codepoint).isAsciiControl() || codepoint == U'\r';
 }
 
 static void emitTypedCodepoint(AWindow& window, char32_t codepoint) {
@@ -127,7 +123,7 @@ static bool emitCommittedUtf8(
     // Return, Backspace and Ctrl-letter lookup results remain key events, not text transactions. Return still types
     // its line break.
     const bool printable = ranges::any_of(text.utf8(), [](AChar character) {
-        return isPrintable(character.codepoint());
+        return !character.isAsciiControl();
     });
     if (!nativeCommit && !printable) {
         for (const auto& character : text.utf8()) {
@@ -182,7 +178,7 @@ KeyLookup lookupKey(AWindow& window, const _<AImeConnection>& connection, XIC ic
     } else if (count == 0 && (!ic || status == XLookupKeySym) && result.keysym >= 0x80 &&
                (event.state & ControlMask) == 0) {
         const auto codepoint = aui::x11::keysymToUnicode(result.keysym);
-        if (isPrintable(codepoint)) {
+        if (!AChar(codepoint).isAsciiControl()) {
             if (connection) {
                 result.enteredText = emitCommittedUtf8(window, connection, AString(AChar(codepoint)));
             } else {

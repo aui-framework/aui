@@ -24,8 +24,9 @@
 #include "AUI/IO/AFileOutputStream.h"
 #include <cstdlib>
 
-AOptional<AString> AProcess::getEnvironmentVariable(const AString& name) {
-    if (const auto* value = std::getenv(name.c_str())) {
+AOptional<AString> AProcess::getEnvironmentVariable(AStringView name) {
+    // getenv needs a terminated string; a view does not have one
+    if (const auto* value = std::getenv(AString(name).c_str())) {
         return AString(value);
     }
     return std::nullopt;

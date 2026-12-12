@@ -17,6 +17,7 @@
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Platform/ASurface.h>
 #include <AUI/Platform/AStacktrace.h>
+#include <AUI/Platform/AProcess.h>
 #include <AUI/Logging/ALogger.h>
 #include <AUI/Util/ACleanup.h>
 #include <AUI/Util/kAUI.h>
@@ -172,7 +173,7 @@ PlatformAbstractionGtk::PlatformAbstractionGtk() : mMainContext(g_main_context_d
     }
     gtk_init();
 
-    if (auto display = gdk_display_get_default(); display && g_getenv("GSK_RENDERER") == nullptr) {
+    if (auto display = gdk_display_get_default(); display && !AProcess::getEnvironmentVariable("GSK_RENDERER")) {
         // Prefer GL by default, while respecting GTK's explicit renderer selection.
         g_object_set_data_full(G_OBJECT(display), "gsk-renderer", g_strdup("ngl"), g_free);
     }

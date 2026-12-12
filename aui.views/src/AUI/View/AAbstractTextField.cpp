@@ -68,11 +68,10 @@ void AAbstractTextField::render(ARenderContext ctx) {
             return glm::ivec2 { getDisplayPosByIndex(index).x + mPadding.left, lineTop };
         });
     }
-    if (composing) {
-        drawSelectionBeforeAndAfter(ctx.render, decorations.selected, [&] { doDrawString(ctx.render); });
-    } else {
-        drawSelectionBeforeAndAfter(ctx.render, selectionRects, [&] { doDrawString(ctx.render); });
-    }
+    // a composition replaces the selection, so only one of them is drawn
+    const auto highlighted =
+        composing ? std::span<ARect<int>>(decorations.selected) : std::span<ARect<int>>(selectionRects);
+    drawSelectionBeforeAndAfter(ctx.render, highlighted, [&] { doDrawString(ctx.render); });
     drawImeUnderlines(ctx.render, decorations, textColor());
     if (!mIsEditable) {
         return;

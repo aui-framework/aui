@@ -14,19 +14,30 @@
 #include "AUIWidget.h"
 #include "gtk_functions.h"
 
-using namespace aui::gtk4_fake;
-
+// What G_DECLARE_FINAL_TYPE (AUIWidget, aui_widget, AUI_WIDGET, WIDGET, GtkWidget) declares, except for g_autoptr
+// support. The macro pastes unqualified GTK names, which would need `using namespace aui::gtk4_fake` in this header.
 #define AUI_WIDGET_TYPE (aui_widget_get_type ())
-G_DECLARE_FINAL_TYPE (AUIWidget, aui_widget, AUI_WIDGET, WIDGET, GtkWidget)
+
+GType aui_widget_get_type();
+
+using AUIWidget = struct _AUIWidget;
+
+struct AUIWidgetClass {
+    aui::gtk4_fake::GtkWidgetClass parent_class;
+};
+
+inline AUIWidget* AUI_WIDGET_WIDGET(gpointer ptr) {
+    return G_TYPE_CHECK_INSTANCE_CAST(ptr, aui_widget_get_type(), AUIWidget);
+}
 
 class GtkImeConnection;
 
 struct _AUIWidget {
-    GtkWidget parent;
+    aui::gtk4_fake::GtkWidget parent;
     RenderingContextGtk* renderingContext = nullptr;
-    GtkIMContext* imContext = nullptr; // legacy character-input context
-    GtkIMContext* activeImContext = nullptr;
-    GtkEventControllerKey* keyController = nullptr;
+    aui::gtk4_fake::GtkIMContext* imContext = nullptr; // legacy character-input context
+    aui::gtk4_fake::GtkIMContext* activeImContext = nullptr;
+    aui::gtk4_fake::GtkEventControllerKey* keyController = nullptr;
     bool nativeFocused = false;
     bool activeFocused = false;
     bool disposing = false;

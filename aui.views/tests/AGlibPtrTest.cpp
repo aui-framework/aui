@@ -1,6 +1,6 @@
 /*
  * AUI Framework - Declarative UI toolkit for modern C++20
- * Copyright (C) 2020-2026 Alex2772 and Contributors
+ * Copyright (C) 2020-2025 Alex2772 and Contributors
  *
  * SPDX-License-Identifier: MPL-2.0
  *
@@ -185,6 +185,43 @@ TEST(AGlibPtr, MoveAssignmentWithEmptySourceAndDestination) {
     destination = std::move(source);
     EXPECT_FALSE(static_cast<bool>(destination));
     EXPECT_FALSE(static_cast<bool>(source));
+    EXPECT_EQ(object.refCount(), 1u);
+}
+
+TEST(AGlibPtr, RetainKeepsCallerReference) {
+    ObservedObject object;
+    {
+        auto owner = AGlibPtr<GObject>::retain(object.value());
+        EXPECT_EQ(owner.value(), object.value());
+        EXPECT_EQ(object.refCount(), 2u);
+    }
+    EXPECT_EQ(object.refCount(), 1u);
+    EXPECT_FALSE(static_cast<bool>(AGlibPtr<GObject>::retain(nullptr)));
+}
+
+TEST(AGlibWeakPtr, LocksOnlyWhileAlive) {
+    auto object = G_OBJECT(g_object_new(G_TYPE_OBJECT, nullptr));
+    AGlibWeakPtr<GObject> weak(object);
+    {
+        auto locked = weak.lock();
+        EXPECT_EQ(locked.value(), object);
+        EXPECT_EQ(object->ref_count, 2u);
+    }
+    EXPECT_EQ(object->ref_count, 1u);
+    g_object_unref(object);
+    EXPECT_FALSE(static_cast<bool>(weak.lock()));
+}
+
+TEST(AGlibSignalConnection, DisconnectsOnDestruction) {
+    ObservedObject object;
+    const auto handler = g_signal_connect(object.value(), "notify", G_CALLBACK(+[] {}), nullptr);
+    {
+        AGlibSignalConnection connection(object.value(), handler);
+        EXPECT_EQ(object.refCount(), 2u);
+        AGlibSignalConnection moved = std::move(connection);
+        EXPECT_TRUE(g_signal_handler_is_connected(object.value(), handler));
+    }
+    EXPECT_FALSE(g_signal_handler_is_connected(object.value(), handler));
     EXPECT_EQ(object.refCount(), 1u);
 }
 

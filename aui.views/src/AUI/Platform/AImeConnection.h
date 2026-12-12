@@ -1,8 +1,17 @@
 /*
+ * AUI Framework - Declarative UI toolkit for modern C++20
+ * Copyright (C) 2020-2025 Alex2772 and Contributors
+ *
  * SPDX-License-Identifier: MPL-2.0
+ *
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
+
 #pragma once
 
+#include <AUI/Action/AShortcut.h>
 #include <AUI/Util/ACursorSelectable.h>
 #include <AUI/Common/AVector.h>
 #include <AUI/Geometry2D/ARect.h>
@@ -90,6 +99,34 @@ public:
         virtual bool supportsEmojiPicker() const { return false; }
         virtual bool showEmojiPicker() { return false; }
     };
+
+    /**
+     * @brief Modifier keys held when a key is pressed. Either side of a modifier counts.
+     */
+    struct Modifiers {
+        bool control = false;
+        bool shift = false;
+        bool alt = false;
+        bool system = false;
+
+        /**
+         * @return the modifiers [AInput::isKeyDown] reports as held.
+         */
+        static Modifiers held();
+    };
+
+    /**
+     * @brief Shortcut that opens the emoji picker of a server that supports one.
+     */
+    static AShortcut emojiPickerShortcut() { return AInput::LCONTROL + AInput::SEMICOLON; }
+
+    /**
+     * @return whether pressing `key` with `modifiers` held is emojiPickerShortcut.
+     */
+    static bool isEmojiPickerShortcut(AInput::Key key, Modifiers modifiers) noexcept {
+        return key == AInput::SEMICOLON && modifiers.control && !modifiers.shift && !modifiers.alt &&
+               !modifiers.system;
+    }
 
     static _<AImeConnection> create(const _<IClient>& client);
 

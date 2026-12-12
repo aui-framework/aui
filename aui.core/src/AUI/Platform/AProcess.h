@@ -278,7 +278,7 @@ public:
      * @brief Returns a copy of an environment variable of the calling process.
      * @return The value (which may be empty), or std::nullopt if the variable is not set.
      */
-    static AOptional<AString> getEnvironmentVariable(const AString& name);
+    static AOptional<AString> getEnvironmentVariable(AStringView name);
 
     /**
      * @brief tempFileName file name which will be used as lock

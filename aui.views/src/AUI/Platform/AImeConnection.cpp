@@ -1,6 +1,14 @@
 /*
+ * AUI Framework - Declarative UI toolkit for modern C++20
+ * Copyright (C) 2020-2025 Alex2772 and Contributors
+ *
  * SPDX-License-Identifier: MPL-2.0
+ *
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
+
 #include "AImeConnection.h"
 #include <AUI/Util/ARaiiHelper.h>
 
@@ -8,6 +16,18 @@ AImeConnection::IClient::~IClient() {
     if (auto connection = mConnection.lock()) {
         connection->finish();
     }
+}
+
+AImeConnection::Modifiers AImeConnection::Modifiers::held() {
+    const auto either = [](AInput::Key left, AInput::Key right) {
+        return AInput::isKeyDown(left) || AInput::isKeyDown(right);
+    };
+    return {
+        .control = either(AInput::LCONTROL, AInput::RCONTROL),
+        .shift = either(AInput::LSHIFT, AInput::RSHIFT),
+        .alt = either(AInput::LALT, AInput::RALT),
+        .system = either(AInput::LSYSTEM, AInput::RSYSTEM),
+    };
 }
 
 _<AImeConnection> AImeConnection::create(const _<IClient>& client) {
@@ -30,13 +50,14 @@ AImeConnection::preeditFromUtf16(std::u16string_view text, size_t cursor, size_t
     for (size_t i = 0; i < text.size(); ++i) {
         const char16_t unit = text[i];
         codePointAt << preedit.text.size();
-        if (unit >= 0xD800 && unit <= 0xDBFF && i + 1 < text.size() && text[i + 1] >= 0xDC00 && text[i + 1] <= 0xDFFF) {
+        if (AChar::isHighSurrogate(unit) && i + 1 < text.size() && AChar::isLowSurrogate(text[i + 1])) {
             codePointAt << preedit.text.size();
-            preedit.text.push_back(0x10000 + ((char32_t(unit) - 0xD800) << 10) + (char32_t(text[i + 1]) - 0xDC00));
+            preedit.text.push_back(AChar::fromSurrogatePair(unit, text[i + 1]));
             ++i;
             continue;
         }
-        preedit.text.push_back(unit >= 0xD800 && unit <= 0xDFFF ? U'\uFFFD' : char32_t(unit));
+        // a lone surrogate becomes U+FFFD
+        preedit.text.push_back(AChar(unit));
     }
     codePointAt << preedit.text.size();
     const auto toCodePoints = [&](size_t offset) { return codePointAt[std::min(offset, text.size())]; };

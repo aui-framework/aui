@@ -538,44 +538,50 @@ void ASurface::prepareFrame(IRenderer& renderer) {
     AUI_ASSERTX(aui::view::detail::renderingDepth == 0, "Frame preparation during rendering is forbidden");
 #endif
     currentWindowStorage() = this;
-    {
-        APerformanceSection root("before frame");
-        std::exchange(mBeforeFrameQueue, {}).processMessages(renderer);
-    }
-    processTouchscreenKeyboardRequest();
+#if AUI_PLATFORM_IOS || AUI_PLATFORM_ANDROID
+    AWindow::getWindowManager().watchdog().runOperation([&] {
+#endif
+        {
+            APerformanceSection root("before frame");
+            std::exchange(mBeforeFrameQueue, {}).processMessages(renderer);
+        }
+        processTouchscreenKeyboardRequest();
 
-    mScrolls.erase(
-        std::remove_if(
-            mScrolls.begin(), mScrolls.end(),
-            [&](Scroll& scroll) {
-                auto delta = scroll.scroller.gatherKineticScrollValue();
-                if (!delta) {
-                    return false;
-                }
-                if (*delta == glm::ivec2(0, 0)) {
-                    return true;
-                }
+        mScrolls.erase(
+            std::remove_if(
+                mScrolls.begin(), mScrolls.end(),
+                [&](Scroll& scroll) {
+                    auto delta = scroll.scroller.gatherKineticScrollValue();
+                    if (!delta) {
+                        return false;
+                    }
+                    if (*delta == glm::ivec2(0, 0)) {
+                        return true;
+                    }
 
 #if AUI_SHOW_TOUCHES
-                ALogger::info("AUI_SHOW_TOUCHES")
-                    << "onScroll(pointerIndex = " << scroll.pointer << ", delta = " << *delta
-                    << ", kinetic = true)";
+                    ALogger::info("AUI_SHOW_TOUCHES")
+                        << "onScroll(pointerIndex = " << scroll.pointer << ", delta = " << *delta
+                        << ", kinetic = true)";
 #endif
-                onScroll(AScrollEvent {
-                    .origin = scroll.scroller.origin(),
-                    .delta = *delta,
-                    .kinetic = true,
-                    .pointerIndex = scroll.pointer,
-                });
-                flagRedraw();
-                return false;
-            }),
-        mScrolls.end());
+                    onScroll(AScrollEvent {
+                        .origin = scroll.scroller.origin(),
+                        .delta = *delta,
+                        .kinetic = true,
+                        .pointerIndex = scroll.pointer,
+                    });
+                    flagRedraw();
+                    return false;
+                }),
+            mScrolls.end());
 
-    applyPendingLayout();
-    if (auto connection = mImeConnection) {
-        connection->updateCaret();
-    }
+        applyPendingLayout();
+        if (auto connection = mImeConnection) {
+            connection->updateCaret();
+        }
+#if AUI_PLATFORM_IOS || AUI_PLATFORM_ANDROID
+    });
+#endif
 }
 
 void ASurface::render(ARenderContext context) {

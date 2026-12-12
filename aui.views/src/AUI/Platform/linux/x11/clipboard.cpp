@@ -16,12 +16,10 @@
 #include <chrono>
 #include <cstdint>
 #include <memory>
-#include <optional>
 #include <poll.h>
-#include <string_view>
 
 namespace {
-std::string gClipboardText;
+AString gClipboardText;
 Time gClipboardTimestamp = CurrentTime;
 Window gClipboardOwner = None;
 unsigned long gClipboardOwnershipSerial = 0;
@@ -30,9 +28,9 @@ Atom gTimestampProperty = None;
 struct PendingClipboard {
     Window owner;
     unsigned long serial;
-    std::string text;
+    AString text;
 };
-std::optional<PendingClipboard> gPendingClipboard;
+AOptional<PendingClipboard> gPendingClipboard;
 
 bool timePrecedes(Time left, Time right) {
     return static_cast<std::int32_t>(static_cast<std::uint32_t>(left) - static_cast<std::uint32_t>(right)) < 0;
@@ -100,7 +98,7 @@ void PlatformAbstractionX11::setClipboardText(const AString& text) {
     gPendingClipboard = PendingClipboard{
         .owner = nativeHandle(*window),
         .serial = NextRequest(display),
-        .text = text.toStdString(),
+        .text = text,
     };
     // Let the normal event loop obtain server time; never wait for a property event here.
     XChangeProperty(
@@ -133,7 +131,7 @@ bool PlatformAbstractionX11::xClipboardPropertyNotify(const XPropertyEvent& even
 AString PlatformAbstractionX11::getClipboardText() {
     if (gPendingClipboard) {
         if (isManagedWindow(gPendingClipboard->owner)) {
-            return AString::fromUtf8(gPendingClipboard->text);
+            return gPendingClipboard->text;
         }
         gPendingClipboard.reset();
     }
@@ -142,7 +140,7 @@ AString PlatformAbstractionX11::getClipboardText() {
         return {};
     }
     if (owner == gClipboardOwner) {
-        return AString::fromUtf8(gClipboardText);
+        return gClipboardText;
     }
     // A private requestor keeps late replies from an earlier, timed-out conversion
     // from satisfying this read, without allocating a new server atom per request.
@@ -215,27 +213,29 @@ void PlatformAbstractionX11::xClipboardClear(const XSelectionClearEvent& event) 
 }
 
 namespace {
-bool convertSingleTarget(Display* dpy, Window requestor, Atom property, Atom target, std::string_view text, Time timestamp) {
+bool convertSingleTarget(
+    Display* dpy, Window requestor, Atom property, Atom target, AStringView text, Time timestamp) {
     if (property == None) {
         return false;
     }
     const auto& atoms = PlatformAbstractionX11::ourAtoms;
 
-    if (target == atoms.utf8String || target == atoms.textPlain || target == atoms.textPlainUtf8 || target == atoms.textAtom) {
+    if (target == atoms.utf8String || target == atoms.textPlain || target == atoms.textPlainUtf8 ||
+        target == atoms.textAtom) {
         Atom responseType = (target == atoms.textAtom) ? atoms.utf8String : target;
         XChangeProperty(dpy, requestor, property, responseType, 8, PropModeReplace,
                         reinterpret_cast<const unsigned char*>(text.data()), static_cast<int>(text.size()));
         return true;
     }
     if (target == atoms.stringAtom) {
-        std::string latin1;
+        AVector<unsigned char> latin1;
         latin1.reserve(text.size());
-        for (const auto character : AStringView(text).utf8()) {
+        for (const auto character : text.utf8()) {
             const auto codepoint = character.codepoint();
-            latin1 += (codepoint <= 0xff) ? static_cast<char>(codepoint) : '?';
+            latin1 << ((codepoint <= 0xff) ? static_cast<unsigned char>(codepoint) : static_cast<unsigned char>('?'));
         }
-        XChangeProperty(dpy, requestor, property, target, 8, PropModeReplace,
-                        reinterpret_cast<const unsigned char*>(latin1.data()), static_cast<int>(latin1.size()));
+        XChangeProperty(
+            dpy, requestor, property, target, 8, PropModeReplace, latin1.data(), static_cast<int>(latin1.size()));
         return true;
     }
     if (target == atoms.targets) {

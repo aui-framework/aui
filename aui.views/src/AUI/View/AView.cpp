@@ -855,9 +855,9 @@ void AView::markPixelDataInvalid(ARect<int> invalidArea) {
                 }
                 AUI_DEFER { mRenderToTexture->rendererInterface->end(renderer); };
 #if AUI_DEBUG
-    AUI_ASSERTX(aui::view::detail::layoutDepth == 0, "Rendering during layout is forbidden");
-    ++aui::view::detail::renderingDepth;
-    AUI_DEFER { --aui::view::detail::renderingDepth; };
+                AUI_ASSERTX(aui::view::detail::layoutDepth == 0, "Rendering during layout is forbidden");
+                ++aui::view::detail::renderingDepth;
+                AUI_DEFER { --aui::view::detail::renderingDepth; };
 #endif
 
                 ARenderContext contextOfTheView {

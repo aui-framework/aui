@@ -67,11 +67,7 @@ void AAbstractTypeable::handleKey(AInput::Key key)
     if (key == AInput::BACKSPACE || key == AInput::DEL || key == AInput::HOME || key == AInput::END) {
         cancelImeComposition();
     }
-    if (key == AInput::SEMICOLON &&
-        (AInput::isKeyDown(AInput::LCONTROL) || AInput::isKeyDown(AInput::RCONTROL)) &&
-        !AInput::isKeyDown(AInput::LSHIFT) && !AInput::isKeyDown(AInput::RSHIFT) &&
-        !AInput::isKeyDown(AInput::LALT) && !AInput::isKeyDown(AInput::RALT) &&
-        !AInput::isKeyDown(AInput::LSYSTEM) && !AInput::isKeyDown(AInput::RSYSTEM)) {
+    if (AImeConnection::isEmojiPickerShortcut(key, AImeConnection::Modifiers::held())) {
         if (auto connection = imeConnection(); connection && connection->supportsEmojiPicker()) {
             connection->showEmojiPicker();
             return;
@@ -265,7 +261,7 @@ void AAbstractTypeable::enterChar(AChar c)
     }
     // Platforms also report some keys as control characters (WM_CHAR sends Escape as 0x1B, Backspace as 0x08,
     // Ctrl+Backspace as 0x7F); those keys are handled as key events, and only a line break is text.
-    if ((c.codepoint() < U' ' && c != '\n') || c.codepoint() == U'\x7f') {
+    if (c.isAsciiControl() && c != '\n') {
         return;
     }
 
@@ -307,17 +303,39 @@ void AAbstractTypeable::enterChar(AChar c)
 }
 
 AMenuModel AAbstractTypeable::composeContextMenuImpl() {
-    AMenuModel menu { { .name = "aui.cut"_i18n, .shortcut = AInput::CMD_CTRL + AInput::X, .onAction = [this]{cutToClipboard();}, .enabled = hasSelection(), },
-             { .name = "aui.copy"_i18n, .shortcut = AInput::CMD_CTRL + AInput::C, .onAction = [this]{copyToClipboard();}, .enabled = hasSelection() },
-             { .name = "aui.paste"_i18n, .shortcut = AInput::CMD_CTRL + AInput::V, .onAction = [this]{pasteFromClipboard();}, .enabled = !AClipboard::isEmpty() },
-             { .type = AMenu::SEPARATOR, },
-             { .name = "aui.select_all"_i18n, .shortcut = AInput::CMD_CTRL + AInput::A, .onAction = [this]{selectAll();}, .enabled = !getText().empty() } };
+    AMenuModel menu {
+        {
+            .name = "aui.cut"_i18n,
+            .shortcut = AInput::CMD_CTRL + AInput::X,
+            .onAction = [this] { cutToClipboard(); },
+            .enabled = hasSelection(),
+        },
+        {
+            .name = "aui.copy"_i18n,
+            .shortcut = AInput::CMD_CTRL + AInput::C,
+            .onAction = [this] { copyToClipboard(); },
+            .enabled = hasSelection(),
+        },
+        {
+            .name = "aui.paste"_i18n,
+            .shortcut = AInput::CMD_CTRL + AInput::V,
+            .onAction = [this] { pasteFromClipboard(); },
+            .enabled = !AClipboard::isEmpty(),
+        },
+        { .type = AMenu::SEPARATOR },
+        {
+            .name = "aui.select_all"_i18n,
+            .shortcut = AInput::CMD_CTRL + AInput::A,
+            .onAction = [this] { selectAll(); },
+            .enabled = !getText().empty(),
+        },
+    };
     if (auto connection = imeConnection(); connection && connection->supportsEmojiPicker()) {
         auto view = dynamic_cast<AView*>(this);
         menu.push_back({ .type = AMenu::SEPARATOR });
         menu.push_back({
             .name = "aui.select_emoji"_i18n,
-            .shortcut = AInput::LCONTROL + AInput::SEMICOLON,
+            .shortcut = AImeConnection::emojiPickerShortcut(),
             .onAction = [weakView = _weak<AView>(aui::ptr::shared_from_this(view))] {
                 // Native and fallback menus may own focus. Restore the original editor, not the currently focused one.
                 AMenu::close();

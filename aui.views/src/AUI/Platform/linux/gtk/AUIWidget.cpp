@@ -56,6 +56,15 @@ static glm::vec2 getEventPosition(GdkEvent* event, GtkWidget* widget) {
     return glm::vec2 { out.x, out.y } * float(gdk_surface_get_scale(gtk_native_get_surface(native)));
 }
 
+static AImeConnection::Modifiers heldModifiers(GdkModifierType modifiers) {
+    return {
+        .control = (modifiers & GDK_CONTROL_MASK) != 0,
+        .shift = (modifiers & GDK_SHIFT_MASK) != 0,
+        .alt = (modifiers & GDK_ALT_MASK) != 0,
+        .system = (modifiers & (GDK_SUPER_MASK | GDK_HYPER_MASK | GDK_META_MASK)) != 0,
+    };
+}
+
 static void aui_widget_init(AUIWidget* myWidget) {
     gtk_widget_set_focusable(GTK_WIDGET(myWidget), true);
     myWidget->imContext = gtk_im_multicontext_new();
@@ -109,10 +118,9 @@ static void aui_widget_init(AUIWidget* myWidget) {
                 if (key != AInput::UNKNOWN) {
                     gKeyStates[key] = true;
                 }
-                constexpr auto SHORTCUT_MODIFIERS = GDK_CONTROL_MASK | GDK_SHIFT_MASK | GDK_ALT_MASK |
-                    GDK_SUPER_MASK | GDK_HYPER_MASK | GDK_META_MASK | GDK_BUTTON1_MASK;
-                if (key != AInput::SEMICOLON || !gtk_widget_has_focus(GTK_WIDGET(widget)) ||
-                    (modifiers & SHORTCUT_MODIFIERS) != GDK_CONTROL_MASK) {
+                if (!AImeConnection::isEmojiPickerShortcut(key, heldModifiers(modifiers)) ||
+                    (modifiers & GDK_BUTTON1_MASK) ||
+                    !gtk_widget_has_focus(GTK_WIDGET(widget))) {
                     return false;
                 }
                 auto view = widget->renderingContext->window().getFocusedView();

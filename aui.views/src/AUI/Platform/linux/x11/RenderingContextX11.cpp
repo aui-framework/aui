@@ -274,7 +274,8 @@ private:
     static int preeditStart(XIC, XPointer data, XPointer) {
         auto& state = *reinterpret_cast<State*>(data);
         auto connection = state.connection.lock();
-        if (state.lifecycle != State::Lifecycle::ACTIVE || !connection || !connection->active() || !connection->isEditable()) {
+        if (state.lifecycle != State::Lifecycle::ACTIVE || !connection || !connection->active() ||
+            !connection->isEditable()) {
             return 0;
         }
         state.clear();

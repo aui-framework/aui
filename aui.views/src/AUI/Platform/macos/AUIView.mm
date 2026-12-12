@@ -78,13 +78,13 @@ std::u16string toUtf16(id string) {
 /**
  * @return UTF-16 length of the first codePoints code points of text, as AppKit counts text ranges.
  */
-size_t utf16Offset(const AString& text, size_t codePoints) {
+size_t utf16Offset(AStringView text, size_t codePoints) {
     size_t result = 0;
     for (const auto c : text.utf8()) {
         if (codePoints-- == 0) {
             break;
         }
-        result += c.codepoint() >= 0x10000 ? 2 : 1;
+        result += c.utf16Length();
     }
     return result;
 }
@@ -92,10 +92,10 @@ size_t utf16Offset(const AString& text, size_t codePoints) {
 /**
  * @return number of code points in the first utf16 units of text.
  */
-size_t codePointOffset(const AString& text, size_t utf16) {
+size_t codePointOffset(AStringView text, size_t utf16) {
     size_t result = 0;
     for (const auto c : text.utf8()) {
-        const size_t units = c.codepoint() >= 0x10000 ? 2 : 1;
+        const size_t units = c.utf16Length();
         if (utf16 < units) {
             break;
         }
