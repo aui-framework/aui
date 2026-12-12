@@ -2819,6 +2819,17 @@ function(auib_import AUI_MODULE_NAME URL)
             _auib_split_inherited_entry("${_entry}" _dep_name _dep_prefix)
             if (NOT _dep_name IN_LIST AUI_BOOT_IMPORTED_MODULES)
                 set_property(GLOBAL APPEND PROPERTY AUIB_RESOLVED_BY_${_dep_name} "${AUI_MODULE_NAME}=${_dep_prefix}")
+                # A static dependency finds these packages by itself (HINTS of its package config point to the
+                # producer's cache), so a self-sufficient package has to carry them and tell where they are.
+                get_property(_nested_shipped GLOBAL PROPERTY AUIB_NESTED_PACKAGES_SHIPPED)
+                if (AUIB_PRODUCED_PACKAGES_SELF_SUFFICIENT AND NOT AUIB_IMPORT_IMPORTED_FROM_CONFIG
+                        AND EXISTS "${_dep_prefix}" AND NOT _dep_prefix IN_LIST _nested_shipped)
+                    get_filename_component(_nested_hash "${_dep_prefix}" NAME)
+                    install(DIRECTORY "${_dep_prefix}" DESTINATION "deps/${_dep_name}")
+                    set_property(GLOBAL APPEND_STRING PROPERTY AUI_BOOT_DEPS
+                            "list(APPEND CMAKE_PREFIX_PATH \"\${CMAKE_CURRENT_LIST_DIR}/deps/${_dep_name}/${_nested_hash}\")\n")
+                    set_property(GLOBAL APPEND PROPERTY AUIB_NESTED_PACKAGES_SHIPPED "${_dep_prefix}")
+                endif()
             endif()
         endforeach()
     endif()
@@ -2880,6 +2891,12 @@ function(auib_import AUI_MODULE_NAME URL)
                 # install will append ${BUILD_SPECIFIER_HASH} because ${DEP_INSTALL_PREFIX} name equals to ${BUILD_SPECIFIER_HASH}
                 # will be deps/zlib/abc1234/
                 install(DIRECTORY ${DEP_INSTALL_PREFIX} DESTINATION "deps/${AUI_MODULE_NAME_LOWER}")
+
+                # Packages found by the config of another package under a different case (a static regfx asks for
+                # `freetype`, the project imports `Freetype`) are not told by <name>_DIR; the prefix path is.
+                get_filename_component(_prefix_hash "${DEP_INSTALL_PREFIX}" NAME)
+                set_property(GLOBAL APPEND_STRING PROPERTY AUI_BOOT_DEPS
+                        "list(APPEND CMAKE_PREFIX_PATH \"\${CMAKE_CURRENT_LIST_DIR}/deps/${AUI_MODULE_NAME_LOWER}/${_prefix_hash}\")\n")
             endif()
         endif()
         set_property(GLOBAL APPEND_STRING PROPERTY AUI_BOOT_DEPS "auib_import(${_forwarded_import_args} EXPECTED_BUILD_SPECIFIER \"${BUILD_SPECIFIER}\" IMPORTED_FROM_CONFIG ${_precompiled_url})\n")
