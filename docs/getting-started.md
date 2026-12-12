@@ -99,7 +99,7 @@
 
     ```bash
     sudo apt update
-    sudo apt install pkg-config libglew-dev zlib1g-dev libssl-dev libcurl4-openssl-dev libgtk-3-dev libdbus-1-dev libfontconfig-dev ninja-build libpulse-dev git cmake g++
+    sudo apt install pkg-config libglew-dev zlib1g-dev libssl-dev libcurl4-openssl-dev libgtk-3-dev libdbus-1-dev libfontconfig-dev libfreetype-dev ninja-build libpulse-dev git cmake g++
     ```
 
 === ":fontawesome-brands-fedora: Fedora"
@@ -107,7 +107,7 @@
     Install following dependencies:
 
     ```bash
-    sudo dnf install fontconfig-devel gtk3-devel dbus-devel libXi libglvnd-devel libstdc++-static glew-devel pulseaudio-libs-devel git cmake g++
+    sudo dnf install fontconfig-devel freetype-devel gtk3-devel dbus-devel libXi libglvnd-devel libstdc++-static glew-devel pulseaudio-libs-devel git cmake g++
     ```
 
 ---

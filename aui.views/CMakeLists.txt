@@ -9,8 +9,19 @@ find_package(OpenGL)
 auib_use_system_libs_end()
 
 if (OPENGL_FOUND OR ANDROID OR IOS)
-    if(AUIB_DISABLE)
+    if (AUI_PLATFORM_LINUX)
+        # fontconfig, cairo and GTK load the system FreeType into the process. A bundled FreeType would export the same
+        # FT_* symbols and take over their calls, so GTK would draw text with a FreeType built without PNG support.
+        # pkg-config is used because FindFreetype honours a Freetype_ROOT left in the cache by an earlier import of the
+        # bundled FreeType.
+        auib_use_system_libs_begin()
+        find_package(PkgConfig REQUIRED)
+        pkg_check_modules(FREETYPE2 REQUIRED IMPORTED_TARGET freetype2)
+        auib_use_system_libs_end()
+        set(_aui_freetype PkgConfig::FREETYPE2)
+    elseif(AUIB_DISABLE)
         find_package(freetype REQUIRED CONFIG)
+        set(_aui_freetype freetype)
     else()
         # Freetype 2.14.1 fails to build with recent CMake versions due to policy issues.
         # Setting CMAKE_POLICY_VERSION_MINIMUM to 3.5 is a workaround.
@@ -25,9 +36,10 @@ if (OPENGL_FOUND OR ANDROID OR IOS)
                       -DFT_DISABLE_BROTLI=ON
                       -DCMAKE_POLICY_VERSION_MINIMUM=3.5
         )
+        set(_aui_freetype freetype)
     endif()
 
-    if (NOT TARGET freetype)
+    if (NOT TARGET ${_aui_freetype})
         message(FATAL_ERROR "Freetype not imported")
     endif ()
 
@@ -115,7 +127,7 @@ if (OPENGL_FOUND OR ANDROID OR IOS)
     aui_link(aui.views PUBLIC aui::core aui::image)
     aui_link(aui.views PRIVATE aui::xml)
 
-    if(${CMAKE_VERSION} VERSION_GREATER_EQUAL "3.19.0")
+    if(${CMAKE_VERSION} VERSION_GREATER_EQUAL "3.19.0" AND TARGET freetype)
         set_target_properties(freetype PROPERTIES INSTALL_NAME_DIR "@rpath" BUILD_WITH_INSTALL_RPATH 1)
     endif ()
     if (AUI_PLATFORM_ANDROID)
@@ -134,7 +146,7 @@ if (OPENGL_FOUND OR ANDROID OR IOS)
         # WebGL 2 when available (see OpenGLRenderingContextImpl.cpp), WebGL 1 otherwise
         target_link_options(aui.views PUBLIC -sMAX_WEBGL_VERSION=2 -sMIN_WEBGL_VERSION=1 -sGL_ENABLE_GET_PROC_ADDRESS=1)
     else ()
-        aui_link(aui.views PRIVATE freetype)
+        aui_link(aui.views PRIVATE ${_aui_freetype})
         aui_link(aui.views PRIVATE OpenGL::GL)
 
         if (AUI_PLATFORM_LINUX)
