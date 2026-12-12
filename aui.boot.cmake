@@ -1556,6 +1556,21 @@ function(_auib_check_reimport AUI_MODULE_NAME AUI_MODULE_NAME_LOWER)
             "pass OVERRIDE ${AUI_MODULE_NAME} to its auib_import to build it against the project's ${AUI_MODULE_NAME}.")
 endfunction()
 
+# pkg-config files of a package keep the absolute prefix of the machine that built it. In a self-sufficient package the
+# prefix is not there anymore: a consumer that finds such a file (pkg_check_modules looks in CMAKE_PREFIX_PATH) would
+# get include directories that do not exist. Makes the installed copy of the package relocatable.
+function(_auib_install_relocatable_pkgconfig _dest _producer_prefix)
+    install(CODE "set(_auib_dest [==[${_dest}]==])\nset(_auib_from [==[${_producer_prefix}]==])")
+    install(CODE [==[
+        file(GLOB_RECURSE _auib_pcs "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/${_auib_dest}/*.pc")
+        foreach (_auib_pc IN LISTS _auib_pcs)
+            file(READ "${_auib_pc}" _auib_content)
+            string(REPLACE "${_auib_from}" "\${pcfiledir}/../.." _auib_content "${_auib_content}")
+            file(WRITE "${_auib_pc}" "${_auib_content}")
+        endforeach ()
+    ]==])
+endfunction()
+
 function(_auib_split_inherited_entry _entry _name_var _prefix_var)
     string(FIND "${_entry}" "=" _pos)
     string(SUBSTRING "${_entry}" 0 ${_pos} _name)
@@ -2826,6 +2841,7 @@ function(auib_import AUI_MODULE_NAME URL)
                         AND EXISTS "${_dep_prefix}" AND NOT _dep_prefix IN_LIST _nested_shipped)
                     get_filename_component(_nested_hash "${_dep_prefix}" NAME)
                     install(DIRECTORY "${_dep_prefix}" DESTINATION "deps/${_dep_name}")
+                    _auib_install_relocatable_pkgconfig("deps/${_dep_name}/${_nested_hash}" "${_dep_prefix}")
                     set_property(GLOBAL APPEND_STRING PROPERTY AUI_BOOT_DEPS
                             "list(APPEND CMAKE_PREFIX_PATH \"\${CMAKE_CURRENT_LIST_DIR}/deps/${_dep_name}/${_nested_hash}\")\n")
                     set_property(GLOBAL APPEND PROPERTY AUIB_NESTED_PACKAGES_SHIPPED "${_dep_prefix}")
@@ -2891,6 +2907,8 @@ function(auib_import AUI_MODULE_NAME URL)
                 # install will append ${BUILD_SPECIFIER_HASH} because ${DEP_INSTALL_PREFIX} name equals to ${BUILD_SPECIFIER_HASH}
                 # will be deps/zlib/abc1234/
                 install(DIRECTORY ${DEP_INSTALL_PREFIX} DESTINATION "deps/${AUI_MODULE_NAME_LOWER}")
+                get_filename_component(_prefix_hash "${DEP_INSTALL_PREFIX}" NAME)
+                _auib_install_relocatable_pkgconfig("deps/${AUI_MODULE_NAME_LOWER}/${_prefix_hash}" "${DEP_INSTALL_PREFIX}")
 
                 # Packages found by the config of another package under a different case (a static regfx asks for
                 # `freetype`, the project imports `Freetype`) are not told by <name>_DIR; the prefix path is.
