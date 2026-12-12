@@ -15,6 +15,12 @@ aui_link(aui.remote PRIVATE aui::core aui::views aui::curl aui::json aui::image 
 aui_compile_assets(aui.remote)
 aui_enable_tests(aui.remote)
 
+# `aui-remote play` draws frames recorded by aui::canvastrace
+if (TARGET aui.dev_extras)
+    aui_link(aui.remote PRIVATE aui::dev_extras)
+    target_compile_definitions(aui.remote PRIVATE AUI_REMOTE_PLAYER=1)
+endif ()
+
 get_filename_component(_aui_root "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
 if (NOT CMAKE_SOURCE_DIR STREQUAL _aui_root)
     # AUI is a subdirectory of a consumer's project (AUIB_AUI_AS): build aui-remote only when asked for
@@ -32,6 +38,5 @@ else ()
 endif ()
 option(AUI_REMOTE_SELF_DEBUG "aui-remote GUI starts the remote agent, so aui-remote can drive itself" ${_self_debug})
 if (AUI_REMOTE_SELF_DEBUG)
-    aui_link(aui.remote PRIVATE aui::dev_extras)
     target_compile_definitions(aui.remote PRIVATE AUI_REMOTE_SELF_DEBUG=1)
 endif ()

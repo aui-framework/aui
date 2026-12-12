@@ -39,10 +39,12 @@ AUI_ENUM_FLAG(ARenderContextFlags) {
  * By default, AUI uses the following settings:
  * ```cpp
  * ARenderingContextOptions::set({
- *    OpenGL {},
+ *    Regfx {},
  *    Software {},
  * });
  * ```
+ * `Regfx` is the GPU renderer; `Software` is the CPU rasterizer of ARender, the fallback.
+ *
  * You may call this before initializating windows in order to define your own settings and priorities.
  *
  * The priority can be overridden by `--aui-renderer=GRAPHICS_API` argument passed to your application.
@@ -52,24 +54,90 @@ struct API_AUI_VIEWS ARenderingContextOptions {
         int majorVersion;
     };
 
-    struct OpenGL {
-        int majorVersion = 2, minorVersion = 0;
-
-        enum class Profile {
-            CORE,
-            COMPAT
-        } profile = Profile::CORE;
-    };
-
     struct Software {};
 
+    /**
+     * @brief The regfx renderer (https://github.com/aui-framework/regfx), available if AUI is built with `AUI_REGFX`.
+     * @details
+     * regfx draws shapes analytically on the GPU. It supports Direct3D 12, Vulkan, Metal, OpenGL and OpenGL ES.
+     */
+    struct Regfx {
+        enum class Api {
+            /**
+             * @brief Direct3D 12 on Windows, Metal on macOS, OpenGL ES on Android, iOS and web, Vulkan otherwise.
+             * @details
+             * On Android, iOS and web, `OPENGL` means OpenGL ES as well.
+             */
+            AUTO,
+            VULKAN,
+            D3D12,
+            METAL,
+            OPENGL,
+            OPENGL_ES,
+        } api = Api::AUTO;
+
+        /**
+         * @return AUTO resolved to the API native for the platform.
+         */
+        [[nodiscard]]
+        API_AUI_VIEWS Api resolvedApi() const noexcept;
+    };
+
     using InitializationVariant =  std::variant<DirectX11,
-            OpenGL,
-            Software>;
+            Software,
+            Regfx>;
 
     AVector<InitializationVariant> initializationOrder;
 
     ARenderContextFlags flags = ARenderContextFlags::DEFAULT;
+
+    /**
+     * @brief Renderer implementation.
+     */
+    enum class Renderer {
+        /**
+         * @brief ARender: ADrawList batching on top of the software rasterizer.
+         */
+        ARENDER,
+
+        /**
+         * @brief regfx (GPU analytic 2D vector renderer). Available if AUI is built with `AUI_REGFX`.
+         */
+        REGFX,
+    };
+
+    /**
+     * @brief Graphics API to render with.
+     */
+    enum class GraphicsApi {
+        /**
+         * @brief The best choice of the renderer for the platform: for ARender, software; for regfx, see
+         * [ARenderingContextOptions::Regfx].
+         */
+        AUTO,
+        OPENGL,        ///< regfx
+        OPENGL_ES,     ///< regfx
+        VULKAN,        ///< regfx
+        D3D12,         ///< regfx
+        METAL,         ///< regfx
+        SOFTWARE,      ///< ARender
+    };
+
+    /**
+     * @brief Selects the renderer and graphics API for the whole application.
+     * @details
+     * ```cpp
+     * AUI_ENTRY {
+     *     ARenderingContextOptions::selectRendering(ARenderingContextOptions::Renderer::REGFX,
+     *                                               ARenderingContextOptions::GraphicsApi::VULKAN);
+     *     // ...
+     * ```
+     * Call it once, before the first window is created. The selection is final: there is no fallback to another
+     * renderer or graphics API (an unavailable one fails the window creation), and it applies to every window of
+     * the application. Other [ARenderingContextOptions] fields (i.e., `flags`) are kept.
+     * @throws AException if the renderer doesn't support the graphics API, or is not built (see `AUI_REGFX`).
+     */
+    static void selectRendering(Renderer renderer, GraphicsApi api = GraphicsApi::AUTO);
 
     static void set(ARenderingContextOptions options) {
         inst() = std::move(options);
@@ -81,7 +149,3 @@ struct API_AUI_VIEWS ARenderingContextOptions {
 private:
     static ARenderingContextOptions& inst();
 };
-
-AUI_ENUM_VALUES(ARenderingContextOptions::OpenGL::Profile,
-                ARenderingContextOptions::OpenGL::Profile::CORE,
-                ARenderingContextOptions::OpenGL::Profile::COMPAT)

@@ -23,8 +23,11 @@
 #include "AUI/Platform/AWindowManager.h"
 #include "AUI/Platform/ErrorToException.h"
 #include "AUI/Platform/ARenderingContextOptions.h"
-#include "OpenGLRenderingContextX11.h"
 #include "SoftwareRenderingContextX11.h"
+#if AUI_REGFX
+#include "RegfxVulkanRenderingContextX11.h"
+#include "RegfxGLRenderingContextX11.h"
+#endif
 
 aui::assert_not_used_when_null<Display*> PlatformAbstractionX11::ourDisplay = nullptr;
 Screen* PlatformAbstractionX11::ourScreen = nullptr;
@@ -665,16 +668,39 @@ void PlatformAbstractionX11::windowManagerLoop() {
 }
 
 void PlatformAbstractionX11::windowManagerInitNativeWindow(const IRenderingContext::Init& init) {
+    //auto context = std::make_unique<SoftwareRenderingContextX11>();
+    //context->init(init);
+    //init.setRenderingContext(std::move(context));
+    //return;
     for (const auto& graphicsApi : ARenderingContextOptions::get().initializationOrder) {
         try {
             std::visit(aui::lambda_overloaded{
                 [](const ARenderingContextOptions::DirectX11&) {
                   throw AException("DirectX is not supported on linux");
                 },
-                [&](const ARenderingContextOptions::OpenGL& config) {
-                  auto context = std::make_unique<OpenGLRenderingContextX11>(config);
-                  context->init(init);
-                  init.setRenderingContext(std::move(context));
+                [&](const ARenderingContextOptions::Regfx& config) {
+#if AUI_REGFX
+                  switch (config.resolvedApi()) {
+                      case ARenderingContextOptions::Regfx::Api::VULKAN: {
+                          auto context = std::make_unique<RegfxVulkanRenderingContextX11>();
+                          context->init(init);
+                          init.setRenderingContext(std::move(context));
+                          return;
+                      }
+                      case ARenderingContextOptions::Regfx::Api::OPENGL:
+                      case ARenderingContextOptions::Regfx::Api::OPENGL_ES: {
+                          auto context = std::make_unique<RegfxGLRenderingContextX11>(
+                              config.resolvedApi() == ARenderingContextOptions::Regfx::Api::OPENGL_ES);
+                          context->init(init);
+                          init.setRenderingContext(std::move(context));
+                          return;
+                      }
+                      default:
+                          throw AException("regfx: this graphics API is not supported on this platform yet");
+                  }
+#else
+                  throw AException("regfx: AUI is built without AUI_REGFX");
+#endif
                 },
                 [&](const ARenderingContextOptions::Software&) {
                   auto context = std::make_unique<SoftwareRenderingContextX11>();

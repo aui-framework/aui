@@ -20,6 +20,8 @@
 class ASurface;
 class AWindow;
 class IRenderer;
+class IRendererBackend;
+class ACanvas;
 
 /**
  * @brief Glue between AWindow and IRenderer.
@@ -70,7 +72,19 @@ public:
     virtual void beginResize(ASurface& window) = 0;
     virtual void endResize(ASurface& window) = 0;
 
+    /**
+     * @brief Human-readable name of the renderer and graphics API drawing this window, i.e., "ARender / OpenGL",
+     * "regfx / Vulkan".
+     * @details
+     * Logged when a window is created.
+     */
+    [[nodiscard]] virtual AString rendererName() const {
+        return "unknown";
+    }
+
     virtual IRenderer& renderer() = 0;
+    virtual IRendererBackend& backend() = 0;
+    virtual ACanvas& canvas() = 0;
 
 
     /**

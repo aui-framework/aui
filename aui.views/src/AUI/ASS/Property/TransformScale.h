@@ -44,14 +44,14 @@ namespace ass {
             Property(const TransformScale& info) : mInfo(info) {}
             void renderFor(AView* view, const ARenderContext& ctx) override;
 
+            void applyTransform(glm::mat4& transform, glm::ivec2 viewSize) const override;
+
             PropertySlot getPropertySlot() const override;
 
             [[nodiscard]]
             const auto& value() const noexcept {
                 return mInfo;
             }
-
-            void updateInvalidPixelRect(ARect<int>& invalidRect) const override;
 
             AString toString() const override {
                 return "TransformScale(x={}, y={})"_format(mInfo.scale.x, mInfo.scale.y);

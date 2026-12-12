@@ -352,6 +352,8 @@ auib_import(<PackageName> <URL>
             [PRECOMPILED_URL_PREFIX <PrecompiledUrlPrefix>]
             [LINK <STATIC|SHARED>]
             [OVERRIDE packages...]
+            [PATCHES patches...]
+            [PRIVATE]
             [VERSION version])
 ```
 
@@ -440,6 +442,12 @@ Instead of building the dependency from sources, try to import the precompiled b
 
 Overrides `BUILD_SHARED_LIBS` of the dependency, specifying `SHARED` or `STATIC` linking.
 
+#### PATCHES
+
+Patch files (relative to the calling `CMakeLists.txt`) applied with `git apply` to the fetched sources of the
+dependency. Their contents are a part of the build specifier. The patches are installed with your package
+(`patches/<dependency>/`), so that `auib_import` calls replayed by its package config find them.
+
 #### OVERRIDE { #AUIB_OVERRIDE }
 
 Packages, already imported by your project, that replace the dependency's own imports of them. Use it when the
@@ -469,6 +477,17 @@ imported before the dependency. Every package root variable (`${PACKAGE}_ROOT`) 
 build.
 
 `REQUIRES` is a deprecated name of `OVERRIDE`.
+
+#### PRIVATE { #AUIB_PRIVATE }
+
+The package is a part of your binary and nobody else sees it: a shared library that links it statically and exports
+none of its symbols. Your project's parent can then use another copy of the package itself, so the checks below do not
+fail on it. If the parent passes the package via [OVERRIDE](#AUIB_OVERRIDE), its copy is used anyway.
+
+```cmake
+# a static FreeType inside libregfx.so, hidden from the application
+auib_import(freetype https://gitlab.freedesktop.org/freetype/freetype.git VERSION VER-2-13-3 LINK STATIC PRIVATE)
+```
 
 A package must have a single build in your project, otherwise two ABIs of it are mixed in one binary. AUI.Boot fails the
 configure in these cases, suggesting OVERRIDE:
@@ -1044,7 +1063,7 @@ endif()
 # Every project vendors its own copy of aui.boot.cmake, but the whole dependency tree must agree on how packages are
 # resolved and reused (see OVERRIDE), so the newest copy in the tree is used. Increment _auib_script_version on every
 # change of this file's behaviour; copies without it are older than any copy with it.
-set(_auib_script_version 3)
+set(_auib_script_version 4)
 get_filename_component(_auib_this_script "${CMAKE_CURRENT_LIST_FILE}" REALPATH)
 
 # A dependency's build: the parent passes its copy.
@@ -1055,6 +1074,11 @@ if (AUIB_PARENT_BOOT_SCRIPT AND EXISTS "${AUIB_PARENT_BOOT_SCRIPT}" AND NOT AUIB
         return()
     endif()
 endif()
+
+# Lists the parent passes to a dependency's build are joined with "|": a ";" does not survive the way to the command line
+# of cmake.
+string(REPLACE "|" ";" AUIB_INHERITED_PACKAGES "${AUIB_INHERITED_PACKAGES}")
+string(REPLACE "|" ";" AUIB_PARENT_PACKAGES "${AUIB_PARENT_PACKAGES}")
 
 # A subdirectory (i.e., ADD_SUBDIRECTORY import) including its copy after the project's one: functions are global, so
 # an older copy must not redefine them.
@@ -1148,9 +1172,9 @@ endif()
 if (DEFINED BUILD_SHARED_LIBS)
     set(_build_shared ${BUILD_SHARED_LIBS})
 else()
-    if (ANDROID OR IOS)
+    if (ANDROID OR IOS OR EMSCRIPTEN)
         set(_build_shared OFF)
-        message(STATUS "Forcing static build because you are building for mobile platform.")
+        message(STATUS "Forcing static build because you are building for mobile platform or web.")
     else()
         set(_build_shared ON)
     endif()
@@ -1532,6 +1556,21 @@ function(_auib_check_reimport AUI_MODULE_NAME AUI_MODULE_NAME_LOWER)
             "pass OVERRIDE ${AUI_MODULE_NAME} to its auib_import to build it against the project's ${AUI_MODULE_NAME}.")
 endfunction()
 
+# pkg-config files of a package keep the absolute prefix of the machine that built it. In a self-sufficient package the
+# prefix is not there anymore: a consumer that finds such a file (pkg_check_modules looks in CMAKE_PREFIX_PATH) would
+# get include directories that do not exist. Makes the installed copy of the package relocatable.
+function(_auib_install_relocatable_pkgconfig _dest _producer_prefix)
+    install(CODE "set(_auib_dest [==[${_dest}]==])\nset(_auib_from [==[${_producer_prefix}]==])")
+    install(CODE [==[
+        file(GLOB_RECURSE _auib_pcs "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/${_auib_dest}/*.pc")
+        foreach (_auib_pc IN LISTS _auib_pcs)
+            file(READ "${_auib_pc}" _auib_content)
+            string(REPLACE "${_auib_from}" "\${pcfiledir}/../.." _auib_content "${_auib_content}")
+            file(WRITE "${_auib_pc}" "${_auib_content}")
+        endforeach ()
+    ]==])
+endfunction()
+
 function(_auib_split_inherited_entry _entry _name_var _prefix_var)
     string(FIND "${_entry}" "=" _pos)
     string(SUBSTRING "${_entry}" 0 ${_pos} _name)
@@ -1764,6 +1803,30 @@ endfunction()
 # Runs between configure and build of a dependency.
 function(_auib_postconfigure)
     _auib_disable_werror()
+endfunction()
+
+# Applies patch files (`git apply`) to the fetched sources; already applied ones are skipped.
+function(_auib_apply_patches _source_dir)
+    if (NOT ARGN)
+        return()
+    endif()
+    _auib_find_git()
+    if (NOT GIT_EXECUTABLE)
+        message(FATAL_ERROR "git executable not found.")
+    endif()
+    foreach (_patch ${ARGN})
+        execute_process(COMMAND "${GIT_EXECUTABLE}" apply --check --reverse "${_patch}"
+                WORKING_DIRECTORY "${_source_dir}" RESULT_VARIABLE _already OUTPUT_QUIET ERROR_QUIET)
+        if (_already EQUAL 0)
+            continue()
+        endif()
+        message(STATUS "[AUI.Boot] Applying patch ${_patch}")
+        execute_process(COMMAND "${GIT_EXECUTABLE}" apply --whitespace=nowarn "${_patch}"
+                WORKING_DIRECTORY "${_source_dir}" RESULT_VARIABLE _res ERROR_VARIABLE _err)
+        if (NOT _res EQUAL 0)
+            message(FATAL_ERROR "Failed to apply patch ${_patch} to ${_source_dir}: ${_err}")
+        endif()
+    endforeach()
 endfunction()
 
 function(_auib_git_clone _url _version _source_dir)
@@ -2008,10 +2071,10 @@ function(auib_import AUI_MODULE_NAME URL)
     set(CMAKE_FIND_USE_CMAKE_SYSTEM_PATH FALSE)
     set(CMAKE_FIND_USE_SYSTEM_ENVIRONMENT_PATH FALSE)
 
-    set(options ADD_SUBDIRECTORY ARCHIVE CONFIG_ONLY IMPORTED_FROM_CONFIG)
+    set(options ADD_SUBDIRECTORY ARCHIVE CONFIG_ONLY IMPORTED_FROM_CONFIG PRIVATE)
     set(oneValueArgs VERSION CMAKE_WORKING_DIR PRECOMPILED_URL_PREFIX LINK EXPECTED_BUILD_SPECIFIER)
 
-    set(multiValueArgs CMAKE_ARGS COMPONENTS OVERRIDE REQUIRES)
+    set(multiValueArgs CMAKE_ARGS COMPONENTS OVERRIDE PATCHES REQUIRES)
     cmake_parse_arguments(AUIB_IMPORT "${options}" "${oneValueArgs}"
             "${multiValueArgs}" ${ARGN} )
     if (AUIB_IMPORT_REQUIRES)
@@ -2122,8 +2185,24 @@ function(auib_import AUI_MODULE_NAME URL)
         endforeach()
     endif()
 
+    # PATCHES are applied to the fetched sources, so the binary depends on their contents.
+    unset(_patches_abs)
+    set(_patches_hash "")
+    foreach (_patch ${AUIB_IMPORT_PATCHES})
+        get_filename_component(_patch "${_patch}" ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+        if (NOT EXISTS "${_patch}")
+            message(FATAL_ERROR "${AUI_MODULE_NAME}: patch ${_patch} does not exist")
+        endif()
+        file(SHA1 "${_patch}" _patch_sha1)
+        string(APPEND _patches_hash "${_patch_sha1}")
+        list(APPEND _patches_abs "${_patch}")
+    endforeach()
+
     # [[BUILD_SPECIFIER]]
     set(BUILD_SPECIFIER "${TAG_OR_HASH}/${AUI_TARGET_TRIPLET}-${CMAKE_BUILD_TYPE}-${SHARED_OR_STATIC}/${AUIB_IMPORT_CMAKE_ARGS}")
+    if (_patches_hash)
+        string(APPEND BUILD_SPECIFIER "/patches=${_patches_hash}")
+    endif()
     if (CMAKE_SYSTEM_NAME STREQUAL "Emscripten")
         # forwarded compiler flags choose the exception model on emscripten. Not on other platforms: there, they are the
         # toolchain defaults, which differ between projects (i.e., MSVC /GR depends on CMP0117) without changing the ABI,
@@ -2183,13 +2262,21 @@ function(auib_import AUI_MODULE_NAME URL)
             endif()
         endforeach()
         # an import replayed from a package config takes the producer's exact build (see EXPECTED_BUILD_SPECIFIER above)
-        if (NOT _inherited_prefix AND NOT AUIB_IMPORT_IMPORTED_FROM_CONFIG
+        if (NOT _inherited_prefix AND NOT AUIB_IMPORT_IMPORTED_FROM_CONFIG AND NOT AUIB_IMPORT_PRIVATE
                 AND AUI_MODULE_NAME_LOWER IN_LIST AUIB_PARENT_PACKAGES)
             message(FATAL_ERROR "${AUIB_PARENT_IMPORTING} imports ${AUI_MODULE_NAME}, which the parent project has "
                     "already imported, but the parent did not pass it. Building another copy of ${AUI_MODULE_NAME} "
                     "would mix two ABIs of it in one binary. Add OVERRIDE ${AUI_MODULE_NAME} to "
                     "auib_import(${AUIB_PARENT_IMPORTING} ...) in the parent project.")
         endif()
+    endif()
+    if (AUIB_IMPORT_PRIVATE AND NOT _inherited_prefix)
+        # for the parent: not a package it may not import after this project (see RESOLVED_PACKAGES)
+        get_property(_private GLOBAL PROPERTY AUIB_PRIVATE_PACKAGES)
+        list(APPEND _private ${AUI_MODULE_NAME_LOWER})
+        list(REMOVE_DUPLICATES _private)
+        set_property(GLOBAL PROPERTY AUIB_PRIVATE_PACKAGES ${_private})
+        set(AUIB_PRIVATE_PACKAGES "${_private}" CACHE INTERNAL "Packages imported with PRIVATE")
     endif()
     if (_inherited_prefix)
         if (NOT EXISTS "${_inherited_prefix}/INSTALLED")
@@ -2364,6 +2451,8 @@ function(auib_import AUI_MODULE_NAME URL)
                     endif()
                 endif()
 
+                _auib_apply_patches("${DEP_SOURCE_DIR}" ${_patches_abs})
+
                 message(STATUS "[AUI.Boot] Fetched ${AUI_MODULE_NAME} to ${DEP_SOURCE_DIR}")
                 if (NOT AUI_BOOT_SOURCEDIR_COMPAT)
                     file(TOUCH ${DEP_FETCHED_FLAG})
@@ -2397,8 +2486,8 @@ function(auib_import AUI_MODULE_NAME URL)
                     endif()
                 endforeach()
                 # the child uses these to reuse OVERRIDE packages and to reject its own copies of the other ones
-                string(REPLACE ";" "\\;" _inherited_arg "${_inherited}")
-                string(REPLACE ";" "\\;" _parent_packages "${_parent_packages}")
+                list(JOIN _inherited "|" _inherited_arg)
+                list(JOIN _parent_packages "|" _parent_packages)
                 get_property(_boot_script GLOBAL PROPERTY AUIB_BOOT_SCRIPT)
                 get_property(_boot_version GLOBAL PROPERTY AUIB_BOOT_SCRIPT_VERSION)
                 list(APPEND FORWARDED_LIBS
@@ -2540,10 +2629,17 @@ function(auib_import AUI_MODULE_NAME URL)
 
                 # Packages the dependency has imported by itself, for the check of the project's later imports of them
                 # (see AUIB_RESOLVED_BY_).
+                # PRIVATE ones are hidden in the dependency's binary.
                 unset(_child_roots)
+                unset(_child_private)
                 unset(_resolved_packages)
                 if (EXISTS "${DEP_BINARY_DIR}/CMakeCache.txt")
                     file(STRINGS "${DEP_BINARY_DIR}/CMakeCache.txt" _child_roots REGEX "^[^:]+_ROOT:FILEPATH=")
+                    file(STRINGS "${DEP_BINARY_DIR}/CMakeCache.txt" _child_private
+                         REGEX "^AUIB_PRIVATE_PACKAGES:INTERNAL=")
+                    string(REGEX REPLACE "^AUIB_PRIVATE_PACKAGES:INTERNAL=" "" _child_private "${_child_private}")
+                    # file(STRINGS) escapes the ";" of the line
+                    string(REPLACE "\\;" ";" _child_private "${_child_private}")
                 endif()
                 foreach (_line ${_child_roots})
                     if (NOT _line MATCHES "^(.+)_ROOT:FILEPATH=(.*)$")
@@ -2551,7 +2647,7 @@ function(auib_import AUI_MODULE_NAME URL)
                     endif()
                     string(TOLOWER "${CMAKE_MATCH_1}" _child_name)
                     set(_child_prefix "${CMAKE_MATCH_2}")
-                    if (EXISTS "${_child_prefix}/INSTALLED")
+                    if (EXISTS "${_child_prefix}/INSTALLED" AND NOT _child_name IN_LIST _child_private)
                         list(APPEND _resolved_packages "${_child_name}=${_child_prefix}")
                     endif()
                 endforeach()
@@ -2738,6 +2834,18 @@ function(auib_import AUI_MODULE_NAME URL)
             _auib_split_inherited_entry("${_entry}" _dep_name _dep_prefix)
             if (NOT _dep_name IN_LIST AUI_BOOT_IMPORTED_MODULES)
                 set_property(GLOBAL APPEND PROPERTY AUIB_RESOLVED_BY_${_dep_name} "${AUI_MODULE_NAME}=${_dep_prefix}")
+                # A static dependency finds these packages by itself (HINTS of its package config point to the
+                # producer's cache), so a self-sufficient package has to carry them and tell where they are.
+                get_property(_nested_shipped GLOBAL PROPERTY AUIB_NESTED_PACKAGES_SHIPPED)
+                if (AUIB_PRODUCED_PACKAGES_SELF_SUFFICIENT AND NOT AUIB_IMPORT_IMPORTED_FROM_CONFIG
+                        AND EXISTS "${_dep_prefix}" AND NOT _dep_prefix IN_LIST _nested_shipped)
+                    get_filename_component(_nested_hash "${_dep_prefix}" NAME)
+                    install(DIRECTORY "${_dep_prefix}" DESTINATION "deps/${_dep_name}")
+                    _auib_install_relocatable_pkgconfig("deps/${_dep_name}/${_nested_hash}" "${_dep_prefix}")
+                    set_property(GLOBAL APPEND_STRING PROPERTY AUI_BOOT_DEPS
+                            "list(APPEND CMAKE_PREFIX_PATH \"\${CMAKE_CURRENT_LIST_DIR}/deps/${_dep_name}/${_nested_hash}\")\n")
+                    set_property(GLOBAL APPEND PROPERTY AUIB_NESTED_PACKAGES_SHIPPED "${_dep_prefix}")
+                endif()
             endif()
         endforeach()
     endif()
@@ -2770,7 +2878,27 @@ function(auib_import AUI_MODULE_NAME URL)
 
     # save arguments for later use by dependent modules
     if (NOT AUIB_IMPORT_IMPORTED_FROM_CONFIG)
-        string(REPLACE ";" " " _forwarded_import_args "${ARGV}")
+        # the patches are relative to the producer's CMakeLists.txt, which the consumer does not have: they are installed
+        # next to the package config and referred from there
+        set(_forwarded_import_args "")
+        set(_in_patches FALSE)
+        set(_patch_index 0)
+        foreach (_arg ${ARGV})
+            if (_arg IN_LIST options OR _arg IN_LIST oneValueArgs OR _arg IN_LIST multiValueArgs)
+                set(_in_patches FALSE)
+                if (_arg STREQUAL "PATCHES")
+                    set(_in_patches TRUE)
+                endif()
+            elseif (_in_patches)
+                list(GET _patches_abs ${_patch_index} _patch)
+                math(EXPR _patch_index "${_patch_index} + 1")
+                get_filename_component(_patch_name "${_patch}" NAME)
+                install(FILES "${_patch}" DESTINATION "patches/${AUI_MODULE_NAME_LOWER}")
+                set(_arg "\${CMAKE_CURRENT_LIST_DIR}/patches/${AUI_MODULE_NAME_LOWER}/${_patch_name}")
+            endif()
+            list(APPEND _forwarded_import_args "${_arg}")
+        endforeach()
+        string(REPLACE ";" " " _forwarded_import_args "${_forwarded_import_args}")
         set(_precompiled_url "")
         if (EXISTS ${DEP_INSTALL_PREFIX})
             if (AUIB_PRODUCED_PACKAGES_SELF_SUFFICIENT)
@@ -2779,6 +2907,14 @@ function(auib_import AUI_MODULE_NAME URL)
                 # install will append ${BUILD_SPECIFIER_HASH} because ${DEP_INSTALL_PREFIX} name equals to ${BUILD_SPECIFIER_HASH}
                 # will be deps/zlib/abc1234/
                 install(DIRECTORY ${DEP_INSTALL_PREFIX} DESTINATION "deps/${AUI_MODULE_NAME_LOWER}")
+                get_filename_component(_prefix_hash "${DEP_INSTALL_PREFIX}" NAME)
+                _auib_install_relocatable_pkgconfig("deps/${AUI_MODULE_NAME_LOWER}/${_prefix_hash}" "${DEP_INSTALL_PREFIX}")
+
+                # Packages found by the config of another package under a different case (a static regfx asks for
+                # `freetype`, the project imports `Freetype`) are not told by <name>_DIR; the prefix path is.
+                get_filename_component(_prefix_hash "${DEP_INSTALL_PREFIX}" NAME)
+                set_property(GLOBAL APPEND_STRING PROPERTY AUI_BOOT_DEPS
+                        "list(APPEND CMAKE_PREFIX_PATH \"\${CMAKE_CURRENT_LIST_DIR}/deps/${AUI_MODULE_NAME_LOWER}/${_prefix_hash}\")\n")
             endif()
         endif()
         set_property(GLOBAL APPEND_STRING PROPERTY AUI_BOOT_DEPS "auib_import(${_forwarded_import_args} EXPECTED_BUILD_SPECIFIER \"${BUILD_SPECIFIER}\" IMPORTED_FROM_CONFIG ${_precompiled_url})\n")

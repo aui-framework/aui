@@ -15,47 +15,34 @@
 
 #include "AGLEmbedContext.h"
 
-#include <AUI/GL/State.h>
-#include <AUI/GL/OpenGLRenderer.h>
-
-AGLEmbedContext::AGLEmbedContext() {
-#if !(AUI_PLATFORM_ANDROID || AUI_PLATFORM_IOS)
-    //glewExperimental = true;
-    //auto r = glewInit();
-    //AUI_ASSERT(r == 0);
+#include <AUI/GL/gl.h>
+#include <AUI/Common/AException.h>
+#include <AUI/Thread/AThread.h>
+#if AUI_REGFX
+#include "Regfx/RegfxExternalGLContext.h"
 #endif
-}
+
+AGLEmbedContext::AGLEmbedContext() = default;
 
 AGLEmbedContext::~AGLEmbedContext() = default;
 
-void AGLEmbedContext::render(const ARenderContext& context) {
+void AGLEmbedContext::init(gl::LoadProc loader) {
+#if AUI_REGFX
+    windowInit(std::make_unique<RegfxExternalGLContext>(loader, true));
+#else
+    throw AException("AGLEmbedContext: AUI is built without AUI_REGFX");
+#endif
+}
+
+void AGLEmbedContext::render() {
     windowMakeCurrent();
     AThread::processMessages();
-
-    glEnable(GL_STENCIL_TEST);
-    glDisable(GL_DEPTH_TEST);
-    glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, 0);
-    gl::State::activeTexture(0);
-    gl::State::useProgram(0);
-    gl::State::bindVertexArray(0);
-    gl::State::bindTexture(GL_TEXTURE_2D, 0);
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-
-    context.render.setColorForced(1.f);
-    context.render.setTransformForced(glm::ortho(0.f,
-                                           static_cast<float>(mSize.x),
-                                           static_cast<float>(mSize.y),
-                                           0.f));
     windowRender();
-
     resetGLState();
 }
 
 void AGLEmbedContext::resetGLState() {
     glBindTexture(GL_TEXTURE_2D, 0);
-    if (glBindVertexArray) {
-        glBindVertexArray(0);
-    }
+    glBindVertexArray(0);
+    glUseProgram(0);
 }

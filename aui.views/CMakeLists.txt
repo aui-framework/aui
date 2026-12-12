@@ -18,9 +18,12 @@ if (OPENGL_FOUND OR ANDROID OR IOS)
         auib_import(Freetype https://github.com/freetype/freetype
                     VERSION VER-2-14-1
                     CONFIG_ONLY
+                    # the package config of a static FreeType finds zlib and libpng
+                    PATCHES cmake/freetype.patch
                     CMAKE_ARGS
                       -DFT_DISABLE_BZIP2=ON
-                      -DFT_DISABLE_PNG=ON
+                      # the color emoji of bitmap fonts (CBDT, sbix) are PNG; libpng is the one of aui.image
+                      -DFT_REQUIRE_PNG=ON
                       -DFT_DISABLE_HARFBUZZ=ON
                       -DFT_DISABLE_BROTLI=ON
                       -DCMAKE_POLICY_VERSION_MINIMUM=3.5
@@ -82,23 +85,6 @@ if (OPENGL_FOUND OR ANDROID OR IOS)
         aui_compile_assets(aui.views EXCLUDE uni/font/Roboto.ttf)
     endif ()
 
-    auisl_shader(aui.views basic.vsh)
-    auisl_shader(aui.views basic_uv.vsh)
-    auisl_shader(aui.views shadow.fsh)
-    auisl_shader(aui.views shadow_inner.fsh)
-    auisl_shader(aui.views rect_solid.fsh)
-    auisl_shader(aui.views rect_solid_rounded.fsh)
-    auisl_shader(aui.views rect_textured.fsh)
-    auisl_shader(aui.views rect_unblend.fsh)
-    auisl_shader(aui.views rect_gradient.fsh)
-    auisl_shader(aui.views rect_gradient_rounded.fsh)
-    auisl_shader(aui.views border_rounded.fsh)
-    auisl_shader(aui.views symbol.vsh)
-    auisl_shader(aui.views symbol.fsh)
-    auisl_shader(aui.views symbol_sub.fsh)
-    auisl_shader(aui.views square_sector.fsh)
-    auisl_shader(aui.views line_solid_dashed.fsh)
-
     target_compile_definitions(aui.views PRIVATE
         $<$<OR:$<PLATFORM_ID:MinGW>,$<PLATFORM_ID:Windows>>:UNICODE=1>
         $<$<CXX_COMPILER_ID:AppleClang>:GL_SILENCE_DEPRECATION=1>
@@ -114,6 +100,8 @@ if (OPENGL_FOUND OR ANDROID OR IOS)
 
     aui_link(aui.views PUBLIC aui::core aui::image)
     aui_link(aui.views PRIVATE aui::xml)
+
+    include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/regfx.cmake)
 
     if(${CMAKE_VERSION} VERSION_GREATER_EQUAL "3.19.0")
         set_target_properties(freetype PROPERTIES INSTALL_NAME_DIR "@rpath" BUILD_WITH_INSTALL_RPATH 1)
@@ -131,8 +119,8 @@ if (OPENGL_FOUND OR ANDROID OR IOS)
         aui_link(aui.views PUBLIC freetype)
     elseif (AUI_PLATFORM_EMSCRIPTEN)
         aui_link(aui.views PUBLIC freetype)
-        # WebGL 2 when available (see OpenGLRenderingContextImpl.cpp), WebGL 1 otherwise
-        target_link_options(aui.views PUBLIC -sMAX_WEBGL_VERSION=2 -sMIN_WEBGL_VERSION=1 -sGL_ENABLE_GET_PROC_ADDRESS=1)
+        # regfx needs WebGL 2 (see RegfxExternalGLContext.cpp)
+        target_link_options(aui.views PUBLIC -sMAX_WEBGL_VERSION=2 -sMIN_WEBGL_VERSION=2 -sGL_ENABLE_GET_PROC_ADDRESS=1)
     else ()
         aui_link(aui.views PRIVATE freetype)
         aui_link(aui.views PRIVATE OpenGL::GL)

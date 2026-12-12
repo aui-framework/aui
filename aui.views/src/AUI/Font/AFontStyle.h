@@ -11,96 +11,85 @@
 
 #pragma once
 
-#include "AUI/Enum/ATextAlign.h"
-#include "AUI/Enum/VerticalAlign.h"
-#include "AFont.h"
-#include "AUI/Platform/AFontManager.h"
-#include "AUI/Render/FontRendering.h"
-#include "AUI/Common/AColor.h"
-
+#include <AUI/Enum/ATextAlign.h>
+#include <AUI/Enum/VerticalAlign.h>
+#include <AUI/Font/AFont.h>
+#include <AUI/Font/FontRendering.hpp>
+#include <AUI/Platform/AFontManager.h>
+#include <AUI/Common/AColor.h>
 
 class AString;
 
-
+/**
+ * @brief Font style.
+ * @ingroup views
+ */
 struct API_AUI_VIEWS AFontStyle {
-    mutable _<AFont> font = AFontManager::inst().getDefaultFont();
+    _<AFont> font = AFontManager::inst().getDefaultFont();
     unsigned size = 12;
-    bool formatting = false;
-    ATextAlign align = ATextAlign::LEFT;
-    bool bold = false;
-    bool italic = false;
-
     FontRendering fontRendering = FontRendering::SUBPIXEL;
-    float lineSpacing = 0.5f;
+    AColor color = AColor::BLACK;
+    bool lineThrough = false;
+    bool overline = false;
+    bool underline = false;
+    bool italic = false;
+    bool bold = false;
+    ATextAlign align = ATextAlign::LEFT;
+    int lineSpacing = 0;
 
-
-    size_t getWidth(AStringView text) const;
-
-    size_t getWidth(std::u32string_view text) const;
-
-    template<class Iterator>
-    size_t getWidth(Iterator begin, Iterator end) const {
-        return font->length(*this, std::move(begin), std::move(end));
-    }
-    template<class UnicodeString, class Callback>
-    void walkString(const glm::ivec2& position, const UnicodeString& text, int& outAdvanceX, int& outAdvanceY, Callback& callback) const {
-        auto fe = getFontEntry();
-        const bool hasKerning = font->isHasKerning();
-        const float spaceWidth = float(getSpaceWidth());
-        const int lineHeight = int(getLineHeight());
-
-        // Positions are floored, not truncated: advance can be negative when
-        // text is scrolled/clipped off the left edge. Matches SoftwareRenderer.
-        const auto toPixel = [](float v) { return int(glm::floor(v)); };
-
-        const auto kerningFor = [&](auto i, AChar c) -> float {
-            if (!hasKerning) return 0.f;
-            auto next = std::next(i);
-            if (next == text.end()) return 0.f;
-            return font->getKerning(c, *next, size).x;
-        };
-
-        int advanceX = position.x;
-        int advanceY = position.y;
-        float advance = advanceX;
-        for (auto i = text.begin(); i != text.end(); ++i) {
-            AChar c = *i;
-            if (c == '\n') {
-                callback.onSymbolAdded({toPixel(advance), advanceY});
-                advanceX = (glm::max)(advanceX, int(glm::ceil(advance)));
-                advance = position.x;
-                advanceY += lineHeight;
-                callback.onNextLine();
-            } else {
-                AFont::Character& ch = font->getCharacter(fe, c);
-                if (ch.empty()) {
-                    callback.onSymbolAdded({toPixel(advance), advanceY});
-                    advance += kerningFor(i, c);
-                    advance += ch.emptyAdvance(spaceWidth);
-                    continue;
-                }
-                glm::ivec2 pos{ toPixel(advance), advanceY };
-                pos.x += ch.horizontal.bearing.x;
-                pos.y -= ch.horizontal.bearing.y;
-                callback.onSymbolAdded({pos});
-                if ((advance >= 0 && advance <= 99999) /* || gui3d */) {
-                    callback.onGlyph(pos, ch, fe, c);
-                }
-
-                advance += kerningFor(i, c);
-
-                advance += ch.horizontal.advance;
-            }
+    /**
+     * @return width of the widest line of the text, as `aui::ITextEngine::current` measures it
+     */
+    template <class Iterator>
+    int getWidth(Iterator begin, Iterator end) const {
+        std::u32string text;
+        for (; begin != end; ++begin) {
+            text.push_back(AChar(*begin).codepoint());
         }
-
-        callback.onSymbolAdded({toPixel(advance), advanceY});
-
-        outAdvanceX = (glm::max)(outAdvanceX, (glm::max)(advanceX, int(glm::ceil(advance))));
-        outAdvanceY = (glm::max)(outAdvanceY, advanceY + lineHeight);
+        return getWidth(std::u32string_view(text));
     }
 
-    AFont::Character& getCharacter(char32_t c) {
-        return font->getCharacter(getFontEntry(), c);
+    // constrained to actual containers so that string literals (e.g. U"text") pick the u32string_view overload. Strings
+    // go to the AStringView overload: iterating an AString yields utf8 bytes, not characters.
+    template <class Container>
+    requires requires(const Container& c) { c.begin(); c.end(); } &&
+             (!std::is_convertible_v<const Container&, AStringView>) &&
+             (!std::is_convertible_v<const Container&, std::u32string_view>)
+    int getWidth(const Container& container) const {
+        return getWidth(container.begin(), container.end());
+    }
+
+    int getWidth(AStringView text) const;
+    int getWidth(std::u32string_view text) const;
+
+    int getLineHeight() const { return size + lineSpacing; }
+
+    int getSpaceWidth() const;
+
+    int getAscenderHeight() const { return font->getAscenderHeight(size); }
+
+    int getDescenderHeight() const { return font->getDescenderHeight(size); }
+
+    void setFont(const _<AFont>& fontIn) { font = fontIn; }
+
+    void setSize(unsigned int sizeIn) { size = sizeIn; }
+
+    void setFontRendering(FontRendering fontRenderingIn) { fontRendering = fontRenderingIn; }
+
+    AFontStyle withSize(unsigned sizeIn) const {
+        return {
+            .font = font,
+            .size = sizeIn,
+            .fontRendering = fontRendering,
+            .color = color,
+            .lineThrough = lineThrough,
+            .overline = overline,
+            .underline = underline,
+            .italic = italic,
+            .bold = bold,
+            .align = align,
+            .lineSpacing = lineSpacing
+        };
     }
 
     /**
@@ -121,27 +110,6 @@ struct API_AUI_VIEWS AFontStyle {
     [[nodiscard]]
     int getBaselineY(int top, int height, VerticalAlign verticalAlign) const;
 
-    auto getAscenderHeight() const {
-        return font->getAscenderHeight(size);
-    }
-    auto getDescenderHeight() const {
-        return font->getDescenderHeight(size);
-    }
-
-    [[nodiscard]]
-    size_t getSpaceWidth() const {
-        return font->getSpaceWidth(size);
-    }
-
-    size_t getLineHeight() const;
-
-    AFont::FontEntry getFontEntry() const {
-        return font->getFontEntry({size, fontRendering});
-    }
-
-    operator AFont::FontEntry() const {
-        return getFontEntry();
-    }
 
     bool operator==(const AFontStyle&) const noexcept = default;
     bool operator!=(const AFontStyle&) const noexcept = default;

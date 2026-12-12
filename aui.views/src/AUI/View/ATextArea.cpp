@@ -180,6 +180,7 @@ void ATextArea::setText(const AString& t) {
     mEngine.setEntries(std::move(entries));
 
     AAbstractTypeable::setText(t);
+    clearSelection();
     performLayout();
     mCompiledText = t;
 }
@@ -442,6 +443,12 @@ glm::ivec2 ATextArea::getPosByIndex(size_t index) {
         }
         it = std::prev(it);
     }
+    if (relativeIndex == (*it)->getCharacterCount()) {
+        auto next = std::next(it);
+        if (next != entities().end()) {
+            return (*next)->getPosByIndex(0) - mPadding.leftTop();
+        }
+    }
     return (*it)->getPosByIndex(glm::min(relativeIndex, (*it)->getCharacterCount())) - mPadding.leftTop();
 }
 
@@ -475,52 +482,48 @@ void ATextArea::onLayout(glm::ivec2 size) {
 
 void ATextArea::render(ARenderContext context) {
     AViewContainerBase::render(context);
-    AStaticVector<ARect<int>, 3> selectionRects;
+    AVector<ARect<int>> selectionRects;
     if (hasSelection() && hasFocus()) {
-        auto s = selection();
-        auto beginPos = getPosByIndex(s.begin);
-        auto endPos = getPosByIndex(s.end);
-        const auto LINE_HEIGHT = int(getFontStyle().size) + getFontStyle().getDescenderHeight();
-        endPos.y += LINE_HEIGHT;
-        for (auto i: {&beginPos, &endPos}) *i += glm::ivec2{mPadding.left, mPadding.top};
-        const auto LINES_OF_SELECTION = (endPos.y - beginPos.y) / LINE_HEIGHT;
-        const auto LEFT_POS = mPadding.left;
-        const auto RIGHT_POS = getWidth() - mPadding.right;
-        switch (LINES_OF_SELECTION) {
-            default:
-                // .................
-                // .....############ // second rect
-                // ################# // first rect
-                // ################# // first rect
-                // ################# // first rect
-                // ################# // first rect
-                // ###########...... // third rect
-                // .................
-                selectionRects.push_back(ARect<int>{.p1 = {LEFT_POS, beginPos.y + LINE_HEIGHT},
-                        .p2 = {RIGHT_POS, endPos.y - LINE_HEIGHT}});
-                [[fallthrough]];
-            case 2:
-                // .................
-                // .....############ // first rect
-                // ###########...... // second rect
-                // .................
-                selectionRects.push_back(ARect<int>{.p1 = beginPos, .p2 = {RIGHT_POS, beginPos.y + LINE_HEIGHT}});
-                selectionRects.push_back(ARect<int>{.p1 = {LEFT_POS, endPos.y - LINE_HEIGHT}, .p2 = endPos});
+        const auto s = selection();
+        const size_t selBegin = s.begin, selEnd = s.end;
+        const auto SELECTION_HEIGHT = int(getFontStyle().size);
+        performLayout();
+
+        // one pass over the entities: the selected part of each one is a span, and the spans of the same line are
+        // merged into one rectangle. Entity positions are in view coordinates, padding included.
+        size_t entityBegin = 0;
+        for (const auto& e : entities()) {
+            if (entityBegin >= selEnd) {
                 break;
-            case 1:
-                // .................
-                // ....##########... // first rect
-                // .................
-                selectionRects.push_back(ARect<int>::fromTopLeftPositionAndSize(beginPos,
-                                                                                endPos - beginPos));
-                break;
+            }
+            const auto count = e->getCharacterCount();
+            const auto entityEnd = entityBegin + count;
+            if (entityEnd <= selBegin || e->forcesNextLine()) {
+                entityBegin = entityEnd;
+                continue;
+            }
+            const auto from = e->getPosByIndex(std::max(selBegin, entityBegin) - entityBegin);
+            const auto toX = e->getPosByIndex(std::min(selEnd, entityEnd) - entityBegin).x;
+            entityBegin = entityEnd;
+            if (toX <= from.x) {
+                continue;
+            }
+            if (!selectionRects.empty() && selectionRects.last().p1.y == from.y &&
+                selectionRects.last().p2.x >= from.x) {
+                selectionRects.last().p2.x = glm::max(selectionRects.last().p2.x, toX);
+                continue;
+            }
+            selectionRects << ARect<int> {
+                .p1 = from,
+                .p2 = { toX, from.y + SELECTION_HEIGHT },
+            };
         }
     }
-    drawSelectionBeforeAndAfter(context.render, selectionRects, [&] {
+    drawSelectionBeforeAndAfter(context.canvas, selectionRects, [&] {
         doDrawString(context);
     });
 
-    drawCursor(context.render, mCursorPosition + mPadding.leftTop());
+    drawCursor(context.canvas, mCursorPosition + mPadding.leftTop());
 }
 
 bool ATextArea::capturesFocus() {

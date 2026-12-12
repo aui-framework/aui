@@ -13,6 +13,8 @@
 #include "AUI/Common/SharedPtrTypes.h"
 #include "AView.h"
 #include "AUI/Render/IRenderer.h"
+#include <AUI/Render/APaint.hpp>
+#include <AUI/Render/ACanvas.hpp>
 #include <utility>
 
 #include "AUI/Platform/AWindow.h"
@@ -37,13 +39,22 @@ bool isDefinitelyInvisible(AView& view) {
 
     return false;
 }
+
+ARect<int> transformedBounds(const glm::mat4& transform, const ARect<int>& rect) {
+    glm::vec2 min(std::numeric_limits<float>::max());
+    glm::vec2 max(std::numeric_limits<float>::lowest());
+    for (const auto corner : {glm::ivec2(rect.p1.x, rect.p1.y), glm::ivec2(rect.p2.x, rect.p1.y),
+                              glm::ivec2(rect.p1.x, rect.p2.y), glm::ivec2(rect.p2.x, rect.p2.y)}) {
+        const auto point = glm::vec2(transform * glm::vec4(corner, 0.f, 1.f));
+        min = glm::min(min, point);
+        max = glm::max(max, point);
+    }
+    return { glm::ivec2(glm::floor(min)), glm::ivec2(glm::ceil(max)) };
+}
 }   // namespace aui::view::impl
 
 void AViewContainerBase::onLayout(glm::ivec2 size) {
     AView::onLayout(size);
-    AUI_ASSERT(!mRepaintTrap.hasValue());
-    mRepaintTrap.emplace();
-    AUI_DEFER { mRepaintTrap.reset(); };
     if (mLayout) {
         std::unique_lock lock(mViewsSafeIteration, std::try_to_lock);
         if (!lock) {
@@ -51,15 +62,10 @@ void AViewContainerBase::onLayout(glm::ivec2 size) {
         }
         mLayout->layout(mPadding.left, mPadding.top, size.x - mPadding.horizontal(), size.y - mPadding.vertical());
     }
-    if (mRepaintTrap->triggered) {
-        // if the trap is triggered during resize, it means at least one view has changed its position or size hence
-        // we would like to repaint whole container
-        redraw();
-    }
     mConsumesClickCache.reset();
 }
 
-void AViewContainerBase::drawView(const _<AView>& view, ARenderContext contextOfTheContainer) {
+void AViewContainerBase::drawView(const _<AView>& view, ARenderContext ctx) {
     if (aui::view::impl::isDefinitelyInvisible(*view)) [[unlikely]] {
         return;
     }
@@ -68,62 +74,40 @@ void AViewContainerBase::drawView(const _<AView>& view, ARenderContext contextOf
         return;
     }
 
-    auto contextOfTheView = contextOfTheContainer.withShiftedPosition(-view->getPosition());
-    ARect<int> rectOfTheView { .p1 = { 0, 0 }, .p2 = view->getSize() };
-    if (!ranges::any_of(contextOfTheView.clippingRects, [&](const auto& r) { return rectOfTheView.isIntersects(r); })) {
+    // culling has to consider where the view is shown, not where the layout has put it
+    auto bounds = ARect<int>::fromTopLeftPositionAndSize(glm::ivec2(-8), view->getSize() + 16);
+    const auto transform = view->getStyleTransform();
+    const bool transformed = transform != glm::mat4(1.f);
+    if (transformed) {
+        if (glm::abs(glm::determinant(transform)) < 1e-6f) {
+            return;   // scaled down to nothing
+        }
+        bounds = aui::view::impl::transformedBounds(transform, bounds);
+    }
+    bounds.translate(view->getPosition());
+    if (!ctx.clipRect.isIntersects(ARect<float> { glm::vec2(bounds.p1), glm::vec2(bounds.p2) })) {
         return;
     }
 
-    const auto prevStencilLevel = contextOfTheView.render.getStencilDepth();
+    auto saved = ctx.canvas.save();
+    // the view may leave its clips and masks pushed, or throw in the middle of drawing
+    AUI_DEFER { ctx.canvas.restore(saved); };
+    ctx.canvas.setOpacity(ctx.canvas.getOpacity() * view->getOpacity());
 
-    const bool showRedraw = [&] {
-        if (view->mRedrawRequested) [[unlikely]] {
-            if (auto w = ASurface::current()) [[unlikely]] {
-                if (auto& p = w->profiling()) {
-                    if (p->highlightRedrawRequests) {
-                        return true;
-                    }
-                }
-            }
-        }
-        return false;
-    }();
-    AUI_DEFER {
-        if (showRedraw) [[unlikely]] {
-            auto c = contextOfTheView.render.getColor();
-            AUI_DEFER { contextOfTheView.render.setColorForced(c); };
-            contextOfTheView.render.rectangle(ASolidBrush { 0x40ff00ff_argb }, view->getPosition(), view->getSize());
-        }
-    };
-
-    RenderHints::PushState s(contextOfTheView.render);
-    glm::mat4 t(1.f);
-    view->getTransform(t);
-    contextOfTheView.render.setTransform(t);
-    contextOfTheView.render.setColor(AColor(1, 1, 1, view->getOpacity()));
-    if (view->mRenderToTexture) [[unlikely]] {   // view was prerendered to texture; see AView::markPixelDataInvalid
-        view->mRenderToTexture->skipRedrawUntilTextureIsPresented = false;
-        // Check invalidArea is not dirty; otherwise we would have to draw the views without render-to-texture
-        // optimizations.
-        // Unfortunately, we can't quickly refresh the texture here because aui's main render buffer is already in use
-        // and contains uncommited data.
-        if (view->mRenderToTexture->drawFromTexture) {
-            view->mRenderToTexture->rendererInterface->draw(contextOfTheContainer.render);
-            return;
-        }
+    auto shiftedContext = ctx.withShiftedPosition(view->getPosition());
+    if (transformed) {
+        // the clip rect is relative to the view's coordinate space, which is transformed
+        const auto& clip = shiftedContext.clipRect;
+        const auto local = aui::view::impl::transformedBounds(
+            glm::inverse(transform), { glm::ivec2(glm::floor(clip.p1)), glm::ivec2(glm::ceil(clip.p2)) });
+        shiftedContext.clipRect = { glm::vec2(local.p1), glm::vec2(local.p2) };
     }
+
     try {
-        view->render(contextOfTheView);
-        view->postRender(contextOfTheView);
+        view->render(shiftedContext);
+        view->postRender(shiftedContext);
     } catch (const AException& e) {
         ALogger::err(LOG_TAG) << "Unable to render view: " << e;
-        contextOfTheView.render.setStencilDepth(prevStencilLevel);
-        return;
-    }
-
-    {
-        auto currentStencilLevel = contextOfTheView.render.getStencilDepth();
-        AUI_ASSERT(currentStencilLevel == prevStencilLevel);
     }
 }
 
@@ -697,9 +681,5 @@ void AViewContainerBase::forceUpdateLayoutRecursively() {
 }
 
 void AViewContainerBase::markPixelDataInvalid(ARect<int> invalidArea) {
-    if (mRepaintTrap) {
-        mRepaintTrap->triggered = true;
-        return;
-    }
     AView::markPixelDataInvalid(invalidArea);
 }

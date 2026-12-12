@@ -17,7 +17,7 @@ public:
 
     _<AImage> getRasterImage(AByteBufferView buffer) override {
         glm::uvec2 size = readQoiSize(buffer);
-        auto image = _new<AImage>(size, APixelFormat::RGBA_BYTE);
+        auto image = _new<AImage>(size, APixelFormat::R8G8B8A8_UNORM);
         decodeQoi(buffer, image->modifiableBuffer());
         return image;
     }

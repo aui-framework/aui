@@ -102,7 +102,7 @@ const PngSample SAMPLES[] = {
 
 void expectPixels(const AImage& image, const char* hex) {
     const auto expected = AByteBuffer::fromHexString(hex);
-    ASSERT_EQ(image.format(), APixelFormat::RGBA_BYTE);
+    ASSERT_EQ(image.format(), APixelFormat::R8G8B8A8_UNORM);
     ASSERT_EQ(image.buffer().size(), expected.size());
     EXPECT_EQ(std::memcmp(image.data(), expected.data(), expected.size()), 0);
 }
@@ -130,12 +130,11 @@ TEST(PngImageLoader, RoundTripsByteFormats) {
         const char* rgba;
     };
     const Sample samples[] = {
-        { APixelFormat::R | APixelFormat::BYTE, "17c0", "171717ffc0c0c0ff" },
-        { APixelFormat::RG | APixelFormat::BYTE, "1700c07f", "17171700c0c0c07f" },
-        { APixelFormat::RGB_BYTE, "0140ff802007", "0140ffff802007ff" },
-        { APixelFormat::RGBA_BYTE, "0140ff008020077f", "0140ff008020077f" },
-        { APixelFormat::BGRA | APixelFormat::BYTE, "ff4001000720807f", "0140ff008020077f" },
-        { APixelFormat::ARGB | APixelFormat::BYTE, "000140ff7f802007", "0140ff008020077f" },
+        { APixelFormat::R8_UNORM, "17c0", "171717ffc0c0c0ff" },
+        { APixelFormat::R8G8_UNORM, "1700c07f", "17171700c0c0c07f" },
+        { APixelFormat::R8G8B8_UNORM, "0140ff802007", "0140ffff802007ff" },
+        { APixelFormat::R8G8B8A8_UNORM, "0140ff008020077f", "0140ff008020077f" },
+        { APixelFormat::B8G8R8A8_UNORM, "ff4001000720807f", "0140ff008020077f" },
     };
     for (const auto& sample : samples) {
         SCOPED_TRACE(static_cast<unsigned>(sample.format));
@@ -152,7 +151,7 @@ TEST(PngImageLoader, RoundTripsByteFormats) {
 
 TEST(PngImageLoader, SavesPaddedRows) {
     const auto pixels = AByteBuffer::fromHexString("0140ff802007deadbeefc0ff01020304deadbeef");
-    const AImageView view(pixels, 10, { 2, 2 }, APixelFormat::RGB_BYTE);
+    const AImageView view(pixels, 10, { 2, 2 }, APixelFormat::R8G8B8_UNORM);
     AByteBuffer encoded;
     PngImageLoader::save(encoded, view);
     auto decoded = AImage::fromBuffer(encoded);
@@ -184,14 +183,14 @@ TEST(PngImageLoader, RejectsCorruptInput) {
 }
 
 TEST(PngImageLoader, RejectsUnsupportedSaveFormat) {
-    const AImage image({ 1, 1 }, APixelFormat::RGBA_FLOAT);
+    const AImage image({ 1, 1 }, APixelFormat::A2R10G10B10_UNORM_PACK32);
     AByteBuffer encoded;
     EXPECT_THROW(PngImageLoader::save(encoded, image), AException);
     EXPECT_TRUE(encoded.empty());
 }
 
 TEST(PngImageLoader, ReportsEncodingFailure) {
-    const AImage image({ 0, 0 }, APixelFormat::RGBA_BYTE);
+    const AImage image({ 0, 0 }, APixelFormat::R8G8B8A8_UNORM);
     AByteBuffer encoded;
     EXPECT_THROW(PngImageLoader::save(encoded, image), AException);
     EXPECT_TRUE(encoded.empty());
@@ -201,7 +200,7 @@ TEST(PngImageLoader, PropagatesOutputFailure) {
     struct RejectingOutput : IOutputStream {
         void write(const char*, size_t) override { throw AException("output unavailable"); }
     } output;
-    AImage image({ 1, 1 }, APixelFormat::RGBA_BYTE);
+    AImage image({ 1, 1 }, APixelFormat::R8G8B8A8_UNORM);
     image.fill(AColor::RED);
     EXPECT_THROW(PngImageLoader::save(output, image), AException);
 }

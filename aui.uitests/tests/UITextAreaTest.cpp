@@ -149,7 +149,7 @@ TEST_F(UITextArea, HomeEnd) {
 
 TEST_F(UITextArea, CtrlA) {
     By::type<ATextArea>()
-            .perform(keyDownAndUp(AInput::LCONTROL + AInput::A))
+            .perform(keyDownAndUp(AInput::CMD_CTRL + AInput::A))
             .perform(type("replace"))
             .check(text("replace"));
 }
@@ -372,4 +372,46 @@ TEST_F(UITextArea, NextLineCursorPos) {
     EXPECT_GE(mTextArea->getCursorPosition().y, 0);
     mTextArea->moveCursorLeft();
     EXPECT_EQ(mTextArea->getCursorPosition().y, 0);
+}
+
+/**
+ * Selection is highlighted line by line: every selected line gets one band from its first selected character to its
+ * last one, shifted by the padding of the text area.
+ */
+TEST_F(UITextArea, SelectionHighlightsWholeLines) {
+    mTextArea->setCustomStyle({
+        FixedSize { 300_dp, {} },
+        LineHeight { 1.f },
+        Padding { 10_px, 20_px },
+    });
+    mTextArea->setText("hello world!\nsecond line");
+    By::type<ATextArea>().perform(click({ 0, 0 }));   // the selection is shown while focused
+    mTextArea->selectAll();
+    uitest::frame();
+
+    const auto shot = ScreenshotAnalyzer::makeScreenshot().clip(mTextArea);
+    const auto isSelection = [&](glm::ivec2 p) {
+        const auto c = glm::vec3(AColor(shot.image().get(glm::uvec2(p))));
+        return c.b > 0.6f && c.r < 0.3f;
+    };
+    const glm::ivec2 padding { 20, 10 };
+    // the top row of a band: the glyphs don't reach it, so only the highlight is there
+    for (auto [lineBegin, lineEnd] : { std::pair<size_t, size_t> { 0, 12 }, { 13, 24 } }) {
+        const auto begin = mTextArea->getPosByIndex(lineBegin) + padding;
+        const auto endX = mTextArea->getPosByIndex(lineEnd).x + padding.x;
+        ASSERT_GT(endX, begin.x + 10);
+        for (int x = begin.x + 1; x < endX - 1; ++x) {
+            EXPECT_TRUE(isSelection({ x, begin.y })) << "line from " << lineBegin << ", x = " << x;
+        }
+        EXPECT_FALSE(isSelection({ begin.x - 2, begin.y })) << "line from " << lineBegin;
+        EXPECT_FALSE(isSelection({ endX + 2, begin.y })) << "line from " << lineBegin;
+    }
+
+    // unfocused, the selection is not shown
+    AWindow::current()->setFocusedView(nullptr);
+    uitest::frame();
+    const auto unfocused = ScreenshotAnalyzer::makeScreenshot().clip(mTextArea);
+    const auto begin = mTextArea->getPosByIndex(0) + padding;
+    const auto c = glm::vec3(AColor(unfocused.image().get(glm::uvec2(begin + glm::ivec2(2, 0)))));
+    EXPECT_FALSE(c.b > 0.6f && c.r < 0.3f);
 }

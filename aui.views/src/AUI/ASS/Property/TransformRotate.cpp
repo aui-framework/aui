@@ -15,16 +15,20 @@
 
 
 #include "TransformRotate.h"
-#include "AUI/Render/IRenderer.h"
+#include <AUI/Render/ACanvas.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 
 void ass::prop::Property<ass::TransformRotate>::renderFor(AView* view, const ARenderContext& ctx) {
-    auto pivot = view->getSize() / 2;
     glm::mat4 m(1.f);
-    m = glm::translate(m, glm::vec3(pivot, 0.f));
-    m = glm::rotate(m, mInfo.angle.radians(), glm::vec3{0, 0, 1});
-    m = glm::translate(m, glm::vec3(-pivot, 0.f));
-    ctx.render.setTransform(m);
+    applyTransform(m, view->getSize());
+    ctx.canvas.setTransform(m);
+}
+
+void ass::prop::Property<ass::TransformRotate>::applyTransform(glm::mat4& transform, glm::ivec2 viewSize) const {
+    auto pivot = viewSize / 2;
+    transform = glm::translate(transform, glm::vec3(pivot, 0.f));
+    transform = glm::rotate(transform, mInfo.angle.radians(), glm::vec3{0, 0, 1});
+    transform = glm::translate(transform, glm::vec3(-pivot, 0.f));
 }
 
 ass::prop::PropertySlot ass::prop::Property<ass::TransformRotate>::getPropertySlot() const {

@@ -15,6 +15,7 @@
 #include "AViewContainer.h"
 #include "AScrollbar.h"
 #include "glm/fwd.hpp"
+#include "impl/RedrawCache.h"
 
 
 /**
@@ -59,6 +60,8 @@ public:
     AMinMaxAxis onComputeIntrinsicMinMaxAxis(int height) override;
 
     void onLayout(glm::ivec2 size) override;
+    void render(ARenderContext ctx) override;
+    void markPixelDataInvalid(ARect<int> invalidArea) override;
 
     bool consumesClick(const glm::ivec2& position) override {
         return true;
@@ -119,6 +122,13 @@ private:
     _<Inner> mInner;
     _<AView> mContents;
     glm::ivec2 mScrollSurfaceSize = {};
+
+    aui::view::impl::RedrawCache mRedrawCache;
+
+    /**
+     * @brief Set while the cached pixels are being scrolled: invalidations of the contents moving are not redraws.
+     */
+    bool mScrollingCachedPixels = false;
 
     glm::uvec2 mScroll = {0, 0};
     emits<glm::uvec2> mScrollChanged;

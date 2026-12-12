@@ -18,6 +18,7 @@
 
 #include "AUI/Image/AImage.h"
 #include "AUI/Image/png/PngImageLoader.h"
+#include "AUI/Canvas/Trace/CanvasTrace.h"
 #include "AUI/IO/AFileInputStream.h"
 #include "AUI/IO/AFileOutputStream.h"
 #include "AUI/IO/APath.h"
@@ -108,10 +109,17 @@ AVector<Candidate> interactiveCandidates(const _<AWindow>& window) {
 
 namespace {
 AFuture<AJson> captureFrame(_<AWindow> window, aui::gntrace::CaptureOptions options) {
-    // the remote control overlay must not appear in the trace
+    const auto capture = [&] {
+        try {
+            return aui::gntrace::captureFrame(*window, std::move(options));
+        } catch (const AException& e) {
+            throw RpcException(rpc_code::INTERNAL_ERROR, e.getMessage(),
+                               "frame capture works with OpenGL only: ARender, or regfx with GraphicsApi::OPENGL");
+        }
+    }();
+    // the remote control overlay must not appear in the trace; the frame is drawn later, on this thread
     RemoteOverlay::setHidden(*window, true);
     return AFuture<AJson>::create([&](AFuture<AJson>::Resolver resolver) {
-        const auto& capture = aui::gntrace::captureFrame(*window, std::move(options));
         capture.onFinally([window] {
             RemoteOverlay::setHidden(*window, false);
             window->flagRedraw();
@@ -119,16 +127,41 @@ AFuture<AJson> captureFrame(_<AWindow> window, aui::gntrace::CaptureOptions opti
         capture.onValue([resolver](const APath& path) { resolver.supplyValue(AJson(AJson::Object { { "path", path } })); });
         capture.onException([resolver](const AException& e) {
             resolver.supplyException(std::make_exception_ptr(RpcException(
-                rpc_code::INTERNAL_ERROR, e.getMessage(), "frame capture works with the OpenGL renderer only")));
+                rpc_code::INTERNAL_ERROR, e.getMessage(), "see the log of the application")));
         });
         capture.keepAlive();   // the frame is captured even if the client leaves; the overlay comes back
+    });
+}
+
+AFuture<AJson> captureCanvas(_<AWindow> window, APath directory) {
+    const auto capture = [&] {
+        try {
+            return aui::canvastrace::captureFrame(*window, std::move(directory));
+        } catch (const AException& e) {
+            throw RpcException(rpc_code::INTERNAL_ERROR, e.getMessage(), "see the log of the application");
+        }
+    }();
+    RemoteOverlay::setHidden(*window, true);
+    return AFuture<AJson>::create([&](AFuture<AJson>::Resolver resolver) {
+        capture.onFinally([window] {
+            RemoteOverlay::setHidden(*window, false);
+            window->flagRedraw();
+        });
+        capture.onValue([resolver](const APath& path) { resolver.supplyValue(AJson(AJson::Object { { "path", path } })); });
+        capture.onException([resolver](const AException& e) {
+            resolver.supplyException(std::make_exception_ptr(RpcException(
+                rpc_code::INTERNAL_ERROR, e.getMessage(), "see the log of the application")));
+        });
+        capture.keepAlive();
     });
 }
 }   // namespace
 
 void registerScreenshotMethods(JsonRpcDispatcher& dispatcher, RefTable& refs) {
     // params: windowId?, path? (the .gntrace folder to create; a new one in the working directory by default),
-    //         draws? (save the target after each draw)
+    //         draws? (save the target after each draw),
+    //         frames? (capture that many consecutive frames, each into path/frame-NNN; 1 by default),
+    //         canvas? (record ACanvas calls into a .canvastrace folder instead, any renderer)
     // result: { path }
     dispatcher.registerMethod("render.capture", JsonRpcDispatcher::Handler([&refs](const AJson& params) {
         return AThread::main()->async([&refs, params = params] {
@@ -140,6 +173,12 @@ void registerScreenshotMethods(JsonRpcDispatcher& dispatcher, RefTable& refs) {
                 }
             }
             options.drawSnapshots = params.containsOpt("draws") && params["draws"].asBool();
+            if (auto frames = params.containsOpt("frames"); frames && frames->isInt()) {
+                options.frames = std::size_t(std::max(frames->asInt(), 1));
+            }
+            if (params.containsOpt("canvas") && params["canvas"].asBool()) {
+                return captureCanvas(windowFromParams(params, refs), std::move(options.directory));
+            }
             return captureFrame(windowFromParams(params, refs), std::move(options));
         });
     }));

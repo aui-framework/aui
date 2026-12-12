@@ -10,30 +10,36 @@
  */
 
 #include "ANoiseDrawable.h"
-#include <AUI/Render/IRenderer.h>
+#include <AUI/Render/ACanvas.hpp>
+#include <AUI/Render/ARender/IRendererBackend.h>
 #include <AUI/Util/ARandom.h>
 
-void ANoiseDrawable::draw(IRenderer& render, const IDrawable::Params& params) {
+void ANoiseDrawable::draw(ARenderContext ctx, const IDrawable::Params& params) {
     if (!mNoise) {
-        mNoise = render.getNewTexture();
+        auto& backend = ctx.backend;
+        mNoise = backend.createTexture({ 32, 32 }, APixelFormat::R8G8B8A8_UNORM);
 
-        AFormattedImage<APixelFormat::RGBA_BYTE> data({ 32, 32 });
+        AFormattedImage<APixelFormat::R8G8B8A8_UNORM> data({ 32, 32 });
         ARandom r;
         for (auto& color : data) {
-            color.r = color.g = color.b = uint8_t(r.nextInt());
+            color.r = color.g = color.b = static_cast<uint8_t>(r.nextInt());
             color.a = 255;
         }
-
-        mNoise->setImage(AImageView(data));
+        mNoise->upload(AImageView(data));
     }
 
-    render.rectangle(ATexturedBrush {
-      .texture = mNoise,
-      .uv1 = glm::vec2(0),
-      .uv2 = glm::vec2(params.size) * glm::vec2(0.37390528174893522421f, 0.37577434667f),
-      .imageRendering = ImageRendering::SMOOTH,
-      .repeat = Repeat::X_Y,
-    }, params.offset, params.size);
+    // MSVC 14.2 crashes (C1001) on the brush initialized in place inside of APaint
+    ATexturedBrush brush {
+        .texture = mNoise,
+        .uv1 = glm::vec2(0),
+        .uv2 = glm::vec2(params.size) * glm::vec2(0.37390528174893522421f, 0.37577434667f),
+        .imageRendering = ImageRendering::SMOOTH,
+        .repeat = Repeat::X_Y,
+    };
+    APaint paint;
+    paint.brush = std::move(brush);
+    paint.color = params.color;
+    ctx.canvas.rectangle(paint, params.offset, params.size);
 }
 
 glm::ivec2 ANoiseDrawable::getSizeHint() { return {1, 1}; }
