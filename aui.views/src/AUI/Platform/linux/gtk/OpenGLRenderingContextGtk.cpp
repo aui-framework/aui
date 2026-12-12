@@ -74,6 +74,7 @@ void OpenGLRenderingContextGtk::destroyNativeWindow(ASurface& window) {
 void OpenGLRenderingContextGtk::gtkRealize(GtkWidget* widget) {
     realCreateContext(widget);
     mNeedsResize = true;
+    auto acquired = contextScope();
 
     auto* is_desktop_gl_fn = reinterpret_cast<bool(*)()>(dlsym(aui::gtk4_fake::handle, "epoxy_is_desktop_gl"));
     if (!is_desktop_gl_fn) {
@@ -84,8 +85,6 @@ void OpenGLRenderingContextGtk::gtkRealize(GtkWidget* widget) {
     if (!OpenGLRenderer::loadGL(aui::epoxy_fake::get_proc_address, !is_desktop_gl)) {
         throw AException("Failed to load GL");
     }
-
-    auto acquired = contextScope();
 
     mRenderer = ourRenderer();
 }
@@ -118,6 +117,8 @@ void OpenGLRenderingContextGtk::gtkSnapshot(GtkWidget* widget, GtkSnapshot* snap
     mTextures.push_back(std::move(mTexture));
 
     auto sync = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+    // GTK waits from another context; submit the producer's commands and fence first.
+    glFlush();
     gdk_gl_texture_builder_set_sync(texture->builder, sync);
     texture->gl_texture = gdk_gl_texture_builder_build(
             texture->builder,
@@ -125,6 +126,7 @@ void OpenGLRenderingContextGtk::gtkSnapshot(GtkWidget* widget, GtkSnapshot* snap
                 auto texture = reinterpret_cast<Texture*>(data);
                 auto sync = (GLsync) gdk_gl_texture_builder_get_sync(texture->builder);
                 if (sync != nullptr) {
+                    auto acquired = contextScope(gdk_gl_texture_builder_get_context(texture->builder));
                     glDeleteSync(sync);
                     gdk_gl_texture_builder_set_sync(texture->builder, nullptr);
                 }

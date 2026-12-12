@@ -9,31 +9,24 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-#include "AUIWidget.h"
-#include "gtk_functions.h"
-#include <AUI/GL/gl.h>
-#include <cassert>
-#include <numeric>
-#include <optional>
+#include "AUIWidgetPrivate.h"
+#include <string_view>
 #include <AUI/Platform/linux/gtk/RenderingContextGtk.h>
 #include <AUI/Platform/linux/gtk/PlatformAbstractionGtk.h>
+#include <AUI/Platform/linux/gtk/gdkkeysyms.h>
 
 using namespace aui::gtk4_fake;
 
-#define AUI_WIDGET_TYPE (aui_widget_get_type ())
-G_DECLARE_FINAL_TYPE (AUIWidget, aui_widget, AUI_WIDGET, WIDGET, GtkWidget)
-
 extern bool gKeyStates[AInput::KEYCOUNT + 1];
 
-struct _AUIWidget {
-    GtkWidget parent;
-    RenderingContextGtk* renderingContext = nullptr;
-    GtkIMContext* imContext = nullptr;
-
-    ~_AUIWidget() { g_clear_object(&imContext); }
-};
-
 G_DEFINE_TYPE(AUIWidget, aui_widget, GTK_TYPE_WIDGET);
+
+void _AUIWidget::focusActiveContext() {
+    if (nativeFocused && !activeFocused && activeImContext && !disposing) {
+        activeFocused = true;
+        gtk_im_context_focus_in(activeImContext);
+    }
+}
 
 static GtkWidget* getEventWidget(GdkEvent* event) {
     auto surface = gdk_event_get_surface(event);
@@ -63,11 +56,23 @@ static glm::vec2 getEventPosition(GdkEvent* event, GtkWidget* widget) {
     return glm::vec2 { out.x, out.y } * float(gdk_surface_get_scale(gtk_native_get_surface(native)));
 }
 
+static AImeConnection::Modifiers heldModifiers(GdkModifierType modifiers) {
+    return {
+        .control = (modifiers & GDK_CONTROL_MASK) != 0,
+        .shift = (modifiers & GDK_SHIFT_MASK) != 0,
+        .alt = (modifiers & GDK_ALT_MASK) != 0,
+        .system = (modifiers & (GDK_SUPER_MASK | GDK_HYPER_MASK | GDK_META_MASK)) != 0,
+    };
+}
+
 static void aui_widget_init(AUIWidget* myWidget) {
     gtk_widget_set_focusable(GTK_WIDGET(myWidget), true);
     myWidget->imContext = gtk_im_multicontext_new();
     g_signal_connect(
         myWidget->imContext, "commit", G_CALLBACK(+[](GtkIMContext* im, const char* str, AUIWidget* widget) {
+            if (widget->disposing || widget->activeImContext != im) {
+                return;
+            }
             for (auto c : AUtf8View(str)) {
                 widget->renderingContext->window().onCharEntered(c);
             }
@@ -75,34 +80,92 @@ static void aui_widget_init(AUIWidget* myWidget) {
         myWidget);
     // input methods (i.e., ibus) commit text only to a context that knows its widget and has the keyboard focus.
     gtk_im_context_set_client_widget(myWidget->imContext, GTK_WIDGET(myWidget));
+    myWidget->activeImContext = myWidget->imContext;
     if (auto focusController = gtk_event_controller_focus_new()) {
         g_signal_connect(
             focusController, "enter",
-            G_CALLBACK(+[](GtkEventController*, AUIWidget* widget) { gtk_im_context_focus_in(widget->imContext); }),
+            G_CALLBACK(+[](GtkEventController*, AUIWidget* widget) {
+                widget->nativeFocused = true;
+                widget->renderingContext->window().onFocusAcquired();
+                if (widget->activeImContext == widget->imContext) {
+                    widget->focusActiveContext();
+                }
+            }),
             myWidget);
         g_signal_connect(
             focusController, "leave",
-            G_CALLBACK(+[](GtkEventController*, AUIWidget* widget) { gtk_im_context_focus_out(widget->imContext); }),
+            G_CALLBACK(+[](GtkEventController*, AUIWidget* widget) {
+                widget->nativeFocused = false;
+                if (widget->activeImContext == widget->imContext && widget->activeFocused) {
+                    widget->activeFocused = false;
+                    gtk_im_context_focus_out(widget->imContext);
+                }
+                widget->renderingContext->window().onFocusLost();
+            }),
             myWidget);
         gtk_widget_add_controller(GTK_WIDGET(myWidget), focusController);
     }
 
+    // Track modifiers across native popovers and dispatch their shortcut before IM filtering can defer the key.
+    if (auto stateController = gtk_event_controller_key_new()) {
+        gtk_event_controller_set_propagation_phase(stateController, GTK_PHASE_CAPTURE);
+        gtk_event_controller_set_propagation_limit(stateController, GTK_LIMIT_NONE);
+        g_signal_connect(
+            stateController, "key-pressed",
+            G_CALLBACK(+[](GtkEventController*, guint keyval, guint, GdkModifierType modifiers,
+                           AUIWidget* widget) -> gboolean {
+                auto key = PlatformAbstractionGtk::inputFromNative2(keyval);
+                if (key != AInput::UNKNOWN) {
+                    gKeyStates[key] = true;
+                }
+                if (!AImeConnection::isEmojiPickerShortcut(key, heldModifiers(modifiers)) ||
+                    (modifiers & GDK_BUTTON1_MASK) ||
+                    !gtk_widget_has_focus(GTK_WIDGET(widget))) {
+                    return false;
+                }
+                auto view = widget->renderingContext->window().getFocusedView();
+                auto client = dynamic_cast<AImeConnection::IClient*>(view.get());
+                auto connection = client ? client->imeConnection() : nullptr;
+                return connection && connection->showEmojiPicker();
+            }),
+            myWidget);
+        g_signal_connect(
+            stateController, "key-released",
+            G_CALLBACK(+[](GtkEventController*, guint keyval, guint, GdkModifierType, gpointer) {
+                auto key = PlatformAbstractionGtk::inputFromNative2(keyval);
+                if (key != AInput::UNKNOWN) {
+                    gKeyStates[key] = false;
+                }
+            }),
+            nullptr);
+        gtk_widget_add_controller(GTK_WIDGET(myWidget), stateController);
+    }
+
     if (auto keyController = gtk_event_controller_key_new()) {
+        myWidget->keyController = GTK_EVENT_CONTROLLER_KEY(keyController);
         auto keyPressed =
             [](GtkEventController* controller, guint keyval, guint keycode, GdkModifierType modifiers,
                AUIWidget* widget) -> gboolean {
+            if (!gtk_widget_has_focus(GTK_WIDGET(widget))) {
+                return false;
+            }
             auto key = PlatformAbstractionGtk::inputFromNative2(keyval);
-            gKeyStates[key] = true;
             widget->renderingContext->window().onKeyDown(key);
+            // The IM context did not take this press. Return types a line break, as on the other platforms.
+            if (keyval == GDK_KEY_Return || keyval == GDK_KEY_KP_Enter) {
+                widget->renderingContext->window().onCharEntered('\r');
+            }
             return true;
         };
         auto keyReleased =
             [](GtkEventController* controller, guint keyval, guint keycode, GdkModifierType modifiers,
-               AUIWidget* widget) -> gboolean {
+               AUIWidget* widget) {
+            if (!gtk_widget_has_focus(GTK_WIDGET(widget))) {
+                return;
+            }
             auto key = PlatformAbstractionGtk::inputFromNative2(keyval);
-            gKeyStates[key] = false;
             widget->renderingContext->window().onKeyUp(key);
-            return true;
+            return;
         };
         g_signal_connect(keyController, "key-pressed", G_CALLBACK(+keyPressed), myWidget);
         g_signal_connect(keyController, "key-released", G_CALLBACK(+keyReleased), myWidget);
@@ -220,6 +283,7 @@ static void aui_widget_class_init(AUIWidgetClass* klass) {
     GTK_WIDGET_CLASS(klass)->snapshot = [](GtkWidget* widget, GtkSnapshot* snapshot) {
         GTK_WIDGET_CLASS(aui_widget_parent_class)->snapshot(widget, snapshot);
         AUI_WIDGET_WIDGET(widget)->renderingContext->gtkSnapshot(widget, snapshot);
+        AUI_WIDGET_WIDGET(widget)->refreshImeScale();
     };
 
     GTK_WIDGET_CLASS(klass)->size_allocate = [](GtkWidget* widget, int width, int height, int baseline) {
@@ -234,12 +298,24 @@ static void aui_widget_class_init(AUIWidgetClass* klass) {
     };
 
     G_OBJECT_CLASS(klass)->dispose = [](GObject* object) {
+        auto widget = AUI_WIDGET_WIDGET(object);
+        const bool firstDispose = !widget->disposing;
+        // Unparenting a chooser can emit closed. It must not restore focus while its native window is disposing.
+        widget->disposing = true;
         // popups attached to this widget are still owned by their AWindows; just detach them.
         while (auto child = gtk_widget_get_first_child(GTK_WIDGET(object))) {
             gtk_widget_unparent(child);
         }
-        auto widget = AUI_WIDGET_WIDGET(object);
-        widget->~AUIWidget();
+        if (firstDispose) {
+            widget->nativeFocused = false;
+            widget->renderingContext->window().onFocusLost();
+            gtk_event_controller_key_set_im_context(widget->keyController, nullptr);
+            widget->activeImContext = nullptr;
+            g_signal_handlers_disconnect_by_data(widget->imContext, widget);
+            gtk_im_context_reset(widget->imContext);
+            gtk_im_context_set_client_widget(widget->imContext, nullptr);
+            g_clear_object(&widget->imContext);
+        }
         G_OBJECT_CLASS(aui_widget_parent_class)->dispose(object);
     };
 

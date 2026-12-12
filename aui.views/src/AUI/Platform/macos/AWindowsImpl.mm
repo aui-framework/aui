@@ -28,6 +28,7 @@
 #include <AUI/View/ATitlebar.h>
 #include "AUI/Platform/OpenGLRenderingContext.h"
 #import "MacosApp.h"
+#import "AUIView.h"
 
 #include <chrono>
 #include <AUI/Logging/ALogger.h>
@@ -357,4 +358,12 @@ void AWindow::moveToCenter() {
 
 void AWindow::setMobileScreenOrientation(AScreenOrientation screenOrientation) {
 
+}
+
+_unique<AImeConnection::IServer> AWindow::createImeServer(const _<AImeConnection>& connection) {
+    auto view = [static_cast<NSWindow*>(mHandle) contentView];
+    if (![view isKindOfClass:[AUIView class]]) {
+        return nullptr;
+    }
+    return [static_cast<AUIView*>(view) createImeServer];
 }

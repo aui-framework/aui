@@ -10,6 +10,7 @@
  */
 
 #include "AView.h"
+#include "detail/FramePhase.h"
 
 #include <exception>
 #include <limits>
@@ -39,6 +40,11 @@
 #include <AUI/Util/AMetric.h>
 #include <AUI/Util/Factory.h>
 #include <AUI/View/ALabel.h>
+
+#if AUI_DEBUG
+thread_local unsigned aui::view::detail::layoutDepth = 0;
+thread_local unsigned aui::view::detail::renderingDepth = 0;
+#endif
 
 // windows.h
 #undef max
@@ -160,6 +166,9 @@ void AView::popStencilIfNeeded(ARenderContext ctx) {
 }
 
 void AView::render(ARenderContext ctx) {
+#if AUI_DEBUG
+    AUI_ASSERTX(aui::view::detail::layoutDepth == 0, "Rendering during layout is forbidden");
+#endif
     if (mAnimator)
         mAnimator->animate(this, ctx.render);
 
@@ -584,22 +593,32 @@ void AView::setSize(glm::ivec2 size) {
 }
 
 void AView::layout(int x, int y, int w, int h) {
+#if AUI_DEBUG
+    AUI_ASSERTX(aui::view::detail::renderingDepth == 0, "Layout during rendering is forbidden");
+#endif
     if (mPosition == glm::ivec2(x, y) && mLastLayoutSize == glm::ivec2(w, h) && !mWantsLayoutUpdate) {
         return;
     }
     auto oldPosition = mPosition;
     auto oldSize = mSize;
-    setPosition({ x, y });
-    setSize({ w, h });
     {
-        std::unique_lock lock(mLayoutGuard, std::try_to_lock);
-        AUI_ASSERTX(lock.owns_lock(), "unable to lock layout of itself? recursive lock?");
-        onLayout(mSize);
+#if AUI_DEBUG
+        ++aui::view::detail::layoutDepth;
+        AUI_DEFER { --aui::view::detail::layoutDepth; };
+#endif
+        setPosition({ x, y });
+        setSize({ w, h });
+        {
+            std::unique_lock lock(mLayoutGuard, std::try_to_lock);
+            AUI_ASSERTX(lock.owns_lock(), "unable to lock layout of itself? recursive lock?");
+            onLayout(mSize);
+        }
+        mSkipUntilLayoutUpdate = false;
+        mWantsLayoutUpdate = false;
+        mPendingLayoutRoot = false;
+        mLastLayoutSize = mSize;
     }
-    mSkipUntilLayoutUpdate = false;
-    mWantsLayoutUpdate = false;
-    mPendingLayoutRoot = false;
-    mLastLayoutSize = mSize;
+    onLayoutComplete();
     if (oldPosition != mPosition || oldSize != mSize) {
         emit geometryChanged(mPosition, mSize);
     }
@@ -835,6 +854,11 @@ void AView::markPixelDataInvalid(ARect<int> invalidArea) {
                     return;
                 }
                 AUI_DEFER { mRenderToTexture->rendererInterface->end(renderer); };
+#if AUI_DEBUG
+                AUI_ASSERTX(aui::view::detail::layoutDepth == 0, "Rendering during layout is forbidden");
+                ++aui::view::detail::renderingDepth;
+                AUI_DEFER { --aui::view::detail::renderingDepth; };
+#endif
 
                 ARenderContext contextOfTheView {
                     .clippingRects =

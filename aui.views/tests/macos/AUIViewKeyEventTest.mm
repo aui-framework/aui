@@ -43,9 +43,11 @@ public:
 
     void onKeyDown(AInput::Key key) override { downs.push_back(key); }
     void onKeyUp(AInput::Key key) override { ups.push_back(key); }
+    void onCharEntered(AChar c) override { chars.push_back(c.codepoint()); }
 
     std::vector<AInput::Key> downs;
     std::vector<AInput::Key> ups;
+    std::u32string chars;
 };
 
 NSEvent* keyEvent(NSEventType type, NSEventModifierFlags flags, unsigned short keyCode, NSString* characters) {
@@ -138,4 +140,18 @@ TEST_F(AUIViewKeyEventTest, CommandKeyNotInMenuIsForwardedToWindow) {
     EXPECT_EQ(probe.fired, 0);
     ASSERT_EQ(mWindow->downs.size(), 1u);
     EXPECT_EQ(mWindow->downs[0], AInput::fromNative(KEY_CODE_A));
+}
+
+TEST_F(AUIViewKeyEventTest, ReturnCommandsEnterCarriageReturn) {
+    // regression: doCommandBySelector: ignored insertNewline:, so Return never added a line to ATextArea
+    [mView doCommandBySelector:@selector(insertNewline:)];
+    [mView doCommandBySelector:@selector(insertLineBreak:)];
+    [mView doCommandBySelector:@selector(insertNewlineIgnoringFieldEditor:)];
+    EXPECT_EQ(mWindow->chars, U"\r\r\r");
+}
+
+TEST_F(AUIViewKeyEventTest, OtherCommandsEnterNoText) {
+    [mView doCommandBySelector:@selector(moveLeft:)];
+    [mView doCommandBySelector:@selector(deleteBackward:)];
+    EXPECT_TRUE(mWindow->chars.empty());
 }

@@ -3,6 +3,7 @@
 #include <AUI/Platform/APlatform.h>
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Platform/AMessageBox.h>
+#include <AUI/Platform/AImeConnection.h>
 
 /**
  * @brief Platform Abstraction Layer
@@ -61,6 +62,8 @@ public:
     virtual AInput::Key inputFromNative(int k) = 0;
     virtual int inputToNative(AInput::Key key) = 0;
     virtual bool inputIsKeyDown(AInput::Key k) = 0;
+    virtual _unique<AImeConnection::IServer> createImeConnection(
+        AWindow& window, const _<AImeConnection>& connection) = 0;
 
     // WINDOW
     virtual void windowSetTitle(AWindow& window, const AString& title) = 0;

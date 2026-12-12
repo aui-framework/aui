@@ -22,7 +22,16 @@ extern "C" {
 enum GtkWidgetHelpType : int;
 enum GtkWindowType : int;
 enum GtkStateFlags : int;
-enum GdkModifierType : int;
+// GdkModifierType values from GTK 4.24.2 gdk/gdkenums.h.
+enum GdkModifierType : int {
+    GDK_SHIFT_MASK = 1 << 0,
+    GDK_CONTROL_MASK = 1 << 2,
+    GDK_ALT_MASK = 1 << 3,
+    GDK_BUTTON1_MASK = 1 << 8,
+    GDK_SUPER_MASK = 1 << 26,
+    GDK_HYPER_MASK = 1 << 27,
+    GDK_META_MASK = 1 << 28,
+};
 enum GtkIconLookupFlags : int;
 enum GtkPageOrientation : int;
 enum GtkTextDirection : int;
@@ -255,6 +264,8 @@ using GtkPopover = struct _GtkPopover {
     GtkWidget parent_instance;
 };
 typedef enum { GTK_POS_LEFT, GTK_POS_RIGHT, GTK_POS_TOP, GTK_POS_BOTTOM } GtkPositionType;
+typedef enum { GTK_PHASE_NONE, GTK_PHASE_CAPTURE, GTK_PHASE_BUBBLE, GTK_PHASE_TARGET } GtkPropagationPhase;
+typedef enum { GTK_LIMIT_NONE, GTK_LIMIT_SAME_NATIVE } GtkPropagationLimit;
 typedef enum { GTK_PACK_START, GTK_PACK_END } GtkPackType;
 typedef enum { GTK_OVERFLOW_VISIBLE, GTK_OVERFLOW_HIDDEN } GtkOverflow;
 typedef enum { GTK_ALIGN_FILL, GTK_ALIGN_START, GTK_ALIGN_END, GTK_ALIGN_CENTER, GTK_ALIGN_BASELINE } GtkAlign;
@@ -294,7 +305,25 @@ using graphene_rect_t = struct _graphene_rect_t {
 
 using GdkGLContext = struct _GdkGLContext;
 using GtkPrinterFunc = void *;
-using PangoAttrList = void *;
+using PangoAttrList = struct _PangoAttrList;
+using PangoAttrIterator = struct _PangoAttrIterator;
+using PangoAttrClass = struct _PangoAttrClass;
+// ABI subset copied from Pango 1.56.3, pango/pango-attributes.h:
+// https://gitlab.gnome.org/GNOME/pango/-/blob/1.56.3/pango/pango-attributes.h
+enum PangoAttrType { PANGO_ATTR_BACKGROUND = 10, PANGO_ATTR_UNDERLINE = 11 };
+struct PangoAttribute {
+    const PangoAttrClass* klass;
+    guint start_index;
+    guint end_index;
+};
+struct PangoAttrInt {
+    PangoAttribute attr;
+    int value;
+};
+// ABI subset copied from GTK 4.18.0, gtk/gtkenums.h:
+// https://gitlab.gnome.org/GNOME/gtk/-/blob/4.18.0/gtk/gtkenums.h
+enum GtkInputPurpose { GTK_INPUT_PURPOSE_FREE_FORM = 0, GTK_INPUT_PURPOSE_PASSWORD = 8 };
+enum GtkInputHints { GTK_INPUT_HINT_NONE = 0, GTK_INPUT_HINT_NO_SPELLCHECK = 1 << 1, GTK_INPUT_HINT_PRIVATE = 1 << 11 };
 using GtkPrintJobCompleteFunc = void *;
 using GdkEventFunc = void (*)(GdkEvent *event, gpointer data);
 

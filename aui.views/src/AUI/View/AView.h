@@ -1162,6 +1162,11 @@ protected:
     virtual void onLayout(glm::ivec2 size);
 
     /**
+     * @brief Called after layout has released its guard and cleared the pending layout state.
+     */
+    virtual void onLayoutComplete() {}
+
+    /**
      * @brief Converts touch screen events to desktop.
      * @param origin position where the event(s) started to occur from.
      * @param event gesture event.

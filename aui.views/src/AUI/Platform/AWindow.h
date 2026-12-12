@@ -18,6 +18,7 @@
 #include "AUI/Common/ASignal.h"
 
 #include "AUI/Platform/ASurface.h"
+#include "AUI/Platform/AImeConnection.h"
 #include "AUI/Thread/IEventLoop.h"
 #include "AUI/Util/AMetric.h"
 #include "AUI/Common/AOptional.h"
@@ -401,6 +402,7 @@ class API_AUI_VIEWS AWindow: public ASurface
     friend class AWindowManager;
     friend class AStubWindowManager;
     friend struct painter;
+    friend class ASurface;
 public:
     /**
      * @brief Window creation parameters.
@@ -988,7 +990,10 @@ protected:
 
 private:
 #if AUI_PLATFORM_WIN
-
+    /**
+     * @brief High surrogate of a character split across two WM_CHAR messages; 0 when none is pending.
+     */
+    char16_t mPendingHighSurrogate = 0;
 #elif AUI_PLATFORM_ANDROID
 #elif AUI_PLATFORM_LINUX
     bool mWasMaximized = false;
@@ -1003,6 +1008,12 @@ private:
     bool mIsPopup = false;
     ATitlebar* mTitlebar = nullptr;
     _<IDrawable> mWindowIcon;
+
+    /**
+     * @brief Creates the native adapter of an input method connection for the focused editor.
+     * @return null when the platform has no input method integration or the window has no native handle yet.
+     */
+    _unique<AImeConnection::IServer> createImeServer(const _<AImeConnection>& connection);
 
     /**
      * @brief Resizability reported when there's no native window to ask (i.e., under UI tests).

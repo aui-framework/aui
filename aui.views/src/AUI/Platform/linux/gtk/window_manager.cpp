@@ -271,6 +271,8 @@ void PlatformAbstractionGtk::windowManagerIteration() {
             AThread::processMessages();
         }
     }
+    // Native input can update GPU-backed text; it must use AUI's context, not GTK's renderer context.
+    auto acquired = OpenGLRenderingContextGtk::contextScope();
     g_main_context_iteration(mMainContext, true);
 }
 
