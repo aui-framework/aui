@@ -18,6 +18,8 @@ if (OPENGL_FOUND OR ANDROID OR IOS)
         auib_import(Freetype https://github.com/freetype/freetype
                     VERSION VER-2-14-1
                     CONFIG_ONLY
+                    # static even in shared builds: FreeType is an implementation detail of aui.views
+                    LINK STATIC
                     # the package config of a static FreeType finds zlib and libpng
                     PATCHES cmake/freetype.patch
                     CMAKE_ARGS
