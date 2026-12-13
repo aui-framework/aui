@@ -32,25 +32,40 @@ public:
 
 	using Parent::Parent;
 
-	ValueType& operator[](KeyType&& k)
+	ValueType& operator[](KeyType&& k) &
 	{
 		return Parent::operator[](std::move(k));
 	}
 
-	ValueType& operator[](const KeyType& k)
+	ValueType& operator[](const KeyType& k) &
 	{
 		return Parent::operator[](k);
 	}
 
-	const ValueType& operator[](KeyType&& k) const
+	const ValueType& operator[](KeyType&& k) const&
 	{
 		return at(std::move(k));
 	}
 
-	const ValueType& operator[](const KeyType& k) const
+	const ValueType& operator[](const KeyType& k) const&
 	{
 		return at(k);
 	}
+
+	// Element accessors return references into the map; the deleted rvalue overloads prevent a reference into a
+	// temporary map (destroyed at the end of the full expression). begin()/end() stay available on rvalues.
+
+	/// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+	ValueType& operator[](KeyType&& k) && = delete;
+
+	/// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+	ValueType& operator[](const KeyType& k) && = delete;
+
+	/// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+	const ValueType& operator[](KeyType&& k) const&& = delete;
+
+	/// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+	const ValueType& operator[](const KeyType& k) const&& = delete;
 
 	// ================
 
@@ -121,18 +136,24 @@ public:
 		}
 	};
 
-	ValueType& at(const KeyType& key) {
+	ValueType& at(const KeyType& key) & {
 	    auto it = Parent::find(key);
 	    if (it == Parent::end())
 	        throw AException("no such element: {}"_format(key));
 	    return it->second;
 	}
-	const ValueType& at(const KeyType& key) const {
+	const ValueType& at(const KeyType& key) const& {
 	    auto it = Parent::find(key);
 	    if (it == Parent::end())
 	        throw AException("no such element: {}"_format(key));
 	    return it->second;
 	}
+
+	/// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+	ValueType& at(const KeyType& key) && = delete;
+
+	/// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+	const ValueType& at(const KeyType& key) const&& = delete;
 
     [[nodiscard]]
 	const_contains_iterator contains(const KeyType& key) const noexcept

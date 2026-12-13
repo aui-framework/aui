@@ -322,4 +322,21 @@ Alex (the author of AUI) writes C++20 and expects the same in any C++ project; A
 
     If the body needs more than the signature promises — keep the string, call back later — change the signature, not the promise (that is what item 3 does for strings).
 
+25. **A view never outlives the full expression of its owner.** Every method of an AUI owner that returns a borrow into itself — `AString::view()/substr()/trim*/utf8()`, `AVector`/`ADeque`/`AMap`/`AStringVector` `first()/last()/front()/back()/at()/operator[]`, `AByteBuffer::slice()/at<T>()`, `APath::view()/extension()/string()`, `AImage::buffer()/rawDataAt()` — is valid until the end of the full expression it was taken in and no longer. A temporary owner (`AString("x")`, `x.split('\n')`, `AByteBuffer::fromString("x")`) dies at that semicolon, so its borrow is garbage from the next statement on. AUI deletes the rvalue overloads of exactly these methods, so the trap is a compile error:
+    ```cpp
+    auto line = AString(page.note).split('\n').first().trim();  // no — compile error: first() and trim() are called on temporaries
+    const AStringVector lines = AString(page.note).split('\n');
+    const auto line = lines.first().trim();                     // yes — owner is named, lives on
+    const AString line = lines.first().trim();                  // yes — copying in the same expression is always safe
+    ```
+    The fix is always one of the two: name the owner (a local, a field), or copy within the same expression (`AString(x.trim())`, `AString(v.first())`).
+
+    What the deleted overloads do **not** catch — and what stays legal on purpose:
+    - the implicit conversions `operator AStringView()` / `operator AByteBufferView()`: `f(AString("x"))` inside one expression is safe and is how the framework is written; `AStringView sv = AString("x");` (bound to a name) still dangles after the statement;
+    - `begin()`, `end()`, `data()` on temporaries: iterators and pointers are consumed by range pipelines and `f(tmp.data(), tmp.size())` within the same expression; deleting them would break idiomatic ranges code;
+    - a borrow kept by a lambda, a struct field or across `co_await` — that is item 23's territory, by discipline;
+    - chaining through a fluent mutator: `for (auto x : AVector{3, 1, 2}.sort())` dangles (sort() returns `AVector&` into the temporary; the loop body runs after it died) and compiles. Mutate a named container.
+
+    When such a bug slips through anyway, it looks like bytes at the beginning of a string that change between runs; a sanitizer build (ASan) flags use-after-free, a release build does not.
+
 **How to apply:** write new code in this style from the start and bring the code you touch in line with it; if an API forces you to write an out-parameter or a raw pointer — wrap it in a function that returns a value/AOptional. If a new registration-like entity is called for, prefer a declarative macro/aggregate arguments over an imperative chain of calls.

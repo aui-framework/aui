@@ -52,7 +52,8 @@ protected:
             << R"({"protocol":1,"pid":)" << pid << R"(,"port":)" << a->port() << R"(,"scheme":"wss","certSha256":")"
             << a->certificateFingerprint().toStdString()
             << R"(","exe":"/bin/e2e","argv":["/bin/e2e"],"cwd":"/","startedAt":"t0"})";
-        KeyStore(mDirectories.keys).storeSession(discovery::list(mDirectories.discovery).first(), KEY);
+        const auto apps = discovery::list(mDirectories.discovery);
+        KeyStore(mDirectories.keys).storeSession(apps.first(), KEY);
     }
 
     struct Result {

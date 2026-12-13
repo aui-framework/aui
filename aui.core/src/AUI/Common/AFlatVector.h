@@ -32,18 +32,24 @@ public:
         return mSize;
     }
 
-    T& operator[](std::size_t index) noexcept {
+    T& operator[](std::size_t index) & noexcept {
         AUI_ASSERTX(index < size(), "index out of bounds");
         return data()[index];
     }
 
-    const T& operator[](std::size_t index) const noexcept {
+    const T& operator[](std::size_t index) const& noexcept {
         AUI_ASSERTX(index < size(), "index out of bounds");
         return data()[index];
     }
+
+    /// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+    T& operator[](std::size_t index) && = delete;
+
+    /// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+    const T& operator[](std::size_t index) const&& = delete;
 
     [[nodiscard]]
-    T& at(std::size_t index) {
+    T& at(std::size_t index) & {
         if (index >= size()) {
             aui::impl::outOfBoundsException();
         }
@@ -51,12 +57,18 @@ public:
     }
 
     [[nodiscard]]
-    const T& at(std::size_t index) const {
+    const T& at(std::size_t index) const& {
         if (index >= size()) {
             aui::impl::outOfBoundsException();
         }
         return operator[](index);
     }
+
+    /// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+    T& at(std::size_t index) && = delete;
+
+    /// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+    const T& at(std::size_t index) const&& = delete;
 
     T* data() noexcept {
         return reinterpret_cast<T*>(&mStorage);

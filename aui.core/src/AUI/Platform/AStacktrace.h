@@ -83,7 +83,10 @@ public:
      *
      * maxAllowedOffsetInBytes is intended to find stack frame, which is not in exact location of function pointer.
      */
-    aui::range<iterator> stripBeforeFunctionCall(void* pFunction, int maxAllowedOffsetInBytes = 50);
+    aui::range<iterator> stripBeforeFunctionCall(void* pFunction, int maxAllowedOffsetInBytes = 50) &;
+
+    /// @note Deleted for rvalues: the returned range refers into a temporary destroyed at the end of the expression.
+    aui::range<iterator> stripBeforeFunctionCall(void* pFunction, int maxAllowedOffsetInBytes = 50) && = delete;
 
     AStacktrace(const AStacktrace&) = default;
     AStacktrace(AStacktrace&&) noexcept = default;
@@ -96,9 +99,12 @@ public:
     void resolveSymbolsIfNeeded() const noexcept;
 
     [[nodiscard]]
-    const AVector<Entry>& entries() const noexcept {
+    const AVector<Entry>& entries() const& noexcept {
         return mEntries;
     }
+
+    /// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+    const AVector<Entry>& entries() const&& noexcept = delete;
 
     [[nodiscard]]
     auto begin() const noexcept {

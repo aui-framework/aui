@@ -132,7 +132,8 @@ AVector<AJson> RpcClient::callSequence(const AVector<RpcRequest>& requests, std:
 }
 
 AJson RpcClient::call(AString method, AJson params, std::chrono::milliseconds timeout) const {
-    return std::move(callSequence({ RpcRequest { std::move(method), std::move(params) } }, timeout).at(0));
+    auto results = callSequence({ RpcRequest { std::move(method), std::move(params) } }, timeout);
+    return std::move(results.at(0));
 }
 
 }   // namespace aui_remote

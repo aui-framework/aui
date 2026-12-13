@@ -136,7 +136,7 @@ public:
      * </dl>
      * @return the first element.
      */
-    StoredType& first() noexcept
+    StoredType& first() & noexcept
     {
         AUI_ASSERTX(!p::empty(), "empty container could not have the first element");
         return p::front();
@@ -149,12 +149,18 @@ public:
      * </dl>
      * @return the first element.
      */
-    const StoredType& first() const noexcept
+    const StoredType& first() const& noexcept
     {
         AUI_ASSERTX(!p::empty(), "empty container could not have the first element");
         return p::front();
     }
 
+    /// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+    StoredType& first() && = delete;
+
+    /// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+    const StoredType& first() const&& = delete;
+
     /**
      * <dl>
      *   <dt><b>Sneaky assertions</b></dt>
@@ -162,7 +168,7 @@ public:
      * </dl>
      * @return the last element.
      */
-    StoredType& last() noexcept
+    StoredType& last() & noexcept
     {
         AUI_ASSERTX(!p::empty(), "empty container could not have the last element");
         return p::back();
@@ -175,11 +181,55 @@ public:
      * </dl>
      * @return the last element.
      */
-    const StoredType& last() const noexcept
+    const StoredType& last() const& noexcept
     {
         AUI_ASSERTX(!p::empty(), "empty container could not have the last element");
         return p::back();
     }
+
+    /// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+    StoredType& last() && = delete;
+
+    /// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+    const StoredType& last() const&& = delete;
+
+    // See AVector: std::deque's element accessors return references into the deque; the deleted rvalue overloads
+    // prevent a reference into a temporary container. begin()/end()/data() stay available on rvalues.
+    StoredType& front() & { return p::front(); }
+    const StoredType& front() const& { return p::front(); }
+
+    /// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+    StoredType& front() && = delete;
+
+    /// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+    const StoredType& front() const&& = delete;
+
+    StoredType& back() & { return p::back(); }
+    const StoredType& back() const& { return p::back(); }
+
+    /// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+    StoredType& back() && = delete;
+
+    /// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+    const StoredType& back() const&& = delete;
+
+    StoredType& operator[](typename p::size_type index) & { return p::operator[](index); }
+    const StoredType& operator[](typename p::size_type index) const& { return p::operator[](index); }
+
+    /// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+    StoredType& operator[](typename p::size_type index) && = delete;
+
+    /// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+    const StoredType& operator[](typename p::size_type index) const&& = delete;
+
+    StoredType& at(typename p::size_type index) & { return p::at(index); }
+    const StoredType& at(typename p::size_type index) const& { return p::at(index); }
+
+    /// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+    StoredType& at(typename p::size_type index) && = delete;
+
+    /// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+    const StoredType& at(typename p::size_type index) const&& = delete;
 
     /**
      * @param value element to find.

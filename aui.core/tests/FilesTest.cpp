@@ -60,8 +60,11 @@ TEST(Path, Windows) {
 
 TEST(Path, Extension) {
     // [core_path_extension]
-    EXPECT_EQ(APath("test.txt").extension(), "txt");
-    EXPECT_EQ(APath("te.st.txt").extension(), "txt");
-    EXPECT_EQ(APath("C:/te.st.txt").extension(), "txt");
+    APath p = "test.txt";
+    EXPECT_EQ(p.extension(), "txt");
+    p = "te.st.txt";
+    EXPECT_EQ(p.extension(), "txt");
+    p = "C:/te.st.txt";
+    EXPECT_EQ(p.extension(), "txt");
     // [core_path_extension]
 }

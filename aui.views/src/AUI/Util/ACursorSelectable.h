@@ -71,7 +71,7 @@ public:
         if (!hasSelection())
             return {};
         auto t = getText();
-    	return AString(getText().utf8().substr(selection().begin, selection().end - selection().begin).bytes());
+    	return AString(t.utf8().substr(selection().begin, selection().end - selection().begin).bytes());
     }
 
     /**

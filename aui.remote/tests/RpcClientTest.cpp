@@ -146,7 +146,8 @@ TEST(CliTest, ListShowsPairedFlagAndPrunesDeadApps) {
     EXPECT_FALSE(r.json["apps"][0]["paired"].asBool());
     EXPECT_FALSE((d.discovery / "1073741808.json").isRegularFileExists());
 
-    auto app = discovery::list(d.discovery).first();
+    const auto apps = discovery::list(d.discovery);
+    auto app = apps.first();
     KeyStore(d.keys).store(app, "k");
     EXPECT_TRUE(runCli({ "list" }, d).json["apps"][0]["paired"].asBool());
 }
@@ -179,7 +180,8 @@ TEST(CliTest, PairingFlow) {
     ASSERT_EQ(ok.exitCode, 0) << ok.stdoutText;
     EXPECT_TRUE(ok.json["paired"].asBool());
 
-    auto app = discovery::list(d.discovery).first();
+    const auto apps = discovery::list(d.discovery);
+    auto app = apps.first();
     auto key = KeyStore(d.keys).load(app);
     ASSERT_TRUE(key);
     EXPECT_TRUE(agent.hasKey(*key));
@@ -209,7 +211,8 @@ TEST(CliTest, ForgottenClientIsAskedToPairAgain) {
     cli::Directories d { dir / "apps", dir / "keys" };
     const auto pid = AProcess::self()->getPid();
     writeDiscovery(d.discovery, pid, agent.port(), agent.certSha256());
-    auto app = discovery::list(d.discovery).first();
+    const auto apps = discovery::list(d.discovery);
+    auto app = apps.first();
     KeyStore(d.keys).store(app, "key-the-application-has-never-seen");   // i.e. it forgot after a restart
 
     auto r = runCli({ "windows" }, d);

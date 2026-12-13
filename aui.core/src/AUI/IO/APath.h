@@ -189,9 +189,12 @@ public:
      * `/home/user/file.cpp -> cpp
      * @return file extension
      */
-    [[nodiscard]] AStringView extension() const {
+    [[nodiscard]] AStringView extension() const& {
         return view().extension();
     }
+
+    /// @note Deleted for rvalues: the view would point into a temporary destroyed at the end of the expression.
+    AStringView extension() const&& = delete;
 
     /**
      * @brief Remove the uppermost folder from this path
@@ -389,13 +392,24 @@ public:
         return view().isEffectivelyAccessible(flags);
     }
 
-    APathView view() const noexcept {
+    /**
+     * @brief Returns a non-owning [APathView] of this path.
+     * @note The rvalue overload is deleted: the view into a temporary `APath` would dangle. Like the other
+     *       view-returning functions, it is meant to be used on a named path.
+     */
+    APathView view() const& noexcept {
         return {*this};
     }
 
-    AStringView string() const noexcept {
+    /// @note Deleted for rvalues: the view would point into a temporary destroyed at the end of the expression.
+    APathView view() const&& noexcept = delete;
+
+    AStringView string() const& noexcept {
         return super::view();
     }
+
+    /// @note Deleted for rvalues: the view would point into a temporary destroyed at the end of the expression.
+    AStringView string() const&& noexcept = delete;
 
     enum DefaultPath {
         /**

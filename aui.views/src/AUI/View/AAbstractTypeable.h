@@ -38,7 +38,8 @@ public:
     }
 
     void trimText() {
-        setText(getText().trim());
+        auto t = getText();
+        setText(t.trim());
     }
 
     void setCopyable(bool isCopyable) {

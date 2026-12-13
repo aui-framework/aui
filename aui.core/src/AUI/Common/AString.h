@@ -294,11 +294,30 @@ public:
         return *this;
     }
 
+    /**
+     * @brief Implicitly converts to [AStringView].
+     * @note Intentionally available for rvalues as well: the conversion is consumed within a single expression
+     *       (`AString::fromUtf8(AString("x").bytes())`, `log(AString("x"))`); deleting it would reject such safe
+     *       uses. Only binding the conversion result to a name outlives the temporary - avoid that.
+     */
     operator AStringView() const noexcept;
 
-    AStringView view() const noexcept {
+    /**
+     * @brief Creates a view of the string's character data.
+     * @details
+     * The returned [AStringView] refers into this string: it is valid while this string is alive and unmodified.
+     *
+     * @note The rvalue overloads of all view-returning functions of [AString] (view, substr, trim*, utf8) are deleted:
+     *       called on a temporary `AString`, the returned view would dangle because the temporary is destroyed at the
+     *       end of the full expression. Store the string in a named variable, or copy the result within the same
+     *       expression: `AString(view)`.
+     */
+    AStringView view() const& noexcept {
         return this->operator AStringView();
     }
+
+    /// @note Deleted for rvalues: the view would point into a temporary destroyed at the end of the expression.
+    AStringView view() const&& noexcept = delete;
 
     /**
      * @brief Returns a substring `[pos, pos + count)`.
@@ -311,63 +330,93 @@ public:
      * `utf8().substr()` to count in Unicode characters.
      */
     [[nodiscard]]
-    AStringView substr(size_type pos = 0, size_type count = npos) const noexcept {
+    AStringView substr(size_type pos = 0, size_type count = npos) const& noexcept {
         return view().substr(pos, count);
     }
 
+    /// @note Deleted for rvalues: the view would point into a temporary destroyed at the end of the expression.
+    AStringView substr(size_type pos = 0, size_type count = npos) const&& noexcept = delete;
+
     /// @copydoc AStringView::trimLeft() const
     [[nodiscard]]
-    AStringView trimLeft() const {
+    AStringView trimLeft() const& {
         return view().trimLeft();
     }
 
+    /// @note Deleted for rvalues: the view would point into a temporary destroyed at the end of the expression.
+    AStringView trimLeft() const&& = delete;
+
     /// @copydoc AStringView::trimRight() const
     [[nodiscard]]
-    AStringView trimRight() const {
+    AStringView trimRight() const& {
         return view().trimRight();
     }
 
+    /// @note Deleted for rvalues: the view would point into a temporary destroyed at the end of the expression.
+    AStringView trimRight() const&& = delete;
+
     /// @copydoc AStringView::trim() const
     [[nodiscard]]
-    AStringView trim() const {
+    AStringView trim() const& {
         return view().trim();
     }
 
+    /// @note Deleted for rvalues: the view would point into a temporary destroyed at the end of the expression.
+    AStringView trim() const&& = delete;
+
     /// @copydoc AStringView::trimLeft(AChar) const
     [[nodiscard]]
-    AStringView trimLeft(AChar symbol) const {
+    AStringView trimLeft(AChar symbol) const& {
         return view().trimLeft(symbol);
     }
 
+    /// @note Deleted for rvalues: the view would point into a temporary destroyed at the end of the expression.
+    AStringView trimLeft(AChar symbol) const&& = delete;
+
     /// @copydoc AStringView::trimLeft(AStringView) const
     [[nodiscard]]
-    AStringView trimLeft(AStringView symbols) const {
+    AStringView trimLeft(AStringView symbols) const& {
         return view().trimLeft(symbols);
     }
 
+    /// @note Deleted for rvalues: the view would point into a temporary destroyed at the end of the expression.
+    AStringView trimLeft(AStringView symbols) const&& = delete;
+
     /// @copydoc AStringView::trimRight(AChar) const
     [[nodiscard]]
-    AStringView trimRight(AChar symbol) const {
+    AStringView trimRight(AChar symbol) const& {
         return view().trimRight(symbol);
     }
 
+    /// @note Deleted for rvalues: the view would point into a temporary destroyed at the end of the expression.
+    AStringView trimRight(AChar symbol) const&& = delete;
+
     /// @copydoc AStringView::trimRight(AStringView) const
     [[nodiscard]]
-    AStringView trimRight(AStringView symbols) const {
+    AStringView trimRight(AStringView symbols) const& {
         return view().trimRight(symbols);
     }
 
+    /// @note Deleted for rvalues: the view would point into a temporary destroyed at the end of the expression.
+    AStringView trimRight(AStringView symbols) const&& = delete;
+
     /// @copydoc AStringView::trim(AChar) const
     [[nodiscard]]
-    AStringView trim(AChar symbol) const {
+    AStringView trim(AChar symbol) const& {
         return view().trim(symbol);
     }
 
+    /// @note Deleted for rvalues: the view would point into a temporary destroyed at the end of the expression.
+    AStringView trim(AChar symbol) const&& = delete;
+
     /// @copydoc AStringView::trim(AStringView) const
     [[nodiscard]]
-    AStringView trim(AStringView symbols) const {
+    AStringView trim(AStringView symbols) const& {
         return view().trim(symbols);
     }
+
+    /// @note Deleted for rvalues: the view would point into a temporary destroyed at the end of the expression.
+    AStringView trim(AStringView symbols) const&& = delete;
 
     AString restrictLength(size_t s, const AString& stringAtEnd) const;
 
@@ -619,9 +668,12 @@ public:
         return view().toNumberOrException(base);
     }
 
-    AUtf8View utf8() const noexcept {
+    AUtf8View utf8() const& noexcept {
         return AUtf8View(view());
     }
+
+    /// @note Deleted for rvalues: the view would point into a temporary destroyed at the end of the expression.
+    AUtf8View utf8() const&& noexcept = delete;
 
     template<typename... Args>
     AString format(Args&&... args) const;

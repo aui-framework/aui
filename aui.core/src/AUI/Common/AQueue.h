@@ -24,6 +24,26 @@ class AQueue : public std::queue<StoredType>
 {
 	using super = std::queue<StoredType>;
 public:
+    // Element accessors of std::queue return references into the queue; the deleted rvalue overloads prevent a
+    // reference into a temporary queue (destroyed at the end of the full expression).
+    StoredType& front() & { return super::front(); }
+    const StoredType& front() const& { return super::front(); }
+
+    /// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+    StoredType& front() && = delete;
+
+    /// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+    const StoredType& front() const&& = delete;
+
+    StoredType& back() & { return super::back(); }
+    const StoredType& back() const& { return super::back(); }
+
+    /// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+    StoredType& back() && = delete;
+
+    /// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+    const StoredType& back() const&& = delete;
+
     /**
      * Removes all occurrences of <code>item</code>.
      * @param item element to remove.

@@ -102,7 +102,8 @@ TEST(FrameStreamTest, SubscribesAndReceivesFramesWithAcks) {
     EXPECT_EQ(frames[0].image->size(), glm::uvec2(8, 4));
     EXPECT_EQ(frames[0].tree->toJson()["children"][0]["text"].asString(), "one");
     ASSERT_TRUE(waitFor([&] { return agent.acks().size() == 1; }));
-    EXPECT_EQ(agent.acks()[0], 1);
+    const auto acks = agent.acks();
+    EXPECT_EQ(acks[0], 1);
 
     // a gap in seq: 2..4 were dropped by the agent, 5 is a diff against the acked 1
     agent.pushFrame(frame(5, tree(1, "five", true)));
@@ -110,7 +111,8 @@ TEST(FrameStreamTest, SubscribesAndReceivesFramesWithAcks) {
     EXPECT_EQ(frames[1].seq, 5);
     EXPECT_EQ(frames[1].tree->toJson()["children"].asArray().size(), 2u);
     ASSERT_TRUE(waitFor([&] { return agent.acks().size() == 2; }));
-    EXPECT_EQ(agent.acks()[1], 5);
+    const auto acks2 = agent.acks();
+    EXPECT_EQ(acks2[1], 5);
 
     // the first update is immutable
     EXPECT_EQ(frames[0].tree->toJson()["children"].asArray().size(), 1u);

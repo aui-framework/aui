@@ -181,7 +181,8 @@ void Css2ass::run(Toolbox& t) {
                     // now we in the rule body
                     // key: arguments;
                     for (;;) {
-                        AString line = AString(t.readStringUntilUnescaped({';', '\n'})).trim();
+                        AString rawLine = t.readStringUntilUnescaped({';', '\n'});
+                        AString line = rawLine.trim();
 
                         auto colonIndex = line.find(':');
                         if (colonIndex != AString::NPOS) {

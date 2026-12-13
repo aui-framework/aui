@@ -89,6 +89,19 @@ public:
 
     void mirrorVertically();
 
+    // The base accessors are redeclared with ref-qualifiers: the rvalue overloads are deleted so that a view into a
+    // temporary AImage (destroyed at the end of the full expression) does not compile.
+    AByteBufferView buffer() const& noexcept { return AImageView::buffer(); }
+
+    /// @brief Deleted for rvalues: the view would point into the buffer of a temporary destroyed at the end of the
+    ///       expression.
+    AByteBufferView buffer() const&& noexcept = delete;
+
+    const char& rawDataAt(glm::uvec2 position) const& noexcept { return AImageView::rawDataAt(position); }
+
+    /// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+    const char& rawDataAt(glm::uvec2 position) const&& noexcept = delete;
+
     [[nodiscard]]
     static _<AImage> fromUrl(const AUrl& url);
 
@@ -125,9 +138,12 @@ public:
     constexpr int format() const noexcept { return f; }
 
     [[nodiscard]]
-    const Color& get(glm::uvec2 position) const noexcept {
+    const Color& get(glm::uvec2 position) const& noexcept {
         return reinterpret_cast<const Color&>(rawDataAt(position));
     }
+
+    /// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+    const Color& get(glm::uvec2 position) const&& noexcept = delete;
 
     void set(glm::uvec2 position, Color color) noexcept { const_cast<Color&>(get(position)) = color; }
 
@@ -173,9 +189,12 @@ public:
     }
 
     [[nodiscard]]
-    AFormattedImageView<f> view() const noexcept {
+    AFormattedImageView<f> view() const& noexcept {
         return AFormattedImageView<f>(buffer(), size());
     }
+
+    /// @note Deleted for rvalues: the view would point into a temporary destroyed at the end of the expression.
+    AFormattedImageView<f> view() const&& noexcept = delete;
 };
 
 template <AImageVisitor Visitor>

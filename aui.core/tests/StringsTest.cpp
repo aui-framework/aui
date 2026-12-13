@@ -166,27 +166,27 @@ TEST(Strings, RemoveAll1) {
 }
 
 TEST(Strings, Contains) {
-    EXPECT_EQ("Ку🤡Ку"_as.utf8().contains(U'🤡'), true);
-    EXPECT_EQ("Ку🤡Ку"_as.utf8().contains(U'👽'), false);
-    EXPECT_EQ("Ru letter: а"_as.utf8().contains(U'a'), false);
-    EXPECT_EQ("En letter: a"_as.utf8().contains(U'a'), true);
+    EXPECT_EQ(AUtf8View("Ку🤡Ку").contains(U'🤡'), true);
+    EXPECT_EQ(AUtf8View("Ку🤡Ку").contains(U'👽'), false);
+    EXPECT_EQ(AUtf8View("Ru letter: а").contains(U'a'), false);
+    EXPECT_EQ(AUtf8View("En letter: a").contains(U'a'), true);
 }
 
 TEST(Strings, StartsWith) {
     // [core_str_starts_with]
-    EXPECT_EQ("Ку🤡Ку"_as.utf8().startsWith(U'К'), true);
+    EXPECT_EQ(AUtf8View("Ку🤡Ку").startsWith(U'К'), true);
     EXPECT_EQ("Ку🤡Ку"_as.startsWith("Ку"), true); // russian letters
 
-    EXPECT_EQ("Ку🤡Ку"_as.utf8().startsWith(U'K'), false);
+    EXPECT_EQ(AUtf8View("Ку🤡Ку").startsWith(U'K'), false);
     EXPECT_EQ("Ку🤡Ку"_as.startsWith("Ky"), false); // english letters
     // [core_str_starts_with]
 }
 
 TEST(Strings, EndsWith) {
-    EXPECT_EQ("Ку🤡Ку"_as.utf8().endsWith(U'у'), true);
+    EXPECT_EQ(AUtf8View("Ку🤡Ку").endsWith(U'у'), true);
     EXPECT_EQ("Ку🤡Ку"_as.endsWith("Ку"), true); // russian letters
 
-    EXPECT_EQ("Ку🤡Ку"_as.utf8().endsWith(U'y'), false);
+    EXPECT_EQ(AUtf8View("Ку🤡Ку").endsWith(U'y'), false);
     EXPECT_EQ("Ку🤡Ку"_as.endsWith("Ky"), false); // english letters
 }
 
@@ -215,7 +215,7 @@ TEST(Strings, Chinese) {
     // [core_str_length]
     EXPECT_EQ("嗨"_as, "嗨");
     EXPECT_EQ("嗨"_as.length(), 3);
-    EXPECT_EQ("嗨"_as.utf8().length(), 1);
+    EXPECT_EQ(AUtf8View("嗨").length(), 1);
     EXPECT_EQ("嗨"_as.toStdString(), "嗨");
     // [core_str_length]
 }
@@ -252,57 +252,58 @@ TEST(Strings, Substr2) {
 
 TEST(Strings, TrimWhitespace) {
     // [core_str_trim_whitespace]
-    EXPECT_EQ(AString("  a b  ").trim(), "a b");
-    EXPECT_EQ(AString("\t a \r\n").trim(), "a");
-    EXPECT_EQ(AString("\n a \n").trimLeft(), "a \n");
-    EXPECT_EQ(AString("\n a \n").trimRight(), "\n a");
+    EXPECT_EQ(AStringView("  a b  ").trim(), "a b");
+    EXPECT_EQ(AStringView("\t a \r\n").trim(), "a");
+    EXPECT_EQ(AStringView("\n a \n").trimLeft(), "a \n");
+    EXPECT_EQ(AStringView("\n a \n").trimRight(), "\n a");
     // [core_str_trim_whitespace]
 }
 
 TEST(Strings, TrimWhitespaceOfProcessOutput) {
     // the last line of what a process printed: its output ends with a line break
     const AString out = "progress\n{\"ok\":true}\n";
-    EXPECT_EQ(AString(out.trim()).split('\n').last(), "{\"ok\":true}");
-    EXPECT_EQ(AString(" \t\r\n").trim(), "");
+    const AStringVector lines = out.trim().split('\n');
+    EXPECT_EQ(lines.last(), "{\"ok\":true}");
+    EXPECT_EQ(AStringView(" \t\r\n").trim(), "");
 }
 
 TEST(Strings, TrimSingleSymbol) {
     // [core_str_trim_single]
-    EXPECT_EQ(AString("xxaxx").trim('x'), "a");
+    EXPECT_EQ(AStringView("xxaxx").trim('x'), "a");
     // only the given symbol is removed
-    EXPECT_EQ(AString("\t a \n").trim(' '), "\t a \n");
+    EXPECT_EQ(AStringView("\t a \n").trim(' '), "\t a \n");
     // [core_str_trim_single]
 }
 
 TEST(Strings, TrimSet) {
     // [core_str_trim_set]
-    EXPECT_EQ(AString("\t a b \r\n").trim(" \t\r\n"), "a b");
-    EXPECT_EQ(AString("xyhixyx").trim("xy"), "hi");
+    EXPECT_EQ(AStringView("\t a b \r\n").trim(" \t\r\n"), "a b");
+    EXPECT_EQ(AStringView("xyhixyx").trim("xy"), "hi");
     // [core_str_trim_set]
 }
 
 TEST(Strings, TrimSetOrderDoesNotMatter) {
     // the set is not a prefix/suffix: symbols are removed in any order and quantity
-    EXPECT_EQ(AString("\n \t a \t \n").trim("\t\n "), "a");
-    EXPECT_EQ(AString("\n \t a \t \n").trim(" \n\t"), "a");
+    EXPECT_EQ(AStringView("\n \t a \t \n").trim("\t\n "), "a");
+    EXPECT_EQ(AStringView("\n \t a \t \n").trim(" \n\t"), "a");
 }
 
 TEST(Strings, TrimSetLeftRight) {
-    EXPECT_EQ(AString("\t\n a \t\n").trimLeft(" \t\n"), "a \t\n");
-    EXPECT_EQ(AString("\t\n a \t\n").trimRight(" \t\n"), "\t\n a");
+    EXPECT_EQ(AStringView("\t\n a \t\n").trimLeft(" \t\n"), "a \t\n");
+    EXPECT_EQ(AStringView("\t\n a \t\n").trimRight(" \t\n"), "\t\n a");
 }
 
 TEST(Strings, TrimSetEdgeCases) {
-    EXPECT_EQ(AString("").trim(" \t"), "");
-    EXPECT_EQ(AString(" \t \t").trim(" \t"), "");
-    EXPECT_EQ(AString("abc").trim(" \t"), "abc");
+    EXPECT_EQ(AStringView("").trim(" \t"), "");
+    EXPECT_EQ(AStringView(" \t \t").trim(" \t"), "");
+    EXPECT_EQ(AStringView("abc").trim(" \t"), "abc");
     // empty set removes nothing
-    EXPECT_EQ(AString("  a  ").trim(AStringView("")), "  a  ");
+    EXPECT_EQ(AStringView("  a  ").trim(AStringView("")), "  a  ");
     // inner symbols are untouched
-    EXPECT_EQ(AString(" a  b ").trim(" "), "a  b");
+    EXPECT_EQ(AStringView(" a  b ").trim(" "), "a  b");
 }
 
 TEST(Strings, TrimSetUnicode) {
-    EXPECT_EQ(AString("🤡 привет 🤡").trim("🤡 "), "привет");
-    EXPECT_EQ(AString("ёёпривет!ё").trim("ё!"), "привет");
+    EXPECT_EQ(AStringView("🤡 привет 🤡").trim("🤡 "), "привет");
+    EXPECT_EQ(AStringView("ёёпривет!ё").trim("ё!"), "привет");
 }

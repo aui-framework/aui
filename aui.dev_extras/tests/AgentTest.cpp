@@ -1163,7 +1163,8 @@ TEST_F(FramesTest, SubscribeSendsFullFrame) {
     EXPECT_TRUE(call("frames.subscribe")["result"]["subscribed"].asBool());
     ASSERT_TRUE(waitForFrames(1));
 
-    const auto message = connection->messages().front();
+    const auto messages = connection->messages();
+    const auto message = messages.front();
     EXPECT_FALSE(message.contains("id"));
     EXPECT_EQ(message["method"].asString(), "frames.frame");
     const auto& frame = message["params"];
@@ -1205,7 +1206,8 @@ TEST_F(FramesTest, FullScaleKeepsThePixels) {
     auto window = showWindow(Label { "hi" });
     call("frames.subscribe", AJson { { "scale", 1.0 }, { "quality", 100 } });
     ASSERT_TRUE(waitForFrames(1));
-    const auto frame = connection->messages().front()["params"];
+    const auto receivedMessages = connection->messages();
+    const auto frame = receivedMessages.front()["params"];
     const auto screenshot = call("screenshot")["result"];
     EXPECT_EQ(frame["width"].asInt(), screenshot["width"].asInt());
     EXPECT_EQ(frame["height"].asInt(), screenshot["height"].asInt());
@@ -1268,7 +1270,8 @@ TEST_F(FramesTest, DiffIsAgainstTheLastAckedFrame) {
     auto window = showWindow(Vertical { label, Label { "static" } });
     call("frames.subscribe");
     ASSERT_TRUE(waitForFrames(1));
-    const auto tree1 = treeOf(connection->messages()[0]);
+    const auto receivedMessages1 = connection->messages();
+    const auto tree1 = treeOf(receivedMessages1[0]);
     call("frames.ack", AJson { { "seq", 1 } });
 
     label->setText("two");
@@ -1307,7 +1310,8 @@ TEST_F(FramesTest, TreeKeepsRefsOfViewTree) {
     auto window = showWindow(label);
     call("frames.subscribe");
     ASSERT_TRUE(waitForFrames(1));
-    const auto tree = treeOf(connection->messages()[0]);
+    const auto receivedMessages = connection->messages();
+    const auto tree = treeOf(receivedMessages[0]);
     // refs of the tree are usable with the other methods
     AString labelRef;
     for (const auto& [ref, node] : tree.nodes) {
@@ -1357,7 +1361,8 @@ TEST_F(FramesTest, ResubscribeForcesFullTree) {
 
     call("frames.subscribe", AJson { { "scale", 0.25 } });
     // the first frame of the new subscription: the stream goes on, and frames of the old one may still be arriving
-    const auto fullWidth = connection->messages().front()["params"]["width"].asInt();
+    const auto receivedMessages = connection->messages();
+    const auto fullWidth = receivedMessages.front()["params"]["width"].asInt();
     const auto isNew = [&](const AJson& m) { return m["params"]["width"].asInt() < fullWidth; };
     ASSERT_TRUE(pumpUntil([&] {
         const auto messages = connection->messages();

@@ -102,15 +102,30 @@ public:
     void write(const char* src, size_t size) override;
 
 
+    /**
+     * @brief Returns a view of `[offset, offset + size)` bytes of the buffer.
+     * @note The returned [AByteBufferView] refers into this buffer. The rvalue overloads are deleted: called on a
+     *       temporary `AByteBuffer`, the view would dangle. Store the buffer in a named variable, or copy within the
+     *       same expression.
+     */
     [[nodiscard]]
-    AByteBufferView slice(std::size_t offset, std::size_t size) const {
+    AByteBufferView slice(std::size_t offset, std::size_t size) const& {
         return operator AByteBufferView().slice(offset, size);
     }
 
+    /// @note Deleted for rvalues: the view would point into a temporary destroyed at the end of the expression.
+    AByteBufferView slice(std::size_t offset, std::size_t size) const&& = delete;
+
+    /**
+     * @brief Returns a view of `[offset, size())` bytes of the buffer.
+     */
     [[nodiscard]]
-    AByteBufferView slice(std::size_t offset /* to end */) const {
+    AByteBufferView slice(std::size_t offset /* to end */) const& {
         return operator AByteBufferView().slice(offset);
     }
+
+    /// @note Deleted for rvalues: the view would point into a temporary destroyed at the end of the expression.
+    AByteBufferView slice(std::size_t offset /* to end */) const&& = delete;
 
     /**
      * Reads exact <code>size</code> bytes from <code>stream</code>.
@@ -175,10 +190,14 @@ public:
      * @return data
      */
     template <typename T>
-    T& at(size_t byteIndex)
+    T& at(size_t byteIndex) &
     {
         return *reinterpret_cast<T*>(mBuffer + byteIndex);
     }
+
+    /// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+    template <typename T>
+    T& at(size_t byteIndex) && = delete;
 
 
     /**
@@ -188,10 +207,14 @@ public:
      * @return data
      */
     template <typename T>
-    const T& at(size_t byteIndex) const
+    const T& at(size_t byteIndex) const&
     {
         return *reinterpret_cast<T*>(mBuffer + byteIndex);
     }
+
+    /// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+    template <typename T>
+    const T& at(size_t byteIndex) const&& = delete;
 
     /**
      * Forces new size of the buffer.

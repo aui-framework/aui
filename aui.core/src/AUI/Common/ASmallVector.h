@@ -93,22 +93,22 @@ public:
     }
 
     [[nodiscard]]
-    constexpr StoredType& front() noexcept {
+    constexpr StoredType& front() & noexcept {
         return *begin();
     }
 
     [[nodiscard]]
-    constexpr StoredType& back() noexcept {
+    constexpr StoredType& back() & noexcept {
         return *(begin() + (size() - 1));
     }
 
     [[nodiscard]]
-    constexpr const StoredType& front() const noexcept {
+    constexpr const StoredType& front() const& noexcept {
         return *begin();
     }
 
     [[nodiscard]]
-    constexpr const StoredType& back() const noexcept {
+    constexpr const StoredType& back() const& noexcept {
         return *(begin() + (size() - 1));
     }
 
@@ -130,15 +130,37 @@ public:
     }
 
     [[nodiscard]]
-    constexpr StoredType& operator[](std::size_t index) noexcept {
+    constexpr StoredType& operator[](std::size_t index) & noexcept {
         AUI_ASSERTX(index < size(), "out of bounds");
         return *(data() + index);
     }
 
     [[nodiscard]]
-    constexpr StoredType& operator[](std::size_t index) const noexcept {
+    constexpr StoredType& operator[](std::size_t index) const& noexcept {
         return const_cast<ASmallVector*>(this)->operator[](index);
     }
+
+    // Element accessors return references into the vector; the deleted rvalue overloads below prevent a reference
+    // into a temporary container (destroyed at the end of the full expression). begin()/end()/data() stay available
+    // on rvalues: iterators and pointers are consumed by algorithms within the same expression.
+
+    /// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+    StoredType& front() && = delete;
+
+    /// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+    const StoredType& front() const&& = delete;
+
+    /// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+    StoredType& back() && = delete;
+
+    /// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+    const StoredType& back() const&& = delete;
+
+    /// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+    StoredType& operator[](std::size_t index) && = delete;
+
+    /// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+    StoredType& operator[](std::size_t index) const&& = delete;
 
     [[nodiscard]]
     constexpr bool empty() const noexcept {
@@ -334,7 +356,7 @@ public:
     }
 
     [[nodiscard]]
-    StoredType& at(std::size_t index) {
+    StoredType& at(std::size_t index) & {
         if (index >= super::size()) {
             aui::impl::outOfBoundsException();
         }
@@ -342,12 +364,18 @@ public:
     }
 
     [[nodiscard]]
-    const StoredType& at(std::size_t index) const {
+    const StoredType& at(std::size_t index) const& {
         if (index >= super::size()) {
             aui::impl::outOfBoundsException();
         }
         return super::operator[](index);
     }
+
+    /// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+    StoredType& at(std::size_t index) && = delete;
+
+    /// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+    const StoredType& at(std::size_t index) const&& = delete;
 
 
     /**
@@ -404,7 +432,7 @@ public:
      * </dl>
      * @return the first element.
      */
-    StoredType& first() noexcept
+    StoredType& first() & noexcept
     {
         AUI_ASSERTX(!super::empty(), "empty container could not have the first element");
         return super::front();
@@ -417,12 +445,18 @@ public:
      * </dl>
      * @return the first element.
      */
-    const StoredType& first() const noexcept
+    const StoredType& first() const& noexcept
     {
         AUI_ASSERTX(!super::empty(), "empty container could not have the first element");
         return super::front();
     }
 
+    /// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+    StoredType& first() && = delete;
+
+    /// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+    const StoredType& first() const&& = delete;
+
     /**
      * <dl>
      *   <dt><b>Sneaky assertions</b></dt>
@@ -430,7 +464,7 @@ public:
      * </dl>
      * @return the last element.
      */
-    StoredType& last() noexcept
+    StoredType& last() & noexcept
     {
         AUI_ASSERTX(!super::empty(), "empty container could not have the last element");
         return super::back();
@@ -443,11 +477,17 @@ public:
      * </dl>
      * @return the last element.
      */
-    const StoredType& last() const noexcept
+    const StoredType& last() const& noexcept
     {
         AUI_ASSERTX(!super::empty(), "empty container could not have the last element");
         return super::back();
     }
+
+    /// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+    StoredType& last() && = delete;
+
+    /// @note Deleted for rvalues: the reference would point into a temporary destroyed at the end of the expression.
+    const StoredType& last() const&& = delete;
 
     /**
      * @param value element to find.
