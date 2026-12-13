@@ -278,6 +278,10 @@ using GtkPageRange = struct _GtkPageRange;
 using GtkPrintUnixDialog = struct _GtkPrintUnixDialog;
 using PangoContext = struct _PangoContext;
 using GtkRequisition = struct _GtkRequisition;
+struct _GtkRequisition {
+    int width;
+    int height;
+};
 using GdkPaintable = struct _GdkPaintable;
 using GdkSnapshot = struct _GdkSnapshot;
 using GdkSeat = struct _GdkSeat;

@@ -11,6 +11,7 @@
 
 #include "AUIWidgetPrivate.h"
 #include <string_view>
+#include <utility>
 #include <AUI/Platform/linux/gtk/RenderingContextGtk.h>
 #include <AUI/Platform/linux/gtk/PlatformAbstractionGtk.h>
 #include <AUI/Platform/linux/gtk/gdkkeysyms.h>
@@ -26,6 +27,46 @@ void _AUIWidget::focusActiveContext() {
         activeFocused = true;
         gtk_im_context_focus_in(activeImContext);
     }
+}
+
+GtkWidget* _AUIWidget::ensureEmojiChooser() {
+    if (!emojiChooser && !disposing) {
+        emojiChooser = gtk_emoji_chooser_new();
+        gtk_widget_set_parent(emojiChooser, GTK_WIDGET(this));
+        gtk_popover_set_position(reinterpret_cast<GtkPopover*>(emojiChooser), GTK_POS_BOTTOM);
+    }
+    return emojiChooser;
+}
+
+void _AUIWidget::prepareEmojiChooser() {
+    if (emojiChooser || emojiChooserSource || disposing) {
+        return;
+    }
+    emojiChooserSource = g_idle_add(
+        +[](gpointer data) -> gboolean {
+            auto self = static_cast<AUIWidget*>(data);
+            self->ensureEmojiChooser();
+            // GtkEmojiChooser fills its sections from default priority idle callbacks. A lower priority measures the
+            // chooser once it is full, which is the size the first popup asks for.
+            self->emojiChooserSource = g_idle_add_full(
+                G_PRIORITY_LOW,
+                +[](gpointer data) -> gboolean {
+                    auto self = static_cast<AUIWidget*>(data);
+                    self->emojiChooserSource = 0;
+                    if (self->emojiChooser) {
+                        gtk_widget_realize(self->emojiChooser);
+                        // A hidden popover measures as empty; its contents keep their size cached for the popup.
+                        if (auto contents = gtk_widget_get_first_child(self->emojiChooser)) {
+                            GtkRequisition natural;
+                            gtk_widget_get_preferred_size(contents, nullptr, &natural);
+                        }
+                    }
+                    return G_SOURCE_REMOVE;
+                },
+                self, nullptr);
+            return G_SOURCE_REMOVE;
+        },
+        this);
 }
 
 static GtkWidget* getEventWidget(GdkEvent* event) {
@@ -302,6 +343,10 @@ static void aui_widget_class_init(AUIWidgetClass* klass) {
         const bool firstDispose = !widget->disposing;
         // Unparenting a chooser can emit closed. It must not restore focus while its native window is disposing.
         widget->disposing = true;
+        if (widget->emojiChooserSource) {
+            g_source_remove(std::exchange(widget->emojiChooserSource, 0));
+        }
+        widget->emojiChooser = nullptr;
         // popups attached to this widget are still owned by their AWindows; just detach them.
         while (auto child = gtk_widget_get_first_child(GTK_WIDGET(object))) {
             gtk_widget_unparent(child);

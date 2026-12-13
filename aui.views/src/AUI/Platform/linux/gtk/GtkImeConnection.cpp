@@ -57,18 +57,16 @@ int byteOffset(AStringView text, size_t character) {
 }
 
 /**
- * Owns the native chooser independently of server callbacks: committing an emoji can destroy the editor/connection.
- * GTK continues using the chooser after emitting emoji-picked, so final unparent/unref waits for the event to unwind.
+ * Connects one IME connection to the emoji chooser of its window. It holds a reference to the chooser because
+ * committing an emoji can destroy the editor and its connection while GTK is still emitting emoji-picked.
  */
 class GtkEmojiPicker : public std::enable_shared_from_this<GtkEmojiPicker> {
 public:
     GtkEmojiPicker(AUIWidget* widget, GtkIMContext* context, const _<AImeConnection>& connection)
       : mConnection(connection),
         mContext(AGlibPtr<GtkIMContext>::retain(context)),
-        mChooser(static_cast<GtkWidget*>(g_object_ref_sink(gtk_emoji_chooser_new()))),
+        mChooser(AGlibPtr<GtkWidget>::retain(widget->ensureEmojiChooser())),
         mWidget(widget) {
-        gtk_widget_set_parent(mChooser.value(), GTK_WIDGET(widget));
-        gtk_popover_set_position(popover(), GTK_POS_BOTTOM);
         // The handlers are disconnected before this picker is freed. While it is being destroyed, they find no picker.
         mPickedHandler = {
             mChooser.value(),
@@ -81,19 +79,10 @@ public:
     }
 
     ~GtkEmojiPicker() {
-        mOpen = false;
-        gtk_popover_popdown(popover());
-        // The idle source owns a reference to the chooser until it runs.
-        g_idle_add_full(
-            G_PRIORITY_DEFAULT_IDLE,
-            +[](gpointer data) -> gboolean {
-                auto chooser = static_cast<GtkWidget*>(data);
-                if (gtk_widget_get_parent(chooser)) {
-                    gtk_widget_unparent(chooser);
-                }
-                return G_SOURCE_REMOVE;
-            },
-            g_object_ref(mChooser.value()), g_object_unref);
+        // The chooser belongs to the window and may already serve another connection.
+        if (std::exchange(mOpen, false)) {
+            gtk_popover_popdown(popover());
+        }
     }
 
     void updateCaret(const GdkRectangle& area) {
@@ -124,7 +113,15 @@ public:
         }
         mOpen = true;
         gtk_popover_popup(popover());
-        return true;
+        if (gtk_widget_get_mapped(mChooser.value())) {
+            return true;
+        }
+        // A Wayland compositor dismisses a grabbing popup at once when it refuses the grab, e.g. because the key
+        // event that requested it is too old. The editor then keeps its input.
+        mOpen = false;
+        gtk_popover_popdown(popover());
+        restoreInput(false);
+        return false;
     }
 
     void close() {
@@ -213,6 +210,7 @@ public:
         gtk_im_context_reset(widget->imContext);
         gtk_event_controller_key_set_im_context(widget->keyController, mContext.value());
         widget->focusActiveContext();
+        widget->prepareEmojiChooser();
     }
 
     ~GtkImeConnection() override {
@@ -301,7 +299,7 @@ public:
     bool showEmojiPicker() override {
         auto connection = client();
         auto widget = mWidget.lock();
-        if (mState != State::ACTIVE || !connection || !widget) {
+        if (mState != State::ACTIVE || !connection || !widget || widget->disposing) {
             return false;
         }
         if (!mEmojiPicker) {

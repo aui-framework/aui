@@ -42,7 +42,23 @@ struct _AUIWidget {
     bool activeFocused = false;
     bool disposing = false;
     GtkImeConnection* imeServer = nullptr;
+    // GtkEmojiChooser shared by the IME connections of this window. Parenting owns it; dispose unparents it.
+    aui::gtk4_fake::GtkWidget* emojiChooser = nullptr;
+    guint emojiChooserSource = 0;
 
     void focusActiveContext();
     void refreshImeScale();
+
+    /**
+     * @brief Returns the emoji chooser of this window, creating it if needed. Null while the window is disposing.
+     */
+    aui::gtk4_fake::GtkWidget* ensureEmojiChooser();
+
+    /**
+     * @brief Creates the emoji chooser and computes its size from idle callbacks, before the first request.
+     * @details Mutter accepts a popup grab only until the next key event after the requesting key is released, e.g.
+     * until Ctrl is released after ;. Creating and measuring a filled GtkEmojiChooser on demand takes long enough to
+     * miss that on a slow machine; a prepared chooser is requested within a few milliseconds.
+     */
+    void prepareEmojiChooser();
 };
