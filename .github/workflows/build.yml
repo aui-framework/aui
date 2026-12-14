@@ -521,7 +521,9 @@ jobs:
       - name: Unpack test app
         shell: bash
         working-directory: ${{github.workspace}}/artifacts
-        run: unzip *portable*
+        # windows runners do not ship unzip anymore; 7z does
+        run: |
+          if command -v unzip >/dev/null; then unzip *portable*; else 7z x -y *portable*; fi
 
       - name: Print test app runtime dependencies
         working-directory: ${{github.workspace}}/artifacts
@@ -572,7 +574,9 @@ jobs:
       - name: Unpack test app
         shell: bash
         working-directory: ${{github.workspace}}/artifacts
-        run: unzip *portable*
+        # windows runners do not ship unzip anymore; 7z does
+        run: |
+          if command -v unzip >/dev/null; then unzip *portable*; else 7z x -y *portable*; fi
 
       - name: Validate portable package contents (Windows)
         if: runner.os == 'Windows'

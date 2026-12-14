@@ -6,7 +6,7 @@ namespace aui_remote::cli {
 
 namespace {
 
-const std::set<std::string> FLAGS = { "interactive", "include-invisible", "inspector", "json", "annotate", "draws", "help", "adb", "lan", "ios", "clear" };
+const std::set<std::string> FLAGS = { "interactive", "include-invisible", "inspector", "json", "annotate", "draws", "canvas", "help", "adb", "lan", "ios", "clear" };
 
 /// number if the text looks like one, string otherwise.
 AJson numberOrString(const AString& text) {
@@ -222,7 +222,8 @@ const AVector<CommandHelp>& commandHelp() {
         { R"(hit <x> <y> [--window W])", R"(views under a point)" },
         { R"(scroll-into-view <ref>)", R"(scrolls the scroll areas so the view is visible; prints `visible`)" },
         { R"(interactive [--window W])", R"(clickable and typeable views)" },
-        { R"(capture [--window W] [--path DIR] [--draws] [--timeout ms])", R"(captures the next OpenGL frame into a .gntrace folder (a program that replays the frame), prints `path`; `--draws` also saves the target after each draw)" },
+        { R"(capture [--window W] [--path DIR] [--draws] [--frames N] [--timeout ms])", R"(captures the next OpenGL frame into a .gntrace folder (a program that replays the frame), prints `path`; `--draws` also saves the target after each draw; `--frames N` captures N consecutive frames into DIR/frame-NNN, e.g. to catch a window opening: start the capture, then press the key)" },
+        { R"(capture --canvas [--window W] [--path DIR])", R"(records the ACanvas calls of the next frame into a .canvastrace folder (any renderer; `aui-remote play` draws it), prints `path`)" },
         { R"(screenshot [--window W] [--ref R] [--padding N] [--crop x,y,w,h] [--scale 0..1] [--annotate])", R"(saves a PNG, prints `path`; `--ref` crops to a view, `--crop` to an area of the window; `--scale` downscales; `--annotate` numbers the interactive views and prints `marks` (number -> ref))" },
         { R"(click|dblclick|press|release|move <ref | x y> [--pointer mouse|finger] [--button b] [--mod m]...)", R"(pointer; without `--pointer` the app uses its native one (mouse on desktop, finger on Android/iOS))" },
         { R"(drag <ref | x y> <ref | x y>)", R"(drag from one point to another)" },
@@ -363,6 +364,12 @@ AOptional<CommandRequest> buildRequest(const ParsedArgs& args) {
         }
         if (args.has("draws")) {
             params["draws"] = true;
+        }
+        if (args.get("frames")) {
+            params["frames"] = intOption(args, "frames", 1);
+        }
+        if (args.has("canvas")) {
+            params["canvas"] = true;
         }
         copyWindow(args, params);
     } else if (cmd == "screenshot") {

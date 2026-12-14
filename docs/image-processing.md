@@ -9,7 +9,7 @@ An image is a size, a pixel format ([APixelFormat]) and a buffer. The simplest w
 and format; the pixels are allocated by `AImage`.
 
 ```cpp
-AImage canvas({256, 256}, APixelFormat::RGBA_BYTE);
+AImage canvas({256, 256}, APixelFormat::R8G8B8A8_UNORM);
 canvas.fill(0x202020_rgb);
 canvas.set({10, 20}, 0xff0000_rgb);
 ```
@@ -52,14 +52,14 @@ If your code works with one format only, ask for it. `convert<format>` passes th
 already has this format, and converts a temporary copy otherwise:
 
 ```cpp
-image->convert<APixelFormat::RGBA_BYTE>([](const AFormattedImageView<APixelFormat::RGBA_BYTE>& rgba) {
+image->convert<APixelFormat::R8G8B8A8_UNORM>([](const AFormattedImageView<APixelFormat::R8G8B8A8_UNORM>& rgba) {
     for (const auto& pixel : rgba) {
         // pixel.r, pixel.g, pixel.b and pixel.a are bytes
     }
 });
 ```
 
-When the format is known only at runtime, `image->convert(APixelFormat::RGB_BYTE)` returns a new [AImage].
+When the format is known only at runtime, `image->convert(APixelFormat::R8G8B8_UNORM)` returns a new [AImage].
 
 Conversion to a format without an alpha channel drops it; conversion in the other direction sets alpha to fully opaque.
 
@@ -82,7 +82,7 @@ sampling without prefiltering, so large reductions can look aliased.
 not fit are clipped.
 
 ```cpp
-AImage atlas({512, 512}, APixelFormat::RGBA_BYTE);
+AImage atlas({512, 512}, APixelFormat::R8G8B8A8_UNORM);
 atlas.fill(0x00000000_argb);
 atlas.insert({0, 0}, *icon1);
 atlas.insert({64, 0}, *icon2);

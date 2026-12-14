@@ -22,8 +22,12 @@ public:
     explicit AViewEntry(_<AView> view) : mView(std::move(view)) {}
     AViewEntry() = default;
 
-    glm::ivec2 getSize() override;
-    void setPosition(glm::ivec2 position) override;
+    glm::vec2 getSize() override;
+
+    /**
+     * @brief Lays the view out at the position rounded to whole pixels.
+     */
+    void setPosition(glm::vec2 position) override;
     AFloat getFloat() const override;
 
     ~AViewEntry() override;

@@ -11,8 +11,10 @@
 
 #pragma once
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <AUI/Common/AString.h>
 #include <AUI/GL/gl.h>
 
@@ -89,7 +91,23 @@ public:
     Call& comment(AStringView text);
 
     /**
-     * Writes the statement.
+     * The moment of the call on the timeline, for a call written after the real one (by default, the construction of
+     * Call is the moment).
+     */
+    Call& at(std::chrono::steady_clock::time_point start);
+
+    /**
+     * Time the real call took (a wait on a sync object): goes to the comment and to timeline.csv.
+     */
+    Call& took(std::chrono::steady_clock::duration duration);
+
+    /**
+     * Writes the statement as `variable = function(...);`.
+     */
+    Call& assignTo(AStringView variable);
+
+    /**
+     * Writes the statement. A call of the frame goes to the timeline (timeline.csv) and gets its moment in the comment.
      */
     void write();
 
@@ -98,12 +116,27 @@ public:
      */
     void unsupported();
 
+    /**
+     * Writes the call as a comment that is not replayed (an argument is from before the frame), with its moment.
+     */
+    void writeComment();
+
 private:
     AString mFunction;
     AString mArgs;
     AString mComment;
     /// the last enum argument, i.e., the parameter name of glTexParameteri
     GLenum mLastEnum = 0;
+    /// when the application made the call
+    std::chrono::steady_clock::time_point mStart;
+    /// construction: the time from it until write() is the time of gntrace
+    std::chrono::steady_clock::time_point mRecordStart;
+    std::optional<std::chrono::steady_clock::duration> mTook;
+    AString mAssignTo;
+
+    /// puts the call on the timeline and its moment to the comment; false for a call that is not of the frame
+    bool addToTimeline();
+    void endRecording();
 
     void separator();
 };
@@ -115,6 +148,8 @@ struct HookEntry {
     void** glad;
     void** real;
     void* hook;
+    /// calls the glad pointer; given to GL code with its own loader (regfx), so the hooks see its calls
+    void* forward;
     bool permanent;
 };
 

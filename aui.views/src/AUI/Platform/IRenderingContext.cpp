@@ -17,7 +17,9 @@
 
 #include <AUI/Render/IRenderer.h>
 #include <AUI/Platform/AWindow.h>
+#include <AUI/Logging/ALogger.h>
 
 void IRenderingContext::Init::setRenderingContext(_unique<IRenderingContext>&& context) const {
     window.mRenderingContext = std::forward<_unique<IRenderingContext>>(context);
+    ALogger::info("IRenderingContext") << "Renderer: " << window.mRenderingContext->rendererName();
 }

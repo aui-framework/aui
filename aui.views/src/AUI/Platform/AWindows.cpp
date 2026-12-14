@@ -14,6 +14,11 @@
 #include "AUI/Performance/APerformanceFrame.h"
 #include "AUI/Performance/APerformanceSection.h"
 #include "AUI/Platform/AWindow.h"
+#include <AUI/Render/ARender/ADrawList.hpp>
+#include <AUI/Render/ARender/ADisplayListCanvas.hpp>
+#include <AUI/Platform/IRenderingContext.h>
+#include <AUI/Render/ARender/IRendererBackend.h>
+#include <AUI/Render/ARender/AUIRenderer.h>
 #include "AUI/Thread/AThread.h"
 #include "SoftwareRenderingContext.h"
 #include "ARenderingContextOptions.h"
@@ -30,8 +35,14 @@
 #include <AUI/Util/UIBuildingHelpers.h>
 #include <AUI/Devtools/DevtoolsPanel.h>
 #include <AUI/Util/ALayoutInflater.h>
-#include <AUI/Platform/OpenGLRenderingContext.h>
 #include <AUI/Platform/SoftwareRenderingContext.h>
+#if AUI_REGFX && AUI_PLATFORM_WIN
+#include "win32/RegfxRenderingContextWin32.h"
+#elif AUI_REGFX && AUI_PLATFORM_MACOS
+#include "macos/RegfxRenderingContextMacOS.h"
+#elif AUI_REGFX && (AUI_PLATFORM_ANDROID || AUI_PLATFORM_IOS || AUI_PLATFORM_EMSCRIPTEN)
+#include "Regfx/RegfxExternalGLContext.h"
+#endif
 
 #ifdef AUI_PLATFORM_LINUX
 #include <AUI/Platform/linux/IPlatformAbstraction.h>
@@ -120,9 +131,49 @@ AWindow::AWindow(PopupTag, AWindow& parent)
 
 void AWindow::doDrawWindow() {
     APerformanceSection s("AWindow::doDrawWindow");
-    auto& renderer = mRenderingContext->renderer();
-    renderer.setWindow(this);
-    render({ .clippingRects = { ARect<int> { .p1 = glm::ivec2(0), .p2 = getSize() } }, .render = renderer });
+    auto& rc = *mRenderingContext;
+    auto saved = rc.canvas().save();
+    AUI_DEFER { rc.canvas().restore(saved); };
+
+    // take the invalid area before rendering: redraw requests made during this frame (i.e., by a view that redraws
+    // every frame) belong to the next frame and must not be dropped
+    const auto invalidArea = getInvalidArea();
+    resetInvalidArea();
+
+    bool highlightRedrawRequests = false;
+    if (auto& p = profiling()) [[unlikely]] {
+        highlightRedrawRequests = p->highlightRedrawRequests;
+    }
+
+    // TODO: aui::view::impl::RedrawCache::drawOffscreen duplicates this partial redraw. The expanded area below is
+    //  meant to become the damage rect of the swapchain present (see the TODO there), so share it then.
+    ARect<float> clipRect = ARect<float>::fromTopLeftPositionAndSize({0, 0}, getSize());
+    if (!highlightRedrawRequests && invalidArea) {
+        ARect<int> expandedArea = *invalidArea;
+        expandedArea.p1 -= 8;
+        expandedArea.p2 += 8;
+        clipRect = ARect<float>::fromTopLeftPositionAndSize(expandedArea.min(), expandedArea.size());
+        rc.canvas().pushClipRect(clipRect);
+        APaint clear_paint;
+        clear_paint.blending = Blending::CLEAR;
+        rc.canvas().rectangle(clear_paint, expandedArea.min(), expandedArea.size());
+    } else {
+        rc.canvas().clear();
+    }
+
+    render(ARenderContext {
+        .canvas = rc.canvas(),
+        .backend = rc.backend(),
+        .render = rc.renderer(),
+        .clipRect = clipRect,
+    });
+
+    if (highlightRedrawRequests && invalidArea) {
+        ARect<int> expandedArea = *invalidArea;
+        expandedArea.p1 -= 8;
+        expandedArea.p2 += 8;
+        rc.canvas().rectangle(APaint{ASolidBrush{0x40ff00ff_argb}}, expandedArea.min(), expandedArea.size());
+    }
 }
 
 void AWindow::createDevtoolsWindow() {
@@ -251,6 +302,8 @@ void AWindow::redraw() {
         {
             APerformanceSection s("IRenderingContext::beginPaint");
             mRenderingContext->beginPaint(*this);
+            // whatever was drawn outside of the frame must not shift or clip the frame
+            mRenderingContext->canvas().resetState();
         }
         AUI_DEFER {
             APerformanceSection s("IRenderingContext::endPaint");
@@ -564,10 +617,25 @@ void AWindowManager::initNativeWindow(const IRenderingContext::Init& init) {
             std::visit(
                 aui::lambda_overloaded {
                     [](const ARenderingContextOptions::DirectX11&) { throw AException("DirectX is not supported"); },
-                    [&](const ARenderingContextOptions::OpenGL& config) {
-                        auto context = std::make_unique<OpenGLRenderingContext>(config);
+                    [&](const ARenderingContextOptions::Regfx& config) {
+#if AUI_REGFX && AUI_PLATFORM_WIN
+                        auto context = std::make_unique<RegfxRenderingContextWin32>(config.resolvedApi());
                         context->init(init);
                         init.setRenderingContext(std::move(context));
+#elif AUI_REGFX && AUI_PLATFORM_MACOS
+                        auto context = makeRegfxRenderingContextMacOS(config.resolvedApi());
+                        context->init(init);
+                        init.setRenderingContext(std::move(context));
+#elif AUI_REGFX && (AUI_PLATFORM_ANDROID || AUI_PLATFORM_IOS || AUI_PLATFORM_EMSCRIPTEN)
+                        // OpenGL means OpenGL ES here, so that applications drawing with GL don't have to tell
+                        if (const auto api = config.resolvedApi(); api != ARenderingContextOptions::Regfx::Api::OPENGL_ES &&
+                                                                   api != ARenderingContextOptions::Regfx::Api::OPENGL) {
+                            throw AException("regfx: this platform has OpenGL ES only");
+                        }
+                        init.setRenderingContext(makeRegfxPlatformContext(init));
+#else
+                        throw AException("regfx: this graphics API is not supported on this platform");
+#endif
                     },
                     [&](const ARenderingContextOptions::Software&) {
                         auto context = std::make_unique<SoftwareRenderingContext>();
