@@ -39,7 +39,6 @@ RegfxFrameRenderer::RegfxFrameRenderer(_<RegfxRuntime> runtime)
   : mRuntime(std::move(runtime)), mBackend(sharedBackend(mRuntime)), mCanvas(*mBackend, mRuntime),
     mRenderer(mCanvas, *mBackend) {
     mPresentCanvas.setContext(&mRuntime->context());
-    mCommandBuffer = mRuntime->device().createCommandBuffer();
 #if defined(REGFX_GPU_OPENGL)
     const auto type = mRuntime->device().getBackendType();
     mGl = type == regfx::BackendType::OpenGL || type == regfx::BackendType::OpenGLES;
@@ -67,15 +66,15 @@ void RegfxFrameRenderer::runGlCallback(
 #if defined(REGFX_GPU_OPENGL)
     // everything drawn before the callback: the finished offscreen passes (the target may show them) and the part of
     // the canvas recorded so far
-    mCommandBuffer->reset();
-    mCommandBuffer->begin();
-    mBackend->encodeOffscreen(*mCommandBuffer);
-    canvas.flush(*mCommandBuffer);
-    mCommandBuffer->end();
+    auto commandBuffer = mRuntime->commandBuffer();
+    commandBuffer->begin();
+    mBackend->encodeOffscreen(*commandBuffer);
+    canvas.flush(*commandBuffer);
+    commandBuffer->end();
     // No waiting here: the callback draws with the same OpenGL context, and the commands of a context are executed
     // in order. And no endFrame(): the frame goes on after the callback, within the same slot of the transient
     // buffers.
-    mRuntime->submit(*mCommandBuffer);
+    mRuntime->submit(std::move(commandBuffer));
 
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-static-cast-downcast): the device is made by this backend
     auto& device = static_cast<regfx::GLDevice&>(mRuntime->device());
@@ -175,10 +174,10 @@ void RegfxFrameRenderer::begin(glm::uvec2 size) {
 void RegfxFrameRenderer::end(const regfx::Arc<regfx::Texture>& target, bool flipY, bool overContent) {
     // the passes of this frame are recorded; the runner refers to this renderer and its OpenGL context
     mBackend->setOffscreenGlCallbackRunner(nullptr);
-    mCommandBuffer->reset();
-    mCommandBuffer->begin();
-    mBackend->encodeOffscreen(*mCommandBuffer);
-    mCanvas.encode(*mCommandBuffer);
+    auto commandBuffer = mRuntime->commandBuffer();
+    commandBuffer->begin();
+    mBackend->encodeOffscreen(*commandBuffer);
+    mCanvas.encode(*commandBuffer);
 
     if (target && mWindowTarget) {
         const auto& desc = target->getDesc();
@@ -194,11 +193,11 @@ void RegfxFrameRenderer::end(const regfx::Arc<regfx::Texture>& target, bool flip
             mWindowTarget->image(),
             regfx::Rect::MakeXYWH(0, 0, float(desc.size.width), float(desc.size.height)), regfx::SamplingOptions::Linear(),
             &paint);
-        mPresentCanvas.encodeCommands(mCommandBuffer.get());
+        mPresentCanvas.encodeCommands(commandBuffer.get());
         mPresentCanvas.reset();
     }
-    mCommandBuffer->end();
-    mRuntime->submit(*mCommandBuffer);
+    commandBuffer->end();
+    mRuntime->submit(std::move(commandBuffer));
     mRuntime->endFrame();
 #if defined(REGFX_GPU_OPENGL)
     if (const auto& observer = gl::IOpenGLObserver::current(); mGl && observer) {

@@ -90,11 +90,11 @@ void RegfxBackend::encodeOffscreenAndSubmit() {
     if (mPending.empty()) {
         return;
     }
-    auto cmd = mRuntime->device().createCommandBuffer();
+    auto cmd = mRuntime->commandBuffer();
     cmd->begin();
     encodeOffscreen(*cmd);
     cmd->end();
-    mRuntime->submit(*cmd);
+    mRuntime->submit(std::move(cmd));
     mRuntime->endFrame();
 }
 

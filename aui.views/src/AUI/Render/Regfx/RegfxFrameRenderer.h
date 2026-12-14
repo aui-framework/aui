@@ -100,5 +100,4 @@ private:
     AUIRenderer mRenderer;
     _<RegfxTexture> mWindowTarget;
     regfx::Canvas mPresentCanvas;
-    regfx::Arc<regfx::CommandBuffer> mCommandBuffer;
 };

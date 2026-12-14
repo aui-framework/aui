@@ -83,12 +83,23 @@ public:
     static constexpr unsigned FRAMES_IN_FLIGHT = 3;
 
     /**
+     * @brief A command buffer to record into, not used by the GPU anymore. Give it back with submit().
+     * @details
+     * A command buffer is not recorded again before the GPU is done with its previous submit: Direct3D 12 and Vulkan
+     * reset the memory of the commands when the recording begins.
+     */
+    [[nodiscard]]
+    regfx::Arc<regfx::CommandBuffer> commandBuffer();
+
+    /**
      * @brief Submits the command buffer to the graphics queue. Doesn't wait for it to be executed.
      * @details
+     * The runtime keeps the command buffer until the GPU is done with it, then commandBuffer() returns it again.
+     *
      * Several command buffers may be submitted within a frame (i.e., before a GL callback); they share the slot of the
      * transient buffers and are not separated by endFrame().
      */
-    void submit(regfx::CommandBuffer& commandBuffer);
+    void submit(regfx::Arc<regfx::CommandBuffer> commandBuffer);
 
     /**
      * @brief Ends the frame: recycles the per-frame resources of the context. Call after submit.
@@ -115,13 +126,18 @@ private:
     std::unique_ptr<regfx::Context> mContext;
     struct InFlight {
         regfx::Arc<regfx::Fence> fence;
+        regfx::Arc<regfx::CommandBuffer> commandBuffer;
         uint64_t frame;   // the value of mFrame at the submit
     };
     std::deque<InFlight> mInFlight;   // in the order of submits
     std::vector<regfx::Arc<regfx::Fence>> mFreeFences;
+    std::vector<regfx::Arc<regfx::CommandBuffer>> mFreeCommandBuffers;
     uint64_t mFrame = 0;   // the number of endFrame() calls
     std::unique_ptr<RegfxTextEngine> mText;
 
     /// Waits for the submits of frames up to the given one.
     void waitFrames(uint64_t lastFrame);
+
+    /// Takes the oldest submit (finished) off mInFlight and keeps its fence and command buffer for reuse.
+    void recycleFront();
 };

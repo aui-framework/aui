@@ -83,6 +83,7 @@ RegfxRuntime::~RegfxRuntime() {
     // while the scope is alive: the fences hold the device
     mInFlight.clear();
     mFreeFences.clear();
+    mFreeCommandBuffers.clear();
     mContext.reset();
     mDevice.reset();
 }
@@ -95,11 +96,30 @@ _<RegfxRuntime> RegfxRuntime::make(std::unique_ptr<regfx::Device> device, std::s
     return std::shared_ptr<RegfxRuntime>(new RegfxRuntime(std::move(device), std::move(keepAlive), contextScope));
 }
 
-void RegfxRuntime::submit(regfx::CommandBuffer& commandBuffer) {
+regfx::Arc<regfx::CommandBuffer> RegfxRuntime::commandBuffer() {
+    // the submits the GPU has finished meanwhile, without waiting
+    while (!mInFlight.empty() && mInFlight.front().fence->isSignaled()) {
+        recycleFront();
+    }
+    if (!mFreeCommandBuffers.empty()) {
+        auto result = std::move(mFreeCommandBuffers.back());
+        mFreeCommandBuffers.pop_back();
+        return result;
+    }
+    auto result = mDevice->createCommandBuffer();
+    if (!result) {
+        throw AException("regfx: unable to create a command buffer");
+    }
+    return result;
+}
+
+void RegfxRuntime::submit(regfx::Arc<regfx::CommandBuffer> commandBuffer) {
 #if AUI_PLATFORM_EMSCRIPTEN
     // a fence is signaled only after the control returns to the browser: waiting for it would hang. WebGL orders
-    // buffer updates after the draws that use them by itself
-    mDevice->getGraphicsQueue()->submit(&commandBuffer, nullptr);
+    // buffer updates after the draws that use them by itself, and executes the commands of a buffer at the submit
+    mDevice->getGraphicsQueue()->submit(commandBuffer.get(), nullptr);
+    commandBuffer->reset();
+    mFreeCommandBuffers.push_back(std::move(commandBuffer));
     return;
 #endif
     regfx::Arc<regfx::Fence> fence;
@@ -109,18 +129,25 @@ void RegfxRuntime::submit(regfx::CommandBuffer& commandBuffer) {
     } else {
         fence = mDevice->createFence();
     }
-    mDevice->getGraphicsQueue()->submit(&commandBuffer, fence.get());
-    mInFlight.push_back({ std::move(fence), mFrame });
+    mDevice->getGraphicsQueue()->submit(commandBuffer.get(), fence.get());
+    mInFlight.push_back({ std::move(fence), std::move(commandBuffer), mFrame });
+}
+
+void RegfxRuntime::recycleFront() {
+    auto& front = mInFlight.front();
+    front.fence->reset();
+    // the GPU is done with what was recorded (Vulkan recycles the descriptor sets of the buffer here)
+    front.commandBuffer->reset();
+    mFreeFences.push_back(std::move(front.fence));
+    mFreeCommandBuffers.push_back(std::move(front.commandBuffer));
+    mInFlight.pop_front();
 }
 
 void RegfxRuntime::waitFrames(uint64_t lastFrame) {
     // The queue is in-order: the fence of the last submit of a frame is signaled after all that was submitted before.
     while (!mInFlight.empty() && mInFlight.front().frame <= lastFrame) {
-        auto fence = std::move(mInFlight.front().fence);
-        mInFlight.pop_front();
-        fence->wait();
-        fence->reset();
-        mFreeFences.push_back(std::move(fence));
+        mInFlight.front().fence->wait();
+        recycleFront();
     }
 }
 
