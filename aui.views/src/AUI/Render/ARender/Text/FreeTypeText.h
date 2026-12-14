@@ -80,7 +80,7 @@ class API_AUI_VIEWS FreeTypeTextEngine : public ITextEngine {
 public:
     float measureLine(const AFontStyle& style, std::u32string_view line) override;
 
-    float spaceWidth(const AFontStyle& style) override { return float(style.size * 10 / 23); }
+    float spaceWidth(const AFontStyle& style) override { return float(style.size) * 10.f / 23.f; }
 };
 
 /**

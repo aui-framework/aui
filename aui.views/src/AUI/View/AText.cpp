@@ -287,7 +287,7 @@ void AText::fillStringCanvas(const _<IRenderer::IMultiStringCanvas>& canvas) {
     if (mVerticalAlign == VerticalAlign::MIDDLE) {
         // vertical align is vertical only; ascender is a vector, so a bare += would shift the text horizontally as
         // well. Text that does not fit is aligned to the top instead of being clipped on both ends.
-        ascender.y += float(glm::max(0, getContentHeight() - textHeight) / 2);
+        ascender.y += float(glm::max(0, getContentHeight() - textHeight)) / 2.f;
     }
     for (auto& wordEntry : mWordEntries) {
         canvas->addString(wordEntry.getPosition() + ascender, wordEntry.getWord());

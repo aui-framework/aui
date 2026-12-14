@@ -113,7 +113,7 @@ namespace {
 
         HitTestResult hitTest(glm::vec2 position) override {
             position -= mPosition;
-            auto lineHeight = float(mText->getFontStyle().getLineHeight() / 2);
+            auto lineHeight = float(mText->getFontStyle().getLineHeight()) / 2.f;
             if (position.y < -lineHeight) {
                 return StopLineScanningHint{};
             }
@@ -572,7 +572,7 @@ void ATextArea::fillStringCanvas(const _<IRenderer::IMultiStringCanvas>& canvas)
     const int textHeight =
         this->measure(AConstraints::fixedInline(getContentWidth() + getPadding().horizontal())).y - getPadding().vertical();
     if (mVerticalAlign == VerticalAlign::MIDDLE) {
-        ascender.y += float((getContentHeight() - textHeight) / 2);
+        ascender.y += float(getContentHeight() - textHeight) / 2.f;
     }
 
     auto wordEntries = entities()
