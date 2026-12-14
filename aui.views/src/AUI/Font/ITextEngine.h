@@ -38,8 +38,11 @@ public:
     [[nodiscard]]
     virtual float measureLine(const AFontStyle& style, std::u32string_view line) = 0;
 
+    /**
+     * @return advance width of a space, in pixels
+     */
     [[nodiscard]]
-    virtual int spaceWidth(const AFontStyle& style) = 0;
+    virtual float spaceWidth(const AFontStyle& style) = 0;
 
     [[nodiscard]]
     static ITextEngine& current();

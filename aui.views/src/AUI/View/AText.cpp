@@ -32,7 +32,7 @@ AMinMaxAxis AText::onComputeIntrinsicMinMaxAxis(int height) {
         if (entry->forcesNextLine() || entry->escapesEdges()) {
             continue;
         }
-        minContentWidth = glm::max(minContentWidth, entry->getSize().x);
+        minContentWidth = glm::max(minContentWidth, int(glm::ceil(entry->getSize().x)));
     }
 
     minMax.min = minContentWidth;
@@ -282,12 +282,12 @@ void AText::setMarkdown(const AString& md, const Flags& flags) {
 }
 
 void AText::fillStringCanvas(const _<IRenderer::IMultiStringCanvas>& canvas) {
-    auto ascender = glm::ivec2 { 0, getFontStyle().getAscenderHeight() + getFontStyle().getDescenderHeight() };
+    auto ascender = glm::vec2 { 0, getFontStyle().getAscenderHeight() + getFontStyle().getDescenderHeight() };
     const int textHeight = this->onIntrinsicMeasure(AConstraints::fixedInline(getContentWidth())).y;
     if (mVerticalAlign == VerticalAlign::MIDDLE) {
         // vertical align is vertical only; ascender is a vector, so a bare += would shift the text horizontally as
         // well. Text that does not fit is aligned to the top instead of being clipped on both ends.
-        ascender.y += glm::max(0, getContentHeight() - textHeight) / 2;
+        ascender.y += float(glm::max(0, getContentHeight() - textHeight) / 2);
     }
     for (auto& wordEntry : mWordEntries) {
         canvas->addString(wordEntry.getPosition() + ascender, wordEntry.getWord());

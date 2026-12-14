@@ -35,7 +35,7 @@ bool aui::IPrerenderedString::drawToRecorder(ACanvas& canvas) {
     return true;
 }
 
-void aui::IMultiStringCanvas::rememberRun(const glm::ivec2& position, std::u32string_view text) {
+void aui::IMultiStringCanvas::rememberRun(const glm::vec2& position, std::u32string_view text) {
     if (isCanvasRecordingEnabled()) {
         mRuns.push_back({ position, std::u32string(text) });
     }

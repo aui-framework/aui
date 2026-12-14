@@ -61,7 +61,7 @@ MultiStringCanvas::MultiStringCanvas(
   , mIsSubpixel(fontStyle.fontRendering == FontRendering::SUBPIXEL) {}
 
 template <class UnicodeString>
-void MultiStringCanvas::addStringT(const glm::ivec2& position, UnicodeString text) noexcept {
+void MultiStringCanvas::addStringT(const glm::vec2& position, UnicodeString text) noexcept {
     struct Cb {
         MultiStringCanvas* self;
         void onSymbolAdded(glm::ivec2 p) { self->notifySymbolAdded({ p }); }
@@ -81,13 +81,13 @@ void MultiStringCanvas::addStringT(const glm::ivec2& position, UnicodeString tex
     walkString(mFontStyle, position, text, mAdvanceX, mAdvanceY, cb);
 }
 
-void MultiStringCanvas::addString(const glm::ivec2& position, AStringView text) noexcept {
+void MultiStringCanvas::addString(const glm::vec2& position, AStringView text) noexcept {
     if (isCanvasRecordingEnabled()) {
         rememberRun(position, AString(text).toUtf32());
     }
     addStringT(position, text.utf8());
 }
-void MultiStringCanvas::addString(const glm::ivec2& position, std::u32string_view text) noexcept {
+void MultiStringCanvas::addString(const glm::vec2& position, std::u32string_view text) noexcept {
     rememberRun(position, text);
     addStringT(position, text);
 }

@@ -249,7 +249,7 @@ struct Trace::Impl {
                     auto multiString = canvas.newMultiStringCanvas(fontStyle(arg(0)));
                     for (const auto& run : arg(1).asArray()) {
                         const auto utf32 = run.asArray().at(1).asString().toUtf32();
-                        multiString->addString(glm::ivec2(toVec(run.asArray().at(0))), std::u32string_view(utf32));
+                        multiString->addString(toVec(run.asArray().at(0)), std::u32string_view(utf32));
                     }
                     strings.push_back(multiString->finalize());
                 }

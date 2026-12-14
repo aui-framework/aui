@@ -85,8 +85,8 @@ float RegfxTextEngine::measureLine(const AFontStyle& style, std::u32string_view 
     return shape(style, line)->width;
 }
 
-int RegfxTextEngine::spaceWidth(const AFontStyle& style) {
-    return int(glm::round(measureLine(style, U" ")));
+float RegfxTextEngine::spaceWidth(const AFontStyle& style) {
+    return measureLine(style, U" ");
 }
 
 namespace {
@@ -131,14 +131,14 @@ public:
     RegfxMultiStringCanvas(_<RegfxRuntime> runtime, const AFontStyle& style)
       : mRuntime(std::move(runtime)), mStyle(style) {}
 
-    void addString(const glm::ivec2& position, AStringView text) noexcept override {
+    void addString(const glm::vec2& position, AStringView text) noexcept override {
         const auto utf32 = AString(text).toUtf32();
         addString(position, std::u32string_view(utf32));
     }
 
-    void addString(const glm::ivec2& position, std::u32string_view text) noexcept override {
+    void addString(const glm::vec2& position, std::u32string_view text) noexcept override {
         rememberRun(position, text);
-        int baseline = position.y;
+        float baseline = position.y;
         for (size_t begin = 0;;) {
             const auto end = text.find(U'\n', begin);
             addLine({ position.x, baseline }, text.substr(begin, end - begin));
@@ -146,10 +146,10 @@ public:
                 break;
             }
             begin = end + 1;
-            baseline += mStyle.getLineHeight();
+            baseline += float(mStyle.getLineHeight());
             nextLine();
         }
-        mHeight = glm::max(mHeight, baseline + mStyle.getLineHeight());
+        mHeight = glm::max(mHeight, int(glm::ceil(baseline)) + mStyle.getLineHeight());
     }
 
     _<IRenderer::IPrerenderedString> finalize() noexcept override {
@@ -159,21 +159,22 @@ public:
     }
 
 private:
-    void addLine(glm::ivec2 position, std::u32string_view text) {
+    void addLine(glm::vec2 position, std::u32string_view text) {
         auto line = mRuntime->text().shape(mStyle, text);
 
-        // a position before each character and one after the last, for cursors and selections
+        // a position before each character and one after the last, for cursors and selections (whole pixels)
+        const int y = int(glm::floor(position.y));
         if (line->paragraph) {
             size_t offset = 0;
             for (char32_t c : text) {
                 const auto x = line->paragraph->getCaret(offset).rect.min_x;
-                notifySymbolAdded({ { position.x + int(glm::floor(x)), position.y } });
+                notifySymbolAdded({ { int(glm::floor(position.x + x)), y } });
                 offset += c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
             }
         }
-        notifySymbolAdded({ { position.x + int(glm::floor(line->width)), position.y } });
+        notifySymbolAdded({ { int(glm::floor(position.x + line->width)), y } });
 
-        mWidth = glm::max(mWidth, position.x + int(glm::ceil(line->width)));
+        mWidth = glm::max(mWidth, int(glm::ceil(position.x + line->width)));
         if (line->paragraph) {
             mLines.push_back({ { position.x, position.y - line->baseline }, std::move(line) });
         }

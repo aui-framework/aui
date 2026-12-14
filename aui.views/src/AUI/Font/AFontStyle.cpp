@@ -20,6 +20,10 @@ int AFontStyle::getWidth(AStringView text) const {
 }
 
 int AFontStyle::getWidth(std::u32string_view text) const {
+    return int(glm::ceil(measureWidth(text)));
+}
+
+float AFontStyle::measureWidth(std::u32string_view text) const {
     auto& engine = aui::ITextEngine::current();
     float width = 0;
     for (size_t begin = 0;; ) {
@@ -30,10 +34,10 @@ int AFontStyle::getWidth(std::u32string_view text) const {
         }
         begin = end + 1;
     }
-    return int(glm::ceil(width));
+    return width;
 }
 
-int AFontStyle::getSpaceWidth() const { return aui::ITextEngine::current().spaceWidth(*this); }
+float AFontStyle::getSpaceWidth() const { return aui::ITextEngine::current().spaceWidth(*this); }
 
 // Normally, text will be rendered as this:
     //

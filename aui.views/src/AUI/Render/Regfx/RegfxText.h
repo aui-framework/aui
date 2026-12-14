@@ -51,7 +51,7 @@ public:
 
     float measureLine(const AFontStyle& style, std::u32string_view line) override;
 
-    int spaceWidth(const AFontStyle& style) override;
+    float spaceWidth(const AFontStyle& style) override;
 
 private:
     struct Face {

@@ -27,7 +27,7 @@ namespace {
     private:
         IFontView* mText;
         size_t mCount;
-        glm::ivec2 mPosition{};
+        glm::vec2 mPosition{};
 
     public:
         friend class ::ATextArea;
@@ -36,12 +36,12 @@ namespace {
             AUI_ASSERT(mCount > 0);
         }
 
-        glm::ivec2 getSize() override {
+        glm::vec2 getSize() override {
             AUI_ASSERT(mCount > 0);
-            return {mText->getFontStyle().getSpaceWidth() * mCount, mText->getFontStyle().size};
+            return {mText->getFontStyle().getSpaceWidth() * float(mCount), mText->getFontStyle().size};
         }
 
-        void setPosition(glm::ivec2 position) override {
+        void setPosition(glm::vec2 position) override {
             Entry::setPosition(position);
             mPosition = position;
         }
@@ -57,8 +57,8 @@ namespace {
             return mCount;
         }
 
-        glm::ivec2 getPosByIndex(size_t characterIndex) override {
-            return mPosition + glm::ivec2{mText->getFontStyle().getSpaceWidth() * characterIndex, 0};
+        glm::vec2 getPosByIndex(size_t characterIndex) override {
+            return mPosition + glm::vec2{mText->getFontStyle().getSpaceWidth() * float(characterIndex), 0};
         }
 
         void appendTo(std::u32string& dst) override {
@@ -73,13 +73,14 @@ namespace {
             mCount -= eraseCount;
         }
 
-        HitTestResult hitTest(glm::ivec2 position) override {
+        HitTestResult hitTest(glm::vec2 position) override {
             position -= mPosition;
             auto size = getSize();
-            if (glm::all(glm::greaterThanEqual(position, glm::ivec2(0))) &&
+            if (glm::all(glm::greaterThanEqual(position, glm::vec2(0))) &&
                 glm::all(glm::lessThanEqual(position, size))) {
-                // click at the left or right corner
-                return size_t((mCount * position.x * 2 + mText->getFontStyle().getSpaceWidth()) / size.x / 2);
+                // the nearest boundary between the spaces
+                const auto index = size_t(glm::round(position.x / mText->getFontStyle().getSpaceWidth()));
+                return glm::min(index, mCount);
             }
             return std::nullopt;
         }
@@ -91,17 +92,17 @@ namespace {
 
         using aui::detail::NextLineEntry::NextLineEntry;
 
-        glm::ivec2 getPosByIndex(size_t characterIndex) override {
+        glm::vec2 getPosByIndex(size_t characterIndex) override {
             return mPosition;
         }
 
-        void setPosition(glm::ivec2 position) override {
+        void setPosition(glm::vec2 position) override {
             Entry::setPosition(position);
             mPosition = position;
         }
 
     private:
-        glm::ivec2 mPosition{};
+        glm::vec2 mPosition{};
     };
 
     class WordEntry final : public aui::detail::WordEntry {
@@ -110,22 +111,24 @@ namespace {
 
         using aui::detail::WordEntry::WordEntry;
 
-        HitTestResult hitTest(glm::ivec2 position) override {
+        HitTestResult hitTest(glm::vec2 position) override {
             position -= mPosition;
-            auto lineHeight = int(mText->getFontStyle().getLineHeight()) / 2;
+            auto lineHeight = float(mText->getFontStyle().getLineHeight() / 2);
             if (position.y < -lineHeight) {
                 return StopLineScanningHint{};
             }
             if (position.y > lineHeight) {
                 return std::nullopt;
             }
-            for (auto it = mWord.begin(); it != mWord.end(); ++it) {
-                const int characterWidth = static_cast<int>(mText->getFontStyle().getWidth(it, std::next(it)));
-                if (position.x <= characterWidth) {
-                    bool rightHalf = position.x > characterWidth / 2;
-                    return static_cast<size_t>(std::distance(mWord.begin(), it + (rightHalf ? 1 : 0)));
+            // boundaries between the characters as the shaped word places them, the nearest one wins
+            const auto& fs = mText->getFontStyle();
+            float left = 0;
+            for (size_t i = 0; i < mWord.size(); ++i) {
+                const float right = fs.measureWidth(std::u32string_view(mWord).substr(0, i + 1));
+                if (position.x <= right) {
+                    return position.x > (left + right) / 2 ? i + 1 : i;
                 }
-                position.x -= characterWidth;
+                left = right;
             }
             return std::nullopt;
         }
@@ -197,7 +200,7 @@ AMinMaxAxis ATextArea::onComputeIntrinsicMinMaxAxis(int widthConstraint) {
         if (entry->forcesNextLine() || entry->escapesEdges()) {
             continue;
         }
-        minContentWidth = glm::max(minContentWidth, entry->getSize().x);
+        minContentWidth = glm::max(minContentWidth, int(glm::ceil(entry->getSize().x)));
     }
 
     minMax.min = minContentWidth;
@@ -443,13 +446,15 @@ glm::ivec2 ATextArea::getPosByIndex(size_t index) {
         }
         it = std::prev(it);
     }
+    // the cursor is drawn on whole pixels
+    auto toPixels = [&](glm::vec2 position) { return glm::ivec2(glm::round(position)) - mPadding.leftTop(); };
     if (relativeIndex == (*it)->getCharacterCount()) {
         auto next = std::next(it);
         if (next != entities().end()) {
-            return (*next)->getPosByIndex(0) - mPadding.leftTop();
+            return toPixels((*next)->getPosByIndex(0));
         }
     }
-    return (*it)->getPosByIndex(glm::min(relativeIndex, (*it)->getCharacterCount())) - mPadding.leftTop();
+    return toPixels((*it)->getPosByIndex(glm::min(relativeIndex, (*it)->getCharacterCount())));
 }
 
 glm::ivec2 ATextArea::getCursorPosition() {
@@ -502,8 +507,8 @@ void ATextArea::render(ARenderContext context) {
                 entityBegin = entityEnd;
                 continue;
             }
-            const auto from = e->getPosByIndex(std::max(selBegin, entityBegin) - entityBegin);
-            const auto toX = e->getPosByIndex(std::min(selEnd, entityEnd) - entityBegin).x;
+            const auto from = glm::ivec2(glm::round(e->getPosByIndex(std::max(selBegin, entityBegin) - entityBegin)));
+            const auto toX = int(glm::round(e->getPosByIndex(std::min(selEnd, entityEnd) - entityBegin).x));
             entityBegin = entityEnd;
             if (toX <= from.x) {
                 continue;
@@ -561,13 +566,13 @@ AScrollArea* ATextArea::findScrollArea() {
 
 void ATextArea::fillStringCanvas(const _<IRenderer::IMultiStringCanvas>& canvas) {
 
-    auto ascender = glm::ivec2 {0,
-                                getFontStyle().getAscenderHeight() + getFontStyle().getDescenderHeight()
+    auto ascender = glm::vec2 {0,
+                               getFontStyle().getAscenderHeight() + getFontStyle().getDescenderHeight()
     };
     const int textHeight =
         this->measure(AConstraints::fixedInline(getContentWidth() + getPadding().horizontal())).y - getPadding().vertical();
     if (mVerticalAlign == VerticalAlign::MIDDLE) {
-        ascender.y += (getContentHeight() - textHeight) / 2;
+        ascender.y += float((getContentHeight() - textHeight) / 2);
     }
 
     auto wordEntries = entities()

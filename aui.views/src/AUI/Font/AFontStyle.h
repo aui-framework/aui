@@ -60,11 +60,26 @@ struct API_AUI_VIEWS AFontStyle {
     }
 
     int getWidth(AStringView text) const;
+
+    /**
+     * @return width of the widest line of the text, rounded up to whole pixels
+     */
     int getWidth(std::u32string_view text) const;
+
+    /**
+     * @return width of the widest line of the text, in fractions of a pixel as the renderer places the glyphs
+     * @details
+     * Text layout adds these up: rounding each word up would make the gaps between the words uneven.
+     */
+    [[nodiscard]]
+    float measureWidth(std::u32string_view text) const;
 
     int getLineHeight() const { return size + lineSpacing; }
 
-    int getSpaceWidth() const;
+    /**
+     * @return advance width of a space, in fractions of a pixel
+     */
+    float getSpaceWidth() const;
 
     int getAscenderHeight() const { return font->getAscenderHeight(size); }
 

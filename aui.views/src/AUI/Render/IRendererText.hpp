@@ -53,7 +53,7 @@ protected:
     /**
      * @brief Implementations call it for each added string, and attachSource() for the string they finalize.
      */
-    API_AUI_VIEWS void rememberRun(const glm::ivec2& position, std::u32string_view text);
+    API_AUI_VIEWS void rememberRun(const glm::vec2& position, std::u32string_view text);
     API_AUI_VIEWS void attachSource(IPrerenderedString& string, const AFontStyle& style);
 
     /**
@@ -89,17 +89,17 @@ public:
 
     /**
      * @brief Bakes a UTF-8 string with some position.
-     * @param position position
+     * @param position pen position at the baseline, in fractions of a pixel (as text layout places words)
      * @param text text
      */
-    virtual void addString(const glm::ivec2& position, AStringView text) noexcept = 0;
+    virtual void addString(const glm::vec2& position, AStringView text) noexcept = 0;
 
     /**
      * @brief Bakes a UTF-32 string with some position.
-     * @param position position
+     * @param position pen position at the baseline, in fractions of a pixel (as text layout places words)
      * @param text text
      */
-    virtual void addString(const glm::ivec2& position, std::u32string_view text) noexcept = 0;
+    virtual void addString(const glm::vec2& position, std::u32string_view text) noexcept = 0;
 
     /**
      * @brief Bakes multi string canvas to IPrerenderedString which can be used for drawing text.

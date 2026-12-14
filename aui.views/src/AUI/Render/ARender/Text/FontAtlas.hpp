@@ -107,10 +107,10 @@ public:
                       const AFontStyle& fontStyle);
 
     template<class UnicodeString>
-    void addStringT(const glm::ivec2& position, UnicodeString text) noexcept;
+    void addStringT(const glm::vec2& position, UnicodeString text) noexcept;
 
-    void addString(const glm::ivec2& position, AStringView text) noexcept override;
-    void addString(const glm::ivec2& position, std::u32string_view text) noexcept override;
+    void addString(const glm::vec2& position, AStringView text) noexcept override;
+    void addString(const glm::vec2& position, std::u32string_view text) noexcept override;
 
     _<IRenderer::IPrerenderedString> finalize() noexcept override;
 };

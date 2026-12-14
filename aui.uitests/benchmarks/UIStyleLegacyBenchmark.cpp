@@ -34,8 +34,8 @@ public:
         class Stub : public IRenderer::IMultiStringCanvas {
         public:
             ~Stub() override = default;
-            void addString(const glm::ivec2& position, AStringView text) noexcept override {}
-            void addString(const glm::ivec2& position, std::u32string_view text) noexcept override {}
+            void addString(const glm::vec2& position, AStringView text) noexcept override {}
+            void addString(const glm::vec2& position, std::u32string_view text) noexcept override {}
             _<IRenderer::IPrerenderedString> finalize() noexcept override { return _new<StubPrerenderedString>(); }
         };
         return _new<Stub>();

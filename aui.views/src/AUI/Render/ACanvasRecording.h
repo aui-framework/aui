@@ -25,7 +25,7 @@ class IPrerenderedString;
  */
 struct TextSource {
     struct Run {
-        glm::ivec2 position;
+        glm::vec2 position;
         std::u32string text;
     };
 

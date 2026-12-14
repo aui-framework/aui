@@ -80,14 +80,15 @@ class API_AUI_VIEWS FreeTypeTextEngine : public ITextEngine {
 public:
     float measureLine(const AFontStyle& style, std::u32string_view line) override;
 
-    int spaceWidth(const AFontStyle& style) override { return int(style.size * 10 / 23); }
+    float spaceWidth(const AFontStyle& style) override { return float(style.size * 10 / 23); }
 };
 
 /**
  * @brief Lays out the string, reporting symbol positions and glyphs to the callback.
+ * @param position the pen position the string starts at; glyphs are placed on whole pixels
  */
 template <class UnicodeString, class Callback>
-void walkString(const AFontStyle& style, const glm::ivec2& position, const UnicodeString& text, int& outAdvanceX,
+void walkString(const AFontStyle& style, const glm::vec2& position, const UnicodeString& text, int& outAdvanceX,
                 int& outAdvanceY, Callback& callback) {
     auto& cache = style.font->glyphCache();
     const bool hasKerning = style.font->isHasKerning();
@@ -106,9 +107,9 @@ void walkString(const AFontStyle& style, const glm::ivec2& position, const Unico
         return cache.kerning(c, *next, style.size);
     };
 
-    int advanceX = position.x;
-    int advanceY = position.y;
-    float advance = advanceX;
+    int advanceX = int(glm::ceil(position.x));
+    int advanceY = toPixel(position.y);
+    float advance = position.x;
     for (auto i = text.begin(); i != text.end(); ++i) {
         AChar c = *i;
         if (c == '\n') {
