@@ -59,5 +59,10 @@ private:
     _unique<RegfxGLPresenter> mGL;
     _unique<RegfxFrameRenderer> mFrame;
 
+    void* mHwnd = nullptr;   // HWND
+
     void makeGlCurrent();
+
+    /// Direct3D 12: replaces the lost device, the swapchain and the frame renderer with new ones.
+    void recoverD3D12();
 };

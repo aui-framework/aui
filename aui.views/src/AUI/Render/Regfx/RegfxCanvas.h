@@ -208,6 +208,13 @@ private:
 
     RegfxBackend& mBackend;
     _<RegfxRuntime> mRuntime;
+
+    /**
+     * @return false for a render target of another (lost and replaced) runtime: its GPU memory is gone. Uploaded
+     * textures are raster images that any context draws.
+     */
+    [[nodiscard]]
+    bool isDrawable(const RegfxTexture& texture) const noexcept;
     regfx::Canvas mCanvas;
     regfx::Matrix2D mApplied;   // what regfx::Canvas's transform is now (relative to the surface)
     uint32_t mBaseSaveCount = 0;

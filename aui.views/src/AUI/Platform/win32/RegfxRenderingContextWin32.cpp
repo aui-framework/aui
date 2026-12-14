@@ -112,6 +112,7 @@ void RegfxRenderingContextWin32::init(const Init& init) {
     CommonRenderingContext::init(init);
     using Api = ARenderingContextOptions::Regfx::Api;
     HWND hwnd = init.window.nativeHandle();
+    mHwnd = hwnd;
 
     switch (mApi) {
         case Api::VULKAN: {
@@ -220,8 +221,22 @@ void RegfxRenderingContextWin32::beginResize(ASurface&) {
     makeGlCurrent();
 }
 
+void RegfxRenderingContextWin32::recoverD3D12() {
+    ALogger::warn(LOG_TAG) << "Direct3D 12 device is lost; recreating the device and the swapchain";
+    // the swapchain of the window has to go before a new one is made for the same HWND
+    mFrame.reset();
+    mD3D12.reset();
+    mD3D12 = RegfxD3D12Presenter::make(mHwnd);
+    mFrame = std::make_unique<RegfxFrameRenderer>(mD3D12->runtime());
+    mD3D12->setVsync(mSwapInterval > 0);
+    ALogger::info(LOG_TAG) << "regfx (Direct3D 12) is back";
+}
+
 void RegfxRenderingContextWin32::beginPaint(ASurface& window) {
     CommonRenderingContext::beginPaint(window);
+    if (mD3D12 && mD3D12->isLost()) {
+        recoverD3D12();
+    }
     makeGlCurrent();
     mFrame->begin(window.getSize());
 }
@@ -238,6 +253,10 @@ void RegfxRenderingContextWin32::endPaint(ASurface& window) {
         mFrame->end(target);
         if (target) {
             mD3D12->present();
+        }
+        if (mD3D12->isLost()) {
+            // this frame is gone; draw the next one with a new device
+            window.redraw();
         }
     } else if (mGL) {
         mFrame->end(mGL->acquire(window.getSize()), true);

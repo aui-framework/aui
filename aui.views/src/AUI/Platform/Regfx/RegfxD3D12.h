@@ -41,6 +41,16 @@ public:
 
     void present();
 
+    /**
+     * @brief The device was removed (a TDR, a driver update, the adapter unplugged).
+     * @details
+     * Nothing can be drawn with this presenter anymore: destroy it and make a new one (RegfxRenderingContextWin32 does
+     * that at the beginning of the next frame). The new one gets a new device and a new RegfxRuntime. Raster textures
+     * survive that (regfx uploads them again); render targets of the old runtime are skipped by RegfxCanvas.
+     */
+    [[nodiscard]]
+    bool isLost() const;
+
     void setVsync(bool enabled) noexcept {
         mVsync = enabled;
     }

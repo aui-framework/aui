@@ -122,8 +122,12 @@ void RegfxCanvas::encode(regfx::CommandBuffer& commandBuffer) {
     mStack.clear();
 }
 
+bool RegfxCanvas::isDrawable(const RegfxTexture& texture) const noexcept {
+    return !texture.renderTarget() || texture.runtime() == mRuntime;
+}
+
 void RegfxCanvas::intersectWithMask(const _<RegfxTexture>& mask, glm::vec2 position, glm::vec2 size) {
-    if (!prepare() || !mask || !mask->image()) {
+    if (!prepare() || !mask || !mask->image() || !isDrawable(*mask)) {
         return;
     }
     regfx::Paint p;
@@ -248,7 +252,7 @@ void RegfxCanvas::unwindTo(size_t stackSize) {
                 regfx::Paint p;
                 p.color = regfx::RG_WHITE;
                 p.blend_mode = regfx::BlendMode::DstIn;
-                if (entry.mask && entry.mask->image()) {
+                if (entry.mask && entry.mask->image() && isDrawable(*entry.mask)) {
                     mCanvas.drawImageRect(
                         entry.mask->image(), toRect({ entry.maskRect.x, entry.maskRect.y },
                                                     { entry.maskRect.z, entry.maskRect.w }),
@@ -391,7 +395,7 @@ void RegfxCanvas::drawTextured(
     const regfx::Paint& paintTemplate, const ATexturedBrush& brush, const AColor& tint, glm::vec2 position,
     glm::vec2 size, float radius) {
     auto texture = std::dynamic_pointer_cast<RegfxTexture>(brush.texture);
-    if (!texture || !texture->image()) {
+    if (!texture || !texture->image() || !isDrawable(*texture)) {
         return;
     }
     const auto& image = texture->image();
@@ -617,7 +621,7 @@ void RegfxCanvas::glyphRect(
     const _<ITexture>& texture, glm::vec2 position, glm::vec2 size, glm::vec2 u1, glm::vec2 u2, const AColor& color,
     bool isSubpixel) {
     auto tex = std::dynamic_pointer_cast<RegfxTexture>(texture);
-    if (!tex || !tex->image() || !prepare()) {
+    if (!tex || !tex->image() || !isDrawable(*tex) || !prepare()) {
         return;
     }
     const auto& image = tex->image();

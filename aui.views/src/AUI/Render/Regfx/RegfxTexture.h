@@ -57,6 +57,11 @@ public:
         return mFilter;
     }
 
+    [[nodiscard]]
+    const _<RegfxRuntime>& runtime() const noexcept {
+        return mRuntime;
+    }
+
     /**
      * @return what to draw the texture with. Null if nothing was uploaded yet.
      */

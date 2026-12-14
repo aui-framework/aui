@@ -36,6 +36,15 @@ struct DeviceHolder {
 };
 _weak<RegfxRuntime> gRuntimeWeak;
 _weak<DeviceHolder> gHolderWeak;
+
+bool isRemoved(HRESULT hr) {
+    return hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET || hr == DXGI_ERROR_DEVICE_HUNG ||
+           hr == DXGI_ERROR_DRIVER_INTERNAL_ERROR;
+}
+
+bool isRemoved(const DeviceHolder& holder) {
+    return !holder.device || holder.device->GetDeviceRemovedReason() != S_OK;
+}
 }   // namespace
 
 struct RegfxD3D12Presenter::Impl {
@@ -44,13 +53,14 @@ struct RegfxD3D12Presenter::Impl {
     std::array<regfx::Arc<regfx::Texture>, BUFFER_COUNT> buffers;
     glm::uvec2 size { 0, 0 };
     bool acquired = false;
+    bool lost = false;
 };
 
 RegfxD3D12Presenter::RegfxD3D12Presenter() : mImpl(std::make_unique<Impl>()) {}
 
 RegfxD3D12Presenter::~RegfxD3D12Presenter() {
     if (mRuntime) {
-        // the GPU may still use the buffers
+        // the GPU may still use the buffers (regfx doesn't wait for a lost device)
         mRuntime->device().getGraphicsQueue()->waitIdle();
     }
     mImpl->buffers = {};
@@ -61,6 +71,11 @@ _unique<RegfxD3D12Presenter> RegfxD3D12Presenter::make(void* hwnd) {
     auto& impl = *result->mImpl;
 
     impl.holder = gHolderWeak.lock();
+    if (impl.holder && isRemoved(*impl.holder)) {
+        // windows that didn't notice the loss yet still hold the old device: this one gets a new one
+        impl.holder = nullptr;
+        gRuntimeWeak.reset();
+    }
     if (!impl.holder) {
         auto holder = std::make_shared<DeviceHolder>();
         HRESULT hr = D3D12CreateDevice(nullptr, D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&holder->device));
@@ -77,7 +92,7 @@ _unique<RegfxD3D12Presenter> RegfxD3D12Presenter::make(void* hwnd) {
         gHolderWeak = holder;
     }
 
-    if (auto runtime = gRuntimeWeak.lock()) {
+    if (auto runtime = gRuntimeWeak.lock(); runtime && !runtime->device().isLost()) {
         result->mRuntime = std::move(runtime);
     } else {
         std::unique_ptr<regfx::Device> device(
@@ -116,13 +131,16 @@ _unique<RegfxD3D12Presenter> RegfxD3D12Presenter::make(void* hwnd) {
 
 regfx::Arc<regfx::Texture> RegfxD3D12Presenter::acquire(glm::uvec2 size) {
     auto& i = *mImpl;
-    if (size.x == 0 || size.y == 0) {
+    if (size.x == 0 || size.y == 0 || isLost()) {
         return nullptr;
     }
     if (size != i.size) {
         mRuntime->device().getGraphicsQueue()->waitIdle();
         i.buffers = {};
-        if (FAILED(i.swapChain->ResizeBuffers(BUFFER_COUNT, size.x, size.y, FORMAT, 0))) {
+        if (const HRESULT hr = i.swapChain->ResizeBuffers(BUFFER_COUNT, size.x, size.y, FORMAT, 0); FAILED(hr)) {
+            if (isRemoved(hr)) {
+                i.lost = true;
+            }
             return nullptr;
         }
         i.size = size;
@@ -148,10 +166,26 @@ void RegfxD3D12Presenter::present() {
         return;
     }
     i.acquired = false;
+    if (isLost()) {
+        return;
+    }
     const HRESULT hr = i.swapChain->Present(mVsync ? 1 : 0, 0);
     if (FAILED(hr)) {
-        ALogger::warn(LOG_TAG) << "Present failed: 0x" << AString::numberHex(static_cast<int>(hr));
+        if (isRemoved(hr)) {
+            i.lost = true;
+            ALogger::err(LOG_TAG) << "The device was removed (Present: 0x"
+                                  << AString::numberHex(static_cast<int>(hr)) << ", reason: 0x"
+                                  << AString::numberHex(static_cast<int>(i.holder->device->GetDeviceRemovedReason()))
+                                  << "); making it anew";
+        } else {
+            ALogger::warn(LOG_TAG) << "Present failed: 0x" << AString::numberHex(static_cast<int>(hr));
+        }
     }
+}
+
+bool RegfxD3D12Presenter::isLost() const {
+    auto& i = *mImpl;
+    return i.lost || isRemoved(*i.holder) || mRuntime->device().isLost();
 }
 
 #else
@@ -166,5 +200,8 @@ regfx::Arc<regfx::Texture> RegfxD3D12Presenter::acquire(glm::uvec2) {
     return nullptr;
 }
 void RegfxD3D12Presenter::present() {}
+bool RegfxD3D12Presenter::isLost() const {
+    return false;
+}
 
 #endif
