@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "PlatformAbstractionX11.h"
+#include "AUI/Platform/AInput.h"
 #include "AUI/Platform/APlatform.h"
 #include "AUI/UITestState.h"
 #include "RenderingContextX11.h"
@@ -296,16 +297,45 @@ void PlatformAbstractionX11::xProcessEvent(XEvent& ev) {
                             case 5:   // wheel up
                                 window->onScroll({ .origin = { ev.xbutton.x, ev.xbutton.y }, .delta = { 0, SCROLL } });
                                 break;
+                            case 8:   // back (mouse4)
+                                window->onPointerPressed(
+                                    { .position = { ev.xbutton.x, ev.xbutton.y },
+                                      .pointerIndex = APointerIndex::button(
+                                          static_cast<AInput::Key>(AInput::BBUTTON)) });
+                                break;
+                            case 9:   // forward (mouse5)
+                                window->onPointerPressed(
+                                    { .position = { ev.xbutton.x, ev.xbutton.y },
+                                      .pointerIndex = APointerIndex::button(
+                                          static_cast<AInput::Key>(AInput::FBUTTON)) });
+                                break;
                         }
                         break;
                     }
                     case ButtonRelease: {
-                        if (ev.xbutton.button < 4) {
-                            window = locateWindow(ev.xbutton.window);
-                            window->onPointerReleased(
-                                { .position = { ev.xbutton.x, ev.xbutton.y },
-                                  .pointerIndex = APointerIndex::button(
-                                      static_cast<AInput::Key>(AInput::LBUTTON + ev.xbutton.button - 1)) });
+                        window = locateWindow(ev.xbutton.window);
+
+                        switch(ev.xbutton.button) {
+                            case 1:
+                            case 2:
+                            case 3:
+                                window->onPointerReleased(
+                                    { .position = { ev.xbutton.x, ev.xbutton.y },
+                                      .pointerIndex = APointerIndex::button(
+                                          static_cast<AInput::Key>(AInput::LBUTTON + ev.xbutton.button - 1)) });
+                                break;
+                            case 8:   // back (mouse4)
+                                window->onPointerReleased(
+                                    { .position = { ev.xbutton.x, ev.xbutton.y },
+                                      .pointerIndex = APointerIndex::button(
+                                          static_cast<AInput::Key>(AInput::BBUTTON)) });
+                                break;
+                            case 9:   // forward (mouse5)
+                                window->onPointerReleased(
+                                    { .position = { ev.xbutton.x, ev.xbutton.y },
+                                      .pointerIndex = APointerIndex::button(
+                                          static_cast<AInput::Key>(AInput::FBUTTON)) });
+                                break;
                         }
                         break;
                     }

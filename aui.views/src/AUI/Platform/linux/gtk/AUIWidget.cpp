@@ -123,6 +123,10 @@ static void aui_widget_init(AUIWidget* myWidget) {
                         return AInput::RBUTTON;
                     case 2:
                         return AInput::CBUTTON;
+                    case 8:
+                        return AInput::BBUTTON;
+                    case 9:
+                        return AInput::FBUTTON;
                 }
             };
 
