@@ -13,11 +13,14 @@
 
 #include <glib-object.h>
 #include "gtk_types.h"
+#include <AUI/Platform/AImeConnection.h>
 
 class RenderingContextGtk;
 
 // Gtk world representation of AUI.
 // Implementation is based on gtkglarea and https://gitlab.gnome.org/GNOME/gtk/-/merge_requests/8503
 aui::gtk4_fake::GtkWidget* aui_widget_new(RenderingContextGtk& renderingContext);
+_unique<AImeConnection::IServer> aui_widget_create_ime_connection(
+    aui::gtk4_fake::GtkWidget* widget, const _<AImeConnection>& connection);
 
 

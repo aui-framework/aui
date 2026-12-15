@@ -18,7 +18,7 @@
 
 #include "AAbstractTypeable.h"
 #include <AUI/Platform/AWindow.h>
-
+#include <AUI/Action/AMenu.h>
 /**
  * @brief Basic implementation of type shortcuts and selection for editable text fields.
  * @details Used as base in ATextArea and ATextField, both of them using own way of text handling and rendering.
@@ -57,6 +57,10 @@ public:
     ~AAbstractTypeableView() override = default;
 
     void onKeyDown(AInput::Key key) override {
+        if (key == AInput::ESCAPE && this->imeComposition()) {
+            this->cancelImeComposition();
+            return;
+        }
         Super::onKeyDown(key);
         if (key == AInput::ESCAPE) {
             ASurface::current()->setFocusedView(nullptr);
@@ -73,6 +77,11 @@ public:
     }
 
     void onFocusLost() override {
+        if (auto connection = this->imeConnection()) {
+            connection->finish();
+        } else {
+            this->imeCancel();
+        }
         Super::onFocusLost();
         if (mTextChangedFlag) {
             mTextChangedFlag = false;
@@ -83,12 +92,14 @@ public:
     }
 
     void onPointerPressed(const APointerPressedEvent& event) override {
+        this->cancelImeComposition();
         Super::onPointerPressed(event);
         ACursorSelectable::handleMousePressed(event);
         updateCursorBlinking();
     }
 
     void onPointerDoubleClicked(const APointerPressedEvent& event) override {
+        this->cancelImeComposition();
         Super::onPointerDoubleClicked(event);
         ACursorSelectable::handleMouseDoubleClicked(event);
         updateCursorBlinking();
@@ -107,7 +118,6 @@ public:
             ACursorSelectable::handleMouseReleased(event);
         }
     }
-
     bool wantsTouchscreenKeyboard() override {
         return true;
     }
@@ -119,6 +129,20 @@ public:
     void onFocusAcquired() override {
         Super::onFocusAcquired();
         updateCursorBlinking();
+    }
+
+    void imePrepareCaret() override {
+        if (auto window = this->getWindow()) {
+            window->applyPendingLayout();
+        }
+    }
+
+    ARect<int> imeCaretRect() override {
+        auto rect = this->imeCursorRect();
+        const auto position = this->getPositionInWindow();
+        rect.p1 += position;
+        rect.p2 += position;
+        return rect;
     }
 
     void invalidateAllStyles() override {
@@ -158,6 +182,7 @@ protected:
     }
 
     void onSelectionChanged() override {
+        this->cancelImeComposition();
         onCursorIndexChanged();
         if (selectionChanged) emit selectionChanged(selection());
     }

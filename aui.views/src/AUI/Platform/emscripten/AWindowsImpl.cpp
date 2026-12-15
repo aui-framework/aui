@@ -454,3 +454,5 @@ void AWindow::moveToCenter() {
 
 void AWindow::setMobileScreenOrientation(AScreenOrientation screenOrientation) {
 }
+
+_unique<AImeConnection::IServer> AWindow::createImeServer(const _<AImeConnection>& connection) { return nullptr; }

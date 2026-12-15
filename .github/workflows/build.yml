@@ -521,7 +521,8 @@ jobs:
       - name: Unpack test app
         shell: bash
         working-directory: ${{github.workspace}}/artifacts
-        run: unzip *portable*
+        # some windows-latest images ship Git Bash without unzip; CMake is on every runner and reads zip archives
+        run: cmake -E tar xf *portable*
 
       - name: Print test app runtime dependencies
         working-directory: ${{github.workspace}}/artifacts
@@ -572,7 +573,7 @@ jobs:
       - name: Unpack test app
         shell: bash
         working-directory: ${{github.workspace}}/artifacts
-        run: unzip *portable*
+        run: cmake -E tar xf *portable*
 
       - name: Validate portable package contents (Windows)
         if: runner.os == 'Windows'

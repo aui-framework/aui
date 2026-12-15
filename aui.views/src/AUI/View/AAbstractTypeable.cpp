@@ -26,6 +26,9 @@
 #include <AUI/Action/AMenu.h>
 #include <AUI/Util/kAUI.h>
 #include <AUI/i18n/AI18n.h>
+#include <AUI/Platform/ASurface.h>
+#include <AUI/Thread/AThread.h>
+#include <AUI/View/AView.h>
 
 _<ATimer> AAbstractTypeable::blinkTimer()
 {
@@ -61,6 +64,15 @@ void AAbstractTypeable::handleKey(AInput::Key key)
 {
     if (AInput::isKeyDown(AInput::LBUTTON))
         return;
+    if (key == AInput::BACKSPACE || key == AInput::DEL || key == AInput::HOME || key == AInput::END) {
+        cancelImeComposition();
+    }
+    if (AImeConnection::isEmojiPickerShortcut(key, AImeConnection::Modifiers::held())) {
+        if (auto connection = imeConnection(); connection && connection->supportsEmojiPicker()) {
+            connection->showEmojiPicker();
+            return;
+        }
+    }
 
     mTextChangedFlag = true;
     switch (key)
@@ -181,6 +193,7 @@ void AAbstractTypeable::eraseSelection() {
 }
 
 void AAbstractTypeable::paste(AString content) {
+    cancelImeComposition();
     // The cursor may sit past the end if the text was replaced from the outside; typeableInsert
     // would then throw out_of_range.
     mCursorIndex = std::min(mCursorIndex, static_cast<unsigned>(length()));
@@ -216,6 +229,7 @@ void AAbstractTypeable::pasteFromClipboard() {
 }
 
 void AAbstractTypeable::cutToClipboard() {
+    cancelImeComposition();
     if (!mIsCopyable)
         return;
 
@@ -237,16 +251,18 @@ void AAbstractTypeable::copyToClipboard() const {
 
 void AAbstractTypeable::enterChar(AChar c)
 {
+    cancelImeComposition();
     if (AInput::isKeyDown(AInput::LBUTTON) ||
         AInput::isKeyDown(AInput::LCONTROL) ||
-        AInput::isKeyDown(AInput::RCONTROL) ||
-        c == '\t')
+        AInput::isKeyDown(AInput::RCONTROL))
         return;
-    if (c == '\b') { // some OSes report backspace as char event.
-        return;
-    }
     if (c == '\r') {
         c = '\n';
+    }
+    // Platforms also report some keys as control characters (WM_CHAR sends Escape as 0x1B, Backspace as 0x08,
+    // Ctrl+Backspace as 0x7F); those keys are handled as key events, and only a line break is text.
+    if (c.isAsciiControl() && c != '\n') {
+        return;
     }
 
     mTextChangedFlag = true;
@@ -287,11 +303,59 @@ void AAbstractTypeable::enterChar(AChar c)
 }
 
 AMenuModel AAbstractTypeable::composeContextMenuImpl() {
-    return { { .name = "aui.cut"_i18n, .shortcut = AInput::CMD_CTRL + AInput::X, .onAction = [&]{cutToClipboard();}, .enabled = hasSelection(), },
-             { .name = "aui.copy"_i18n, .shortcut = AInput::CMD_CTRL + AInput::C, .onAction = [&]{copyToClipboard();}, .enabled = hasSelection() },
-             { .name = "aui.paste"_i18n, .shortcut = AInput::CMD_CTRL + AInput::V, .onAction = [&]{pasteFromClipboard();}, .enabled = !AClipboard::isEmpty() },
-             { .type = AMenu::SEPARATOR, },
-             { .name = "aui.select_all"_i18n, .shortcut = AInput::CMD_CTRL + AInput::A, .onAction = [&]{selectAll();}, .enabled = !getText().empty() } };
+    AMenuModel menu {
+        {
+            .name = "aui.cut"_i18n,
+            .shortcut = AInput::CMD_CTRL + AInput::X,
+            .onAction = [this] { cutToClipboard(); },
+            .enabled = hasSelection(),
+        },
+        {
+            .name = "aui.copy"_i18n,
+            .shortcut = AInput::CMD_CTRL + AInput::C,
+            .onAction = [this] { copyToClipboard(); },
+            .enabled = hasSelection(),
+        },
+        {
+            .name = "aui.paste"_i18n,
+            .shortcut = AInput::CMD_CTRL + AInput::V,
+            .onAction = [this] { pasteFromClipboard(); },
+            .enabled = !AClipboard::isEmpty(),
+        },
+        { .type = AMenu::SEPARATOR },
+        {
+            .name = "aui.select_all"_i18n,
+            .shortcut = AInput::CMD_CTRL + AInput::A,
+            .onAction = [this] { selectAll(); },
+            .enabled = !getText().empty(),
+        },
+    };
+    if (auto connection = imeConnection(); connection && connection->supportsEmojiPicker()) {
+        auto view = dynamic_cast<AView*>(this);
+        menu.push_back({ .type = AMenu::SEPARATOR });
+        menu.push_back({
+            .name = "aui.select_emoji"_i18n,
+            .shortcut = AImeConnection::emojiPickerShortcut(),
+            .onAction = [weakView = _weak<AView>(aui::ptr::shared_from_this(view))] {
+                // Native and fallback menus may own focus. Restore the original editor, not the currently focused one.
+                AMenu::close();
+                if (auto view = weakView.lock()) {
+                    view->focus();
+                    AThread::main()->enqueue([weakView] {
+                        auto view = weakView.lock();
+                        if (!view || !view->getWindow() || view->getWindow()->getFocusedView() != view) {
+                            return;
+                        }
+                        auto editor = dynamic_cast<AAbstractTypeable*>(view.get());
+                        if (auto connection = editor->imeConnection()) {
+                            connection->showEmojiPicker();
+                        }
+                    });
+                }
+            },
+        });
+    }
+    return menu;
 }
 
 void AAbstractTypeable::setText(const AString& t)
@@ -305,7 +369,7 @@ void AAbstractTypeable::setText(const AString& t)
 }
 
 void AAbstractTypeable::updateSelectionOnTextSet(const AString& t) {
-    mCursorIndex = t.length();
+    mCursorIndex = length();
     mCursorSelection = 0;
 }
 
@@ -319,6 +383,7 @@ void AAbstractTypeable::drawCursorImpl(IRenderer& renderer, glm::ivec2 position,
 }
 
 void AAbstractTypeable::moveCursorLeft() {
+    cancelImeComposition();
     fastenSelection();
     if (mCursorIndex) {
         if (AInput::isKeyDown(AInput::LCONTROL) || AInput::isKeyDown(AInput::RCONTROL)) {
@@ -337,6 +402,7 @@ void AAbstractTypeable::moveCursorLeft() {
 }
 
 void AAbstractTypeable::moveCursorRight() {
+    cancelImeComposition();
     fastenSelection();
     if (mCursorIndex < length()) {
         if (AInput::isKeyDown(AInput::LCONTROL) || AInput::isKeyDown(AInput::RCONTROL)) {
@@ -356,6 +422,7 @@ void AAbstractTypeable::moveCursorRight() {
 }
 
 void AAbstractTypeable::moveCursorUp() {
+    cancelImeComposition();
     fastenSelection();
     if (mCursorIndex) {
         auto pos = getPosByIndex(mCursorIndex);
@@ -368,6 +435,7 @@ void AAbstractTypeable::moveCursorUp() {
 }
 
 void AAbstractTypeable::moveCursorDown() {
+    cancelImeComposition();
     fastenSelection();
     if (mCursorIndex) {
         auto pos = getPosByIndex(mCursorIndex);
@@ -376,4 +444,149 @@ void AAbstractTypeable::moveCursorDown() {
     onCursorIndexChanged();
     updateCursorBlinking();
     cursorSelectableRedraw();
+}
+
+void AAbstractTypeable::cancelImeComposition() {
+    if (auto connection = imeConnection()) {
+        connection->cancel();
+    } else {
+        imeCancel();
+    }
+}
+
+void AAbstractTypeable::imePreedit(AImeConnection::Preedit preedit) {
+    if (!imeIsEditable()) {
+        return;
+    }
+    if (!mComposition) {
+        mComposition.emplace(Composition { .replacement = selection() });
+    }
+    mComposition->preedit = std::move(preedit);
+    onImeCompositionChanged();
+    updateCursorBlinking();
+}
+
+void AAbstractTypeable::imeCancel() {
+    if (!mComposition) {
+        return;
+    }
+    mComposition.reset();
+    onImeCompositionChanged();
+}
+
+bool AAbstractTypeable::imeCommit(AString text) {
+    if (!imeIsEditable()) {
+        return false;
+    }
+    if (!mIsMultiline) {
+        text.erase(std::remove_if(text.begin(), text.end(), [](char c) { return c == '\n' || c == '\r'; }),
+                   text.end());
+    }
+    if (text.empty()) {
+        imeCancel();
+        return true;
+    }
+    const auto range = mComposition ? mComposition->replacement : selection();
+    const auto count = text.utf8().length();
+    const auto size = length();
+    imeCancel();
+    if (range.begin > range.end || range.end > size ||
+        size - (range.end - range.begin) + count > mMaxTextLength) {
+        return false;
+    }
+    if (!typeableReplace(range, text)) {
+        return false;
+    }
+    mCursorIndex = range.begin + count;
+    mCursorSelection.reset();
+    mTextChangedFlag = true;
+    typeableInvalidateFont();
+    onCursorIndexChanged();
+    updateCursorBlinking();
+    cursorSelectableRedraw();
+    emitTextChanging(getText());
+    return true;
+}
+
+AOptional<AImeConnection::Surrounding> AAbstractTypeable::imeSurrounding() const {
+    if (isPasswordField()) {
+        return std::nullopt;
+    }
+    return AImeConnection::Surrounding { getText(), mCursorIndex, mCursorSelection.valueOr(mCursorIndex) };
+}
+
+bool AAbstractTypeable::imeDeleteSurrounding(int offset, unsigned count) {
+    if (!imeIsEditable() || isPasswordField()) {
+        return false;
+    }
+    const auto begin = int64_t(mCursorIndex) + offset;
+    const auto end = begin + count;
+    if (begin < 0 || end > int64_t(length())) {
+        return false;
+    }
+    if (count == 0) {
+        return true;
+    }
+    imeCancel();
+    if (!typeableReplace({ unsigned(begin), unsigned(end) }, {})) {
+        return false;
+    }
+    const auto adjust = [&](unsigned index) -> unsigned {
+        if (index <= begin) {
+            return index;
+        }
+        return index >= end ? index - count : unsigned(begin);
+    };
+    mCursorIndex = adjust(mCursorIndex);
+    if (mCursorSelection) {
+        mCursorSelection = adjust(*mCursorSelection);
+    }
+    mTextChangedFlag = true;
+    typeableInvalidateFont();
+    onCursorIndexChanged();
+    updateCursorBlinking();
+    cursorSelectableRedraw();
+    emitTextChanging(getText());
+    return true;
+}
+
+std::u32string AAbstractTypeable::imeDisplayText(std::u32string text) const {
+    if (isComposing()) {
+        const auto range = mComposition->replacement;
+        text.replace(range.begin, range.end - range.begin, mComposition->preedit.text);
+    }
+    return text;
+}
+
+size_t AAbstractTypeable::imeDisplayIndex(size_t committedIndex) const {
+    if (!isComposing()) {
+        return committedIndex;
+    }
+    const auto range = mComposition->replacement;
+    if (committedIndex <= range.begin) {
+        return committedIndex;
+    }
+    if (committedIndex < range.end) {
+        return range.begin;
+    }
+    return committedIndex - (range.end - range.begin) + mComposition->preedit.text.size();
+}
+
+size_t AAbstractTypeable::imeCursorIndex() const {
+    if (!isComposing()) {
+        return mCursorIndex;
+    }
+    return mComposition->replacement.begin + mComposition->preedit.cursor;
+}
+
+void AAbstractTypeable::drawImeUnderlines(
+    IRenderer& renderer, const ImeDecorations& decorations, AColor color) const {
+    if (decorations.underlines.empty()) {
+        return;
+    }
+    RenderHints::PushColor restoreColor(renderer);
+    renderer.setColor(color);
+    for (const auto& rect : decorations.underlines) {
+        renderer.rectangle(ASolidBrush{}, rect.p1, rect.p2 - rect.p1);
+    }
 }

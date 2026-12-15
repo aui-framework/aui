@@ -21,6 +21,10 @@
 #include "AButton.h"
 #include <AUI/Util/AWordWrappingEngineImpl.h>
 
+// Public inline ATextBase measurement also needs this specialization in shared-library consumers.
+template API_AUI_VIEWS void AWordWrappingEngine<std::list<_unique<aui::detail::TextBaseEntry>>>::performLayout(
+    const glm::ivec2& offset, const glm::ivec2& size, bool writePositions);
+
 namespace {
 
     class WhitespaceEntry final : public aui::detail::TextBaseEntry {
@@ -173,6 +177,7 @@ ATextArea::ATextArea(const AString& text) :
 }
 
 void ATextArea::setText(const AString& t) {
+    cancelImeComposition();
     std::u32string u32str = t.toUtf32();
     auto entries = u32str
                    | stringToEntriesView(this)
@@ -185,6 +190,7 @@ void ATextArea::setText(const AString& t) {
 }
 
 ATextArea::~ATextArea() {
+    cancelImeComposition();
 
 }
 
@@ -225,7 +231,68 @@ std::u32string ATextArea::getDisplayText() {
     for (const auto& e: entities()) {
         e->appendTo(compiledText);
     }
-    return compiledText;
+    return imeDisplayText(std::move(compiledText));
+}
+
+void ATextArea::onImeCompositionChanged() {
+    if (isComposing()) {
+        if (!mImeCommittedEntries) {
+            mImeCommittedEntries.emplace(std::move(mEngine.entries()));
+        }
+        mEngine.setEntries(compositionEntries());
+    } else if (mImeCommittedEntries) {
+        mEngine.setEntries(std::move(*mImeCommittedEntries));
+        mImeCommittedEntries.reset();
+    }
+    invalidateFont();
+    onCursorIndexChanged();
+    redraw();
+}
+
+ATextArea::Entries ATextArea::compositionEntries() {
+    // Rebuilding the entries from the display text would split them only at spaces, merging a run of committed CJK
+    // into one word that cannot wrap. Keep the committed boundaries and put the preedit between them, as a commit
+    // does.
+    const auto& composition = *imeComposition();
+    const auto [begin, end] = composition.replacement;
+    Entries result;
+    auto append = [&](const std::u32string& text) {
+        for (auto&& entry : text | stringToEntriesView(this)) {
+            result.push_back(std::move(entry));
+        }
+    };
+    bool preeditAppended = false;
+    auto appendPreedit = [&] {
+        if (!std::exchange(preeditAppended, true)) {
+            append(composition.preedit.text);
+        }
+    };
+    size_t entryBegin = 0;
+    std::u32string text;
+    for (const auto& entry : *mImeCommittedEntries) {
+        text.clear();
+        entry->appendTo(text);
+        const size_t entryEnd = entryBegin + text.size();
+        if (entryBegin < begin) {
+            append(text.substr(0, std::min<size_t>(begin, entryEnd) - entryBegin));
+        }
+        if (begin <= entryEnd) {
+            appendPreedit();
+        }
+        if (end < entryEnd) {
+            append(text.substr(std::max<size_t>(end, entryBegin) - entryBegin));
+        }
+        entryBegin = entryEnd;
+    }
+    appendPreedit();
+    return result;
+}
+
+bool ATextArea::typeableReplace(Selection range, AStringView text) {
+    if (range.begin != range.end) {
+        typeableErase(range.begin, range.end);
+    }
+    return insertText(range.begin, text);
 }
 
 void ATextArea::typeableErase(size_t begin, size_t end) {
@@ -269,6 +336,10 @@ void ATextArea::typeableErase(size_t begin, size_t end) {
 }
 
 bool ATextArea::typeableInsert(size_t at, const AString& toInsert) {
+    return insertText(at, toInsert);
+}
+
+bool ATextArea::insertText(size_t at, AStringView text) {
     mCompiledText.reset();
     auto [target, relativeIndex] = getLeftEntity(at);
     if (target != entities().end()) {
@@ -278,9 +349,9 @@ bool ATextArea::typeableInsert(size_t at, const AString& toInsert) {
         }
         target = splitIfNecessary({ target, relativeIndex });
     }
-    std::u32string u32str = toInsert.toUtf32();
-    for (auto i: u32str | stringToEntriesView(this)) {
-        target = std::next(mEngine.entries().insert(target, std::move(i)));
+    auto characters = text.utf8();
+    for (auto i : characters | stringToEntriesView(this)) {
+        target = std::next(entities().insert(target, std::move(i)));
     }
 
     return true;
@@ -406,9 +477,6 @@ void ATextArea::onCharEntered(AChar c) {
 }
 
 size_t ATextArea::length() const {
-    if (mCompiledText) {
-        return mCompiledText->length();
-    }
     return ranges::accumulate(entities(), size_t(0), std::plus<>{}, [](const _unique<aui::detail::TextBaseEntry>& e) {
         return e->getCharacterCount();
     });
@@ -435,6 +503,13 @@ unsigned int ATextArea::cursorIndexByPos(glm::ivec2 pos) {
 
 glm::ivec2 ATextArea::getPosByIndex(size_t index) {
     performLayout();
+    if (mImeCommittedEntries) {
+        return getDisplayPosByIndex(imeDisplayIndex(index)) - mPadding.leftTop();
+    }
+    return getCommittedPosByIndex(index);
+}
+
+glm::ivec2 ATextArea::getCommittedPosByIndex(size_t index) {
     auto [it, relativeIndex] = getLeftEntity(index);
     if (it == entities().end()) {
         if (it == entities().begin()) {
@@ -445,19 +520,61 @@ glm::ivec2 ATextArea::getPosByIndex(size_t index) {
     return (*it)->getPosByIndex(glm::min(relativeIndex, (*it)->getCharacterCount())) - mPadding.leftTop();
 }
 
+int ATextArea::imeVerticalOffset() {
+    if (mVerticalAlign != VerticalAlign::MIDDLE) {
+        return 0;
+    }
+    const int textHeight =
+        measure(AConstraints::fixedInline(getContentWidth() + getPadding().horizontal())).y - getPadding().vertical();
+    return (getContentHeight() - textHeight) / 2;
+}
+
+glm::ivec2 ATextArea::getDisplayPosByIndex(size_t index) {
+    performLayout();
+    const auto& entries = mEngine.entries();
+    const auto offset = glm::ivec2{ 0, imeVerticalOffset() };
+    for (auto it = entries.begin(); it != entries.end(); ++it) {
+        const auto count = (*it)->getCharacterCount();
+        if (index < count) {
+            return (*it)->getPosByIndex(index) + offset;
+        }
+        if (index == count) {
+            auto next = std::next(it);
+            if (next != entries.end() && !(*next)->forcesNextLine()) {
+                return (*next)->getPosByIndex(0) + offset;
+            }
+            return (*it)->getPosByIndex(count) + offset;
+        }
+        index -= count;
+    }
+    return mPadding.leftTop() + offset;
+}
+
+void ATextArea::updateCursorPosition() {
+    mCursorPosition = getDisplayPosByIndex(imeCursorIndex()) - mPadding.leftTop();
+}
+
+ARect<int> ATextArea::imeCursorRect() {
+    return ARect<int>::fromTopLeftPositionAndSize(
+        mCursorPosition + mPadding.leftTop(),
+        { 1, getFontStyle().size + getFontStyle().getDescenderHeight() });
+}
+
 glm::ivec2 ATextArea::getCursorPosition() {
     return mCursorPosition;
 }
 
 void ATextArea::onCursorIndexChanged() {
-    mCursorPosition = getPosByIndex(mCursorIndex);
+    updateCursorPosition();
     AUI_NULLSAFE(findScrollArea())->scrollTo(
-                ARect<int>::fromTopLeftPositionAndSize(getPositionInWindow() + mCursorPosition - mPadding.leftTop(),
-                                                       {1, getFontStyle().size}));
+                ARect<int>::fromTopLeftPositionAndSize(
+                    getPositionInWindow() + mCursorPosition + mPadding.leftTop(),
+                    { 1, getFontStyle().size + getFontStyle().getDescenderHeight() }));
 }
 
 void ATextArea::onLayout(glm::ivec2 size) {
     ATextBase::onLayout(size);
+    onCursorIndexChanged();
     if (auto scrollArea = findScrollArea()) {
         for (const auto& scrollbar: {scrollArea->horizontalScrollbar(), scrollArea->verticalScrollbar()}) {
             if (!scrollbar) {
@@ -467,7 +584,8 @@ void ATextArea::onLayout(glm::ivec2 size) {
             mUpdatedMaxScrollSignal = connect(scrollbar->updatedMaxScroll, this, [this] {
                 AObject::disconnect();
                 AUI_NULLSAFE(findScrollArea())->scrollTo(ARect<int>::fromTopLeftPositionAndSize(
-                            getPositionInWindow() + mCursorPosition - mPadding.leftTop(), {1, getFontStyle().size}));
+                            getPositionInWindow() + mCursorPosition + mPadding.leftTop(),
+                            { 1, getFontStyle().size + getFontStyle().getDescenderHeight() }));
             });
         }
     }
@@ -475,51 +593,65 @@ void ATextArea::onLayout(glm::ivec2 size) {
 
 void ATextArea::render(ARenderContext context) {
     AViewContainerBase::render(context);
+    if (mImeCommittedEntries) {
+        renderImeComposition(context);
+        return;
+    }
     AStaticVector<ARect<int>, 3> selectionRects;
     if (hasSelection() && hasFocus()) {
         auto s = selection();
-        auto beginPos = getPosByIndex(s.begin);
-        auto endPos = getPosByIndex(s.end);
-        const auto LINE_HEIGHT = int(getFontStyle().size) + getFontStyle().getDescenderHeight();
-        endPos.y += LINE_HEIGHT;
-        for (auto i: {&beginPos, &endPos}) *i += glm::ivec2{mPadding.left, mPadding.top};
-        const auto LINES_OF_SELECTION = (endPos.y - beginPos.y) / LINE_HEIGHT;
+        auto beginPos = getCommittedPosByIndex(s.begin) + mPadding.leftTop();
+        auto endPos = getCommittedPosByIndex(s.end) + mPadding.leftTop();
+        const auto LINE_RENDER_HEIGHT = int(getFontStyle().size) + getFontStyle().getDescenderHeight();
         const auto LEFT_POS = mPadding.left;
         const auto RIGHT_POS = getWidth() - mPadding.right;
-        switch (LINES_OF_SELECTION) {
-            default:
-                // .................
-                // .....############ // second rect
-                // ################# // first rect
-                // ################# // first rect
-                // ################# // first rect
-                // ################# // first rect
-                // ###########...... // third rect
-                // .................
-                selectionRects.push_back(ARect<int>{.p1 = {LEFT_POS, beginPos.y + LINE_HEIGHT},
-                        .p2 = {RIGHT_POS, endPos.y - LINE_HEIGHT}});
-                [[fallthrough]];
-            case 2:
-                // .................
-                // .....############ // first rect
-                // ###########...... // second rect
-                // .................
-                selectionRects.push_back(ARect<int>{.p1 = beginPos, .p2 = {RIGHT_POS, beginPos.y + LINE_HEIGHT}});
-                selectionRects.push_back(ARect<int>{.p1 = {LEFT_POS, endPos.y - LINE_HEIGHT}, .p2 = endPos});
-                break;
-            case 1:
-                // .................
-                // ....##########... // first rect
-                // .................
-                selectionRects.push_back(ARect<int>::fromTopLeftPositionAndSize(beginPos,
-                                                                                endPos - beginPos));
-                break;
+
+        if (beginPos.y == endPos.y) {
+            selectionRects.push_back(ARect<int>{
+                .p1 = beginPos,
+                .p2 = { endPos.x, beginPos.y + LINE_RENDER_HEIGHT }
+            });
+        } else {
+            selectionRects.push_back(ARect<int>{
+                .p1 = beginPos,
+                .p2 = { RIGHT_POS, beginPos.y + LINE_RENDER_HEIGHT }
+            });
+            if (endPos.y > beginPos.y + LINE_RENDER_HEIGHT) {
+                selectionRects.push_back(ARect<int>{
+                    .p1 = { LEFT_POS, beginPos.y + LINE_RENDER_HEIGHT },
+                    .p2 = { RIGHT_POS, endPos.y }
+                });
+            }
+            selectionRects.push_back(ARect<int>{
+                .p1 = { LEFT_POS, endPos.y },
+                .p2 = { endPos.x, endPos.y + LINE_RENDER_HEIGHT }
+            });
         }
     }
     drawSelectionBeforeAndAfter(context.render, selectionRects, [&] {
         doDrawString(context);
     });
 
+    drawCursor(context.render, mCursorPosition + mPadding.leftTop());
+}
+
+void ATextArea::renderImeComposition(ARenderContext context) {
+    const int verticalOffset = imeVerticalOffset();
+    const int lineHeight = getFontStyle().size + getFontStyle().getDescenderHeight();
+    ImeDecorations decorations;
+    size_t entryBegin = 0;
+    for (const auto& entry : mEngine.entries()) {
+        const auto count = entry->getCharacterCount();
+        if (!entry->forcesNextLine()) {
+            appendImeDecorations(
+                decorations, { entryBegin, entryBegin + count }, getFontStyle(), lineHeight, [&](size_t index) {
+                    return entry->getPosByIndex(index - entryBegin) + glm::ivec2 { 0, verticalOffset };
+                });
+        }
+        entryBegin += count;
+    }
+    drawSelectionBeforeAndAfter(context.render, decorations.selected, [&] { doDrawString(context); });
+    drawImeUnderlines(context.render, decorations, textColor());
     drawCursor(context.render, mCursorPosition + mPadding.leftTop());
 }
 
@@ -557,7 +689,6 @@ AScrollArea* ATextArea::findScrollArea() {
 }
 
 void ATextArea::fillStringCanvas(const _<IRenderer::IMultiStringCanvas>& canvas) {
-
     auto ascender = glm::ivec2 {0,
                                 getFontStyle().getAscenderHeight() + getFontStyle().getDescenderHeight()
     };
@@ -567,7 +698,7 @@ void ATextArea::fillStringCanvas(const _<IRenderer::IMultiStringCanvas>& canvas)
         ascender.y += (getContentHeight() - textHeight) / 2;
     }
 
-    auto wordEntries = entities()
+    auto wordEntries = mEngine.entries()
                        | ranges::views::transform([](const _unique<aui::detail::TextBaseEntry>& e) {
         return _cast<aui::detail::WordEntry>(e);
     })

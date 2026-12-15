@@ -14,6 +14,8 @@
 #include "RenderingContextGtk.h"
 #include <AUI/Platform/OpenGLRenderingContext.h>
 #include "gtk_functions.h"
+#include <AUI/Platform/linux/AGlibPtr.h>
+#include <AUI/Util/ARaiiHelper.h>
 
 class OpenGLRenderingContextGtk: public OpenGLRenderingContext, public RenderingContextGtk {
 public:
@@ -29,21 +31,28 @@ public:
     void beginResize(ASurface& window) override;
     void endResize(ASurface& window) override;
 
-    auto contextScope() {
+    static auto contextScope(aui::gtk4_fake::GdkGLContext* ctx = ourContext) {
         using namespace aui::gtk4_fake;
         auto prev = gdk_gl_context_get_current();
-        auto ctx = ourContext;
-        if (ctx != nullptr && prev == ctx) {
-            // already under the context (i.e., a window is realized while processing messages under gtkDoUnderContext);
-            // the outer scope restores everything.
-            ctx = nullptr;
-        }
-        if (ctx != nullptr) {
+        const bool changed = ctx != nullptr && prev != ctx;
+        AGlibPtr<GdkGLContext> previous;
+        if (changed) {
+            // GTK callbacks may enter AUI with another GL context current. Keep it alive across the switch.
+            if (prev != nullptr) {
+                previous = static_cast<GdkGLContext*>(g_object_ref(prev));
+            }
             gdk_gl_context_make_current(ctx);
         }
-        return aui::ptr::manage_unique(ctx, [prev](GdkGLContext*) {
-            gdk_gl_context_clear_current();
-            gdk_gl_context_make_current(prev);
+        return ARaiiHelper([changed, previous = std::move(previous)] {
+            if (!changed) {
+                return;
+            }
+            if (previous) {
+                gdk_gl_context_make_current(previous.value());
+            } else {
+                // make_current requires a non-null context; restore the absence of a context explicitly.
+                gdk_gl_context_clear_current();
+            }
         });
     }
     void gtkDoUnderContext(const std::function<void()>& callback) override; // this is soo bad

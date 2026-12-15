@@ -28,6 +28,7 @@ AI18n::AI18n() {
     mLangData["aui.copy"] = "Copy";
     mLangData["aui.paste"] = "Paste";
     mLangData["aui.select_all"] = "Select all";
+    mLangData["aui.select_emoji"] = "Select Emoji";
 
     try {
         loadFromLang(userLanguage());

@@ -173,3 +173,5 @@ void AWindow::moveToCenter() {
 void AWindow::setMobileScreenOrientation(AScreenOrientation screenOrientation) {
     com::github::aui::android::Platform::setMobileScreenOrientation(static_cast<int>(screenOrientation));
 }
+
+_unique<AImeConnection::IServer> AWindow::createImeServer(const _<AImeConnection>& connection) { return nullptr; }

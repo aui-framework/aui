@@ -32,6 +32,8 @@
 #include <AUI/Util/ALayoutInflater.h>
 #include <AUI/Util/AViewProfiler.h>
 #include <AUI/UITestState.h>
+#include <AUI/Platform/AImeConnection.h>
+#include <AUI/View/detail/FramePhase.h>
 
 static constexpr auto LOG_TAG = "ASurface";
 
@@ -40,6 +42,7 @@ ASurface* ASurface::current() { return currentWindowStorage(); }
 ASurface::ASurface() {}
 
 ASurface::~ASurface() {
+    closeImeConnection();
     if (currentWindowStorage() == this) {
         currentWindowStorage() = nullptr;
     }
@@ -86,19 +89,31 @@ void ASurface::setFocusedView(const _<AView>& view) {
     if (mFocusedView.lock() == view) {
         return;
     }
-    if (auto c = mFocusedView.lock()) {
-        c->onFocusLost();
+    // XIM/GTK focus-out can synchronously commit text. Its observers may focus another view, so a nested
+    // transition wins over this one; do not overwrite its focus or create an IME connection for the old target.
+    const auto revision = ++mFocusRevision;
+    auto previous = mFocusedView.lock();
+    closeImeConnection();
+    if (revision != mFocusRevision) {
+        return;
     }
-
+    if (previous) {
+        previous->onFocusLost();
+    }
+    if (revision != mFocusRevision) {
+        return;
+    }
     mFocusedView = view;
-
     if (!view) {
         return;
     }
-
     if (!view->hasFocus()) {
         view->onFocusAcquired();
     }
+    if (revision != mFocusRevision) {
+        return;
+    }
+    openImeConnection();
 
     if (mKeyboardPolicy == ATouchscreenKeyboardPolicy::SHOWN_IF_NEEDED) {
         if (view->wantsTouchscreenKeyboard()) {
@@ -452,9 +467,29 @@ void ASurface::flagRedraw() {}
 
 bool ASurface::hasPendingLayout() const noexcept { return mWantsLayoutUpdate || !mPendingLayoutRoots.empty(); }
 
+void ASurface::applyPendingLayout() {
+    AUI_ASSERT_UI_THREAD_ONLY();
+    AUI_ASSERT(!mLayoutGuard.is_locked());
+#if AUI_DEBUG
+    AUI_ASSERTX(aui::view::detail::renderingDepth == 0, "Layout during rendering is forbidden");
+    AUI_ASSERTX(aui::view::detail::layoutDepth == 0, "Pending layout must be applied outside layout callbacks");
+#endif
+    if (!hasPendingLayout()) {
+        return;
+    }
+    if (mWantsLayoutUpdate) {
+        layout(getPosition(), getSize());
+    }
+    applyPendingLayoutRoots();
+}
+
 void ASurface::onLayout(glm::ivec2 size) {
     APerformanceSection updateLayout("layout update");
     AViewContainer::onLayout(size);
+}
+
+void ASurface::onLayoutComplete() {
+    AViewContainer::onLayoutComplete();
     emit layoutUpdateComplete;
 }
 
@@ -468,6 +503,15 @@ void ASurface::applyPendingLayoutRoots() {
     if (mPendingLayoutRoots.empty()) {
         return;
     }
+    AUI_ASSERT(!mLayoutGuard.is_locked());
+#if AUI_DEBUG
+    AUI_ASSERTX(aui::view::detail::renderingDepth == 0, "Layout during rendering is forbidden");
+#endif
+    std::unique_lock guard(mLayoutGuard);
+#if AUI_DEBUG
+    ++aui::view::detail::layoutDepth;
+    AUI_DEFER { --aui::view::detail::layoutDepth; };
+#endif
     APerformanceSection section("layout roots update");
     for (const auto& weak : std::exchange(mPendingLayoutRoots, {})) {
         auto view = weak.lock();
@@ -488,15 +532,18 @@ void ASurface::applyPendingLayoutRoots() {
     }
 }
 
-void ASurface::render(ARenderContext context) {
-    APerformanceSection root("render");
+void ASurface::prepareFrame(IRenderer& renderer) {
+#if AUI_DEBUG
+    AUI_ASSERTX(aui::view::detail::layoutDepth == 0, "Frame preparation during layout is forbidden");
+    AUI_ASSERTX(aui::view::detail::renderingDepth == 0, "Frame preparation during rendering is forbidden");
+#endif
     currentWindowStorage() = this;
 #if AUI_PLATFORM_IOS || AUI_PLATFORM_ANDROID
     AWindow::getWindowManager().watchdog().runOperation([&] {
 #endif
         {
             APerformanceSection root("before frame");
-            std::exchange(mBeforeFrameQueue, {}).processMessages(context.render);
+            std::exchange(mBeforeFrameQueue, {}).processMessages(renderer);
         }
         processTouchscreenKeyboardRequest();
 
@@ -528,6 +575,26 @@ void ASurface::render(ARenderContext context) {
                 }),
             mScrolls.end());
 
+        applyPendingLayout();
+        if (auto connection = mImeConnection) {
+            connection->updateCaret();
+        }
+#if AUI_PLATFORM_IOS || AUI_PLATFORM_ANDROID
+    });
+#endif
+}
+
+void ASurface::render(ARenderContext context) {
+#if AUI_DEBUG
+    AUI_ASSERTX(aui::view::detail::layoutDepth == 0, "Rendering during layout is forbidden");
+    ++aui::view::detail::renderingDepth;
+    AUI_DEFER { --aui::view::detail::renderingDepth; };
+#endif
+    APerformanceSection root("render");
+    currentWindowStorage() = this;
+#if AUI_PLATFORM_IOS || AUI_PLATFORM_ANDROID
+    AWindow::getWindowManager().watchdog().runOperation([&] {
+#endif
         AViewContainer::render(context);
 
         if (auto& p = profiling()) {
@@ -583,7 +650,49 @@ ASurface*& ASurface::currentWindowStorage() {
     return global;
 }
 
+void ASurface::openImeConnection() {
+    if (mImeConnection || !mIsFocused || UITestState::isTesting()) {
+        return;
+    }
+    auto view = mFocusedView.lock();
+    auto* client = view ? dynamic_cast<AImeConnection::IClient*>(view.get()) : nullptr;
+    auto* window = dynamic_cast<AWindow*>(this);
+    if (!client || !client->imeIsEditable() || !window) {
+        return;
+    }
+    auto connection = AImeConnection::create(_<AImeConnection::IClient>(view, client));
+    auto server = window->createImeServer(connection);
+    if (!server || !connection->active() || mFocusedView.lock() != view || !mIsFocused) {
+        connection->finish();
+        return;
+    }
+    mImeConnection = connection;
+    connection->setServer(std::move(server));
+}
+
+void ASurface::closeImeConnection() {
+    if (auto connection = std::exchange(mImeConnection, nullptr)) {
+        connection->finish();
+    }
+}
+
+void ASurface::refreshImeConnection() {
+    if (auto connection = mImeConnection) {
+        connection->cancel();
+    }
+    closeImeConnection();
+    openImeConnection();
+}
+
+void ASurface::onFocusAcquired() {
+    mIsFocused = true;
+    AViewContainer::onFocusAcquired();
+    openImeConnection();
+}
+
 void ASurface::onFocusLost() {
+    mIsFocused = false;
+    closeImeConnection();
     AView::onFocusLost();
     closeOverlappingSurfacesOnClick();
 }

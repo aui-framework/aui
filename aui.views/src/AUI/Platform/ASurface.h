@@ -26,6 +26,8 @@
 #include <chrono>
 #include <optional>
 
+class AImeConnection;
+
 namespace testing {
 class UITest;
 }
@@ -203,6 +205,8 @@ public:
 
     void setFocusedView(const _<AView>& view);
     void updateFocusChain();
+    const _<AImeConnection>& imeConnection() const noexcept { return mImeConnection; }
+    void refreshImeConnection();
     void onPointerPressed(const APointerPressedEvent& event) override;
 
     void onPointerMove(glm::vec2 pos, const APointerMoveEvent& event) override;
@@ -351,6 +355,20 @@ public:
     [[nodiscard]]
     bool hasPendingLayout() const noexcept;
 
+    /**
+     * @brief Applies pending view layout without rendering a frame.
+     * @details Native input methods need current geometry, including scroll bounds, before the next frame.
+     * Must not be called during layout or rendering.
+     */
+    void applyPendingLayout();
+
+    /**
+     * @brief Processes frame work, applies pending layout and publishes the native caret before rendering.
+     * @details Called with the rendering context active, before render().
+     */
+    void prepareFrame(IRenderer& renderer);
+
+    void onFocusAcquired() override;
     void onFocusLost() override;
     void render(ARenderContext context) override;
     void onPointerReleased(const APointerReleasedEvent& event) override;
@@ -501,6 +519,7 @@ protected:
     virtual void hideTouchscreenKeyboardImpl();
 
     void onLayout(glm::ivec2 size) override;
+    void onLayoutComplete() override;
 
     /**
      * @brief Lays out the views enqueued by ASurface::enqueueLayoutRoot.
@@ -511,11 +530,15 @@ protected:
     void applyPendingLayoutRoots();
 
     void markPixelDataInvalid(ARect<int> invalidArea) override;
+    void closeImeConnection();
 
 private:
     void processTouchscreenKeyboardRequest();
+    void openImeConnection();
 
     _weak<AView> mFocusedView;
+    _<AImeConnection> mImeConnection;
+    uint64_t mFocusRevision = 0;
 
     /**
      * @see ASurface::enqueueLayoutRoot
