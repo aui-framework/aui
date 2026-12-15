@@ -69,6 +69,48 @@ TEST(Strings, Downcase1) {
     EXPECT_EQ("Å"_au8.lowercase(), "å"); // unicode
 }
 
+TEST(Strings, DowncaseUtf8) {
+    // ascii behaviour is unchanged
+    EXPECT_EQ("Hello World 123!@#"_as.lowercase(), "hello world 123!@#");
+    EXPECT_EQ("MIXED cAsE"_as.lowercase(), "mixed case");
+    // cyrillic, including Ё - the only Cyrillic capital outside А-Я
+    EXPECT_EQ("ПРИВЕТ МИР"_as.lowercase(), "привет мир");
+    EXPECT_EQ("ЁЖИК"_as.lowercase(), "ёжик");
+    EXPECT_EQ("ёжик"_as.lowercase(), "ёжик");
+    // mixed scripts; emoji and CJK are kept intact
+    EXPECT_EQ("Привет, Ёлка! Å 123 🤡 嗨"_as.lowercase(), "привет, ёлка! å 123 🤡 嗨");
+    EXPECT_EQ(""_as.lowercase(), "");
+
+    // lowercasing edits bytes in place: the UTF-8 byte length is preserved
+    AString s = "Привет, Ёлка! 🤡";
+    EXPECT_EQ(s.lowercase().size(), s.size());
+}
+
+TEST(Strings, DowncaseInvalidUtf8) {
+    // a trailing truncated multi-byte sequence must pass through unchanged: the case tables below assume
+    // well-formed input, so invalid bytes are never fed to them. The long strings defeat the small string
+    // optimisation so that sanitizers see the heap buffer.
+    for (auto s : {
+             AString("abc \xc3"),
+             AString("abc \xe1\x80"),
+             AString("abc \xf0"),
+             AString("abc \xf0\x90"),
+             AString("abc \xf0\x90\x80"),
+             AString("abcdefghijklmnopqrstuvwxyz \xc3"),
+             AString("abcdefghijklmnopqrstuvwxyz \xe1\x80"),
+             AString("abcdefghijklmnopqrstuvwxyz \xf0"),
+             AString("abcdefghijklmnopqrstuvwxyz \xf0\x90"),
+             AString("abcdefghijklmnopqrstuvwxyz \xf0\x90\x80"),
+         }) {
+        EXPECT_EQ(s.lowercase(), s);
+        EXPECT_EQ(s.uppercase(), s);
+    }
+    // stray continuation bytes are invalid UTF-8 as well
+    AString stray = "abcdefghijklmnopqrstuvwxyz \x80";
+    EXPECT_EQ(stray.lowercase(), stray);
+    EXPECT_EQ(stray.uppercase(), stray);
+}
+
 TEST(Strings, ReplaceAll1) {
     // [core_str_replace]
     EXPECT_EQ("abcdef"_as.replaceAll("ab", "12"), "12cdef");

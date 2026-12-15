@@ -341,6 +341,9 @@ See [AUIB_ADD_SUBDIRECTORY]
 
 If needed, downloads and compiles project. Adds an `IMPORTED` target. Built on top of `find_package`.
 
+The build of a dependency honours the `CMAKE_BUILD_PARALLEL_LEVEL` environment variable (see
+`cmake --build` documentation); when it's not set, the logical core count is used.
+
 #### Signature
 ```cmake
 auib_import(<PackageName> <URL>
@@ -2591,10 +2594,16 @@ function(auib_import AUI_MODULE_NAME URL)
                     # processes, more than CPU cores available. This causes people's PCs to crash. It's a no minder, 270 GCCs
                     # running simultaneously is essentially a fork bomb attack.
                     # https://github.com/aui-framework/aui/issues/713
-                    cmake_host_system_information(RESULT logical_cores QUERY NUMBER_OF_LOGICAL_CORES)
-                    if (NOT logical_cores)
-                        set(logical_cores 4) # default value
-                    endif ()
+                    # A capped or shared machine must be able to bound the number of concurrent compilers, so honour the
+                    # standard CMake environment variable if the caller has set it.
+                    if (DEFINED ENV{CMAKE_BUILD_PARALLEL_LEVEL})
+                        set(logical_cores "$ENV{CMAKE_BUILD_PARALLEL_LEVEL}")
+                    else()
+                        cmake_host_system_information(RESULT logical_cores QUERY NUMBER_OF_LOGICAL_CORES)
+                        if (NOT logical_cores)
+                            set(logical_cores 4) # default value
+                        endif ()
+                    endif()
                     LIST(APPEND _flags "--parallel" "${logical_cores}")
                 endif()
 

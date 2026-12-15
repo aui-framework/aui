@@ -214,8 +214,8 @@ namespace {
     glm::vec2 position(const EmscriptenMouseEvent* e) { return toPixels(e->clientX, e->clientY); }
 
     APointerIndex button(const EmscriptenMouseEvent* e) {
-        // DOM: 0 = left, 1 = middle, 2 = right; AInput::LBUTTON, CBUTTON, RBUTTON are the same values
-        if (e->button < 0 || e->button > AInput::RBUTTON) {
+        // DOM: 0 = left, 1 = middle, 2 = right, 3 = back, 4 = forward; AInput::LBUTTON, CBUTTON, RBUTTON, BBUTTON, FBUTTON are the same values
+        if (e->button < 0 || e->button > AInput::FBUTTON) {
             return APointerIndex::button(AInput::LBUTTON);
         }
         return APointerIndex::button(AInput::Key(e->button));

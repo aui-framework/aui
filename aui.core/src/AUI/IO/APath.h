@@ -340,6 +340,10 @@ public:
         return view().fileModifyTime();
     }
 
+    std::chrono::nanoseconds fileModifyTimeNanos() const {
+        return view().fileModifyTimeNanos();
+    }
+
     size_t fileSize() const {
         return view().fileSize();
     }
