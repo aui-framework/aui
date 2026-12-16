@@ -14,6 +14,12 @@
 #include <AUI/Image/AImage.h>
 #include <AUI/Image/png/PngImageLoader.h>
 #include <cstring>
+#include <memory>
+#if !AUI_PLATFORM_WIN || defined(AUI_STATIC)
+// Applications link against the stb_image copy inside aui.image; on Windows it is exported only by static builds.
+#define AUI_IMAGE_TEST_STB 1
+#include "../3rdparty/stb_image.h"
+#endif
 #if AUI_PLATFORM_LINUX && AUI_ENABLE_DEATH_TESTS
 #include <algorithm>
 #include <cstdlib>
@@ -121,6 +127,32 @@ TEST_P(PngImageLoaderFormats, DecodeToRgba8) {
 INSTANTIATE_TEST_SUITE_P(Png, PngImageLoaderFormats, testing::ValuesIn(SAMPLES), [](const auto& info) {
     return info.param.name;
 });
+
+#if AUI_IMAGE_TEST_STB
+class StbPngFormats : public testing::TestWithParam<PngSample> {};
+
+TEST_P(StbPngFormats, DecodeToRgba8) {
+    const auto& sample = GetParam();
+    const auto encoded = AByteBuffer::fromHexString(sample.encoded);
+    int width = 0;
+    int height = 0;
+    int channels = 0;
+    const std::unique_ptr<stbi_uc, decltype(&stbi_image_free)> pixels(
+        stbi_load_from_memory(
+            reinterpret_cast<const stbi_uc*>(encoded.data()), static_cast<int>(encoded.size()), &width, &height,
+            &channels, 4),
+        stbi_image_free);
+    ASSERT_NE(pixels, nullptr) << stbi_failure_reason();
+    EXPECT_EQ((glm::uvec2 { width, height }), (glm::uvec2 { sample.width, sample.height }));
+    const auto expected = AByteBuffer::fromHexString(sample.rgba);
+    ASSERT_EQ(static_cast<size_t>(width) * height * 4, expected.size());
+    EXPECT_EQ(std::memcmp(pixels.get(), expected.data(), expected.size()), 0);
+}
+
+INSTANTIATE_TEST_SUITE_P(Png, StbPngFormats, testing::ValuesIn(SAMPLES), [](const auto& info) {
+    return info.param.name;
+});
+#endif
 }   // namespace
 
 TEST(PngImageLoader, RoundTripsByteFormats) {
