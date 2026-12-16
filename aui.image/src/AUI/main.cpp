@@ -22,9 +22,14 @@
 #endif
 
 
-// PngImageLoader decodes PNG with libpng. stb's PNG decoder stays: applications call this stb_image directly.
+#include <AUI/api.h>
+
+// PngImageLoader decodes PNG with libpng. stb keeps its PNG decoder and is exported from the library, because
+// applications call this copy of stb_image and stb_image_write directly.
 #define STB_IMAGE_IMPLEMENTATION
 #define STB_IMAGE_WRITE_IMPLEMENTATION
+#define STBIDEF extern AUI_EXPORT
+#define STBIWDEF extern "C" AUI_EXPORT
 #include <stb_image.h>
 #include <stb_image_write.h>
 #include "AUI/Common/Plugin.h"

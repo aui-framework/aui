@@ -12,9 +12,10 @@
 #pragma once
 
 
+#include <AUI/api.h>
 #include "IImageLoader.h"
 
-class StbImageLoader: public IImageLoader {
+class API_AUI_IMAGE StbImageLoader: public IImageLoader {
 public:
     _<AImage> getRasterImage(AByteBufferView buffer) override;
 };

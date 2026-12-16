@@ -16,9 +16,10 @@
 #pragma once
 
 #include <AUI/api.h>
-#include <AUI/Image/IImageLoader.h>
+#include <AUI/Image/StbImageLoader.h>
 
-class API_AUI_IMAGE PngImageLoader : public IImageLoader {
+// Decodes PNG with libpng. Derives from StbImageLoader because applications use it as one.
+class API_AUI_IMAGE PngImageLoader : public StbImageLoader {
 public:
     bool matches(AByteBufferView buffer) override;
     _<AImage> getRasterImage(AByteBufferView buffer) override;
