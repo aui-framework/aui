@@ -63,6 +63,12 @@ size_t processMemory(pid_t pid) {
     fclose(fp);
     return (size_t) rss * (size_t) sysconf(_SC_PAGESIZE);
 }
+
+// Keeps the descriptor away from the programs started by exec.
+void setCloexec(Pipe::pipe_t descriptor) noexcept {
+    // Fails on a bad descriptor only, and there is nothing to report then.
+    static_cast<void>(::fcntl(descriptor, F_SETFD, FD_CLOEXEC));
+}
 }   // namespace
 
 class AOtherProcess : public AProcess {
@@ -218,6 +224,10 @@ void AChildProcess::run(ASubProcessExecutionFlags flags) {
     Pipe pipeStdin;
     Pipe pipeStdout;
     Pipe pipeStderr;
+    // Our ends live as long as this object: they must not leak into the programs this process execs later.
+    for (int fd : { pipeStdin.in(), pipeStdout.out(), pipeStderr.out() }) {
+        setCloexec(fd);
+    }
 
     struct DetachedSpecific {
         // to catch the startup of the child
@@ -235,10 +245,9 @@ void AChildProcess::run(ASubProcessExecutionFlags flags) {
 
         DetachedSpecific() {
             // if exec* succeeds, close the pipe.
-            ::fcntl(startedPipe.in(), F_SETFD, FD_CLOEXEC);
-            ::fcntl(startedPipe.out(), F_SETFD, FD_CLOEXEC);
-            ::fcntl(pidPipe.in(), F_SETFD, FD_CLOEXEC);
-            ::fcntl(pidPipe.out(), F_SETFD, FD_CLOEXEC);
+            for (int fd : { startedPipe.in(), startedPipe.out(), pidPipe.in(), pidPipe.out() }) {
+                setCloexec(fd);
+            }
         }
     };
     AOptional<DetachedSpecific> detachedSpecific;
@@ -267,6 +276,16 @@ void AChildProcess::run(ASubProcessExecutionFlags flags) {
                     const int fd = stderrFile.fd >= 0 ? stderrFile.fd
                                                       : (mergeStdoutStderr ? pipeStdout.in() : pipeStderr.in());
                     while ((dup2(fd, STDERR_FILENO) == -1) && (errno == EINTR)) {
+                    }
+                }
+                // The standard streams are the copies made above. Every other end of the pipes is not the
+                // program's to keep: with the write end of its own stdin left open, it would never see
+                // the pipe closed by us, and a full stdout pipe would never report the reader gone.
+                for (const Pipe* pipe : { &pipeStdin, &pipeStdout, &pipeStderr }) {
+                    for (int fd : { pipe->in(), pipe->out() }) {
+                        if (fd > STDERR_FILENO) {
+                            ::close(fd);
+                        }
                     }
                 }
                 if (!mInfo.workDir.empty()) {
