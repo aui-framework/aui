@@ -46,9 +46,9 @@ aui::win32::Bitmap aui::win32::imageToBitmap(AImageView image, BitmapAlpha alpha
         return nullptr;
     }
 
-    using Bgra = AFormattedColor<APixelFormat::BGRA | APixelFormat::BYTE>;
+    using Bgra = AFormattedColor<APixelFormat::B8G8R8A8_UNORM>;
     auto* dst = static_cast<Bgra*>(data);
-    if (image.format() == (APixelFormat::BGRA | APixelFormat::BYTE)) {
+    if (image.format() == APixelFormat::B8G8R8A8_UNORM) {
         std::memcpy(data, image.buffer().data(), bmi.bmiHeader.biSizeImage);
     } else {
         for (int y = 0; y < image.height(); ++y) {
@@ -120,7 +120,7 @@ AImage aui::win32::bitmapToImage(HBITMAP hbitmap) {
     SelectObject(compatDC.get(), oldBitmap);
 
     height = std::abs(height);
-    AImage image(std::move(pixels), {width, height}, APixelFormat::BGRA | APixelFormat::BYTE);
+    AImage image(std::move(pixels), {width, height}, APixelFormat::B8G8R8A8_UNORM);
     image.mirrorVertically();
     return image;
 }

@@ -63,7 +63,9 @@ protected:
         };
         AString response;
         agent()->dispatcher().handle(AJson::toString(request), [&](AString r) { response = std::move(r); });
-        for (int i = 0; i < 2000 && response.empty(); ++i) {
+        // valgrind makes frames of a huge window very slow, so the wait is bounded by time, not by the frame count
+        const auto deadline = std::chrono::steady_clock::now() + 60s;
+        while (response.empty() && std::chrono::steady_clock::now() < deadline) {
             uitest::frame();
             if (response.empty()) {
                 std::this_thread::sleep_for(2ms);   // methods like wait.* poll in real time
@@ -484,7 +486,7 @@ TEST_F(AgentTest, WaitIdleDoesNotWaitForTheBanner) {
 TEST_F(AgentTest, ResizeHasAnUpperLimit) {
     auto window = showWindow(_new<AButton>("b"));
     // the stub window manager packs the window, see WindowResize; the size that was asked for can't be observed
-    auto result = ok("window.resize", AJson { { "width", 1000000 }, { "height", 100 } });
+    auto result = ok("window.resize", AJson { { "width", 1000000 }, { "height", 100 }, { "timeoutMs", 50000 } });
     EXPECT_LE(result["width"].asInt(), 16384);
     EXPECT_EQ(result["requestedWidth"].asInt(), 1000000);
     EXPECT_EQ(result["maxWidth"].asInt(), 16384);

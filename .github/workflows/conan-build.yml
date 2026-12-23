@@ -118,6 +118,13 @@ jobs:
           restore-keys: |
             conan-${{ runner.os }}-
 
+      - name: Export recipes of regfx and its dependencies
+        run: |
+          conan export conan/libunibreak
+          conan export conan/sheenbidi
+          conan export conan/lunasvg
+          conan export conan/regfx
+
       - name: Install dependencies
         if: matrix.toolset == 142
         run: >
@@ -220,6 +227,13 @@ jobs:
           restore-keys: |
             conan-${{ runner.os }}-
 
+      - name: Export recipes of regfx and its dependencies
+        run: |
+          conan export conan/libunibreak
+          conan export conan/sheenbidi
+          conan export conan/lunasvg
+          conan export conan/regfx
+
       - name: Install dependencies
         run: >
           conan install . \
@@ -303,6 +317,13 @@ jobs:
           key: conan-${{ runner.os }}-${{ hashFiles('conanfile.*', 'conan.lock') }}
           restore-keys: |
             conan-${{ runner.os }}-
+
+      - name: Export recipes of regfx and its dependencies
+        run: |
+          conan export conan/libunibreak
+          conan export conan/sheenbidi
+          conan export conan/lunasvg
+          conan export conan/regfx
 
       - name: Install dependencies
         run: >
@@ -392,6 +413,13 @@ jobs:
           key: conan-${{ runner.os }}-${{ hashFiles('conanfile.*', 'conan.lock') }}
           restore-keys: |
             conan-${{ runner.os }}-
+
+      - name: Export recipes of regfx and its dependencies
+        run: |
+          conan export conan/libunibreak
+          conan export conan/sheenbidi
+          conan export conan/lunasvg
+          conan export conan/regfx
 
       - name: Install dependencies
         run: >
@@ -501,6 +529,13 @@ jobs:
           tools.cmake.cmaketoolchain:generator=Ninja
           EOF
 
+      - name: Export recipes of regfx and its dependencies
+        run: |
+          conan export conan/libunibreak
+          conan export conan/sheenbidi
+          conan export conan/lunasvg
+          conan export conan/regfx
+
       - name: Install dependencies (iOS)
         run: >
           conan install . \
@@ -602,6 +637,13 @@ jobs:
           tools.android:ndk_path=$ANDROID_NDK_ROOT
           tools.cmake.cmaketoolchain:generator=Ninja
           EOF
+
+      - name: Export recipes of regfx and its dependencies
+        run: |
+          conan export conan/libunibreak
+          conan export conan/sheenbidi
+          conan export conan/lunasvg
+          conan export conan/regfx
 
       - name: Install dependencies (Android)
         run: >

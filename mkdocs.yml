@@ -172,6 +172,7 @@ nav:
     - devtools.md
     - agentic-development.md
     - render-debugging.md
+    - 'regfx renderer': regfx.md
     - 'Hot Code Reload': ahotcodereload.md
     - ide-plugins.md
     - troubleshoot-list.md

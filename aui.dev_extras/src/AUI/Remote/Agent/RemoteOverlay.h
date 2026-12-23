@@ -18,6 +18,9 @@
 
 #include "AUI/Event/APointerIndex.h"
 #include "AUI/Platform/AWindow.h"
+#include "AUI/Render/ARenderContext.h"
+
+class ACanvas;
 
 namespace aui::remote {
 
@@ -103,9 +106,9 @@ private:
     static AOptional<std::chrono::steady_clock::duration> visibleAge(std::chrono::steady_clock::time_point time,
                                                                      std::chrono::steady_clock::duration lifetime,
                                                                      bool held);
-    void draw(IRenderer& renderer);
-    void drawBanner(IRenderer& renderer);
-    void drawMarker(IRenderer& renderer, const Marker& marker);
+    void draw(ARenderContext ctx);
+    void drawBanner(ACanvas& canvas);
+    void drawMarker(ARenderContext ctx, const Marker& marker);
 
     AWindow& mWindow;
     bool mHidden = false;

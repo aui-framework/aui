@@ -580,6 +580,10 @@ extern PFNGLDRAWRANGEELEMENTSBASEVERTEXPROC glDrawRangeElementsBaseVertex;
 extern PFNGLDRAWELEMENTSINSTANCEDBASEVERTEXPROC glDrawElementsInstancedBaseVertex;
 extern PFNGLMULTIDRAWELEMENTSBASEVERTEXPROC glMultiDrawElementsBaseVertex;
 extern PFNGLPROVOKINGVERTEXPROC glProvokingVertex;
+extern PFNGLFENCESYNCPROC glFenceSync;
+extern PFNGLDELETESYNCPROC glDeleteSync;
+extern PFNGLCLIENTWAITSYNCPROC glClientWaitSync;
+extern PFNGLWAITSYNCPROC glWaitSync;
 extern PFNGLFRAMEBUFFERTEXTUREPROC glFramebufferTexture;
 extern PFNGLTEXIMAGE2DMULTISAMPLEPROC glTexImage2DMultisample;
 extern PFNGLTEXIMAGE3DMULTISAMPLEPROC glTexImage3DMultisample;
@@ -921,6 +925,7 @@ void APIENTRY hook_glBufferSubData(GLenum target, GLintptr offset, GLsizeiptr si
 void APIENTRY hook_glClearBufferfv(GLenum buffer, GLint drawbuffer, const GLfloat *value);
 void APIENTRY hook_glClearBufferiv(GLenum buffer, GLint drawbuffer, const GLint *value);
 void APIENTRY hook_glClearBufferuiv(GLenum buffer, GLint drawbuffer, const GLuint *value);
+GLenum APIENTRY hook_glClientWaitSync(GLsync sync, GLbitfield flags, GLuint64 timeout);
 void APIENTRY hook_glCompileShader(GLuint shader);
 void APIENTRY hook_glCompressedTexImage2D(GLenum target, GLint level, GLenum internalformat, GLsizei width, GLsizei height, GLint border, GLsizei imageSize, const void *data);
 GLuint APIENTRY hook_glCreateProgram();
@@ -931,6 +936,7 @@ void APIENTRY hook_glDeleteProgram(GLuint program);
 void APIENTRY hook_glDeleteRenderbuffers(GLsizei n, const GLuint *renderbuffers);
 void APIENTRY hook_glDeleteSamplers(GLsizei count, const GLuint *samplers);
 void APIENTRY hook_glDeleteShader(GLuint shader);
+void APIENTRY hook_glDeleteSync(GLsync sync);
 void APIENTRY hook_glDeleteTextures(GLsizei n, const GLuint *textures);
 void APIENTRY hook_glDeleteVertexArrays(GLsizei n, const GLuint *arrays);
 void APIENTRY hook_glDetachShader(GLuint program, GLuint shader);
@@ -940,6 +946,7 @@ void APIENTRY hook_glDrawElements(GLenum mode, GLsizei count, GLenum type, const
 void APIENTRY hook_glDrawElementsBaseVertex(GLenum mode, GLsizei count, GLenum type, const void *indices, GLint basevertex);
 void APIENTRY hook_glDrawElementsInstanced(GLenum mode, GLsizei count, GLenum type, const void *indices, GLsizei instancecount);
 void APIENTRY hook_glDrawRangeElements(GLenum mode, GLuint start, GLuint end, GLsizei count, GLenum type, const void *indices);
+GLsync APIENTRY hook_glFenceSync(GLenum condition, GLbitfield flags);
 void APIENTRY hook_glGenBuffers(GLsizei n, GLuint *buffers);
 void APIENTRY hook_glGenFramebuffers(GLsizei n, GLuint *framebuffers);
 void APIENTRY hook_glGenRenderbuffers(GLsizei n, GLuint *renderbuffers);
@@ -976,4 +983,5 @@ void APIENTRY hook_glUniformMatrix4fv(GLint location, GLsizei count, GLboolean t
 GLboolean APIENTRY hook_glUnmapBuffer(GLenum target);
 void APIENTRY hook_glVertexAttribIPointer(GLuint index, GLint size, GLenum type, GLsizei stride, const void *pointer);
 void APIENTRY hook_glVertexAttribPointer(GLuint index, GLint size, GLenum type, GLboolean normalized, GLsizei stride, const void *pointer);
+void APIENTRY hook_glWaitSync(GLsync sync, GLbitfield flags, GLuint64 timeout);
 }

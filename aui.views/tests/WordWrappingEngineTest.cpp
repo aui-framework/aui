@@ -27,11 +27,11 @@ public:
     MyEntry(const glm::ivec2& size, const glm::ivec2& expectedPosition) : mSize(size),
                                                                           mExpectedPosition(expectedPosition) {}
 
-    glm::ivec2 getSize() override {
+    glm::vec2 getSize() override {
         return mSize;
     }
 
-    void setPosition(glm::ivec2 position) override {
+    void setPosition(glm::vec2 position) override {
         EXPECT_NEAR(float(mExpectedPosition.x), float(position.x), 2.f);
         EXPECT_NEAR(float(mExpectedPosition.y), float(position.y), 2.f);
     }

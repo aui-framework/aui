@@ -16,8 +16,8 @@
 #include "AUI/Common/AMap.h"
 #include "AUI/Font/AFontStyle.h"
 #include "AUI/Image/IDrawable.h"
-#include "AUI/Render/IRenderer.h"
-#include "AUI/Render/RenderHints.h"
+#include "AUI/Render/ACanvas.hpp"
+#include "AUI/Render/ARenderContext.h"
 #include "AUI/Util/kAUI.h"
 
 namespace aui::remote {
@@ -60,23 +60,23 @@ AColor withAlpha(AColor color, float alpha) {
     return color;
 }
 
-void drawCircle(IRenderer& renderer, AColor color, glm::vec2 center, float radius) {
-    renderer.roundedRectangle(ASolidBrush { color }, center - glm::vec2(radius), glm::vec2(radius * 2.f), radius);
+void drawCircle(ACanvas& canvas, AColor color, glm::vec2 center, float radius) {
+    canvas.roundedRectangle(
+        APaint { .brush = ASolidBrush { color } }, center - glm::vec2(radius), glm::vec2(radius * 2.f), radius);
 }
 
 /// The mouse pointer is an svg whose tip is 1 dp away from the top left corner.
-void drawArrow(IRenderer& renderer, glm::vec2 tip, float alpha) {
+void drawArrow(ARenderContext ctx, glm::vec2 tip, float alpha) {
     static const auto arrow = IDrawable::fromUrl(":remote/cursor.svg");
     if (!arrow) {
         return;
     }
-    RenderHints::PushColor color(renderer);
-    renderer.setColor(AColor(1.f, 1.f, 1.f, alpha));
     const auto dp = float(1_dp);
     IDrawable::Params params;
     params.offset = tip - glm::vec2(dp);
     params.size = glm::vec2(14.f, 22.f) * dp;
-    arrow->draw(renderer, params);
+    params.color = AColor(1.f, 1.f, 1.f, alpha);
+    arrow->draw(ctx, params);
 }
 
 }   // namespace
@@ -97,7 +97,13 @@ void RemoteOverlay::enable(AWindow& window) {
     // the connection (hence the window) keeps the overlay alive
     auto overlay = std::shared_ptr<RemoteOverlay>(new RemoteOverlay(window));
     AObject::connect(window.postRender, window, [overlay = std::move(overlay)] {
-        overlay->draw(overlay->mWindow.getRenderingContext()->renderer());
+        auto& rc = *overlay->mWindow.getRenderingContext();
+        overlay->draw(ARenderContext {
+          .canvas = rc.canvas(),
+          .backend = rc.backend(),
+          .render = rc.renderer(),
+          .clipRect = { { 0.f, 0.f }, glm::vec2(overlay->mWindow.getSize()) },
+        });
     });
 }
 
@@ -177,7 +183,7 @@ void RemoteOverlay::removeBeforeDraw(AWindow& window, const void* owner) {
     }
 }
 
-void RemoteOverlay::draw(IRenderer& renderer) {
+void RemoteOverlay::draw(ARenderContext ctx) {
     // the flag is reset before a frame is drawn: if it is set here, the contents asked for the next frame while drawing
     const bool contentsAskedForFrame = mWindow.isFrameScheduled();
     AUI_DEFER { mAnimatingAlone = !contentsAskedForFrame && mWindow.isFrameScheduled(); };
@@ -189,13 +195,13 @@ void RemoteOverlay::draw(IRenderer& renderer) {
     if (mHidden) {
         return;
     }
-    drawBanner(renderer);
+    drawBanner(ctx.canvas);
     for (const auto& [_, marker] : mMarkers) {
-        drawMarker(renderer, marker);
+        drawMarker(ctx, marker);
     }
 }
 
-void RemoteOverlay::drawBanner(IRenderer& renderer) {
+void RemoteOverlay::drawBanner(ACanvas& canvas) {
     if (!visibleAge(mActivityTime, BANNER_LIFETIME, anyHeld())) {
         return;
     }
@@ -206,24 +212,23 @@ void RemoteOverlay::drawBanner(IRenderer& renderer) {
     const auto textWidth = float(style.getWidth(text));
     const glm::vec2 padding(float(14_dp), float(6_dp));
     const float radius = float(6_dp);
-    // renderer.string takes the baseline; capital letters rise from it by about 0.72 of the font size
+    // ACanvas::string takes the baseline; capital letters rise from it by about 0.72 of the font size
     const float capHeight = float(style.size) * 0.72f;
     const glm::vec2 boxSize(textWidth + padding.x * 2.f, capHeight + padding.y * 2.f);
     const glm::vec2 boxPosition(glm::floor((float(mWindow.getWidth()) - boxSize.x) / 2.f), 0.f);
 
     // stuck to the top edge: the top corners are hidden behind it
-    renderer.roundedRectangle(
-        ASolidBrush { withAlpha(PINK, 0.95f) },
+    canvas.roundedRectangle(
+        APaint { .brush = ASolidBrush { withAlpha(PINK, 0.95f) } },
         boxPosition - glm::vec2(0.f, radius),
         boxSize + glm::vec2(0.f, radius),
         radius);
-    RenderHints::PushColor color(renderer);
-    renderer.setColor(AColor::BLACK);   // like the outline of the pointer
-    renderer.string(boxPosition + glm::vec2(padding.x, padding.y + capHeight), text, style);
+    style.color = AColor::BLACK;   // like the outline of the pointer
+    canvas.string({}, boxPosition + glm::vec2(padding.x, padding.y + capHeight), text, style);
     mWindow.flagRedraw();   // until it expires
 }
 
-void RemoteOverlay::drawMarker(IRenderer& renderer, const Marker& marker) {
+void RemoteOverlay::drawMarker(ARenderContext ctx, const Marker& marker) {
     auto age = visibleAge(marker.time, POINTER_LIFETIME, marker.held);
     if (!age) {
         return;
@@ -233,14 +238,14 @@ void RemoteOverlay::drawMarker(IRenderer& renderer, const Marker& marker) {
     // the same ripple for a finger and a mouse
     if (auto sinceClick = ageOf(marker.clickTime, RIPPLE_LIFETIME)) {
         const auto t = progressOf(*sinceClick, RIPPLE_LIFETIME);
-        drawCircle(renderer, withAlpha(PINK, 0.5f * (1.f - t)), marker.position, float(8_dp) + float(40_dp) * t);
+        drawCircle(ctx.canvas, withAlpha(PINK, 0.5f * (1.f - t)), marker.position, float(8_dp) + float(40_dp) * t);
     }
 
     if (marker.finger) {
-        drawCircle(renderer, AColor(1.f, 1.f, 1.f, fade), marker.position, float(9_dp));
-        drawCircle(renderer, withAlpha(PINK, fade), marker.position, float(7_dp));
+        drawCircle(ctx.canvas, AColor(1.f, 1.f, 1.f, fade), marker.position, float(9_dp));
+        drawCircle(ctx.canvas, withAlpha(PINK, fade), marker.position, float(7_dp));
     } else {
-        drawArrow(renderer, marker.position, fade);
+        drawArrow(ctx, marker.position, fade);
     }
     mWindow.flagRedraw();   // until it fades out
 }

@@ -14,7 +14,8 @@
 #include <AUI/Platform/Entry.h>
 #include <AUI/Platform/APlatform.h>
 #include <AUI/Platform/AGLEmbedContext.h>
-#include <AUI/GL/OpenGLRenderer.h>
+#include <AUI/Render/IRenderer.h>
+#include <AUI/GL/gl.h>
 #include <AUI/Util/Declarative/Containers.h>
 #include <AUI/View/AButton.h>
 #include <AUI/View/ATextField.h>
@@ -182,41 +183,6 @@ public:
         AMessageBox::Button b) override {}
 };
 
-/// [EmbedRenderingContext]
-struct EmbedRenderingContext : IRenderingContext {
-    std::shared_ptr<OpenGLRenderer> m_renderer;
-
-    ~EmbedRenderingContext() override {
-    }
-
-    void destroyNativeWindow(ASurface& window) override {}
-
-    AImage makeScreenshot() override {
-        return {};
-    }
-
-    void beginPaint(ASurface& window) override {
-        glBindFramebuffer(GL_FRAMEBUFFER, 0);
-        glViewport(0, 0, window.getSize().x, window.getSize().y);
-        m_renderer->beginPaint(window.getSize());
-        glClearColor(1, 1, 1, 1);
-        glClear(GL_COLOR_BUFFER_BIT);
-    }
-    void endPaint(ASurface& window) override {
-        m_renderer->endPaint();
-    }
-
-    void beginResize(ASurface& window) override {
-    }
-    void endResize(ASurface& window) override {
-    }
-
-    IRenderer& renderer() override {
-        return *m_renderer;
-    }
-};
-/// [EmbedRenderingContext]
-
 /// [EmbedWindow]
 struct EmbedWindow : AGLEmbedContext, AObject {
     SDL_Window* sdl_window = nullptr;
@@ -228,8 +194,8 @@ struct EmbedWindow : AGLEmbedContext, AObject {
         SDL_DestroyWindow(sdl_window);
     }
 
-    void init(std::unique_ptr<EmbedRenderingContext>&& context) {
-        windowInit(std::move(context));
+    void initUi() {
+        init(reinterpret_cast<gl::LoadProc>(SDL_GL_GetProcAddress));
 
         int width = 0;
         int height = 0;
@@ -361,17 +327,7 @@ AUI_ENTRY {
     /// [APlatformInit]
 
     /// [RendererSetup]
-    if (!OpenGLRenderer::loadGL((OpenGLRenderer::GLLoadProc)SDL_GL_GetProcAddress)) {
-        ALogger::err("OpenGLRenderer") << "Failed to load GL";
-        return 1;
-    }
-
-    auto renderer = std::make_shared<OpenGLRenderer>();
-    {
-        auto rendering_context = std::make_unique<EmbedRenderingContext>();
-        rendering_context->m_renderer = renderer;
-        window.init(std::move(rendering_context));
-    }
+    window.initUi();
     /// [RendererSetup]
 
     /// [UI]
@@ -401,11 +357,11 @@ AUI_ENTRY {
 
         /// [Rendering]
         if (window.requiresRedraw()) {
-            ARenderContext render_context {
-                .clippingRects = {},
-                .render = *renderer,
-            };
-            window.render(render_context);
+            // the application draws its scene here, the UI goes over it
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+            glClearColor(1, 1, 1, 1);
+            glClear(GL_COLOR_BUFFER_BIT);
+            window.render();
             SDL_GL_SwapWindow(window.sdl_window);
         }
         /// [Rendering]

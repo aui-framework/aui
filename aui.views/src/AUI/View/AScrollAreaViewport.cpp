@@ -9,7 +9,11 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
+#include <AUI/Render/ACanvasRecording.h>
+#include <AUI/Render/ABrush.h>
+#include <AUI/Render/APaint.hpp>
 #include <AUI/Util/ALayoutInflater.h>
+#include <AUI/Util/ARaiiHelper.h>
 #include "AScrollAreaViewport.h"
 #include "AUI/Common/SharedPtrTypes.h"
 #include "AUI/Platform/AWindow.h"
@@ -23,7 +27,8 @@ public:
     Inner() { addAssName("AScrollAreaViewportInner"); }
 };
 
-AScrollAreaViewport::AScrollAreaViewport() {
+AScrollAreaViewport::AScrollAreaViewport()
+  : mRedrawCache(*this, [this](ARenderContext ctx) { AViewContainerBase::render(ctx); }) {
     addAssName("AScrollAreaViewport");
     addView(mInner = _new<Inner>());
 }
@@ -61,27 +66,44 @@ AMinMaxAxis AScrollAreaViewport::onComputeIntrinsicMinMaxAxis(int height) { retu
 void AScrollAreaViewport::onLayout(glm::ivec2 size) {
     mInner->setSkipUntilLayoutUpdate(false);
     // mScrollSurfaceSize is set by AScrollArea::onLayout; fall back to the viewport's own size so that expanding
-    // children fill the viewport when the content is smaller than it (matches the old applyGeometryToChildren
-    // behaviour: setSize(max(mInner->getMinimumSize(), getSize()))).
+    // children fill the viewport when the content is smaller than it.
     const glm::ivec2 innerSize = glm::max(mScrollSurfaceSize, size);
     mInner->layout(-glm::ivec2(mScroll), innerSize);
-    if (mInner->getSize().x * mInner->getSize().y >= RENDER_TO_TEXTURE_THRESHOLD_AREA) {
-        if (!IRenderViewToTexture::isEnabledForView(*mInner)) {
-            auto w = ASurface::current();
-            if (!w) {
-                return;
-            }
 
-            IRenderViewToTexture::enableForView(w->getRenderingContext()->renderer(), *mInner);
-        }
-    } else {
-        IRenderViewToTexture::disableForView(*mInner);
+    mRedrawCache.setEnabled(mInner->getSize().x * mInner->getSize().y >= RENDER_TO_TEXTURE_THRESHOLD_AREA);
+}
+
+void AScrollAreaViewport::render(ARenderContext ctx) {
+    mRedrawCache.render(ctx);
+    mRedrawRequested = false;
+}
+
+void AScrollAreaViewport::markPixelDataInvalid(ARect<int> invalidArea) {
+    if (mScrollingCachedPixels) {
+        // the cache moves the pixels; the parent only needs to compose all of them again
+        AViewContainerBase::markPixelDataInvalid(ARect<int>::fromTopLeftPositionAndSize({ 0, 0 }, getSize()));
+        return;
+    }
+    if (auto area = mRedrawCache.invalidate(invalidArea)) {
+        AViewContainerBase::markPixelDataInvalid(*area);
     }
 }
 
 void AScrollAreaViewport::updateContentsScroll() {
     mInner->setSkipUntilLayoutUpdate(false);
-    mInner->setPosition(-glm::ivec2(mScroll));
+    const auto newPosition = -glm::ivec2(mScroll);
+    if (mRedrawCache.hasPixels()) {
+        const auto delta = mInner->getPosition() - newPosition;
+        {
+            mScrollingCachedPixels = true;
+            AUI_DEFER { mScrollingCachedPixels = false; };
+            mInner->setPosition(newPosition);
+            redraw();
+        }
+        mRedrawCache.scroll(delta);
+    } else {
+        mInner->setPosition(newPosition);
+        redraw();
+    }
     emit mScrollChanged(mScroll);
-    redraw();
 }

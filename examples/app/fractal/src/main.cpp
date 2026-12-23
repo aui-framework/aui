@@ -10,9 +10,13 @@
  */
 
 #include <AUI/Platform/Entry.h>
+#include <AUI/Platform/ARenderingContextOptions.h>
 #include "FractalWindow.h"
 
 AUI_ENTRY {
+    // FractalView draws with raw OpenGL (ACanvas::enqueueGlCallback), so it needs an OpenGL device
+    ARenderingContextOptions::selectRendering(
+        ARenderingContextOptions::Renderer::REGFX, ARenderingContextOptions::GraphicsApi::OPENGL);
     _new<FractalWindow>()->show();
     return 0;
 }

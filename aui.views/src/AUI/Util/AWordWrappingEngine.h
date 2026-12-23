@@ -20,12 +20,18 @@
 
 class AWordWrappingEngineBase {
 public:
+    /**
+     * @brief An item laid out by the engine.
+     * @details
+     * Sizes and positions are in fractions of a pixel: text is laid out with the exact advances of its words, so the
+     * gaps between the words don't vary with rounding. Entries that need whole pixels (views) round the position.
+     */
     class Entry {
     public:
         virtual ~Entry() = default;
 
-        virtual glm::ivec2 getSize() = 0;
-        virtual void setPosition(glm::ivec2 position) {}
+        virtual glm::vec2 getSize() = 0;
+        virtual void setPosition(glm::vec2 position) {}
 
         [[nodiscard]]
         virtual AFloat getFloat() const {
@@ -74,7 +80,7 @@ public:
      * @details
      * Word wrapping almost never fills the last pixel of the width it was given, so this is typically smaller than
      * that width. Trailing whitespaces are excluded, same as the CENTER and RIGHT alignments do. Can exceed the given
-     * width if a single entry (i.e. an unbreakable word) does not fit into it.
+     * width if a single entry (i.e. an unbreakable word) does not fit into it. Rounded up to whole pixels.
      */
     [[nodiscard]]
     AOptional<int> width() const {

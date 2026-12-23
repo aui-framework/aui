@@ -45,7 +45,11 @@ public:
     explicit AAbstractLabel(AString text) noexcept: mText(std::move(text)) {}
 
     void render(ARenderContext context) override;
-    void doRenderText(IRenderer& render);
+    /**
+     * @brief Renders the text (and the icon) of the label.
+     * @param color overrides the text color, i.e., for a shadow. The icon is not drawn then.
+     */
+    void doRenderText(ARenderContext render, AOptional<AColor> color = std::nullopt);
 
     glm::ivec2 onIntrinsicMeasure(AConstraints constraints) override;
     AMinMaxAxis onComputeIntrinsicMinMaxAxis(int height) override;
@@ -67,11 +71,16 @@ public:
         mIconColor = iconColor;
     }
 
-    void doPrerender(IRenderer& render, int maxWidth);
+    void doPrerender(ACanvas& render, int maxWidth);
 
     void onDpiChanged() override;
 
     void setText(AString newText);
+
+    void setTextColor(AColor color) override {
+        AView::setTextColor(color);
+        invalidateFont();
+    }
 
     void invalidateFont() override;
 
@@ -107,6 +116,15 @@ public:
 
 protected:
     _<IRenderer::IPrerenderedString> mPrerendered;
+
+    /**
+     * @brief mPrerendered in another color (see doRenderText). Valid while `source` is mPrerendered.
+     */
+    struct Recolored {
+        _<IRenderer::IPrerenderedString> source;
+        AColor color;
+        _<IRenderer::IPrerenderedString> string;
+    } mRecolored;
 
     const _<IRenderer::IPrerenderedString>& getPrerendered() {
         return mPrerendered;

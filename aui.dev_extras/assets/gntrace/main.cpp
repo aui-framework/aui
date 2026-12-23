@@ -211,14 +211,17 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
         return 2;
     }
+    // the version of the application: the trace may call its functions. Core profile (macOS has no other one from
+    // 3.2 on), at least 3.2 / ES 3.0, as the replay host needs
+    const bool olderThan32 = GNTRACE_GL_MAJOR < 3 || (GNTRACE_GL_MAJOR == 3 && GNTRACE_GL_MINOR < 2);
     if (GNTRACE_GLES) {
         SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
-        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
-        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, GNTRACE_GL_MAJOR >= 3 ? GNTRACE_GL_MAJOR : 3);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, GNTRACE_GL_MAJOR >= 3 ? GNTRACE_GL_MINOR : 0);
     } else {
         SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
-        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
-        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, olderThan32 ? 3 : GNTRACE_GL_MAJOR);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, olderThan32 ? 2 : GNTRACE_GL_MINOR);
     }
     auto window = SDL_CreateWindow("gntrace", GNTRACE_WIDTH, GNTRACE_HEIGHT, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
     if (!window) {

@@ -32,10 +32,17 @@ public:
         auto image = ASurface::current()->getRenderingContext()->makeScreenshot();
         if (image.buffer().empty()) return {};
         auto p = APath("reports") / APath(testFilePath).filenameWithoutExtension();
-        p.makeDirs();
-        p = p / name;
-        AFileOutputStream fos(p);
-        PngImageLoader::save(fos, image);
+        try {
+            p.makeDirs();
+            // parameterized tests are named like "Suite/Param": a slash is not a file name
+            p = p / name.replacedAll("/", "_");
+            AFileOutputStream fos(p);
+            PngImageLoader::save(fos, image);
+        } catch (const AException& e) {
+            // a report must never abort the run (this is a noexcept context)
+            std::cerr << "could not save the report " << p.toStdString() << ": " << e.getMessage().toStdString() << std::endl;
+            return {};
+        }
         return p;
     }
 
@@ -46,7 +53,7 @@ public:
             // draw red rects to highlight views
             if (auto matcher = ::UIMatcher::current()) {
                 for (auto& v: matcher->toSet()) {
-                    ASurface::current()->getRenderingContext()->renderer().rectangleBorder(ASolidBrush{0xaae00000_argb},
+                    AWindow::current()->getRenderingContext()->canvas().rectangleBorder(APaint{ASolidBrush{0xaae00000_argb}},
                                         v->getPositionInWindow() - glm::ivec2{1, 1},
                                         v->getSize() + glm::ivec2{2, 2});
                 }

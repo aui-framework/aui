@@ -7,7 +7,7 @@ using namespace aui_remote::cli;
 
 namespace {
 AImage solid(glm::uvec2 size, AColor color) {
-    AImage image(size, APixelFormat::RGBA_BYTE);
+    AImage image(size, APixelFormat::R8G8B8A8_UNORM);
     image.fill(color);
     return image;
 }

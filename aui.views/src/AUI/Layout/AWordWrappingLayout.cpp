@@ -39,12 +39,12 @@ void AWordWrappingLayout::removeView(aui::no_escape<AView> view, size_t index) {
 glm::ivec2 AWordWrappingLayout::onIntrinsicMeasure(AConstraints constraints) {
     int width = 0;
     for (auto& v : mViewEntry) {
-        width = std::max(width, v.getSize().x);
+        width = std::max(width, int(v.getSize().x));
     }
     if (constraints.isUnlimitedInline()) {
         int height = 0;
         for (auto& v : mViewEntry) {
-            height += v.getSize().y;
+            height += int(v.getSize().y);
         }
         return { width, height };
     }
@@ -61,7 +61,7 @@ glm::ivec2 AWordWrappingLayout::onIntrinsicMeasure(AConstraints constraints) {
 AMinMaxAxis AWordWrappingLayout::onComputeIntrinsicMinMaxAxis(int) {
     AMinMaxAxis result;
     for (auto& viewEntry : mViewEntry) {
-        const auto size = viewEntry.getSize();
+        const glm::ivec2 size(viewEntry.getSize());
         result.min = glm::max(result.min, size.x);
         result.max += size.x;
     }

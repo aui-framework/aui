@@ -20,17 +20,29 @@
  */
 class AFakeWindowInitializer: public IRenderingContext {
 public:
-    void init(const Init& init);
+    AFakeWindowInitializer();
+    ~AFakeWindowInitializer() override;
 
-    ~AFakeWindowInitializer() override = default;
+    void init(const Init& init);
 
     void beginPaint(ASurface& window) override;
 
     void endPaint(ASurface& window) override;
 
     void beginResize(ASurface& window) override;
+    void endResize(ASurface& window) override;
 
     void destroyNativeWindow(ASurface& window) override;
+
+    AImage makeScreenshot() override { return {}; }
+
+    IRenderer& renderer() override;
+    IRendererBackend& backend() override;
+    ACanvas& canvas() override;
+
+private:
+    struct Data;
+    _unique<Data> mData;
 };
 
 

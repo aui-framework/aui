@@ -148,7 +148,7 @@ _<AImage> PngImageLoader::getRasterImage(AByteBufferView buffer) {
     if (!state->png || !state->info || !decode(*state)) {
         return nullptr;
     }
-    return _new<AImage>(std::move(state->pixels), glm::uvec2 { state->width, state->height }, APixelFormat::RGBA_BYTE);
+    return _new<AImage>(std::move(state->pixels), glm::uvec2 { state->width, state->height }, APixelFormat::R8G8B8A8_UNORM);
 }
 
 void PngImageLoader::save(aui::no_escape<IOutputStream> outputStream, AImageView image) {
@@ -158,23 +158,20 @@ void PngImageLoader::save(aui::no_escape<IOutputStream> outputStream, AImageView
     png.width = image.width();
     png.height = image.height();
     switch (image.format()) {
-        case APixelFormat::R | APixelFormat::BYTE:
+        case APixelFormat::R8_UNORM:
             png.format = PNG_FORMAT_GRAY;
             break;
-        case APixelFormat::RG | APixelFormat::BYTE:
+        case APixelFormat::R8G8_UNORM:
             png.format = PNG_FORMAT_GA;
             break;
-        case APixelFormat::RGB_BYTE:
+        case APixelFormat::R8G8B8_UNORM:
             png.format = PNG_FORMAT_RGB;
             break;
-        case APixelFormat::RGBA_BYTE:
+        case APixelFormat::R8G8B8A8_UNORM:
             png.format = PNG_FORMAT_RGBA;
             break;
-        case APixelFormat::BGRA | APixelFormat::BYTE:
+        case APixelFormat::B8G8R8A8_UNORM:
             png.format = PNG_FORMAT_BGRA;
-            break;
-        case APixelFormat::ARGB | APixelFormat::BYTE:
-            png.format = PNG_FORMAT_ARGB;
             break;
         default:
             throw AException("unsupported PNG pixel format");
