@@ -24,6 +24,7 @@
 #include "AContainerPrototypes.h"
 #include "AUI/Traits/concepts.h"
 #include <concepts>
+#include <type_traits>
 
 
 namespace aui::impl {
@@ -108,6 +109,7 @@ public:
      * @return iterator pointing to the first element inserted.
      */
     template<typename OtherContainer>
+        requires (!std::is_lvalue_reference_v<OtherContainer>)
     iterator insertAll(OtherContainer&& c) noexcept {
         return insertAll(super::end(), std::forward<OtherContainer>(c));
     }
@@ -134,6 +136,7 @@ public:
      * @return iterator pointing to the first element inserted.
      */
     template<typename OtherContainer>
+        requires (!std::is_lvalue_reference_v<OtherContainer>)
     iterator insertAll(iterator at, OtherContainer&& c) noexcept {
         return super::insert(at, std::make_move_iterator(c.begin()), std::make_move_iterator(c.end()));
     }
