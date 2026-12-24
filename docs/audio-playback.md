@@ -19,6 +19,20 @@ pointer alive as long as you want the sound to be played, or at least until it i
     The sound is opened when the player is created, so a missing file or an unsupported format throws an exception
     right in `fromUrl` (`aui::audio::ABadFormatException` for the latter).
 
+## Loading asynchronously
+
+For files that may take time to open, or URLs provided by `AUrl::registerAsyncResolver`, use
+`IAudioPlayer::fromUrlAsync`. Its future finishes on the calling thread, with a player ready to play.
+
+```cpp
+auto player = co_await IAudioPlayer::fromUrlAsync(":sound/music.ogg");
+player->setLoop(true);
+player->play();
+```
+
+The asynchronous player retains the compressed file in memory. Restarting and looping create a new decoder from that
+buffer without opening the URL again. Dropping the player frees the buffer.
+
 ## Pause, stop and resume
 
 `play` starts or resumes playback, `pause` stops it keeping the position, and `stop` stops it and discards the

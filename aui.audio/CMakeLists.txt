@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.10)
 
 aui_module(aui.audio WHOLEARCHIVE EXPORT aui)
+aui_enable_tests(aui.audio)
 if(NOT(MSVC AND AUI_BUILD_FOR STREQUAL "winxp"))
 aui_enable_benchmarks(aui.audio)
 endif()

@@ -64,6 +64,21 @@ player->play();
     `read` is called from the audio thread of the platform backend. It must be fast and must not block; do the heavy
     work (network, decoding) elsewhere and keep a buffer.
 
+## Preparing encoded audio
+
+`ISoundInputStream::prepare` reads an encoded file asynchronously and returns a decoder factory. This is useful for a
+custom mixer or sequencer whose timing depends on opening a decoder immediately. The factory owns the encoded data;
+each invocation creates a separate decoder at the beginning of the file.
+
+```cpp
+auto source = co_await ISoundInputStream::prepare(":sound/music.ogg");
+auto first = source();
+auto second = source();
+```
+
+Use `ISoundInputStream::fromUrlAsync` to open a single decoder. If the encoded bytes are already available, pass their
+shared buffer to `ISoundInputStream::fromBuffer`.
+
 ## Decoding packets
 
 [ISoundPipe] is an [ISoundInputStream] that is also an `IOutputStream`: compressed packets are written to it, decoded
