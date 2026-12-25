@@ -1047,7 +1047,7 @@ endif()
 # Every project vendors its own copy of aui.boot.cmake, but the whole dependency tree must agree on how packages are
 # resolved and reused (see OVERRIDE), so the newest copy in the tree is used. Increment _auib_script_version on every
 # change of this file's behaviour; copies without it are older than any copy with it.
-set(_auib_script_version 3)
+set(_auib_script_version 4)
 get_filename_component(_auib_this_script "${CMAKE_CURRENT_LIST_FILE}" REALPATH)
 
 # A dependency's build: the parent passes its copy.
@@ -1777,53 +1777,23 @@ function(_auib_git_clone _url _version _source_dir)
         message(FATAL_ERROR "git executable not found.")
     endif()
 
-    # NOTE: All git calls below use `${CMAKE_COMMAND} -E env GIT_DISCOVERY_ACROSS_FILESYSTEM=1`
-    # to work around a Linux filesystem boundary issue. When the .aui/repo cache directory resides
-    # on a separate mount point (e.g. /var on overlayfs/btrfs subvolume), git refuses to traverse
-    # the boundary to find the .git directory unless GIT_DISCOVERY_ACROSS_FILESYSTEM=1 is set.
-    # Without it, git fails with:
-    #   "fatal: not a git repository (or any parent up to mount point /var)"
-    # CMake's execute_process does not inherit this variable from the environment, so it must be
-    # injected explicitly for every git invocation in this function.
-
     file(MAKE_DIRECTORY "${_source_dir}")
 
+    # Check the cache's own .git entry before Git can discover an enclosing repository.
     execute_process(
-            COMMAND ${CMAKE_COMMAND} -E env GIT_DISCOVERY_ACROSS_FILESYSTEM=1 ${GIT_EXECUTABLE} remote get-url origin
+            COMMAND ${GIT_EXECUTABLE} rev-parse --resolve-git-dir .git
             WORKING_DIRECTORY "${_source_dir}"
             RESULT_VARIABLE _err
-            OUTPUT_VARIABLE _existing_remote
+            OUTPUT_QUIET
             ERROR_QUIET
-            OUTPUT_STRIP_TRAILING_WHITESPACE
     )
 
     if (_err EQUAL 0)
         message(STATUS "[AUI.BOOT] Reusing existing repo in ${_source_dir}")
-        execute_process(
-                COMMAND ${CMAKE_COMMAND} -E env GIT_DISCOVERY_ACROSS_FILESYSTEM=1 ${GIT_EXECUTABLE} remote remove origin
-                WORKING_DIRECTORY "${_source_dir}"
-                RESULT_VARIABLE _remove_err
-                OUTPUT_QUIET
-                ERROR_QUIET
-        )
-        if (NOT _remove_err EQUAL 0)
-            message(STATUS "[AUI.BOOT] 'git remote remove origin' failed, reinitializing ${_source_dir}")
-            file(REMOVE_RECURSE "${_source_dir}")
-            file(MAKE_DIRECTORY "${_source_dir}")
-            execute_process(
-                    COMMAND ${CMAKE_COMMAND} -E env GIT_DISCOVERY_ACROSS_FILESYSTEM=1 ${GIT_EXECUTABLE} init
-                    WORKING_DIRECTORY "${_source_dir}"
-                    RESULT_VARIABLE _err
-                    OUTPUT_QUIET
-            )
-            if (NOT _err EQUAL 0)
-                message(FATAL_ERROR "'git init' failed (exit ${_err}) in ${_source_dir}")
-            endif()
-        endif()
     else()
-        message(STATUS "[AUI.BOOT] Initializing empty repo in ${_source_dir}")
+        message(STATUS "[AUI.BOOT] Initializing repo in ${_source_dir}")
         execute_process(
-                COMMAND ${CMAKE_COMMAND} -E env GIT_DISCOVERY_ACROSS_FILESYSTEM=1 ${GIT_EXECUTABLE} init
+                COMMAND ${GIT_EXECUTABLE} init
                 WORKING_DIRECTORY "${_source_dir}"
                 RESULT_VARIABLE _err
                 OUTPUT_QUIET
@@ -1833,19 +1803,32 @@ function(_auib_git_clone _url _version _source_dir)
         endif()
     endif()
 
+    # git init can repair a partial checkout while preserving its remote configuration.
     execute_process(
-            COMMAND ${CMAKE_COMMAND} -E env GIT_DISCOVERY_ACROSS_FILESYSTEM=1 ${GIT_EXECUTABLE} remote add origin "${_url}"
+            COMMAND ${GIT_EXECUTABLE} remote get-url origin
+            WORKING_DIRECTORY "${_source_dir}"
+            RESULT_VARIABLE _err
+            OUTPUT_QUIET
+            ERROR_QUIET
+    )
+    if (_err EQUAL 0)
+        set(_remote_command set-url)
+    else()
+        set(_remote_command add)
+    endif()
+    execute_process(
+            COMMAND ${GIT_EXECUTABLE} remote ${_remote_command} origin "${_url}"
             WORKING_DIRECTORY "${_source_dir}"
             RESULT_VARIABLE _err
             OUTPUT_QUIET
     )
     if (NOT _err EQUAL 0)
-        message(FATAL_ERROR "'git remote add origin ${_url}' failed (exit ${_err})")
+        message(FATAL_ERROR "'git remote ${_remote_command} origin ${_url}' failed (exit ${_err})")
     endif()
 
     message(STATUS "[AUI.BOOT] Fetching ${_version} from ${_url}")
     execute_process(
-            COMMAND ${CMAKE_COMMAND} -E env GIT_DISCOVERY_ACROSS_FILESYSTEM=1 ${GIT_EXECUTABLE} fetch --depth 1 origin "${_version}"
+            COMMAND ${GIT_EXECUTABLE} fetch --depth 1 origin "${_version}"
             WORKING_DIRECTORY "${_source_dir}"
             RESULT_VARIABLE _err
             OUTPUT_QUIET
@@ -1854,7 +1837,7 @@ function(_auib_git_clone _url _version _source_dir)
     if (NOT _err EQUAL 0)
         message(STATUS "[AUI.BOOT] Shallow fetch failed, retrying without --depth (tag/hash may not be advertised)")
         execute_process(
-                COMMAND ${CMAKE_COMMAND} -E env GIT_DISCOVERY_ACROSS_FILESYSTEM=1 ${GIT_EXECUTABLE} fetch origin "${_version}"
+                COMMAND ${GIT_EXECUTABLE} fetch origin "${_version}"
                 WORKING_DIRECTORY "${_source_dir}"
                 RESULT_VARIABLE _err
                 OUTPUT_QUIET
@@ -1865,7 +1848,7 @@ function(_auib_git_clone _url _version _source_dir)
     endif()
 
     execute_process(
-            COMMAND ${CMAKE_COMMAND} -E env GIT_DISCOVERY_ACROSS_FILESYSTEM=1 ${GIT_EXECUTABLE} reset --hard FETCH_HEAD
+            COMMAND ${GIT_EXECUTABLE} reset --hard FETCH_HEAD
             WORKING_DIRECTORY "${_source_dir}"
             RESULT_VARIABLE _err
             OUTPUT_QUIET
@@ -1876,7 +1859,7 @@ function(_auib_git_clone _url _version _source_dir)
 
     message(STATUS "[AUI.BOOT] Updating submodules in ${_source_dir}")
     execute_process(
-            COMMAND ${CMAKE_COMMAND} -E env GIT_DISCOVERY_ACROSS_FILESYSTEM=1 ${GIT_EXECUTABLE} submodule update --init --recursive --depth 1
+            COMMAND ${GIT_EXECUTABLE} submodule update --init --recursive --depth 1
             WORKING_DIRECTORY "${_source_dir}"
             RESULT_VARIABLE _err
             OUTPUT_QUIET
