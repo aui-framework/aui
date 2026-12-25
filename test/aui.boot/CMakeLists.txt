@@ -68,6 +68,9 @@ else()
     define_aui_boot_test(Tests)
     define_aui_boot_test(BuildSharedLibsAddSubdirectory)
     define_aui_boot_test(InheritedDependency)
+    add_test(NAME aui.build.boot.GitClone
+            COMMAND ${CMAKE_COMMAND} "-DTEST_DIRECTORY=${CMAKE_CURRENT_BINARY_DIR}/GitClone"
+                    -P "${CMAKE_CURRENT_SOURCE_DIR}/GitClone/test.cmake")
 endif()
 
 # github ci/cd  could not handle this test for unknown reason
