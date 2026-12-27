@@ -14,6 +14,7 @@
 #include <AUI/Platform/Regfx/RegfxGL.h>
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Common/AException.h>
+#include <AUI/Common/AOptional.h>
 #include <AUI/Logging/ALogger.h>
 #include <AUI/Platform/ARenderingContextOptions.h>
 #include "RegfxMetalMacOS.h"
@@ -111,6 +112,15 @@ public:
             [gGlContext setView:[static_cast<NSWindow*>(static_cast<AWindow&>(window).nativeHandle()) contentView]];
             [gGlContext makeCurrentContext];
         }
+        // the requested swap interval is applied at the start of the frame (see setSwapInterval): the GL context is
+        // current here, so the driver picks the change up for sure
+        if (mPendingSwapInterval) {
+            mSwapInterval = *mPendingSwapInterval;
+            mPendingSwapInterval = std::nullopt;
+            if (mGL) {
+                applyGlSwapInterval();
+            }
+        }
         mFrame->begin(window.getSize());
     }
 
@@ -182,16 +192,21 @@ public:
         if (!isVsyncSupported()) {
             throw AException("VSync is unsupported");
         }
-        mSwapInterval = interval;
-        if (mGL) {
-            applyGlSwapInterval();
-        }
+        // only record the request: it's applied at the start of the next frame (see beginPaint), as documented in
+        // IRenderingContext::setSwapInterval. Applying it right here would mutate the shared GL context outside the
+        // frame flow: the context is not guaranteed to be current for the caller, and a window initialized later on
+        // the same context (last writer wins) resets the parameter back, leaving frames unthrottled forever while
+        // swapInterval() keeps reporting the requested state.
+        mPendingSwapInterval = interval;
     }
 
 private:
     ARenderingContextOptions::Regfx::Api mApi;
-    /// 0 lets frames go as fast as they are rendered; Metal applies it to the layer at each frame
+    /// 0 lets frames go as fast as they are rendered; applied to the layer at each frame (Metal) or at the start of
+    /// the frame (OpenGL)
     int mSwapInterval;
+    /// requested swap interval awaiting its frame; empty when mSwapInterval is up to date
+    AOptional<int> mPendingSwapInterval;
     _unique<RegfxMetalMacOS> mMetal;
     void* mLayer = nullptr;
     _unique<RegfxGLPresenter> mGL;
