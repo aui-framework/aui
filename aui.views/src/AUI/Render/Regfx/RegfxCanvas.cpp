@@ -108,6 +108,7 @@ void RegfxCanvas::begin(regfx::Arc<regfx::Texture> surface) {
     mStack.clear();
     mStates.clear();
     mTransform = mBaseTransform = glm::mat4(1.f);
+    mTransformProductDirty = true;
     mOpacity = 1.f;
     mHasSurface = true;
 }
@@ -169,7 +170,7 @@ void RegfxCanvas::flush(regfx::CommandBuffer& commandBuffer) {
 }
 
 regfx::Matrix2D RegfxCanvas::currentMatrix() const {
-    return to2D(getTransform());
+    return to2D(transformProduct());
 }
 
 void RegfxCanvas::syncRegfxTransform() {
@@ -211,6 +212,7 @@ bool RegfxCanvas::resetState() noexcept {
     mStates.clear();
     mTransform = glm::mat4(1.f);
     mBaseTransform = glm::mat4(1.f);
+    mTransformProductDirty = true;
     mOpacity = 1.f;
     return dirty;
 }
@@ -223,6 +225,7 @@ void RegfxCanvas::restore() {
     mStates.pop_back();
     mTransform = s.transform;
     mBaseTransform = s.baseTransform;
+    mTransformProductDirty = true;
     mOpacity = s.opacity;
     unwindTo(s.stackSize);
 }
@@ -360,6 +363,7 @@ void RegfxCanvas::setTransform(const glm::mat4& transform) {
         mBaseTransform = mBaseTransform * mTransform * transform;
         mTransform = glm::mat4(1.0f);
     }
+    mTransformProductDirty = true;
 }
 
 void RegfxCanvas::setTransformForced(const glm::mat4& transform) noexcept {
@@ -370,19 +374,23 @@ void RegfxCanvas::setTransformForced(const glm::mat4& transform) noexcept {
         mBaseTransform = transform;
         mTransform = glm::mat4(1.0f);
     }
+    mTransformProductDirty = true;
 }
 
 void RegfxCanvas::translate(const glm::vec2& offset) {
     mTransform = glm::translate(mTransform, glm::vec3(offset, 0.f));
+    mTransformProductDirty = true;
 }
 
 void RegfxCanvas::scale(const glm::vec2& multiplier) {
     mTransform = glm::scale(mTransform, glm::vec3(multiplier, 1.f));
+    mTransformProductDirty = true;
 }
 
 void RegfxCanvas::rotate(const glm::vec3& axis, AAngleRadians angle) {
     mBaseTransform = mBaseTransform * mTransform * glm::rotate(glm::mat4(1.f), angle.radians(), axis);
     mTransform = glm::mat4(1.f);
+    mTransformProductDirty = true;
 }
 
 void RegfxCanvas::rotate(AAngleRadians angle) {

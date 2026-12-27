@@ -145,7 +145,7 @@ public:
     _<aui::IPrerenderedString> prerenderString(glm::vec2 position, const AString& text, const AFontStyle& fs) override;
 
     const glm::mat4 getTransform() const noexcept override {
-        return mBaseTransform * mTransform;
+        return transformProduct();
     }
     void setTransformForced(const glm::mat4& transform) noexcept override;
 
@@ -159,6 +159,7 @@ public:
     }
     void setBaseTransform(const glm::mat4& transform) noexcept override {
         mBaseTransform = transform;
+        mTransformProductDirty = true;
     }
 
     float getOpacity() const noexcept override {
@@ -200,6 +201,19 @@ private:
     bool prepare();
     void syncRegfxTransform();
     regfx::Matrix2D currentMatrix() const;
+
+    /**
+     * @brief mBaseTransform * mTransform, computed lazily. RegfxCanvas::prepare calls it for every drawing op; the
+     * product per op showed up as a hot spot in frame profiles.
+     */
+    const glm::mat4& transformProduct() const noexcept {
+        if (mTransformProductDirty) {
+            // an identity base transform is the common case: views translate themselves for every draw op
+            mTransformProduct = (mBaseTransform == glm::mat4(1.f)) ? mTransform : mBaseTransform * mTransform;
+            mTransformProductDirty = false;
+        }
+        return mTransformProduct;
+    }
     void popKind(Kind kind);
     void unwindTo(size_t stackSize);
     void drawTextured(const regfx::Paint& paintTemplate, const struct ATexturedBrush& brush, const AColor& tint,
@@ -223,6 +237,8 @@ private:
     std::vector<State> mStates;
     glm::mat4 mTransform = glm::mat4(1.f);
     glm::mat4 mBaseTransform = glm::mat4(1.f);
+    mutable glm::mat4 mTransformProduct = glm::mat4(1.f);   // cache of mBaseTransform * mTransform
+    mutable bool mTransformProductDirty = true;
     float mOpacity = 1.f;
     bool mHasSurface = false;
     GlCallbackRunner mGlCallbackRunner;
