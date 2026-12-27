@@ -68,6 +68,7 @@ else()
     define_aui_boot_test(Tests)
     define_aui_boot_test(BuildSharedLibsAddSubdirectory)
     define_aui_boot_test(InheritedDependency)
+    define_aui_boot_test(KeepLocalChanges)
 endif()
 
 # github ci/cd  could not handle this test for unknown reason
