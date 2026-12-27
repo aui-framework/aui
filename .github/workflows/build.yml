@@ -518,7 +518,14 @@ jobs:
           merge-multiple: 'true'
           name: Test app ${{ runner.os }} ${{ matrix.shared_or_static }} ${{ matrix.build_type }}
 
-      - name: Unpack test app
+      # unzip is not installed on the Windows runners
+      - name: Unpack test app (Windows)
+        if: runner.os == 'Windows'
+        working-directory: ${{github.workspace}}/artifacts
+        run: Get-ChildItem *portable* | Expand-Archive -DestinationPath ${{github.workspace}}/artifacts
+
+      - name: Unpack test app (Linux)
+        if: runner.os == 'Linux'
         shell: bash
         working-directory: ${{github.workspace}}/artifacts
         run: unzip *portable*
@@ -569,7 +576,14 @@ jobs:
           merge-multiple: 'true'
           name: Test app ${{ runner.os }} ${{ matrix.shared_or_static }} ${{ matrix.build_type }}
 
-      - name: Unpack test app
+      # unzip is not installed on the Windows runners
+      - name: Unpack test app (Windows)
+        if: runner.os == 'Windows'
+        working-directory: ${{github.workspace}}/artifacts
+        run: Get-ChildItem *portable* | Expand-Archive -DestinationPath ${{github.workspace}}/artifacts
+
+      - name: Unpack test app (Linux)
+        if: runner.os == 'Linux'
         shell: bash
         working-directory: ${{github.workspace}}/artifacts
         run: unzip *portable*

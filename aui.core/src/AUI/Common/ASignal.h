@@ -95,7 +95,14 @@ public:
         void invokeSignal(AObject* sender) { signal.invokeSignal(sender, args); }
     };
 
-    call_wrapper operator()(const Args&... args) { return { *this, std::make_tuple(std::cref(args)...) }; }
+    /**
+     * @brief A call of the signal, to be emitted with `emit`.
+     * @details This operator does not emit anything by itself, hence the attribute: a discarded call is lost
+     *          silently.
+     */
+    [[nodiscard]] call_wrapper operator()(const Args&... args) {
+        return { *this, std::make_tuple(std::cref(args)...) };
+    }
 
     ASignal() = default;
     ASignal(ASignal&&) noexcept = default;

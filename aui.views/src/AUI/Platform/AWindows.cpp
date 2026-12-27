@@ -26,6 +26,8 @@
 #include <AUI/View/ATitlebar.h>
 #include <AUI/View/AButton.h>
 #include <AUI/Util/AImageDrawable.h>
+#include <AUI/Common/AByteBuffer.h>
+#include <AUI/Url/AUrl.h>
 
 #include <AUI/Util/UIBuildingHelpers.h>
 #include <AUI/Devtools/DevtoolsPanel.h>
@@ -487,9 +489,13 @@ void AWindow::windowNativePreInit() {
 
 #if AUI_PLATFORM_LINUX
     // on linux, we have to manually provide an icon for the system.
-    // __aui/icon_512x512.png is provided by aui_app cmake command.
-    if (auto _icon = AImage::fromUrl(":__aui/icon_512x512.png")) {
-        IPlatformAbstraction::current().windowSetIcon(*this, *_icon);
+    // __aui/icon_512x512.png is provided by aui_app cmake command, so it may be absent.
+    try {
+        if (auto icon = AImage::fromBuffer(AByteBuffer::fromStream(AUrl(":__aui/icon_512x512.png").open()))) {
+            IPlatformAbstraction::current().windowSetIcon(*this, *icon);
+        }
+    } catch (const AException&) {
+        // no icon, nothing to set
     }
 #endif
 }
