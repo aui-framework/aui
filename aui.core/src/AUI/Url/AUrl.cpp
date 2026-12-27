@@ -20,6 +20,9 @@
 
 #include "AUI/Common/AByteBuffer.h"
 #include "AUI/IO/AStringStream.h"
+#include <AUI/Thread/AFuture.h>
+#include <AUI/Thread/AThreadPool.h>
+#include <mutex>
 
 AUrl::AUrl(AString full) {
     auto posColon = full.find(':');
@@ -40,33 +43,84 @@ AUrl::AUrl(AString full) {
     }
 }
 
-AMap<AString, AVector<AUrl::Resolver>>& AUrl::resolvers() {
-    static AMap<AString, AVector<Resolver>> storage = {
-            {"builtin", {[](const AUrl& u) {
+namespace {
+template <typename Resolver>
+using ResolverList = AVector<_<Resolver>>;
+
+struct Resolvers {
+    std::mutex mutex;
+    AMap<AString, ResolverList<AUrl::Resolver>> sync = {
+            {"builtin", {_new<AUrl::Resolver>([](const AUrl& u) {
                 return ABuiltinFiles::open(u.path());
-            }}},
-            {"file",    {[](const AUrl& u) {
+            })}},
+            {"file",    {_new<AUrl::Resolver>([](const AUrl& u) {
                 return std::make_unique<AFileInputStream>(u.path());
-            }}},
-            {"base64",  {[](const AUrl& u) {
+            })}},
+            {"base64",  {_new<AUrl::Resolver>([](const AUrl& u) {
                 auto decoded = AByteBuffer::fromBase64String(u.path());
                 return std::make_unique<AStringStream>(std::string(decoded.data(), decoded.size()));
-            }}},
+            })}},
     };
+    AMap<AString, ResolverList<AUrl::AsyncResolver>> async;
+
+    template <typename Resolver>
+    ResolverList<Resolver> forSchema(const AMap<AString, ResolverList<Resolver>>& map, AStringView schema) {
+        std::scoped_lock lock(mutex);
+        if (auto set = map.contains(AString(schema))) {
+            return set->second;
+        }
+        return {};
+    }
+};
+
+Resolvers& resolvers() {
+    static Resolvers storage;
     return storage;
 }
 
+using StreamFuture = AFuture<_<IInputStream>>;
+
+StreamFuture resolveAsync(AUrl url, ResolverList<AUrl::AsyncResolver> callbacks) {
+    if (callbacks.empty()) {
+        return AThreadPool::global().async([url = std::move(url)] {
+            return _<IInputStream>(url.open());
+        });
+    }
+    auto resolver = std::move(callbacks.back());
+    callbacks.pop_back();
+    return StreamFuture::create([&](StreamFuture::Resolver result) {
+        result.supplyFrom((*resolver)(url).then([
+            url = std::move(url), callbacks = std::move(callbacks)
+        ](const _<IInputStream>& stream) mutable {
+            if (stream) {
+                return StreamFuture::fromValue(stream);
+            }
+            return resolveAsync(std::move(url), std::move(callbacks));
+        }));
+    });
+}
+}
+
 _unique<IInputStream> AUrl::open() const {
-    if (const auto& resolverSet = resolvers().contains(mSchema)) {
-        for (const auto& resolver: aui::reverse_iterator_wrap(resolverSet->second)) {
-            if (auto is = resolver(*this))
-                return is;
+    const auto callbacks = resolvers().forSchema(resolvers().sync, mSchema);
+    for (const auto& resolver : aui::reverse_iterator_wrap(callbacks)) {
+        if (auto stream = (*resolver)(*this)) {
+            return stream;
         }
     }
     throw AIOException("could not open url: " + full());
 }
 
+StreamFuture AUrl::openAsync() const {
+    return resolveAsync(*this, resolvers().forSchema(resolvers().async, mSchema));
+}
 
 void AUrl::registerResolver(const AString& protocol, Resolver resolver) {
-    resolvers()[protocol] << std::move(resolver);
+    std::scoped_lock lock(resolvers().mutex);
+    resolvers().sync[protocol] << _new<Resolver>(std::move(resolver));
+}
+
+void AUrl::registerAsyncResolver(AString protocol, AsyncResolver resolver) {
+    std::scoped_lock lock(resolvers().mutex);
+    resolvers().async[std::move(protocol)] << _new<AsyncResolver>(std::move(resolver));
 }

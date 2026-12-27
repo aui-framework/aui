@@ -39,8 +39,16 @@ class API_AUI_AUDIO IAudioPlayer: public AObject {
 public:
     explicit IAudioPlayer(AUrl url);
     explicit IAudioPlayer(_<ISoundInputStream> stream);
+    IAudioPlayer(AUrl url, ISoundInputStream::Factory factory, _<ISoundInputStream> stream);
 
     static _<IAudioPlayer> fromUrl(AUrl url);
+    /**
+     * @brief Loads audio asynchronously and creates a player on the calling thread.
+     * @details The encoded source is kept for the lifetime of the player so that replay and looping need no further I/O.
+     * Await the result or subscribe to it; blocking the calling thread would prevent player creation.
+     */
+    [[nodiscard]]
+    static AFuture<_<IAudioPlayer>> fromUrlAsync(AUrl url);
     static _<IAudioPlayer> fromStream(_<ISoundInputStream> stream);
 
     /**
@@ -162,6 +170,7 @@ private:
     aui::audio::VolumeLevel mVolume = aui::audio::VolumeLevel::MAX;
     std::chrono::milliseconds mVolumeSmoothing { 40 };
     AOptional<AUrl> mUrl;
+    ISoundInputStream::Factory mSourceFactory;
     _<ISoundInputStream> mSourceStream;
     AOptional<AAudioResampler> mResamplerStream;
     PlaybackStatus mPlaybackStatus = PlaybackStatus::STOPPED;
