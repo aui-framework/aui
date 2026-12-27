@@ -67,6 +67,10 @@ if (NOT BUILD_SHARED_LIBS OR AUI_PLATFORM_EMSCRIPTEN OR AUI_PLATFORM_IOS OR AUI_
     list(APPEND _regfx_override Freetype lunasvg)
     # a static regfx finds its dependencies from the application: FreeType is AUI's one
     find_package(freetype CONFIG REQUIRED PATHS "${Freetype_DIR}" NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
+    # an application that takes AUI as an installed package resolves the dependencies by the commands recorded for the
+    # config of AUI, which import FreeType as `Freetype`; the config of regfx (and of HarfBuzz) asks for `freetype`
+    set_property(GLOBAL APPEND_STRING PROPERTY AUI_BOOT_DEPS
+            "find_package(freetype CONFIG REQUIRED PATHS \"\${Freetype_DIR}\" NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)\n")
     set(AUIB_REGFX_VALIDATE OFF)
 endif ()
 
