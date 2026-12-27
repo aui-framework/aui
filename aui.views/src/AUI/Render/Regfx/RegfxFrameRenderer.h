@@ -66,9 +66,13 @@ public:
 
     /**
      * @return the contents of the last frame; empty if the device can't read textures back
+     * @details
+     * Can be called in the middle of a frame (an aui-remote request pumped from inside the current frame, i.e., from
+     * engine::Window::onDrawWindow): whatever is recorded by then is rendered first, so the result is a complete
+     * picture (the GL callbacks of the frame included), not a half-drawn target.
      */
     [[nodiscard]]
-    AImage screenshot() const;
+    AImage screenshot();
 
 private:
     /**
@@ -92,6 +96,8 @@ private:
 
     /// OpenGL or OpenGL ES device: frames are reported to gl::IOpenGLObserver (frame capture)
     bool mGl = false;
+    /// true between begin() and end(): screenshot() renders the recorded part before reading back
+    bool mFrameOpen = false;
     unsigned mGlFramebuffer = 0;
     unsigned mGlFramebufferTexture = 0;
     _<RegfxRuntime> mRuntime;

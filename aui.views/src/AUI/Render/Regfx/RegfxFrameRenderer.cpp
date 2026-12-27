@@ -162,6 +162,7 @@ void RegfxFrameRenderer::begin(glm::uvec2 size) {
     }
     mBackend->setFrameSize(size);
     mCanvas.begin(mWindowTarget->renderTarget());
+    mFrameOpen = true;
 #if defined(REGFX_GPU_OPENGL)
     if (mGl) {
         mBackend->setOffscreenGlCallbackRunner(
@@ -172,6 +173,7 @@ void RegfxFrameRenderer::begin(glm::uvec2 size) {
 }
 
 void RegfxFrameRenderer::end(const regfx::Arc<regfx::Texture>& target, bool flipY, bool overContent) {
+    mFrameOpen = false;
     // the passes of this frame are recorded; the runner refers to this renderer and its OpenGL context
     mBackend->setOffscreenGlCallbackRunner(nullptr);
     auto commandBuffer = mRuntime->commandBuffer();
@@ -206,9 +208,23 @@ void RegfxFrameRenderer::end(const regfx::Arc<regfx::Texture>& target, bool flip
 #endif
 }
 
-AImage RegfxFrameRenderer::screenshot() const {
+AImage RegfxFrameRenderer::screenshot() {
     if (!mWindowTarget) {
         return {};
+    }
+    // The read can land in the middle of a frame: the application may pump messages while drawing (i.e.,
+    // engine::Window::onDrawWindow processes them between the GL callbacks of the scene and the composite). The
+    // target then holds whatever was drawn so far (i.e., the scene over an incomplete UI), and the window of the
+    // previous frame is long gone. Render what the canvas has recorded by now, like runGlCallback does, so the
+    // readback is a complete picture. The frame goes on after this: the recorded ops are not lost (flush keeps the
+    // canvas recording), and end() of this frame submits and composites as usual.
+    if (mGl && mFrameOpen) {
+        auto commandBuffer = mRuntime->commandBuffer();
+        commandBuffer->begin();
+        mBackend->encodeOffscreen(*commandBuffer);
+        mCanvas.flush(*commandBuffer);
+        commandBuffer->end();
+        mRuntime->submit(std::move(commandBuffer));
     }
 #if defined(REGFX_GPU_OPENGL)
     if (mGl) {
