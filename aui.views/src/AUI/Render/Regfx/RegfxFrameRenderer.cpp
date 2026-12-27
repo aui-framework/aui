@@ -128,6 +128,12 @@ void RegfxFrameRenderer::runGlCallback(
     if (const auto status = glCheckFramebufferStatus(GL_FRAMEBUFFER); status != GL_FRAMEBUFFER_COMPLETE) {
         ALogger::warn(LOG_TAG) << "enqueueGlCallback: incomplete framebuffer 0x" << AString::numberHex(int(status));
     }
+
+    // the callback starts with no vertex array bound. regfx caches the attribute enables and divisors of its VAOs
+    // (GL < 4.3), which stays valid only as long as nothing outside regfx changes them: a callback that touches the
+    // attribute state before binding its own vertex array would otherwise do that to the VAO of regfx.
+    glBindVertexArray(0);
+
     callback(transform);
     if (const auto error = glGetError(); error != GL_NO_ERROR) {
         ALogger::warn(LOG_TAG) << "enqueueGlCallback: OpenGL error 0x" << AString::numberHex(int(error));
