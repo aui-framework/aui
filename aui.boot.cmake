@@ -410,7 +410,9 @@ Forces `find_package` to use the config mode only.
 
 
 #### VERSION
-Commit hash, tag or branch name to `checkout`.
+Commit hash, tag or branch name to `checkout`. A dependency that was successfully downloaded before (its repo directory
+has the `FETCHED` flag) is used as is and is never re-checked-out or otherwise modified, even if it contains local
+changes.
 
 When no version is specified, AUI.Boot defaults to using the latest version from the main branch. Once AUI.Boot
 discovers and locks onto a version, **it will never automatically update that version**, even across rebuilds. If you
@@ -818,6 +820,14 @@ Contains dependencies source code (if any), downloaded by `auib_import`.
   again.
 - `~/.aui/repo/<PackageName>-<VERSION_OR_HASH>/FETCHED` - indicates the latest download was successful.
 
+A directory with a `FETCHED` flag is never touched again: AUI.Boot performs no destructive actions (i.e., `reset
+--hard`, `checkout`, `clean`) on an already downloaded dependency, even if it contains local changes; the dependency is
+used as is. When a fetched repo has local modifications, AUI.Boot prints a notice suggesting to push them and repin
+`VERSION` to make the build reproducible. Changing `VERSION` resolves the dependency into its own repo directory, so an
+existing download is never mixed with another version. AUI.Boot also never operates on an enclosing git repository: when
+the cache directory resides inside a consumer project checkout, each downloaded dependency gets its own `.git` in its
+repo directory, no matter what.
+
 ### ~/.aui/builds
 
 - `~/.aui/builds/<PackageName>-<BUILD_SPECIFIER>` - `<PackageName>` build directory for that build configuration.
@@ -1047,7 +1057,9 @@ endif()
 # Every project vendors its own copy of aui.boot.cmake, but the whole dependency tree must agree on how packages are
 # resolved and reused (see OVERRIDE), so the newest copy in the tree is used. Increment _auib_script_version on every
 # change of this file's behaviour; copies without it are older than any copy with it.
-set(_auib_script_version 4)
+# 4 is taken by the rendering rework branch (#746) and, since #827 was merged, by master as well: two different
+# scripts carrying the same version would make the newest-copy resolution ambiguous.
+set(_auib_script_version 5)
 get_filename_component(_auib_this_script "${CMAKE_CURRENT_LIST_FILE}" REALPATH)
 
 # A dependency's build: the parent passes its copy.
@@ -1779,7 +1791,12 @@ function(_auib_git_clone _url _version _source_dir)
 
     file(MAKE_DIRECTORY "${_source_dir}")
 
-    # Check the cache's own .git entry before Git can discover an enclosing repository.
+    # AUI.Boot may only operate on a git repository of its own cache directory. Unlike walking up the directory tree,
+    # `--resolve-git-dir` checks the .git entry of ${_source_dir} itself, so a cache directory located inside another
+    # git repository (i.e., a consumer project checkout, which is a supported layout, see AUIB_LOCAL_CACHE) is never
+    # mistaken for the enclosing repository. A directory without a repository of its own is (re)initialized below,
+    # which pins a local .git and stops the upward resolution.
+    set(_is_own_repo FALSE)
     execute_process(
             COMMAND ${GIT_EXECUTABLE} rev-parse --resolve-git-dir .git
             WORKING_DIRECTORY "${_source_dir}"
@@ -1787,11 +1804,69 @@ function(_auib_git_clone _url _version _source_dir)
             OUTPUT_QUIET
             ERROR_QUIET
     )
-
     if (_err EQUAL 0)
+        set(_is_own_repo TRUE)
+    endif()
+
+    # A dependency that has been successfully fetched before (see the FETCHED flag) is never modified: AUI.Boot does not
+    # perform destructive actions (i.e. reset --hard, checkout --, clean) on an already fetched worktree, even if it
+    # contains local changes. Each version is resolved into its own repo directory, so the existing worktree already
+    # matches the requested version; use it as is. Only a repo of its own with a resolvable HEAD counts as usable; a
+    # fetched-but-broken one (i.e., .git was removed) is refetched below.
+    if (EXISTS "${_source_dir}/FETCHED")
+        set(_fetched_usable FALSE)
+        if (_is_own_repo)
+            execute_process(
+                    COMMAND ${GIT_EXECUTABLE} rev-parse --verify HEAD
+                    WORKING_DIRECTORY "${_source_dir}"
+                    RESULT_VARIABLE _err
+                    OUTPUT_QUIET
+                    ERROR_QUIET
+            )
+            if (_err EQUAL 0)
+                set(_fetched_usable TRUE)
+            endif()
+        endif()
+        if (_fetched_usable)
+            execute_process(
+                    COMMAND ${GIT_EXECUTABLE} status --porcelain --untracked-files=no
+                    WORKING_DIRECTORY "${_source_dir}"
+                    RESULT_VARIABLE _err
+                    OUTPUT_VARIABLE _status
+                    ERROR_QUIET
+            )
+            if (_err EQUAL 0 AND NOT _status STREQUAL "")
+                message(STATUS "[AUI.BOOT] ${_source_dir} contains local changes; keeping them. Push them and repin VERSION to make the build reproducible.")
+            endif()
+            # Committed-but-unpushed work is invisible to 'git status' yet breaks the build reproducibility on other
+            # machines just the same. FETCH_HEAD is the last commit fetched from the remote, so commits reachable from
+            # HEAD but not from it were made locally; a missing FETCH_HEAD simply means there is nothing to compare.
+            execute_process(
+                    COMMAND ${GIT_EXECUTABLE} rev-list --count FETCH_HEAD..HEAD
+                    WORKING_DIRECTORY "${_source_dir}"
+                    RESULT_VARIABLE _err
+                    OUTPUT_VARIABLE _count
+                    ERROR_QUIET
+                    OUTPUT_STRIP_TRAILING_WHITESPACE
+            )
+            if (_err EQUAL 0 AND _count GREATER 0)
+                message(STATUS "[AUI.BOOT] ${_source_dir} contains ${_count} local commit(s) not fetched from origin; push them and repin VERSION to make the build reproducible.")
+            endif()
+            message(STATUS "[AUI.BOOT] ${_source_dir} is fetched already, using it as is")
+            set(_auib_git_clone_ok TRUE PARENT_SCOPE)
+            return()
+        endif()
+        message(STATUS "[AUI.BOOT] ${_source_dir} is fetched but not a usable git repo, refetching")
+    endif()
+
+    set(_reinit FALSE)
+    if (_is_own_repo)
         message(STATUS "[AUI.BOOT] Reusing existing repo in ${_source_dir}")
     else()
-        message(STATUS "[AUI.BOOT] Initializing repo in ${_source_dir}")
+        message(STATUS "[AUI.BOOT] Initializing empty repo in ${_source_dir}")
+        set(_reinit TRUE)
+        # (re)initialize in place; never wipe the worktree, an already fetched dependency must survive even a
+        # reinitialization
         execute_process(
                 COMMAND ${GIT_EXECUTABLE} init
                 WORKING_DIRECTORY "${_source_dir}"
@@ -1855,6 +1930,22 @@ function(_auib_git_clone _url _version _source_dir)
     )
     if (NOT _err EQUAL 0)
         message(FATAL_ERROR "'git reset --hard FETCH_HEAD' failed (exit ${_err})")
+    endif()
+
+    if (_reinit)
+        # the freshly (re)initialized repository has an empty index, so 'reset --hard' above did not touch the worktree
+        # files already present in the directory; force-check them out to make the worktree match the fetched version.
+        # Untracked files (i.e., the FETCHED flag) are left untouched.
+        execute_process(
+                COMMAND ${GIT_EXECUTABLE} checkout -f HEAD
+                WORKING_DIRECTORY "${_source_dir}"
+                RESULT_VARIABLE _err
+                OUTPUT_QUIET
+                ERROR_QUIET
+        )
+        if (NOT _err EQUAL 0)
+            message(FATAL_ERROR "'git checkout -f HEAD' failed (exit ${_err}) in ${_source_dir}")
+        endif()
     endif()
 
     message(STATUS "[AUI.BOOT] Updating submodules in ${_source_dir}")
