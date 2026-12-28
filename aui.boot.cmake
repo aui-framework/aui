@@ -1838,6 +1838,20 @@ function(_auib_git_clone _url _version _source_dir)
             if (_err EQUAL 0 AND NOT _status STREQUAL "")
                 message(STATUS "[AUI.BOOT] ${_source_dir} contains local changes; keeping them. Push them and repin VERSION to make the build reproducible.")
             endif()
+            # Committed-but-unpushed work is invisible to 'git status' yet breaks the build reproducibility on other
+            # machines just the same. FETCH_HEAD is the last commit fetched from the remote, so commits reachable from
+            # HEAD but not from it were made locally; a missing FETCH_HEAD simply means there is nothing to compare.
+            execute_process(
+                    COMMAND ${GIT_EXECUTABLE} rev-list --count FETCH_HEAD..HEAD
+                    WORKING_DIRECTORY "${_source_dir}"
+                    RESULT_VARIABLE _err
+                    OUTPUT_VARIABLE _count
+                    ERROR_QUIET
+                    OUTPUT_STRIP_TRAILING_WHITESPACE
+            )
+            if (_err EQUAL 0 AND _count GREATER 0)
+                message(STATUS "[AUI.BOOT] ${_source_dir} contains ${_count} local commit(s) not fetched from origin; push them and repin VERSION to make the build reproducible.")
+            endif()
             message(STATUS "[AUI.BOOT] ${_source_dir} is fetched already, using it as is")
             set(_auib_git_clone_ok TRUE PARENT_SCOPE)
             return()

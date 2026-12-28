@@ -2,7 +2,8 @@ cmake_minimum_required(VERSION 3.10)
 
 # A dependency that was already successfully fetched (its repo directory has the FETCHED flag) must be used as is:
 # AUI.Boot performs no destructive actions (i.e. re-fetch, re-checkout, reset --hard, clean) on such a worktree, even
-# when it contains local (uncommitted) changes, and prints a notice about them instead. In particular, re-resolving the
+# when it contains local changes — uncommitted ones (reported via git status) as well as committed but unpushed ones
+# (reported via FETCH_HEAD..HEAD) — and prints a notice about them instead. In particular, re-resolving the
 # dependency with another BUILD_SPECIFIER (i.e., a new install prefix without INSTALLED) must not wipe local changes.
 # A fetched-but-broken repo (no usable .git) still falls back to the regular download path.
 # Also, the cache lives here inside a git repository of its own (as it does for consumer projects keeping the cache in
@@ -120,6 +121,9 @@ configure_project(-DBUILD_SHARED_LIBS=ON)
 if (NOT EXISTS "${_repo_clone}/FETCHED")
     message(FATAL_ERROR "FETCHED flag was not created in ${_repo_clone}")
 endif()
+if (_out MATCHES "local commit")
+    message(FATAL_ERROR "a fresh clone must not be reported as having local commits:\n${_out}")
+endif()
 expect_enclosing_intact("after the initial download")
 message(STATUS "OK: initial download")
 
@@ -129,11 +133,30 @@ file(APPEND "${_repo_clone}/include/dep.h" "\n#define ${_edit_marker} 1\n")
 configure_project(-DBUILD_SHARED_LIBS=OFF)
 expect_output("contains local changes" "no notice about local changes")
 expect_output("is fetched already, using it as is" "the fetched dependency was not reused as is")
+if (_out MATCHES "local commit")
+    message(FATAL_ERROR "uncommitted changes must not be reported as local commits:\n${_out}")
+endif()
 expect_marker(TRUE)
 expect_enclosing_intact("after the re-resolve with another BUILD_SPECIFIER")
 message(STATUS "OK: local change survives a re-resolve with another BUILD_SPECIFIER")
 
-# 3. an installed dependency is not fetched at all
+# 3. a local commit (made but never pushed) survives a re-resolve too: the fetched worktree is reused as is and the
+#    notice about it is printed
+_git(${_repo_clone} -c user.email=aui.boot.test@example.com -c user.name=aui.boot commit -qam "local commit")
+# the BUILD_SPECIFIER of step 2 is installed already, so the same arguments would resolve from the installation
+# without touching the repo; drop the INSTALLED flag to re-resolve like step 2 did (a fresh install prefix)
+file(GLOB _installed_prefixes LIST_DIRECTORIES TRUE ${_cache}/prefix/dep/*)
+foreach(_installed_prefix ${_installed_prefixes})
+    file(REMOVE "${_installed_prefix}/INSTALLED")
+endforeach()
+configure_project(-DBUILD_SHARED_LIBS=OFF)
+expect_output("local commit\\\\(s\\\\) not fetched from origin" "no notice about local commits")
+expect_output("is fetched already, using it as is" "the fetched dependency was not reused as is")
+expect_marker(TRUE)
+expect_enclosing_intact("after the re-resolve with a local commit")
+message(STATUS "OK: local commit survives a re-resolve and is reported")
+
+# 4. an installed dependency is not fetched at all
 configure_project(-DBUILD_SHARED_LIBS=OFF)
 if (_out MATCHES "Fetching dep|Initializing empty repo")
     message(FATAL_ERROR "an installed dependency must not be re-fetched:\n${_out}")
@@ -142,7 +165,7 @@ expect_marker(TRUE)
 expect_enclosing_intact("after the reconfigure with an existing installation")
 message(STATUS "OK: installed dependency is not re-fetched")
 
-# 4. a fetched-but-broken repo (no usable .git) falls back to the regular download path
+# 5. a fetched-but-broken repo (no usable .git) falls back to the regular download path
 file(RENAME "${_repo_clone}/.git" "${_repo_clone}/.git.bak")
 configure_project(-DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release)
 expect_output("not a usable git repo" "the broken repo was not detected")
