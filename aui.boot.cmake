@@ -341,6 +341,9 @@ See [AUIB_ADD_SUBDIRECTORY]
 
 If needed, downloads and compiles project. Adds an `IMPORTED` target. Built on top of `find_package`.
 
+The build of a dependency honours the `CMAKE_BUILD_PARALLEL_LEVEL` environment variable (see
+`cmake --build` documentation); when it's not set, the logical core count is used.
+
 #### Signature
 ```cmake
 auib_import(<PackageName> <URL>
@@ -409,7 +412,9 @@ Forces `find_package` to use the config mode only.
 
 
 #### VERSION
-Commit hash, tag or branch name to `checkout`.
+Commit hash, tag or branch name to `checkout`. A dependency that was successfully downloaded before (its repo directory
+has the `FETCHED` flag) is used as is and is never re-checked-out or otherwise modified, even if it contains local
+changes.
 
 When no version is specified, AUI.Boot defaults to using the latest version from the main branch. Once AUI.Boot
 discovers and locks onto a version, **it will never automatically update that version**, even across rebuilds. If you
@@ -834,6 +839,14 @@ Contains dependencies source code (if any), downloaded by `auib_import`.
   again.
 - `~/.aui/repo/<PackageName>-<VERSION_OR_HASH>/FETCHED` - indicates the latest download was successful.
 
+A directory with a `FETCHED` flag is never touched again: AUI.Boot performs no destructive actions (i.e., `reset
+--hard`, `checkout`, `clean`) on an already downloaded dependency, even if it contains local changes; the dependency is
+used as is. When a fetched repo has local modifications, AUI.Boot prints a notice suggesting to push them and repin
+`VERSION` to make the build reproducible. Changing `VERSION` resolves the dependency into its own repo directory, so an
+existing download is never mixed with another version. AUI.Boot also never operates on an enclosing git repository: when
+the cache directory resides inside a consumer project checkout, each downloaded dependency gets its own `.git` in its
+repo directory, no matter what.
+
 ### ~/.aui/builds
 
 - `~/.aui/builds/<PackageName>-<BUILD_SPECIFIER>` - `<PackageName>` build directory for that build configuration.
@@ -1063,7 +1076,10 @@ endif()
 # Every project vendors its own copy of aui.boot.cmake, but the whole dependency tree must agree on how packages are
 # resolved and reused (see OVERRIDE), so the newest copy in the tree is used. Increment _auib_script_version on every
 # change of this file's behaviour; copies without it are older than any copy with it.
-set(_auib_script_version 4)
+# 4 is taken by the rendering rework branch (#746), 5 by master with the non-destructive clone (#827, #828). This
+# script carries both, so it takes the next value: two different scripts carrying the same version would make the
+# newest-copy resolution ambiguous.
+set(_auib_script_version 6)
 get_filename_component(_auib_this_script "${CMAKE_CURRENT_LIST_FILE}" REALPATH)
 
 # A dependency's build: the parent passes its copy.
@@ -1837,53 +1853,86 @@ function(_auib_git_clone _url _version _source_dir)
         message(FATAL_ERROR "git executable not found.")
     endif()
 
-    # NOTE: All git calls below use `${CMAKE_COMMAND} -E env GIT_DISCOVERY_ACROSS_FILESYSTEM=1`
-    # to work around a Linux filesystem boundary issue. When the .aui/repo cache directory resides
-    # on a separate mount point (e.g. /var on overlayfs/btrfs subvolume), git refuses to traverse
-    # the boundary to find the .git directory unless GIT_DISCOVERY_ACROSS_FILESYSTEM=1 is set.
-    # Without it, git fails with:
-    #   "fatal: not a git repository (or any parent up to mount point /var)"
-    # CMake's execute_process does not inherit this variable from the environment, so it must be
-    # injected explicitly for every git invocation in this function.
-
     file(MAKE_DIRECTORY "${_source_dir}")
 
+    # AUI.Boot may only operate on a git repository of its own cache directory. Unlike walking up the directory tree,
+    # `--resolve-git-dir` checks the .git entry of ${_source_dir} itself, so a cache directory located inside another
+    # git repository (i.e., a consumer project checkout, which is a supported layout, see AUIB_LOCAL_CACHE) is never
+    # mistaken for the enclosing repository. A directory without a repository of its own is (re)initialized below,
+    # which pins a local .git and stops the upward resolution.
+    set(_is_own_repo FALSE)
     execute_process(
-            COMMAND ${CMAKE_COMMAND} -E env GIT_DISCOVERY_ACROSS_FILESYSTEM=1 ${GIT_EXECUTABLE} remote get-url origin
+            COMMAND ${GIT_EXECUTABLE} rev-parse --resolve-git-dir .git
             WORKING_DIRECTORY "${_source_dir}"
             RESULT_VARIABLE _err
-            OUTPUT_VARIABLE _existing_remote
+            OUTPUT_QUIET
             ERROR_QUIET
-            OUTPUT_STRIP_TRAILING_WHITESPACE
     )
-
     if (_err EQUAL 0)
-        message(STATUS "[AUI.BOOT] Reusing existing repo in ${_source_dir}")
-        execute_process(
-                COMMAND ${CMAKE_COMMAND} -E env GIT_DISCOVERY_ACROSS_FILESYSTEM=1 ${GIT_EXECUTABLE} remote remove origin
-                WORKING_DIRECTORY "${_source_dir}"
-                RESULT_VARIABLE _remove_err
-                OUTPUT_QUIET
-                ERROR_QUIET
-        )
-        if (NOT _remove_err EQUAL 0)
-            message(STATUS "[AUI.BOOT] 'git remote remove origin' failed, reinitializing ${_source_dir}")
-            file(REMOVE_RECURSE "${_source_dir}")
-            file(MAKE_DIRECTORY "${_source_dir}")
+        set(_is_own_repo TRUE)
+    endif()
+
+    # A dependency that has been successfully fetched before (see the FETCHED flag) is never modified: AUI.Boot does not
+    # perform destructive actions (i.e. reset --hard, checkout --, clean) on an already fetched worktree, even if it
+    # contains local changes. Each version is resolved into its own repo directory, so the existing worktree already
+    # matches the requested version; use it as is. Only a repo of its own with a resolvable HEAD counts as usable; a
+    # fetched-but-broken one (i.e., .git was removed) is refetched below.
+    if (EXISTS "${_source_dir}/FETCHED")
+        set(_fetched_usable FALSE)
+        if (_is_own_repo)
             execute_process(
-                    COMMAND ${CMAKE_COMMAND} -E env GIT_DISCOVERY_ACROSS_FILESYSTEM=1 ${GIT_EXECUTABLE} init
+                    COMMAND ${GIT_EXECUTABLE} rev-parse --verify HEAD
                     WORKING_DIRECTORY "${_source_dir}"
                     RESULT_VARIABLE _err
                     OUTPUT_QUIET
+                    ERROR_QUIET
             )
-            if (NOT _err EQUAL 0)
-                message(FATAL_ERROR "'git init' failed (exit ${_err}) in ${_source_dir}")
+            if (_err EQUAL 0)
+                set(_fetched_usable TRUE)
             endif()
         endif()
+        if (_fetched_usable)
+            execute_process(
+                    COMMAND ${GIT_EXECUTABLE} status --porcelain --untracked-files=no
+                    WORKING_DIRECTORY "${_source_dir}"
+                    RESULT_VARIABLE _err
+                    OUTPUT_VARIABLE _status
+                    ERROR_QUIET
+            )
+            if (_err EQUAL 0 AND NOT _status STREQUAL "")
+                message(STATUS "[AUI.BOOT] ${_source_dir} contains local changes; keeping them. Push them and repin VERSION to make the build reproducible.")
+            endif()
+            # Committed-but-unpushed work is invisible to 'git status' yet breaks the build reproducibility on other
+            # machines just the same. FETCH_HEAD is the last commit fetched from the remote, so commits reachable from
+            # HEAD but not from it were made locally; a missing FETCH_HEAD simply means there is nothing to compare.
+            execute_process(
+                    COMMAND ${GIT_EXECUTABLE} rev-list --count FETCH_HEAD..HEAD
+                    WORKING_DIRECTORY "${_source_dir}"
+                    RESULT_VARIABLE _err
+                    OUTPUT_VARIABLE _count
+                    ERROR_QUIET
+                    OUTPUT_STRIP_TRAILING_WHITESPACE
+            )
+            if (_err EQUAL 0 AND _count GREATER 0)
+                message(STATUS "[AUI.BOOT] ${_source_dir} contains ${_count} local commit(s) not fetched from origin; push them and repin VERSION to make the build reproducible.")
+            endif()
+            message(STATUS "[AUI.BOOT] ${_source_dir} is fetched already, using it as is")
+            set(_auib_git_clone_ok TRUE PARENT_SCOPE)
+            return()
+        endif()
+        message(STATUS "[AUI.BOOT] ${_source_dir} is fetched but not a usable git repo, refetching")
+    endif()
+
+    set(_reinit FALSE)
+    if (_is_own_repo)
+        message(STATUS "[AUI.BOOT] Reusing existing repo in ${_source_dir}")
     else()
         message(STATUS "[AUI.BOOT] Initializing empty repo in ${_source_dir}")
+        set(_reinit TRUE)
+        # (re)initialize in place; never wipe the worktree, an already fetched dependency must survive even a
+        # reinitialization
         execute_process(
-                COMMAND ${CMAKE_COMMAND} -E env GIT_DISCOVERY_ACROSS_FILESYSTEM=1 ${GIT_EXECUTABLE} init
+                COMMAND ${GIT_EXECUTABLE} init
                 WORKING_DIRECTORY "${_source_dir}"
                 RESULT_VARIABLE _err
                 OUTPUT_QUIET
@@ -1893,19 +1942,32 @@ function(_auib_git_clone _url _version _source_dir)
         endif()
     endif()
 
+    # git init can repair a partial checkout while preserving its remote configuration.
     execute_process(
-            COMMAND ${CMAKE_COMMAND} -E env GIT_DISCOVERY_ACROSS_FILESYSTEM=1 ${GIT_EXECUTABLE} remote add origin "${_url}"
+            COMMAND ${GIT_EXECUTABLE} remote get-url origin
+            WORKING_DIRECTORY "${_source_dir}"
+            RESULT_VARIABLE _err
+            OUTPUT_QUIET
+            ERROR_QUIET
+    )
+    if (_err EQUAL 0)
+        set(_remote_command set-url)
+    else()
+        set(_remote_command add)
+    endif()
+    execute_process(
+            COMMAND ${GIT_EXECUTABLE} remote ${_remote_command} origin "${_url}"
             WORKING_DIRECTORY "${_source_dir}"
             RESULT_VARIABLE _err
             OUTPUT_QUIET
     )
     if (NOT _err EQUAL 0)
-        message(FATAL_ERROR "'git remote add origin ${_url}' failed (exit ${_err})")
+        message(FATAL_ERROR "'git remote ${_remote_command} origin ${_url}' failed (exit ${_err})")
     endif()
 
     message(STATUS "[AUI.BOOT] Fetching ${_version} from ${_url}")
     execute_process(
-            COMMAND ${CMAKE_COMMAND} -E env GIT_DISCOVERY_ACROSS_FILESYSTEM=1 ${GIT_EXECUTABLE} fetch --depth 1 origin "${_version}"
+            COMMAND ${GIT_EXECUTABLE} fetch --depth 1 origin "${_version}"
             WORKING_DIRECTORY "${_source_dir}"
             RESULT_VARIABLE _err
             OUTPUT_QUIET
@@ -1914,7 +1976,7 @@ function(_auib_git_clone _url _version _source_dir)
     if (NOT _err EQUAL 0)
         message(STATUS "[AUI.BOOT] Shallow fetch failed, retrying without --depth (tag/hash may not be advertised)")
         execute_process(
-                COMMAND ${CMAKE_COMMAND} -E env GIT_DISCOVERY_ACROSS_FILESYSTEM=1 ${GIT_EXECUTABLE} fetch origin "${_version}"
+                COMMAND ${GIT_EXECUTABLE} fetch origin "${_version}"
                 WORKING_DIRECTORY "${_source_dir}"
                 RESULT_VARIABLE _err
                 OUTPUT_QUIET
@@ -1925,7 +1987,7 @@ function(_auib_git_clone _url _version _source_dir)
     endif()
 
     execute_process(
-            COMMAND ${CMAKE_COMMAND} -E env GIT_DISCOVERY_ACROSS_FILESYSTEM=1 ${GIT_EXECUTABLE} reset --hard FETCH_HEAD
+            COMMAND ${GIT_EXECUTABLE} reset --hard FETCH_HEAD
             WORKING_DIRECTORY "${_source_dir}"
             RESULT_VARIABLE _err
             OUTPUT_QUIET
@@ -1934,9 +1996,25 @@ function(_auib_git_clone _url _version _source_dir)
         message(FATAL_ERROR "'git reset --hard FETCH_HEAD' failed (exit ${_err})")
     endif()
 
+    if (_reinit)
+        # the freshly (re)initialized repository has an empty index, so 'reset --hard' above did not touch the worktree
+        # files already present in the directory; force-check them out to make the worktree match the fetched version.
+        # Untracked files (i.e., the FETCHED flag) are left untouched.
+        execute_process(
+                COMMAND ${GIT_EXECUTABLE} checkout -f HEAD
+                WORKING_DIRECTORY "${_source_dir}"
+                RESULT_VARIABLE _err
+                OUTPUT_QUIET
+                ERROR_QUIET
+        )
+        if (NOT _err EQUAL 0)
+            message(FATAL_ERROR "'git checkout -f HEAD' failed (exit ${_err}) in ${_source_dir}")
+        endif()
+    endif()
+
     message(STATUS "[AUI.BOOT] Updating submodules in ${_source_dir}")
     execute_process(
-            COMMAND ${CMAKE_COMMAND} -E env GIT_DISCOVERY_ACROSS_FILESYSTEM=1 ${GIT_EXECUTABLE} submodule update --init --recursive --depth 1
+            COMMAND ${GIT_EXECUTABLE} submodule update --init --recursive --depth 1
             WORKING_DIRECTORY "${_source_dir}"
             RESULT_VARIABLE _err
             OUTPUT_QUIET
@@ -2687,10 +2765,16 @@ function(auib_import AUI_MODULE_NAME URL)
                     # processes, more than CPU cores available. This causes people's PCs to crash. It's a no minder, 270 GCCs
                     # running simultaneously is essentially a fork bomb attack.
                     # https://github.com/aui-framework/aui/issues/713
-                    cmake_host_system_information(RESULT logical_cores QUERY NUMBER_OF_LOGICAL_CORES)
-                    if (NOT logical_cores)
-                        set(logical_cores 4) # default value
-                    endif ()
+                    # A capped or shared machine must be able to bound the number of concurrent compilers, so honour the
+                    # standard CMake environment variable if the caller has set it.
+                    if (DEFINED ENV{CMAKE_BUILD_PARALLEL_LEVEL})
+                        set(logical_cores "$ENV{CMAKE_BUILD_PARALLEL_LEVEL}")
+                    else()
+                        cmake_host_system_information(RESULT logical_cores QUERY NUMBER_OF_LOGICAL_CORES)
+                        if (NOT logical_cores)
+                            set(logical_cores 4) # default value
+                        endif ()
+                    endif()
                     LIST(APPEND _flags "--parallel" "${logical_cores}")
                 endif()
 

@@ -21,6 +21,11 @@
 #include <gmock/gmock.h>
 #include <AUI/IO/AFileInputStream.h>
 
+#include <atomic>
+#include <cstdlib>
+#include <iostream>
+#include <thread>
+
 using namespace std::chrono_literals;
 
 class ProcessTest : public ::testing::Test {
@@ -273,6 +278,57 @@ TEST_F(ProcessEnvironmentTest, NoInheritanceAndNoVariables) {
     setParentVariable("AUI_TEST_PARENT", "from parent");
     auto output = probe({}, false, "AUI_TEST_PARENT");
     EXPECT_TRUE(output.contains("PROBE AUI_TEST_PARENT=<unset>;")) << output;
+}
+
+// Child side of ProcessTest.ChildSeesClosedStdin: echoes its stdin until it is closed, then reports that.
+// Started by that test only; does nothing when run on its own.
+TEST(ProcessStdinChild, Echoes) {
+    if (std::getenv("AUI_TEST_STDIN_CHILD") == nullptr) {
+        GTEST_SKIP() << "helper of ProcessTest.ChildSeesClosedStdin";
+    }
+    std::array<char, 256> buffer {};
+    while (std::cin.read(buffer.data(), buffer.size()) || std::cin.gcount() > 0) {
+        std::cout.write(buffer.data(), std::cin.gcount());
+    }
+    std::cout << "STDIN CLOSED" << std::endl;
+}
+
+TEST_F(ProcessTest, ChildSeesClosedStdin) {
+    const auto file = APath::processTemporaryDir() / "ProcessTestStdinClosed.txt";
+    AProcess::ProcessCreationInfo info;
+    info.executable = mSelf;
+    info.args = AProcess::ArgStringList { { "--gtest_filter=ProcessStdinChild.Echoes" } };
+    info.environment["AUI_TEST_STDIN_CHILD"] = "1";
+    info.stdOutFile = file;
+    auto p = AProcess::create(std::move(info));
+    p->run();
+    p->getStdInStream()->write("hello", 5);
+    const auto pid = p->getPid();
+
+    // Letting the process object go closes our end of its stdin. The child itself must not hold that end:
+    // otherwise it never sees the pipe closed.
+    p = nullptr;
+    auto child = AProcess::fromPid(pid);
+    std::atomic<bool> exited = child == nullptr;   // it may be gone already
+    auto waiter = std::thread([&] {
+        if (child) {
+            child->waitForExitCode();
+            exited = true;
+        }
+    });
+    for (int i = 0; i < 100 && !exited; ++i) {
+        AThread::sleep(100ms);
+    }
+    const bool exitedByItself = exited;
+    if (!exitedByItself) {
+        child->kill();
+    }
+    waiter.join();
+    EXPECT_TRUE(exitedByItself) << "the child has not seen its stdin closed";
+
+    const auto output = AString::fromUtf8(AByteBuffer::fromStream(AFileInputStream(file)));
+    EXPECT_TRUE(output.contains("hello")) << output;
+    EXPECT_TRUE(output.contains("STDIN CLOSED")) << output;
 }
 
 TEST_F(ProcessTest, OutputToFile) {

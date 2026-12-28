@@ -374,6 +374,36 @@ AOptional<NSEventModifierFlags> modifierFlagOf(AInput::Key key) {
     onMouseButtonUp(mAWindow, event, AInput::RBUTTON);
 }
 
+- (void)otherMouseDown:(NSEvent *)event {
+    if (mAWindow->isUserInputBlocked()) return;
+    switch (event.buttonNumber) {
+        case 2:
+            onMouseButtonDown(mAWindow, event, AInput::CBUTTON);
+            break;
+        case 3:
+            onMouseButtonDown(mAWindow, event, AInput::BBUTTON);
+            break;
+        case 4:
+            onMouseButtonDown(mAWindow, event, AInput::FBUTTON);
+            break;
+    }
+}
+
+- (void)otherMouseUp:(NSEvent *)event {
+    if (mAWindow->isUserInputBlocked()) return;
+    switch (event.buttonNumber) {
+        case 2:
+            onMouseButtonUp(mAWindow, event, AInput::CBUTTON);
+            break;
+        case 3:
+            onMouseButtonUp(mAWindow, event, AInput::BBUTTON);
+            break;
+        case 4:
+            onMouseButtonUp(mAWindow, event, AInput::FBUTTON);
+            break;
+    }
+}
+
 - (void)scrollWheel:(NSEvent *)event {
     if (mAWindow->isUserInputBlocked()) return;
     CGFloat deltaX;

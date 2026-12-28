@@ -89,9 +89,12 @@ public:
         auto ranges = this->rangesIncluding([&](size_t i) {
             return !mFilter(listItemAt(i));
         });
-        int offset = 0;
+        size_t offset = 0;
         for (const AListModelRange<T>& r : ranges) {
-            mMapping.erase(mMapping.begin() + r.getBegin().getRow() - offset, mMapping.begin() + r.getEnd().getRow()) - offset;
+            // the rows must be shifted before seeking the iterators: an iterator past the end is an error even if
+            // it is shifted back right after
+            mMapping.erase(
+                mMapping.begin() + (r.getBegin().getRow() - offset), mMapping.begin() + (r.getEnd().getRow() - offset));
             offset += r.getEnd().getRow() - r.getBegin().getRow();
         }
     }

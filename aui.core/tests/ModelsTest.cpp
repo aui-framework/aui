@@ -116,6 +116,37 @@ TEST(Models, FilterLazyInvalidate) {
 }
 
 /**
+ * Includes only even numbers, removes even numbers in two ranges and does lazyInvalidate: the rows of the range
+ * removed later are shifted by the one removed before it.
+ */
+TEST(Models, FilterLazyInvalidateSeveralRanges) {
+    auto model = testModel();
+    auto filteredModel = AModels::filter(model, [](int i) {
+        return i % 2 == 0;
+    });
+    model->setItem(2, 71); // replace 72 with 71;
+    model->setItem(6, 67); // replace 66 with 67;
+    filteredModel->lazyInvalidate();
+    AVector<int> expected = { 14, 28 };
+    ASSERT_EQ(filteredModel->toVector(), expected);
+}
+
+/**
+ * Same, but the last range to remove ends with the filtered list.
+ */
+TEST(Models, FilterLazyInvalidateLastRange) {
+    auto model = testModel();
+    auto filteredModel = AModels::filter(model, [](int i) {
+        return i % 2 == 0;
+    });
+    model->setItem(2, 71); // replace 72 with 71;
+    model->setItem(8, 27); // replace 28 with 27;
+    filteredModel->lazyInvalidate();
+    AVector<int> expected = { 14, 66 };
+    ASSERT_EQ(filteredModel->toVector(), expected);
+}
+
+/**
  * Includes only even numbers, adds one even number and does invalidate.
  */
 TEST(Models, FilterInvalidate) {

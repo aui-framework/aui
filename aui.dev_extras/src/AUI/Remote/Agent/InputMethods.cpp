@@ -50,7 +50,10 @@ AInput::Key buttonByName(const AJson& params) {
         if (name == "left") return AInput::LBUTTON;
         if (name == "right") return AInput::RBUTTON;
         if (name == "middle") return AInput::CBUTTON;
-        throw RpcException(rpc_code::INVALID_PARAMS, "unknown button: " + name, "left, right or middle");
+        if (name == "back") return AInput::BBUTTON;
+        if (name == "forward") return AInput::FBUTTON;
+        throw RpcException(
+            rpc_code::INVALID_PARAMS, "unknown button: " + name, "left, right, middle, back or forward");
     }
     return AInput::LBUTTON;
 }
@@ -350,7 +353,8 @@ AFuture<AJson> inputTouch(RefTable& refs, AJson params) {
 }
 
 // params: action (click|doubleClick|press|release|move|drag|scroll|longPress|fling; default click), ref | x, y,
-//         pointer (mouse|finger; default: defaultPointer()), button (left|right|middle; mouse only), modifiers, drag: toRef | toX, toY, scroll: dx, dy,
+//         pointer (mouse|finger; default: defaultPointer()), button (left|right|middle|back|forward; mouse only),
+//         modifiers, drag: toRef | toX, toY, scroll: dx, dy,
 //         longPress: durationMs; fling: dx, dy (the way of the finger), velocity (px/s, default 2000).
 //         longPress and fling are touch gestures, they use a finger whatever `pointer` says.
 // `click` holds the button without blocking the UI thread; the result completes on the UI thread.

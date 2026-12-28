@@ -134,3 +134,14 @@ TEST(Json, ListModel) {
     EXPECT_EQ(parsed->size(), list->size());
     EXPECT_EQ(*parsed, *list);
 }
+
+TEST(Json, EscapedObjectKeys) {
+    const AString key = "path\\file\"\n\r\t\x01";
+    const AJson object = AJson::Object { { key, 42 } };
+    const auto serialized = AJson::toString(object);
+    const AString expected = "{\"path\\\\file\\\"\\n\\r\\t\\u0001\":42}";
+    EXPECT_EQ(serialized, expected);
+    const auto parsed = AJson::fromString(serialized);
+    ASSERT_TRUE(parsed.contains(key));
+    EXPECT_EQ(parsed[key].asInt(), 42);
+}
