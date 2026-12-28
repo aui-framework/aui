@@ -1057,8 +1057,8 @@ endif()
 # Every project vendors its own copy of aui.boot.cmake, but the whole dependency tree must agree on how packages are
 # resolved and reused (see OVERRIDE), so the newest copy in the tree is used. Increment _auib_script_version on every
 # change of this file's behaviour; copies without it are older than any copy with it.
-# 4 is taken by the rendering rework branch (#746): two different scripts carrying the same version would make the
-# newest-copy resolution ambiguous.
+# 4 is taken by the rendering rework branch (#746) and, since #827 was merged, by master as well: two different
+# scripts carrying the same version would make the newest-copy resolution ambiguous.
 set(_auib_script_version 5)
 get_filename_component(_auib_this_script "${CMAKE_CURRENT_LIST_FILE}" REALPATH)
 
@@ -1789,29 +1789,23 @@ function(_auib_git_clone _url _version _source_dir)
         message(FATAL_ERROR "git executable not found.")
     endif()
 
-    # AUI.Boot may only operate on a git repository of its own cache directory. Git resolves the repository of the
-    # working directory by walking up the directory tree, so a cache directory located inside another git repository
-    # (i.e., a consumer project checkout, which is a supported layout, see AUIB_LOCAL_CACHE) would make every git
-    # command below operate on that enclosing repository instead: rewrite its origin, fetch into it and even reset
-    # --hard it, destroying the consumer's worktree. Require ${_source_dir} to be a repository of its own before
-    # reusing it; otherwise (re)initialize it, which pins a local .git and stops the upward resolution.
+    file(MAKE_DIRECTORY "${_source_dir}")
+
+    # AUI.Boot may only operate on a git repository of its own cache directory. Unlike walking up the directory tree,
+    # `--resolve-git-dir` checks the .git entry of ${_source_dir} itself, so a cache directory located inside another
+    # git repository (i.e., a consumer project checkout, which is a supported layout, see AUIB_LOCAL_CACHE) is never
+    # mistaken for the enclosing repository. A directory without a repository of its own is (re)initialized below,
+    # which pins a local .git and stops the upward resolution.
     set(_is_own_repo FALSE)
-    if (EXISTS "${_source_dir}/.git")
-        execute_process(
-                COMMAND ${CMAKE_COMMAND} -E env GIT_DISCOVERY_ACROSS_FILESYSTEM=1 ${GIT_EXECUTABLE} rev-parse --show-toplevel
-                WORKING_DIRECTORY "${_source_dir}"
-                RESULT_VARIABLE _err
-                OUTPUT_VARIABLE _toplevel
-                ERROR_QUIET
-                OUTPUT_STRIP_TRAILING_WHITESPACE
-        )
-        if (_err EQUAL 0)
-            get_filename_component(_toplevel "${_toplevel}" ABSOLUTE)
-            get_filename_component(_source_dir_abs "${_source_dir}" ABSOLUTE)
-            if (_toplevel STREQUAL _source_dir_abs)
-                set(_is_own_repo TRUE)
-            endif()
-        endif()
+    execute_process(
+            COMMAND ${GIT_EXECUTABLE} rev-parse --resolve-git-dir .git
+            WORKING_DIRECTORY "${_source_dir}"
+            RESULT_VARIABLE _err
+            OUTPUT_QUIET
+            ERROR_QUIET
+    )
+    if (_err EQUAL 0)
+        set(_is_own_repo TRUE)
     endif()
 
     # A dependency that has been successfully fetched before (see the FETCHED flag) is never modified: AUI.Boot does not
@@ -1823,7 +1817,7 @@ function(_auib_git_clone _url _version _source_dir)
         set(_fetched_usable FALSE)
         if (_is_own_repo)
             execute_process(
-                    COMMAND ${CMAKE_COMMAND} -E env GIT_DISCOVERY_ACROSS_FILESYSTEM=1 ${GIT_EXECUTABLE} rev-parse --verify HEAD
+                    COMMAND ${GIT_EXECUTABLE} rev-parse --verify HEAD
                     WORKING_DIRECTORY "${_source_dir}"
                     RESULT_VARIABLE _err
                     OUTPUT_QUIET
@@ -1835,7 +1829,7 @@ function(_auib_git_clone _url _version _source_dir)
         endif()
         if (_fetched_usable)
             execute_process(
-                    COMMAND ${CMAKE_COMMAND} -E env GIT_DISCOVERY_ACROSS_FILESYSTEM=1 ${GIT_EXECUTABLE} status --porcelain --untracked-files=no
+                    COMMAND ${GIT_EXECUTABLE} status --porcelain --untracked-files=no
                     WORKING_DIRECTORY "${_source_dir}"
                     RESULT_VARIABLE _err
                     OUTPUT_VARIABLE _status
@@ -1851,40 +1845,16 @@ function(_auib_git_clone _url _version _source_dir)
         message(STATUS "[AUI.BOOT] ${_source_dir} is fetched but not a usable git repo, refetching")
     endif()
 
-    # NOTE: All git calls below use `${CMAKE_COMMAND} -E env GIT_DISCOVERY_ACROSS_FILESYSTEM=1`
-    # to work around a Linux filesystem boundary issue. When the .aui/repo cache directory resides
-    # on a separate mount point (e.g. /var on overlayfs/btrfs subvolume), git refuses to traverse
-    # the boundary to find the .git directory unless GIT_DISCOVERY_ACROSS_FILESYSTEM=1 is set.
-    # Without it, git fails with:
-    #   "fatal: not a git repository (or any parent up to mount point /var)"
-    # CMake's execute_process does not inherit this variable from the environment, so it must be
-    # injected explicitly for every git invocation in this function.
-
-    file(MAKE_DIRECTORY "${_source_dir}")
-
     set(_reinit FALSE)
     if (_is_own_repo)
         message(STATUS "[AUI.BOOT] Reusing existing repo in ${_source_dir}")
-        execute_process(
-                COMMAND ${CMAKE_COMMAND} -E env GIT_DISCOVERY_ACROSS_FILESYSTEM=1 ${GIT_EXECUTABLE} remote remove origin
-                WORKING_DIRECTORY "${_source_dir}"
-                RESULT_VARIABLE _remove_err
-                OUTPUT_QUIET
-                ERROR_QUIET
-        )
-        if (NOT _remove_err EQUAL 0)
-            message(STATUS "[AUI.BOOT] 'git remote remove origin' failed, reinitializing ${_source_dir}")
-            set(_reinit TRUE)
-        endif()
     else()
         message(STATUS "[AUI.BOOT] Initializing empty repo in ${_source_dir}")
         set(_reinit TRUE)
-    endif()
-    if (_reinit)
         # (re)initialize in place; never wipe the worktree, an already fetched dependency must survive even a
         # reinitialization
         execute_process(
-                COMMAND ${CMAKE_COMMAND} -E env GIT_DISCOVERY_ACROSS_FILESYSTEM=1 ${GIT_EXECUTABLE} init
+                COMMAND ${GIT_EXECUTABLE} init
                 WORKING_DIRECTORY "${_source_dir}"
                 RESULT_VARIABLE _err
                 OUTPUT_QUIET
@@ -1894,19 +1864,32 @@ function(_auib_git_clone _url _version _source_dir)
         endif()
     endif()
 
+    # git init can repair a partial checkout while preserving its remote configuration.
     execute_process(
-            COMMAND ${CMAKE_COMMAND} -E env GIT_DISCOVERY_ACROSS_FILESYSTEM=1 ${GIT_EXECUTABLE} remote add origin "${_url}"
+            COMMAND ${GIT_EXECUTABLE} remote get-url origin
+            WORKING_DIRECTORY "${_source_dir}"
+            RESULT_VARIABLE _err
+            OUTPUT_QUIET
+            ERROR_QUIET
+    )
+    if (_err EQUAL 0)
+        set(_remote_command set-url)
+    else()
+        set(_remote_command add)
+    endif()
+    execute_process(
+            COMMAND ${GIT_EXECUTABLE} remote ${_remote_command} origin "${_url}"
             WORKING_DIRECTORY "${_source_dir}"
             RESULT_VARIABLE _err
             OUTPUT_QUIET
     )
     if (NOT _err EQUAL 0)
-        message(FATAL_ERROR "'git remote add origin ${_url}' failed (exit ${_err})")
+        message(FATAL_ERROR "'git remote ${_remote_command} origin ${_url}' failed (exit ${_err})")
     endif()
 
     message(STATUS "[AUI.BOOT] Fetching ${_version} from ${_url}")
     execute_process(
-            COMMAND ${CMAKE_COMMAND} -E env GIT_DISCOVERY_ACROSS_FILESYSTEM=1 ${GIT_EXECUTABLE} fetch --depth 1 origin "${_version}"
+            COMMAND ${GIT_EXECUTABLE} fetch --depth 1 origin "${_version}"
             WORKING_DIRECTORY "${_source_dir}"
             RESULT_VARIABLE _err
             OUTPUT_QUIET
@@ -1915,7 +1898,7 @@ function(_auib_git_clone _url _version _source_dir)
     if (NOT _err EQUAL 0)
         message(STATUS "[AUI.BOOT] Shallow fetch failed, retrying without --depth (tag/hash may not be advertised)")
         execute_process(
-                COMMAND ${CMAKE_COMMAND} -E env GIT_DISCOVERY_ACROSS_FILESYSTEM=1 ${GIT_EXECUTABLE} fetch origin "${_version}"
+                COMMAND ${GIT_EXECUTABLE} fetch origin "${_version}"
                 WORKING_DIRECTORY "${_source_dir}"
                 RESULT_VARIABLE _err
                 OUTPUT_QUIET
@@ -1926,7 +1909,7 @@ function(_auib_git_clone _url _version _source_dir)
     endif()
 
     execute_process(
-            COMMAND ${CMAKE_COMMAND} -E env GIT_DISCOVERY_ACROSS_FILESYSTEM=1 ${GIT_EXECUTABLE} reset --hard FETCH_HEAD
+            COMMAND ${GIT_EXECUTABLE} reset --hard FETCH_HEAD
             WORKING_DIRECTORY "${_source_dir}"
             RESULT_VARIABLE _err
             OUTPUT_QUIET
@@ -1940,7 +1923,7 @@ function(_auib_git_clone _url _version _source_dir)
         # files already present in the directory; force-check them out to make the worktree match the fetched version.
         # Untracked files (i.e., the FETCHED flag) are left untouched.
         execute_process(
-                COMMAND ${CMAKE_COMMAND} -E env GIT_DISCOVERY_ACROSS_FILESYSTEM=1 ${GIT_EXECUTABLE} checkout -f HEAD
+                COMMAND ${GIT_EXECUTABLE} checkout -f HEAD
                 WORKING_DIRECTORY "${_source_dir}"
                 RESULT_VARIABLE _err
                 OUTPUT_QUIET
@@ -1953,7 +1936,7 @@ function(_auib_git_clone _url _version _source_dir)
 
     message(STATUS "[AUI.BOOT] Updating submodules in ${_source_dir}")
     execute_process(
-            COMMAND ${CMAKE_COMMAND} -E env GIT_DISCOVERY_ACROSS_FILESYSTEM=1 ${GIT_EXECUTABLE} submodule update --init --recursive --depth 1
+            COMMAND ${GIT_EXECUTABLE} submodule update --init --recursive --depth 1
             WORKING_DIRECTORY "${_source_dir}"
             RESULT_VARIABLE _err
             OUTPUT_QUIET
