@@ -767,7 +767,11 @@ void AView::setModifier(ass::Modifier modifier) {
         return;
     }
     auto previous = std::move(mModifierState);
+    const auto oldOffset = absoluteOffset();
     mAppliedModifier = std::move(modifier);
+    if (mParent && oldOffset != absoluteOffset()) {
+        mParent->requestLayout();
+    }
     if (mAppliedModifier.data().hasReactivePaint || mAppliedModifier.data().interactions) {
         mModifierState = std::make_unique<ModifierState>(*this);
         if (mAppliedModifier.data().interactions) {

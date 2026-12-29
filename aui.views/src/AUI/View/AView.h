@@ -899,6 +899,10 @@ public:
      */
     void setModifier(ass::Modifier modifier);
 
+    [[nodiscard]] std::optional<ass::AbsoluteOffset> absoluteOffset() const {
+        return mAppliedModifier.data().absoluteOffset;
+    }
+
 signals:
     /**
      * @see onViewGraphSubtreeChanged()

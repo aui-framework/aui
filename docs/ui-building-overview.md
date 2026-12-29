@@ -147,6 +147,26 @@ appealing manner. From simple linear layouts to complex grid-based adaptive arra
 
 ![](imgs/Screenshot_20210714_172900.png)
 
+### Position a child inside an overlay
+
+Use `AbsoluteOffset` inside `aui::Absolute` to place a child relative to the top left of the content area.
+The layout measures the child and includes its offset in the size it requests. An expanding child takes
+the space left after its offset. Children without an offset keep the existing manual or pivot positioning.
+
+```cpp
+using namespace ass;
+using aui::operator+=;
+auto overlay = aui::Absolute {} += {
+    aui::Label {
+        .modifier = aui::Modifier {} | AbsoluteOffset { .x = 16_dp, .y = 8_dp },
+        .text = "Email",
+    },
+};
+```
+
+Change the offset in a reactive modifier to move the actual view and its hit area. Use `TransformOffset`
+for a paint-only translation. The Material Design example moves its floating label independently of the editor.
+
 ## Styles
 
 [ASS](ass.md) supports for custom themes and styling using CSS-like syntax. Customize the look and feel of your UI

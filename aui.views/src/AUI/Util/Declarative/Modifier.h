@@ -10,6 +10,8 @@
 #pragma once
 
 #include <concepts>
+#include <optional>
+#include <AUI/Util/AMetric.h>
 #include <functional>
 #include <AUI/Common/SharedPtr.h>
 #include <AUI/Common/APropertyPrecomputed.h>
@@ -30,6 +32,14 @@ class InteractionBinding;
 }
 
 namespace ass {
+/** Position a child relative to the content origin of an Absolute container. */
+struct AbsoluteOffset {
+    AMetric x {};
+    AMetric y {};
+    bool operator==(const AbsoluteOffset&) const = default;
+};
+
+
 struct Clickable;
 
 /**
@@ -130,6 +140,11 @@ public:
         return prefix;
     }
 
+    friend Modifier operator|(Modifier modifier, AbsoluteOffset value) {
+        modifier.writable().absoluteOffset = value;
+        return modifier;
+    }
+
     [[nodiscard]] bool hasBackground() const noexcept { return mData && mData->hasBackground; }
 
     template <class T>
@@ -141,6 +156,9 @@ public:
         if (!suffix.empty()) {
             auto& target = prefix.writable();
             target.hasBackground |= suffix.hasBackground();
+            if (suffix.mData->absoluteOffset) {
+                target.absoluteOffset = suffix.mData->absoluteOffset;
+            }
             if (suffix.mData->interactions) {
                 prefix.appendInteractions(suffix);
             }
@@ -164,6 +182,7 @@ private:
     API_AUI_VIEWS void appendInteractions(const Modifier& suffix);
 
     struct Data {
+        std::optional<AbsoluteOffset> absoluteOffset;
         bool hasBackground = false;
         bool clickable = false;
         bool hasReactivePaint = false;
