@@ -179,6 +179,7 @@ _<AView> form(const _<State>& state) {
                 state->submitted = false;
                 state->name = std::move(name);
             },
+            .inputAction = ATextInputActionIcon::NEXT,
             .error = AUI_REACT(*state->submitted && state->missingName()),
         },
         material::TextField {
@@ -189,6 +190,7 @@ _<AView> form(const _<State>& state) {
                 state->email = std::move(email);
             },
             .inputType = ATextInputType::EMAIL,
+            .inputAction = ATextInputActionIcon::DONE,
             .error = AUI_REACT(*state->submitted && state->missingEmail()),
             .placeholder = "name@example.com",
         },

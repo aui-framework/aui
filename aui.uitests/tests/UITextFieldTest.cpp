@@ -10,6 +10,7 @@
  */
 
 #include <AUI/UITest.h>
+#include <AUI/Platform/android/EditorDraft.h>
 #include <AUI/Util/UIBuildingHelpers.h>
 #include <AUI/View/ATextField.h>
 #include "InkGaps.h"
@@ -234,4 +235,32 @@ TEST_F(UITextField, SelectionIsCenteredWithVerticalAlignMiddle) {
         EXPECT_NEAR(gaps.difference(), 0, 2)
             << "lineSpacing=" << lineSpacing << " top=" << gaps.top << " bottom=" << gaps.bottom;
     }
+}
+
+TEST_F(UITextField, ComposeAndCommitWord) {
+    By::type<AAbstractTextField>().perform(click({ 299_dp, 0_dp }));
+    auto& surface = *ASurface::current();
+    aui::detail::replaceDraft(surface, U"", U"Прив");
+    aui::detail::replaceDraft(surface, U"Прив", U"Привет🌍");
+    aui::detail::replaceDraft(surface, U"Привет🌍", U"Привет🐱");
+    aui::detail::replaceDraft(surface, U"Привет🐱", U"Привет🐱");
+    By::type<AAbstractTextField>().check(selectionMatches(19));
+    EXPECT_EQ(_cast<AAbstractTextField>(surface.getFocusedView())->getText(), AString(U"hello world!Привет🐱"));
+    aui::detail::replaceDraft(surface, U"Привет🐱", U"При");
+    By::type<AAbstractTextField>().check(selectionMatches(15));
+    aui::detail::replaceDraft(surface, U"При", U"");
+    EXPECT_EQ(_cast<AAbstractTextField>(surface.getFocusedView())->getText(), "hello world!");
+}
+
+TEST_F(UITextField, DiscardDraftAfterExternalEdit) {
+    By::type<AAbstractTextField>().perform(click({ 299_dp, 0_dp }));
+    auto& surface = *ASurface::current();
+    aui::detail::replaceDraft(surface, U"", U"city");
+    auto editor = _cast<AAbstractTextField>(surface.getFocusedView());
+    ASSERT_TRUE(editor);
+    editor->setText("country");
+    editor->setSelection({ 7, 7 });
+    aui::detail::replaceDraft(surface, U"city", U"cities");
+    aui::detail::replaceDraft(surface, U"city", U"city!");
+    EXPECT_EQ(editor->getText(), "country");
 }

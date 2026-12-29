@@ -174,12 +174,18 @@ TEST_F(MaterialDesignTest, TabMovesBetweenEditorsAndFloatsTheActiveLabel) {
     AUI_DEFER { clock->setPaused(paused); };
     auto window = _new<AWindow>("Tab", 300_dp, 180_dp);
     window->setFocusNextViewOnTab(true);
-    auto first = aui::makeView(material::TextField { .label = "Name", .text = "" });
+    auto first = aui::makeView(material::TextField {
+        .label = "Name",
+        .text = "",
+        .inputAction = ATextInputActionIcon::NEXT,
+    });
     auto value = _new<AProperty<AString>>();
     auto second = aui::makeView(material::TextField {
         .label = "Email",
         .text = AUI_REACT(**value),
         .onTextChanged = [value](AString text) { *value = std::move(text); },
+        .inputType = ATextInputType::EMAIL,
+        .inputAction = ATextInputActionIcon::DONE,
         .placeholder = "name@example.com",
     });
     aui::setContent(*window, aui::Vertical {} += {
@@ -191,6 +197,9 @@ TEST_F(MaterialDesignTest, TabMovesBetweenEditorsAndFloatsTheActiveLabel) {
     auto name = _cast<AAbstractTextField>(first->getViews().back());
     auto email = _cast<AAbstractTextField>(second->getViews().back());
     ASSERT_TRUE(name && email);
+    EXPECT_EQ(name->textInputActionIcon(), ATextInputActionIcon::NEXT);
+    EXPECT_EQ(email->textInputActionIcon(), ATextInputActionIcon::DONE);
+    EXPECT_EQ(email->textInputType(), ATextInputType::EMAIL);
     ASSERT_TRUE(name->hasFocus());
     auto firstLabel = _cast<ALabel>(first->getViews().front());
     auto secondLabel = _cast<ALabel>(second->getViews().front());

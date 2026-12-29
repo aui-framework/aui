@@ -15,6 +15,7 @@ struct TextField {
     aui::contract::In<AString> text;
     std::function<void(AString)> onTextChanged;
     ATextInputType inputType = ATextInputType::DEFAULT;
+    ATextInputActionIcon inputAction = ATextInputActionIcon::DEFAULT;
     aui::contract::In<bool> error = false;
     AString placeholder;
 
@@ -22,7 +23,7 @@ struct TextField {
         using namespace ass;
         using aui::operator+=;
         using namespace std::chrono_literals;
-        auto [modifier, label, text, onTextChanged, inputType, error, placeholder] = std::move(p);
+        auto [modifier, label, text, onTextChanged, inputType, inputAction, error, placeholder] = std::move(p);
         auto interactions = _new<AInteractionSource>();
         // Keep the editable hit area stationary while the label moves over it.
         auto editor = aui::makeView(aui::BasicTextField {
@@ -32,6 +33,7 @@ struct TextField {
             .text = std::move(text),
             .onTextChanged = std::move(onTextChanged),
             .textInputType = inputType,
+            .textInputActionIcon = inputAction,
         });
         auto transition = aui::updateTransition(AUI_REACT(
             !editor->empty() ? Phase::FILLED : interactions->focused() ? Phase::FOCUSED : Phase::EMPTY));

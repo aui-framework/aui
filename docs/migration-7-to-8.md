@@ -18,6 +18,10 @@ If your code uses a dependency that AUI previously supplied, check your includes
 AUI uses GLAD for OpenGL loading and Mbed TLS for `aui.crypt`. Projects that call GLEW or OpenSSL directly
 need to account for those dependencies separately.
 
+For Android builds, update the Kotlin platform library and the native binaries together. The keyboard
+bridge now passes the bounds of the active editor. Remove any workarounds that apply display density
+to `_dp` twice, then check the layout on a high-density device. See [Android text input](android.md#text-input).
+
 ## Port a screen
 
 In **AUI 7**, the constructor arguments included the children. A style block could appear far below the

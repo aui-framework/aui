@@ -41,7 +41,7 @@ object Platform {
     }
 
     @JvmStatic
-    private fun showKeyboard(iKeyboardType: Int, iKeyboardAction: Int, isPassword: Boolean) {
+    private fun showKeyboard(iKeyboardType: Int, iKeyboardAction: Int, isPassword: Boolean, top: Int, bottom: Int) {
         var keyboardType = when (iKeyboardType) {
             /* EMAIL */ 1 -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
             /* MULTILINE */ 2 -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
@@ -66,7 +66,7 @@ object Platform {
             /* default */ else -> EditorInfo.IME_ACTION_UNSPECIFIED
         }
         ourContext?.runOnUiThread {
-            AuiView.ourCurrentSurface?.showKeyboard(keyboardType, keyboardAction)
+            AuiView.ourCurrentSurface?.showKeyboard(keyboardType, keyboardAction, top, bottom)
         }
     }
 

@@ -35,11 +35,13 @@ struct BasicTextField {
     std::function<void(AString)> onTextChanged;
     bool password = false;
     ATextInputType textInputType = ATextInputType::DEFAULT;
+    ATextInputActionIcon textInputActionIcon = ATextInputActionIcon::DEFAULT;
 
     static _<AAbstractTextField> render(BasicTextField p) {
         auto editor = _new<AAbstractTextField>();
         editor->setPasswordMode(p.password);
         editor->setTextInputType(p.textInputType);
+        editor->setTextInputActionIcon(p.textInputActionIcon);
         std::move(p.text).bindTo(AUI_SLOT(editor)::setText);
         if (p.onTextChanged) {
             AObject::connect(editor->textChanging, AObject::GENERIC_OBSERVER, std::move(p.onTextChanged));
@@ -124,6 +126,7 @@ struct TextField {
     std::function<void(AString)> onTextChanged;
     bool password = false;
     ATextInputType textInputType = ATextInputType::DEFAULT;
+    ATextInputActionIcon textInputActionIcon = ATextInputActionIcon::DEFAULT;
 
     static _<AAbstractTextField> render(TextField p) {
         auto editor = makeView(BasicTextField {
@@ -132,6 +135,7 @@ struct TextField {
             .onTextChanged = std::move(p.onTextChanged),
             .password = p.password,
             .textInputType = p.textInputType,
+            .textInputActionIcon = p.textInputActionIcon,
         });
         editor->addAssName(".input-field");
         return editor;

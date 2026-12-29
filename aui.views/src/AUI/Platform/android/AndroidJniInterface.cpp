@@ -13,6 +13,8 @@
 #include <jni.h>
 #include <AUI/Thread/AThread.h>
 #include <AUI/Platform/AWindow.h>
+#include "EditorDraft.h"
+#include <AUI/JNI/Converter.h>
 #include <AUI/Util/kAUI.h>
 #include <AUI/Logging/ALogger.h>
 #include <unordered_map>
@@ -119,4 +121,16 @@ Java_com_github_aui_android_AuiView_handleKey(
         }
     });
     return JNI_TRUE;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_github_aui_android_AuiView_replaceDraft(JNIEnv*, jclass, jstring previous, jstring text) {
+    auto decode = [](jstring value) {
+        return AString(aui::jni::Converter<AString>::fromJni(value)).toUtf32();
+    };
+    runOnGLThread([previous = decode(previous), text = decode(text)] {
+        if (auto surface = ASurface::current()) {
+            aui::detail::replaceDraft(*surface, previous, text);
+        }
+    });
 }
