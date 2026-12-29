@@ -63,7 +63,7 @@ struct State {
 };
 
 _<AView> poster(const _<State>& state) {
-    auto price = BackgroundSolidV2 { color::PRIMARY_CONTAINER, AShapeRoundedRectangle { layout::PRICE_RADIUS } };
+    auto price = SolidFill { color::PRIMARY_CONTAINER, AShapeRoundedRectangle { layout::PRICE_RADIUS } };
     return Vertical {
         .modifier = Modifier {} | FixedSize { layout::POSTER_WIDTH, layout::CARD_HEIGHT }
                     | LayoutSpacing { layout::GAP },
@@ -116,7 +116,7 @@ _<AView> form(const _<State>& state) {
     return Vertical {
         .modifier = Modifier {} | FixedSize { layout::CARD_WIDTH, layout::CARD_HEIGHT }
                     | Padding { layout::CARD_INSET } | LayoutSpacing { layout::GAP }
-                    | BackgroundSolidV2 { color::SURFACE, AShapeRoundedRectangle { layout::CARD_RADIUS } },
+                    | SolidFill { color::SURFACE, AShapeRoundedRectangle { layout::CARD_RADIUS } },
     } += {
         Label {
             .modifier = AUI_REACT(textStyle(type::HEADLINE_SMALL, *state->submitted && !state->confirmed()
@@ -197,7 +197,7 @@ AUI_ENTRY {
 #endif
     auto window = _new<AWindow>("Material 3 • Workshop signup", layout::WINDOW_WIDTH, layout::WINDOW_HEIGHT);
     window->setFocusNextViewOnTab(true);
-    window->setModifier(aui::Modifier {} | ass::Padding { 0_dp } | ass::BackgroundSolidV2 { color::SURFACE_CONTAINER });
+    window->setModifier(aui::Modifier {} | ass::Padding { 0_dp } | ass::SolidFill { color::SURFACE_CONTAINER });
     aui::setContent(*window, content());
     window->show();
     return 0;

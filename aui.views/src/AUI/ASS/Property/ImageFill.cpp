@@ -9,7 +9,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-#include "BackgroundImageV2.h"
+#include "ImageFill.h"
 #include "BackgroundImage.h"
 #include "AUI/Platform/ASurface.h"
 #include "AUI/Render/RenderHints.h"
@@ -17,7 +17,7 @@
 #include <AUI/Render/IRenderer.h>
 namespace ass {
 
-Modifier operator|(Modifier thiz, BackgroundImageV2 value) {
+Modifier operator|(Modifier thiz, ImageFill value) {
     auto drawable = std::visit(
         aui::lambda_overloaded {
           [](const _<IDrawable>& drawable) { return drawable; },

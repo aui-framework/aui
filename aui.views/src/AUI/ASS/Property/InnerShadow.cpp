@@ -9,12 +9,12 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-#include "BoxShadowInnerV2.h"
+#include "InnerShadow.h"
 #include <AUI/Render/IRenderer.h>
 
 namespace ass {
 
-Modifier operator|(Modifier thiz, BoxShadowInnerV2 value) {
+Modifier operator|(Modifier thiz, InnerShadow value) {
     return thiz.renderBehind([value = std::move(value)](Modifier::RenderCtx ctx) {
         auto size = glm::vec2(ctx.size);
         float borderRadius = std::visit(aui::lambda_overloaded{

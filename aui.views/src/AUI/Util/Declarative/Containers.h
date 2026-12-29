@@ -200,7 +200,7 @@ namespace declarative {
  * For new components, pass a shared modifier to each view.
  *
  * ```cpp
- * auto red = aui::Modifier {} | ass::BackgroundSolidV2 { 0xff0000_rgb };
+ * auto red = aui::Modifier {} | ass::SolidFill { 0xff0000_rgb };
  * auto column = aui::Vertical {} += {
  *     aui::Label { .text = "Default label" },
  *     aui::Label { .modifier = red, .text = "Red label" },

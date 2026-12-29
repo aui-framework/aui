@@ -35,7 +35,7 @@ Use padding to separate the text from the border. The margin adds space around t
 
 ```cpp
 #include <AUI/ASS/ASS.h>
-#include <AUI/ASS/Property/BackgroundSolidV2.h>
+#include <AUI/ASS/Property/SolidFill.h>
 #include <AUI/View/ALabel.h>
 
 _<AView> statusBadge() {
@@ -43,7 +43,7 @@ _<AView> statusBadge() {
     using namespace ass;
     return Label {
         .modifier = Modifier {} | Padding { 8_dp } | Border { 1_dp, 0x426553_rgb } |
-                    BackgroundSolidV2 { 0xc3ebd7_rgb } | Margin { 4_dp },
+                    SolidFill { 0xc3ebd7_rgb } | Margin { 4_dp },
         .text = "Ready",
     };
 }

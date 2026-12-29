@@ -41,8 +41,8 @@ AString hex(AColor color) {
     return color.toString().substr(0, 7).uppercase();
 }
 
-BackgroundGradientV2 background(const Palette& palette) {
-    return BackgroundGradientV2 {
+GradientFill background(const Palette& palette) {
+    return GradientFill {
         .gradient = ALinearGradientBrush {
             .colors = { { 0.f, palette.start }, { 1.f, palette.end } },
             .rotation = colors::CARD_ANGLE,
@@ -162,7 +162,7 @@ _<AView> header(const _<State>& state) {
             my_org::Label {
                 .modifier = text(CAPTION, colors::BADGE_TEXT)
                             | Padding { layout::BADGE_VERTICAL, layout::BADGE_HORIZONTAL }
-                            | BackgroundSolidV2 { colors::BADGE, AShapeRoundedRectangle { layout::BADGE_RADIUS } },
+                            | SolidFill { colors::BADGE, AShapeRoundedRectangle { layout::BADGE_RADIUS } },
                 .text = "UI KIT",
             },
         },
@@ -194,7 +194,7 @@ _<AView> content() {
 
 AUI_ENTRY {
     auto window = _new<AWindow>("Prism • Design system", layout::WINDOW_WIDTH, layout::WINDOW_HEIGHT);
-    window->setModifier(aui::Modifier {} | ass::Padding { 0 } | ass::BackgroundSolidV2 { colors::CANVAS });
+    window->setModifier(aui::Modifier {} | ass::Padding { 0 } | ass::SolidFill { colors::CANVAS });
     aui::setContent(*window, content());
     window->show();
     return 0;

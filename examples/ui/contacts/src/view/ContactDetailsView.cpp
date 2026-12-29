@@ -10,7 +10,7 @@
  */
 
 #include "ContactDetailsView.h"
-#include <AUI/ASS/Property/BackgroundGradientV2.h>
+#include <AUI/ASS/Property/GradientFill.h>
 #include <AUI/Layout/AStackedLayout.h>
 #include <AUI/View/AForEachUI.h>
 #include <range/v3/view/single.hpp>
@@ -36,7 +36,7 @@ Modifier editorStyle(AMetric padding) {
 }
 
 _<AView> profilePhoto(const _<Contact>& contact) {
-    const auto background = BackgroundGradientV2 {
+    const auto background = GradientFill {
         .gradient = ALinearGradientBrush {
             .colors = {
                 { 0.f, AColor::GRAY.lighter(0.5f) },

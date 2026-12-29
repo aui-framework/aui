@@ -14,7 +14,7 @@
 #include "AViewContainer.h"
 #include "AProgressBar.h"
 #include <AUI/ASS/AStylesheet.h>
-#include <AUI/ASS/Property/BackgroundSolidV2.h>
+#include <AUI/ASS/Property/SolidFill.h>
 #include <AUI/ASS/Property/BorderRadius.h>
 #include <AUI/ASS/Property/Expanding.h>
 #include <AUI/ASS/Property/FixedSize.h>
@@ -141,7 +141,7 @@ struct Slider {
     static _<AView> defaultHandle() {
         return View {
             .modifier = Modifier {} | ass::FixedSize { 8_dp } |
-                        ass::BackgroundSolidV2 { AStylesheet::getOsThemeColor(), ass::AShapeRoundedRectangle { 4_dp } },
+                        ass::SolidFill { AStylesheet::getOsThemeColor(), ass::AShapeRoundedRectangle { 4_dp } },
         };
     }
     /// [defaultHandle]

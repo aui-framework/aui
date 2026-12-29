@@ -8,7 +8,7 @@
 
 /// [animatedButton]
 #include <AUI/Animator/AnimatedState.h>
-#include <AUI/ASS/Property/BackgroundSolidV2.h>
+#include <AUI/ASS/Property/SolidFill.h>
 #include <AUI/ASS/Property/Clickable.h>
 #include <AUI/ASS/Property/Cursor.h>
 #include <AUI/ASS/Property/FontSize.h>
@@ -50,7 +50,7 @@ _<AView> modeButton(_<State> state, Mode choice, AString text, _<RippleState> ri
 
     return withModifier(button, Modifier {} | MinSize { 136_dp, 52_dp } | ACursor::POINTER
         | Clickable { .interactionSource = input, .onClick = [state, choice] { state->mode = choice; } }
-        | AUI_REACT(BackgroundSolidV2 { *color, AShapeRoundedRectangle { *radius } })
+        | AUI_REACT(SolidFill { *color, AShapeRoundedRectangle { *radius } })
         | Ripple { .radius = AUI_REACT(*radius), .state = std::move(ripple) });
 }
 /// [animatedButton]
@@ -62,7 +62,7 @@ AUI_ENTRY {
     auto window = _new<AWindow>("Animated buttons", 368_dp, 152_dp);
     auto state = _new<State>();
     auto editRipple = _new<RippleState>(500ms);
-    window->setModifier(BackgroundSolidV2 { 0xf6f6fe_rgb });
+    window->setModifier(SolidFill { 0xf6f6fe_rgb });
     window->setContents(Centered {} += {
         Vertical { .modifier = LayoutSpacing { 16_dp } } += {
             Horizontal { .modifier = LayoutSpacing { 12_dp } } += {

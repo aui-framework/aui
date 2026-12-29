@@ -16,7 +16,7 @@
 #include <AUI/Util/UIBuildingHelpers.h>
 #include <AUI/Util/Declarative/Component.h>
 #include <AUI/View/AForEachUI.h>
-#include <AUI/ASS/Property/BackgroundSolidV2.h>
+#include <AUI/ASS/Property/SolidFill.h>
 #include <AUI/View/AScrollArea.h>
 #include <AUI/View/AButton.h>
 #include "AUI/View/ATextField.h"
@@ -91,7 +91,7 @@ public:
                     .onTextChanged = [state](AString text) { state->filterPrefix = std::move(text); },
                 },
             },
-            ScrollArea { .modifier = BackgroundSolidV2 { AColor::WHITE } } += {
+            ScrollArea { .modifier = SolidFill { AColor::WHITE } } += {
                 users,
             },
         };

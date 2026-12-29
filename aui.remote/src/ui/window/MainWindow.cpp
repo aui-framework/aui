@@ -8,7 +8,7 @@
 #include <AUI/Util/UIBuildingHelpers.h>
 #include <AUI/View/ALabel.h>
 #include <AUI/View/ATitlebar.h>
-#include <AUI/ASS/Property/BackgroundSolidV2.h>
+#include <AUI/ASS/Property/SolidFill.h>
 #include <AUI/View/Dynamic.h>
 
 #include "PairingDialog.h"

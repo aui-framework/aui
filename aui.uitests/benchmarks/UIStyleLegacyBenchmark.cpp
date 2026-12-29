@@ -10,7 +10,7 @@
  */
 
 #include <benchmark/benchmark.h>
-#include <AUI/ASS/Property/BackgroundSolidV2.h>
+#include <AUI/ASS/Property/SolidFill.h>
 #include <AUI/ASS/Property/Padding.h>
 #include <AUI/ASS/Property/Margin.h>
 #include <AUI/ASS/Property/Ripple.h>
@@ -145,9 +145,9 @@ void modifierFrame(benchmark::State& state, PaintStrategy strategy) {
     _<aui::RippleState> wave;
     if (strategy == PaintStrategy::WHOLE_CHAIN) {
         aui::withModifier(view, AUI_REACT(
-            Modifier {} | Padding { 12_px } | BackgroundSolidV2 { **color } | Margin { 4_px }));
+            Modifier {} | Padding { 12_px } | SolidFill { **color } | Margin { 4_px }));
     } else {
-        auto style = Modifier {} | Padding { 12_px } | AUI_REACT(BackgroundSolidV2 { **color }) | Margin { 4_px };
+        auto style = Modifier {} | Padding { 12_px } | AUI_REACT(SolidFill { **color }) | Margin { 4_px };
         if (strategy == PaintStrategy::IDLE_RIPPLE) {
             style = std::move(style) | Ripple {};
         } else if (strategy == PaintStrategy::ACTIVE_RIPPLE) {

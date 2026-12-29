@@ -9,8 +9,8 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-#include <AUI/ASS/Property/BackgroundSolidV2.h>
-#include <AUI/ASS/Property/BackgroundImageV2.h>
+#include <AUI/ASS/Property/SolidFill.h>
+#include <AUI/ASS/Property/ImageFill.h>
 #include <range/v3/all.hpp>
 #include <AUI/View/ARadioButton.h>
 #include <AUI/View/ARadioGroup.h>
@@ -188,7 +188,7 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
                         AThread::main()->enqueue(container, [container, drawable] {
                             auto view = makeView(View {
                                 .modifier = Modifier {} | FixedSize { 80_dp, 20_dp } |
-                                            BackgroundImageV2 { .image = drawable, .sizing = Sizing::COVER } |
+                                            ImageFill { .image = drawable, .sizing = Sizing::COVER } |
                                             Margin { 4_dp } | ACursor::POINTER,
                             });
                             AObject::connect(view->clicked, view, [] {
@@ -413,7 +413,7 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
                     },
                     WordWrap {} += AUI_FOR(i, *state->colors) {
                         return Horizontal {
-                            .modifier = Modifier {} | BackgroundSolidV2 { i, AShapeRoundedRectangle { 6_pt } } |
+                            .modifier = Modifier {} | SolidFill { i, AShapeRoundedRectangle { 6_pt } } |
                                         Margin { 2_dp, 4_dp },
                         } += {
                             Label { .modifier = TextColor { i.readableBlackOrWhite() }, .text = i.toString() },
@@ -685,7 +685,7 @@ ResponsiveLayout {} += {
                          _<AView> blackRect = Stacked {} += {
                              Stacked {
                                  .modifier = Modifier {} | FixedSize { 200_dp, 100_dp } |
-                                             BackgroundSolidV2 { AColor::BLACK } | TextColor { AColor::WHITE } |
+                                             SolidFill { AColor::BLACK } | TextColor { AColor::WHITE } |
                                              ATextAlign::CENTER,
                              } += {
                                  textButton("Hi"),
@@ -723,7 +723,7 @@ ResponsiveLayout {} += {
                          Centered {
                              .modifier = Modifier {} | Expanding { 1, 0 } |
                                          Backdrop { Backdrop::GaussianBlur { 9_dp } } |
-                                         BackgroundSolidV2 { AColor::WHITE.transparentize(0.5f) },
+                                         SolidFill { AColor::WHITE.transparentize(0.5f) },
                          } += {
                              Label { .modifier = Margin { 1_dp, 16_dp }, .text = "Blur" },
                          },

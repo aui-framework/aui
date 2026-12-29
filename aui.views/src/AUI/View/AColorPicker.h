@@ -12,7 +12,7 @@
 #include <AUI/Render/ABrush.h>
 #include <AUI/Util/AAngleRadians.h>
 #include <AUI/ASS/Property/BackgroundGradient.h>
-#include <AUI/ASS/Property/BackgroundSolidV2.h>
+#include <AUI/ASS/Property/SolidFill.h>
 #include <AUI/ASS/Property/Border.h>
 #include <AUI/ASS/Property/Expanding.h>
 #include <AUI/ASS/Property/Margin.h>
@@ -39,7 +39,7 @@ struct ColorView {
     static _<AView> render(ColorView p) {
         auto color = std::move(p.color);
         return Centered { .modifier = std::move(p.modifier) } += {
-            View { .modifier = AUI_REACT(Modifier {} | ass::BackgroundSolidV2 { *color } | ass::Expanding {}) },
+            View { .modifier = AUI_REACT(Modifier {} | ass::SolidFill { *color } | ass::Expanding {}) },
         };
     }
 };
@@ -87,7 +87,7 @@ private:
         };
         auto handle = View {
             .modifier = Modifier {} | ass::FixedSize { 3_px, {} } | ass::Expanding {} |
-                        ass::BackgroundSolidV2 { AColor::WHITE } | ass::Border { 1_px, AColor::BLACK } |
+                        ass::SolidFill { AColor::WHITE } | ass::Border { 1_px, AColor::BLACK } |
                         ass::Margin { 4_px, 0 },
         };
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 #pragma once
 
-#include <AUI/ASS/Property/BackgroundSolidV2.h>
+#include <AUI/ASS/Property/SolidFill.h>
 #include <AUI/ASS/Property/Expanding.h>
 #include <AUI/ASS/Property/FixedSize.h>
 #include <AUI/ASS/Property/FontSize.h>

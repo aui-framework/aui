@@ -3,7 +3,7 @@
 
 /// [projectButton]
 #include "Theme.h"
-#include <AUI/ASS/Property/BackgroundGradientV2.h>
+#include <AUI/ASS/Property/GradientFill.h>
 #include <AUI/ASS/Property/Clickable.h>
 #include <AUI/ASS/Property/Cursor.h>
 #include <AUI/ASS/Property/MinSize.h>
@@ -41,7 +41,7 @@ struct Button {
     }
 
 private:
-    static ass::BackgroundGradientV2 gradient(AColor start, AColor end, const AInteractionSource& interactions) {
+    static ass::GradientFill gradient(AColor start, AColor end, const AInteractionSource& interactions) {
         auto tint = [&](AColor color) {
             if (interactions.pressed()) {
                 return color.darker(colors::PRESS_SHADE);

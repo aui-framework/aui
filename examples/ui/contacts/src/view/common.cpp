@@ -10,7 +10,7 @@
  */
 
 #include "common.h"
-#include <AUI/ASS/Property/BackgroundSolidV2.h>
+#include <AUI/ASS/Property/SolidFill.h>
 #include <AUI/Util/UIBuildingHelpers.h>
 #include <AUI/Util/Declarative/Component.h>
 
@@ -18,5 +18,5 @@ using namespace ass;
 using namespace aui;
 
 _<AView> common_views::divider() {
-    return View { .modifier = Modifier {} | FixedSize { {}, 1_px } | BackgroundSolidV2 { AColor::GRAY } };
+    return View { .modifier = Modifier {} | FixedSize { {}, 1_px } | SolidFill { AColor::GRAY } };
 }

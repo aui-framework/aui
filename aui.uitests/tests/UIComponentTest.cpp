@@ -5,7 +5,7 @@
 #include <AUI/View/ATextField.h>
 #include <AUI/ASS/Property/Padding.h>
 #include <AUI/ASS/Property/FontSize.h>
-#include <AUI/ASS/Property/BackgroundSolidV2.h>
+#include <AUI/ASS/Property/SolidFill.h>
 
 namespace {
 namespace kit {
@@ -22,7 +22,7 @@ struct Panel {
 struct Badge {};
 
 aui::Modifier operator|(aui::Modifier modifier, Badge) {
-    return std::move(modifier) | ass::Padding { 8_dp } | ass::BackgroundSolidV2 { AColor::GREEN };
+    return std::move(modifier) | ass::Padding { 8_dp } | ass::SolidFill { AColor::GREEN };
 }
 
 struct MissingDefault {
@@ -136,7 +136,7 @@ TEST_F(UIComponentTest, ReactiveBackgroundReplacesButtonFill) {
     auto window = _new<AWindow>();
     auto color = _new<AProperty<AColor>>(AColor::GREEN);
     auto button = aui::makeView(aui::Button {
-        .modifier = AUI_REACT(aui::Modifier {} | ass::BackgroundSolidV2 { **color }),
+        .modifier = AUI_REACT(aui::Modifier {} | ass::SolidFill { **color }),
     });
     aui::setContent(*window, button);
     window->show();
@@ -208,7 +208,7 @@ TEST_F(UIComponentTest, RootFillsTheAvailableSpace) {
 TEST_F(UIComponentTest, RootKeepsModifier) {
     using namespace ass;
     auto window = _new<AWindow>();
-    auto root = aui::Vertical { .modifier = Modifier {} | Padding { 16_dp } | BackgroundSolidV2 { AColor::RED } } += {
+    auto root = aui::Vertical { .modifier = Modifier {} | Padding { 16_dp } | SolidFill { AColor::RED } } += {
         aui::Label { .text = "Hello" },
     };
     aui::setContent(*window, root);
@@ -228,7 +228,7 @@ TEST_F(UIComponentTest, ReactivePaintOnlyRedrawsTheCurrentBranch) {
     int applications = 0;
     Modifier frame;
     frame.then([&](AView&) { ++applications; });
-    auto fill = Modifier {} | AUI_REACT(BackgroundSolidV2 { (++*paints, **alternate ? **second : **first) });
+    auto fill = Modifier {} | AUI_REACT(SolidFill { (++*paints, **alternate ? **second : **first) });
     auto view = aui::makeView(aui::View { .modifier = frame | fill | Padding { 6_px } });
     auto window = _new<AWindow>();
     aui::setContent(*window, view);
@@ -244,7 +244,7 @@ TEST_F(UIComponentTest, ReactivePaintOnlyRedrawsTheCurrentBranch) {
     EXPECT_EQ(applications, initial);
     EXPECT_FALSE(first->changed);
     EXPECT_TRUE(second->changed);
-    view->setModifier(BackgroundSolidV2 { AColor::GREEN });
+    view->setModifier(SolidFill { AColor::GREEN });
     EXPECT_FALSE(second->changed);
     EXPECT_FALSE(alternate->changed);
     const auto count = *paints;

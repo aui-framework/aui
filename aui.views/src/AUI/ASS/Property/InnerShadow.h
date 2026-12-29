@@ -19,25 +19,26 @@
 namespace ass {
 
 /**
- * @brief Border.
+ * @brief Inner box shadow.
  * @ingroup ass_properties
  * @details
- * Shape-aware equivalent of `Border`. Uses C++20 aggregate initialization.
+ * Shape-aware equivalent of `BoxShadowInner`. Uses C++20 aggregate initialization.
  *
  * ```cpp
- * BorderV2{ .width = 1_dp, .color = AColor::BLACK }
- * BorderV2{ .width = 1_dp, .color = AColor::BLACK, .shape = AShapeRoundedRectangle{ 8_dp } }
+ * InnerShadow{ .offsetX = 0_dp, .offsetY = 2_dp, .blurRadius = 4_dp, .color = AColor::BLACK }
+ * InnerShadow{ .offsetX = 0_dp, .offsetY = 2_dp, .blurRadius = 4_dp, .color = AColor::BLACK,
+ *                   .shape = AShapeRoundedRectangle{ 8_dp } }
  * ```
  */
-struct BorderV2 {
-    static constexpr bool IS_BACKGROUND = false;
-    API_AUI_VIEWS void draw(Modifier::RenderCtx ctx) const;
-
-    AMetric width;
+struct InnerShadow {
+    AMetric offsetX;
+    AMetric offsetY;
+    AMetric blurRadius;
+    AMetric spreadRadius;
     AColor color;
     AShape shape = AShapeRectangle{};
 };
 
-API_AUI_VIEWS Modifier operator|(Modifier thiz, BorderV2 value);
+API_AUI_VIEWS Modifier operator|(Modifier thiz, InnerShadow value);
 
-} // namespace ass
+}   // namespace ass

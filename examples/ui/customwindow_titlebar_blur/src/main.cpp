@@ -13,7 +13,7 @@
 #include "AUI/View/AButton.h"
 #include "AUI/View/ASpacerFixed.h"
 
-#include <AUI/ASS/Property/BackgroundSolidV2.h>
+#include <AUI/ASS/Property/SolidFill.h>
 #include <AUI/Platform/Entry.h>
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Util/UIBuildingHelpers.h>
@@ -57,7 +57,7 @@ AUI_ENTRY {
     auto titlebar =
         Titlebar {
             .modifier = Modifier {} | Backdrop { Backdrop::GaussianBlur { 32_dp } } |
-                        BackgroundSolidV2 { AColor::WHITE.transparentize(0.5f) },
+                        SolidFill { AColor::WHITE.transparentize(0.5f) },
         } += {
             Horizontal {} += {
                 Centered {} += {

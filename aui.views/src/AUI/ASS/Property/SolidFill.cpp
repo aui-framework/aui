@@ -9,13 +9,13 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-#include "BackgroundSolidV2.h"
+#include "SolidFill.h"
 #include <AUI/Render/IRenderer.h>
 #include <AUI/Render/ABrush.h>
 
 namespace ass {
 
-void BackgroundSolidV2::draw(Modifier::RenderCtx ctx) const {
+void SolidFill::draw(Modifier::RenderCtx ctx) const {
     ASolidBrush brush{color};
     auto size = glm::vec2(ctx.size);
     std::visit(aui::lambda_overloaded{
@@ -28,7 +28,7 @@ void BackgroundSolidV2::draw(Modifier::RenderCtx ctx) const {
     }, shape);
 }
 
-Modifier operator|(Modifier thiz, BackgroundSolidV2 value) {
+Modifier operator|(Modifier thiz, SolidFill value) {
     return thiz.background([value = std::move(value)](Modifier::RenderCtx ctx) {
         value.draw(ctx);
     });

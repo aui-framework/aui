@@ -47,7 +47,7 @@ struct A2DTransform {
  *
  * ```cpp
  * #include <AUI/ASS/ASS.h>
- * #include <AUI/ASS/Property/BackgroundSolidV2.h>
+ * #include <AUI/ASS/Property/SolidFill.h>
  * #include <AUI/Util/ALayoutInflater.h>
  * #include <AUI/Util/Declarative/Containers.h>
  * #include <AUI/View/A2FingerTransformArea.h>
@@ -61,7 +61,7 @@ struct A2DTransform {
  *     area->setModifier(Modifier {} | MinSize { 256_dp } | Border { 1_px, AColor::BLACK });
  *     auto target = Stacked {} += {
  *         Label {
- *             .modifier = Modifier {} | FixedSize { 200_dp, 100_dp } | BackgroundSolidV2 { AColor::BLACK } |
+ *             .modifier = Modifier {} | FixedSize { 200_dp, 100_dp } | SolidFill { AColor::BLACK } |
  *                         TextColor { AColor::WHITE } | ATextAlign::CENTER,
  *             .text = "A2FingerTransformArea",
  *         },

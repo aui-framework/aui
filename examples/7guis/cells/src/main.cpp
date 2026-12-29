@@ -9,7 +9,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-#include <AUI/ASS/Property/BackgroundSolidV2.h>
+#include <AUI/ASS/Property/SolidFill.h>
 #include <AUI/Platform/Entry.h>
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Util/UIBuildingHelpers.h>
@@ -48,7 +48,7 @@ static _<AView> cellView(const _<State>& state, glm::uvec2 position) {
         .content = AUI_REACT(displayValue(*state->spreadsheet[position].value)),
     });
     auto host = Stacked {
-        .modifier = Modifier {} | BackgroundSolidV2 { AColor::WHITE } | MinSize { {}, 20_dp },
+        .modifier = Modifier {} | SolidFill { AColor::WHITE } | MinSize { {}, 20_dp },
     } += {
         display,
     };

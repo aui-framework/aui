@@ -17,7 +17,7 @@
 #include "AUI/View/ADropdownList.h"
 #include "AUI/Model/AListModel.h"
 #include "AUI/View/ATextField.h"
-#include <AUI/ASS/Property/BackgroundSolidV2.h>
+#include <AUI/ASS/Property/SolidFill.h>
 #include "AUI/Platform/AMessageBox.h"
 
 using namespace aui;
@@ -50,7 +50,7 @@ AOptional<system_clock::time_point> parseDate(AStringView s) {
 /// [date_field]
 auto dateTextField(_<DateTextFieldState> state) {
     return makeView(TextField {
-        .modifier = AUI_REACT(Modifier {} | BackgroundSolidV2 {
+        .modifier = AUI_REACT(Modifier {} | SolidFill {
             state->parsed->hasValue() ? AColor::WHITE : AColor::RED,
         }),
         .text = state->parsed->hasValue() ? formatDate(state->parsed->value()) : AString {},

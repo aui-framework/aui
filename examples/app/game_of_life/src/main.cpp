@@ -9,7 +9,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-#include <AUI/ASS/Property/BackgroundSolidV2.h>
+#include <AUI/ASS/Property/SolidFill.h>
 #include <range/v3/all.hpp>
 
 #include <AUI/Platform/AWindow.h>
@@ -197,7 +197,7 @@ public:
               Centered {} += {
                 aui::withModifier(
                     _new<CellsView>(aui::ptr::fake_shared(&mCells)),
-                    Modifier {} | Expanding {} | BackgroundSolidV2 { AColor::BLACK }),
+                    Modifier {} | Expanding {} | SolidFill { AColor::BLACK }),
               },
             });
     }

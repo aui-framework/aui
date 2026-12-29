@@ -118,7 +118,7 @@
  * Pass a modifier chain to the component. Each label can have its own background.
  *
  * ```cpp
- * #include <AUI/ASS/Property/BackgroundSolidV2.h>
+ * #include <AUI/ASS/Property/SolidFill.h>
  * #include <AUI/ASS/Property/TextAlign.h>
  * #include <AUI/Util/Declarative/Containers.h>
  * #include <AUI/View/ALabel.h>
@@ -128,11 +128,11 @@
  *
  * auto content = Centered {} += {
  *     Label {
- *         .modifier = Modifier {} | BackgroundSolidV2 { AColor::RED } | ATextAlign::CENTER,
+ *         .modifier = Modifier {} | SolidFill { AColor::RED } | ATextAlign::CENTER,
  *         .text = "Hello",
  *     },
  *     Label {
- *         .modifier = BackgroundSolidV2 { 0x0000ff_rgb },
+ *         .modifier = SolidFill { 0x0000ff_rgb },
  *         .text = "World",
  *     },
  * };
@@ -142,7 +142,7 @@
  *
  * ```cpp
  * auto label = aui::makeView(aui::Label { .text = "Hello world" });
- * label->setModifier(aui::Modifier {} | ass::BackgroundSolidV2 { AColor::RED } | ATextAlign::CENTER);
+ * label->setModifier(aui::Modifier {} | ass::SolidFill { AColor::RED } | ATextAlign::CENTER);
  * ```
  *
  * ## Selectors
@@ -344,11 +344,11 @@
 *
 * ```cpp
 * #include <AUI/ASS/Property/Padding.h>
-* #include <AUI/ASS/Property/BackgroundSolidV2.h>
+* #include <AUI/ASS/Property/SolidFill.h>
 * #include <AUI/View/ALabel.h>
 *
 * auto badge = aui::Label {
-*     .modifier = aui::Modifier {} | ass::Padding { 4_dp } | ass::BackgroundSolidV2 { 0x86cfb7_rgb },
+*     .modifier = aui::Modifier {} | ass::Padding { 4_dp } | ass::SolidFill { 0x86cfb7_rgb },
 *     .text = "Ready",
 * };
 * ```

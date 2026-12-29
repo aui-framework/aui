@@ -13,7 +13,7 @@
 // Created by alex2772 on 12/9/20.
 //
 
-#include <AUI/ASS/Property/BackgroundSolidV2.h>
+#include <AUI/ASS/Property/SolidFill.h>
 #include <AUI/View/ANumberPicker.h>
 #include <AUI/View/AButton.h>
 #include <AUI/Traits/strings.h>
@@ -31,7 +31,7 @@ FractalWindow::FractalWindow() : AWindow("Mandelbrot set") {
     setLayout(std::make_unique<AHorizontalLayout>());
 
     auto centerPosDisplay = makeView(Label {
-        .modifier = Modifier {} | BackgroundSolidV2 { 0x80000000_argb } | Padding { 4_dp } |
+        .modifier = Modifier {} | SolidFill { 0x80000000_argb } | Padding { 4_dp } |
                     TextColor { 0xffffff_rgb } | FontSize { 11_pt },
         .text = "-",
     });

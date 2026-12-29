@@ -14,32 +14,29 @@
 #include <AUI/ASS/AShape.h>
 #include <AUI/Util/Declarative/Modifier.h>
 #include <AUI/Render/ABrush.h>
+#include <AUI/Common/AOptional.h>
+#include <AUI/Util/ALayoutDirection.h>
 
 namespace ass {
 
 /**
- * @brief Solid color background.
+ * @brief Gradient background.
  * @ingroup ass_properties
  * @details
- * Unlike the legacy `BackgroundSolid`, this struct carries an explicit `shape` field
- * (defaulting to `AShapeRectangle{}`), so render callbacks do not need to pull
- * `borderRadius` from the view.  Uses C++20 aggregate initialization — no constructors.
+ * Shape-aware equivalent of `BackgroundGradient`. Uses C++20 aggregate initialization.
  *
  * ```cpp
- * // rectangle
- * BackgroundSolidV2{ .color = AColor::RED }
- * // rounded rectangle
- * BackgroundSolidV2{ .color = AColor::RED, .shape = AShapeRoundedRectangle{ 8_dp } }
+ * GradientFill{ .gradient = ALinearGradientBrush{...}, .shape = AShapeRoundedRectangle{ 8_dp } }
  * ```
  */
-struct BackgroundSolidV2 {
+struct GradientFill {
     static constexpr bool IS_BACKGROUND = true;
     API_AUI_VIEWS void draw(Modifier::RenderCtx ctx) const;
 
-    AColor color;
+    AOptional<ALinearGradientBrush> gradient;
     AShape shape = AShapeRectangle{};
 };
 
-API_AUI_VIEWS Modifier operator|(Modifier thiz, BackgroundSolidV2 value);
+API_AUI_VIEWS Modifier operator|(Modifier thiz, GradientFill value);
 
 } // namespace ass

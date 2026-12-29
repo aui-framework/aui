@@ -18,7 +18,7 @@ Use the state to choose a color and the events when the exact contact position m
 auto input = _new<AInteractionSource>();
 auto style = aui::Modifier {}
     | ass::Clickable { .interactionSource = input, .onClick = save }
-    | AUI_REACT(ass::BackgroundSolidV2 {
+    | AUI_REACT(ass::SolidFill {
         input->pressed() ? 0x392693_rgb :
         input->hovered() ? 0x7756ed_rgb : 0x5c3cdb_rgb,
     })

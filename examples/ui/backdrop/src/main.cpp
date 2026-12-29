@@ -9,7 +9,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-#include <AUI/ASS/Property/BackgroundSolidV2.h>
+#include <AUI/ASS/Property/SolidFill.h>
 #include <range/v3/all.hpp>
 
 #include <AUI/Platform/Entry.h>
@@ -49,7 +49,7 @@ static auto headerWithContents(_<AView> content) {
                     Label {
                         .modifier = lens | AOverflow::HIDDEN_FROM_THIS | AOverflowMask::ROUNDED_RECT | shadow |
                                     Backdrop { Backdrop::LiquidFluid {}, Backdrop::GaussianBlur { 5_dp } } |
-                                    BackgroundSolidV2 {
+                                    SolidFill {
                                         AColor::WHITE.transparentize(0.5f),
                                         AShapeRoundedRectangle { 30_dp },
                                     },

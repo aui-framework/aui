@@ -13,12 +13,12 @@ function when an empty component appears in a list of children. Use `aui::makeVi
 explicitly, for example to request focus later.
 
 ```cpp
-#include <AUI/ASS/Property/BackgroundSolidV2.h>
+#include <AUI/ASS/Property/SolidFill.h>
 #include <AUI/ASS/Property/Padding.h>
 #include <AUI/View/AButton.h>
 
 auto panel = aui::Vertical {
-    .modifier = aui::Modifier {} | ass::Padding { 16_dp } | ass::BackgroundSolidV2 { 0x86cfb7_rgb },
+    .modifier = aui::Modifier {} | ass::Padding { 16_dp } | ass::SolidFill { 0x86cfb7_rgb },
 } += {
     aui::Label { .text = "Actions" },
     aui::Button { .onClick = [] { ALogger::info("Actions") << "Save"; } } += {
@@ -51,14 +51,14 @@ Define an overload next to your own type. Argument-dependent lookup finds it whe
 
 ```cpp
 #include <AUI/ASS/Property/Padding.h>
-#include <AUI/ASS/Property/BackgroundSolidV2.h>
+#include <AUI/ASS/Property/SolidFill.h>
 #include <AUI/View/ALabel.h>
 
 namespace my_org {
 struct Badge {};
 
 aui::Modifier operator|(aui::Modifier modifier, Badge) {
-    return std::move(modifier) | ass::Padding { 8_dp } | ass::BackgroundSolidV2 { 0x86cfb7_rgb };
+    return std::move(modifier) | ass::Padding { 8_dp } | ass::SolidFill { 0x86cfb7_rgb };
 }
 }
 
@@ -70,7 +70,7 @@ auto badge = aui::Label { .modifier = aui::Modifier {} | my_org::Badge {}, .text
 Wrap just the changing part in `AUI_REACT` to keep the chain and the view's layout in place.
 
 ```cpp
-#include <AUI/ASS/Property/BackgroundSolidV2.h>
+#include <AUI/ASS/Property/SolidFill.h>
 #include <AUI/ASS/Property/Padding.h>
 #include <AUI/ASS/Property/Ripple.h>
 #include <AUI/View/AButton.h>
@@ -78,7 +78,7 @@ Wrap just the changing part in `AUI_REACT` to keep the chain and the view's layo
 auto color = _new<AProperty<AColor>>(0x6746ed_rgb);
 auto button = aui::Button {
     .modifier = aui::Modifier {} | ass::Padding { 12_dp, 24_dp }
-        | AUI_REACT(ass::BackgroundSolidV2 { **color, ass::AShapeRoundedRectangle { 14_dp } })
+        | AUI_REACT(ass::SolidFill { **color, ass::AShapeRoundedRectangle { 14_dp } })
         | ass::Ripple { .radius = 14_dp },
     .onClick = [color] { *color = 0x167768_rgb; },
 } += {
@@ -87,8 +87,8 @@ auto button = aui::Button {
 ```
 
 The expression runs during painting. A change to a property it reads requests a redraw.
-Keep the expression free of side effects. This form supports `BackgroundSolidV2`, `BackgroundGradient`,
-`BackgroundGradientV2` and `BorderV2`. For changes to layout or the composition of the chain, wrap
+Keep the expression free of side effects. This form supports `SolidFill`, `BackgroundGradient`,
+`GradientFill` and `Stroke`. For changes to layout or the composition of the chain, wrap
 the complete modifier in `AUI_REACT`. See [Animating views](ui-animations.md) for a continuous transition.
 
 ## Build your own UI kit

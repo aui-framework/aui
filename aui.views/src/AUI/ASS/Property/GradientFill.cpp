@@ -9,14 +9,14 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-#include "BackgroundGradientV2.h"
+#include "GradientFill.h"
 #include <AUI/Render/IRenderer.h>
 #include <AUI/Render/ABrush.h>
 #include <AUI/Render/RenderHints.h>
 
 namespace ass {
 
-void BackgroundGradientV2::draw(Modifier::RenderCtx ctx) const {
+void GradientFill::draw(Modifier::RenderCtx ctx) const {
     if (!gradient) { return; }
     RenderHints::PushColor x(ctx.render);
     auto size = glm::vec2(ctx.size);
@@ -30,7 +30,7 @@ void BackgroundGradientV2::draw(Modifier::RenderCtx ctx) const {
     }, shape);
 }
 
-Modifier operator|(Modifier thiz, BackgroundGradientV2 value) {
+Modifier operator|(Modifier thiz, GradientFill value) {
     return thiz.background([value = std::move(value)](Modifier::RenderCtx ctx) {
         value.draw(ctx);
     });

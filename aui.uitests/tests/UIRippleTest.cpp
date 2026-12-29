@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-#include <AUI/ASS/Property/BackgroundSolidV2.h>
+#include <AUI/ASS/Property/SolidFill.h>
 #include <AUI/ASS/Property/FixedSize.h>
 #include <AUI/ASS/Property/Ripple.h>
 #include <AUI/Test/UI/ScreenshotAnalyzer.h>
@@ -101,7 +101,7 @@ TEST_F(UIRippleTest, ClippedWaveChangesPixelsWithoutReapplyingLayoutProperties) 
     auto view = _new<AView>();
     auto state = _new<RippleState>(200ms);
     auto applications = _new<int>(0);
-    auto chain = Modifier {} | FixedSize { 80_px, 40_px } | BackgroundSolidV2 { AColor::BLACK };
+    auto chain = Modifier {} | FixedSize { 80_px, 40_px } | SolidFill { AColor::BLACK };
     chain.then([applications](AView&) { ++*applications; });
     view->setModifier(std::move(chain) | Ripple { .color = AColor::WHITE, .radius = 12_px, .state = state });
     window->setContents(Centered {} += {

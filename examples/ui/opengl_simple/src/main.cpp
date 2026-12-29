@@ -9,7 +9,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-#include <AUI/ASS/Property/BackgroundSolidV2.h>
+#include <AUI/ASS/Property/SolidFill.h>
 #include "AUI/GL/State.h"
 #include "AUI/Platform/ARenderingContextOptions.h"
 
@@ -149,7 +149,7 @@ AUI_ENTRY {
             Vertical {} += {
                 Vertical {
                     .modifier = Modifier {} | Padding { 16_dp } |
-                                BackgroundSolidV2 { AColor::WHITE.transparentize(0.5f) } |
+                                SolidFill { AColor::WHITE.transparentize(0.5f) } |
                                 MinSize { 150_dp, {} },
                 } += {
                     Label { .text = AUI_REACT(fmt::format("FPS: {:.1f}", *state->fps)) },

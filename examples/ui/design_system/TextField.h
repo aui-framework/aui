@@ -3,8 +3,8 @@
 
 /// [projectTextField]
 #include "Theme.h"
-#include <AUI/ASS/Property/BackgroundSolidV2.h>
-#include <AUI/ASS/Property/BorderV2.h>
+#include <AUI/ASS/Property/SolidFill.h>
+#include <AUI/ASS/Property/Stroke.h>
 #include <AUI/ASS/Property/Expanding.h>
 #include <AUI/ASS/Property/VerticalAlign.h>
 #include <AUI/ASS/Property/MinSize.h>
@@ -34,8 +34,8 @@ struct TextField {
         AObject::connect(editor->focusState, AUI_SLOT(focused)::setValue);
         auto style = aui::Modifier {} | Padding { layout::CONTROL_PADDING, layout::FIELD_INSET }
                      | LayoutSpacing { layout::FIELD_GAP } | MinSize { {}, layout::FIELD_HEIGHT }
-                     | BackgroundSolidV2 { AColor::WHITE, shape }
-                     | AUI_REACT(BorderV2 { layout::OUTLINE, **focused ? colors::FOCUS : colors::OUTLINE, shape });
+                     | SolidFill { AColor::WHITE, shape }
+                     | AUI_REACT(Stroke { layout::OUTLINE, **focused ? colors::FOCUS : colors::OUTLINE, shape });
         auto frame = aui::Horizontal {
             .modifier = AUI_REACT(style | *modifier),
         } += {

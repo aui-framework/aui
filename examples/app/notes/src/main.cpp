@@ -22,7 +22,7 @@
 #include "AUI/View/ADrawableView.h"
 #include "AUI/Json/Conversion.h"
 #include "AUI/IO/AFileInputStream.h"
-#include <AUI/ASS/Property/BackgroundSolidV2.h>
+#include <AUI/ASS/Property/SolidFill.h>
 #include "AUI/Platform/AMessageBox.h"
 #include "AUI/View/ASpacerFixed.h"
 #include <AUI/Layout/AStackedLayout.h>
@@ -64,7 +64,7 @@ _<AView> notePreview(const _<Note>& note, _<AProperty<_<Note>>> current) {
     };
 
     const auto preview = Modifier {} | Padding { 4_dp, 8_dp } | Margin { 4_dp, 8_dp };
-    const auto selected = preview | BackgroundSolidV2 { AColor::WHITE, AShapeRoundedRectangle { 8_dp } };
+    const auto selected = preview | SolidFill { AColor::WHITE, AShapeRoundedRectangle { 8_dp } };
     return Vertical {
         .modifier = AUI_REACT(*current == note ? selected : preview),
     } += {
@@ -231,7 +231,7 @@ public:
         };
         /// [selection]
         auto editor = Vertical {
-            .modifier = Modifier {} | Expanding {} | MinSize { 200_dp } | BackgroundSolidV2 { AColor::WHITE },
+            .modifier = Modifier {} | Expanding {} | MinSize { 200_dp } | SolidFill { AColor::WHITE },
         } += {
             Centered {} += {
                 deleteButton,

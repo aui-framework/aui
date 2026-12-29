@@ -2,7 +2,7 @@
 #pragma once
 
 #include "Interaction.h"
-#include <AUI/ASS/Property/BorderV2.h>
+#include <AUI/ASS/Property/Stroke.h>
 #include <AUI/ASS/Property/Ripple.h>
 
 namespace material {
@@ -27,9 +27,9 @@ struct Button {
         auto padding = p.style == Style::TEXT ? layout::TEXT_BUTTON_PADDING : layout::BUTTON_PADDING;
         auto face = aui::Modifier {} | FixedSize { {}, layout::BUTTON_HEIGHT } | Padding { 0_dp, padding };
         if (p.style == Style::FILLED) {
-            face = face | BackgroundSolidV2 { color::PRIMARY, shape };
+            face = face | SolidFill { color::PRIMARY, shape };
         } else if (p.style == Style::OUTLINED) {
-            face = face | BorderV2 { layout::OUTLINE, color::OUTLINE, shape };
+            face = face | Stroke { layout::OUTLINE, color::OUTLINE, shape };
         }
         auto modifier = std::move(p.modifier);
         auto action = aui::Modifier {} | FixedSize { {}, layout::TOUCH_TARGET }
@@ -38,7 +38,7 @@ struct Button {
                       | Ripple { .color = ink.transparentize(0.84f), .radius = layout::BUTTON_RADIUS };
         return aui::Centered { .modifier = AUI_REACT(action | *modifier) } += {
             aui::Centered {
-                .modifier = face | AUI_REACT(BackgroundSolidV2 { stateLayer(ink, *interactions), shape }),
+                .modifier = face | AUI_REACT(SolidFill { stateLayer(ink, *interactions), shape }),
             } += {
                 aui::Label {
                     .modifier = textStyle(typography::LABEL_LARGE, ink),

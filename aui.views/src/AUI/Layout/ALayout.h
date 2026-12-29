@@ -399,7 +399,7 @@ class AViewContainer;
  * Use these examples in an `AWindow` method. Include the layout and component headers in the source file.
  *
  * ```cpp
- * #include <AUI/ASS/Property/BackgroundSolidV2.h>
+ * #include <AUI/ASS/Property/SolidFill.h>
  * #include <AUI/Util/UIBuildingHelpers.h>
  * #include <AUI/View/AButton.h>
  * #include <AUI/View/ASpacerExpanding.h>
@@ -489,7 +489,7 @@ class AViewContainer;
  *       using namespace aui;
  *       setContents(
  *         Stacked {} += {
- *           Stacked { .modifier = Modifier {} | ass::BackgroundSolidV2 { 0xff0000_rgb } | ass::Expanding {} },
+ *           Stacked { .modifier = Modifier {} | ass::SolidFill { 0xff0000_rgb } | ass::Expanding {} },
  *           Label { .text = "Test" },
  *         }
  *       );

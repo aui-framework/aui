@@ -113,7 +113,7 @@ public:
      * @brief Evaluate a paint property at draw time. Its dependencies request a repaint only.
      * @details
      * Keep layout properties outside the expression, e.g.
-     * `Modifier {} | Padding { 12_dp } | AUI_REACT(BackgroundSolidV2 { *color })`.
+     * `Modifier {} | Padding { 12_dp } | AUI_REACT(SolidFill { *color })`.
      */
     template <class F, class Paint = std::remove_cvref_t<std::invoke_result_t<F>>>
         requires requires(const Paint& paint, RenderCtx ctx) {

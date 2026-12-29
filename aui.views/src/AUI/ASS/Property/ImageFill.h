@@ -27,11 +27,11 @@ namespace ass {
  * Shape-aware equivalent of `BackgroundImage`. Uses C++20 aggregate initialization.
  *
  * ```cpp
- * BackgroundImageV2{ .image = ":icon.svg"_url }
- * BackgroundImageV2{ .image = ":icon.svg"_url, .shape = AShapeRoundedRectangle{ 8_dp } }
+ * ImageFill{ .image = ":icon.svg"_url }
+ * ImageFill{ .image = ":icon.svg"_url, .shape = AShapeRoundedRectangle{ 8_dp } }
  * ```
  */
-struct BackgroundImageV2 {
+struct ImageFill {
     /**
      * @brief Url to the image.
      * @details
@@ -79,6 +79,6 @@ struct BackgroundImageV2 {
     AShape shape = AShapeRectangle {};
 };
 
-API_AUI_VIEWS Modifier operator|(Modifier thiz, BackgroundImageV2 value);
+API_AUI_VIEWS Modifier operator|(Modifier thiz, ImageFill value);
 
 }   // namespace ass

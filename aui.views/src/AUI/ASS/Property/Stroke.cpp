@@ -9,13 +9,13 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-#include "BorderV2.h"
+#include "Stroke.h"
 #include <AUI/Render/IRenderer.h>
 #include <AUI/Render/ABrush.h>
 
 namespace ass {
 
-void BorderV2::draw(Modifier::RenderCtx ctx) const {
+void Stroke::draw(Modifier::RenderCtx ctx) const {
     auto size = glm::vec2(ctx.size);
     float radius = std::visit(aui::lambda_overloaded{
         [](const AShapeRoundedRectangle& r) { return r.radius.getValuePx(); },
@@ -24,7 +24,7 @@ void BorderV2::draw(Modifier::RenderCtx ctx) const {
     ctx.render.roundedRectangleBorder(ASolidBrush{color}, {0, 0}, size, radius, width);
 }
 
-Modifier operator|(Modifier thiz, BorderV2 value) {
+Modifier operator|(Modifier thiz, Stroke value) {
     return thiz.renderBehind([value = std::move(value)](Modifier::RenderCtx ctx) {
         value.draw(ctx);
     });

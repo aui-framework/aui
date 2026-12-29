@@ -15,7 +15,7 @@
 #include "AUI/Platform/AWindow.h"
 #include <AUI/Util/UIBuildingHelpers.h>
 #include <AUI/Util/Declarative/Component.h>
-#include <AUI/ASS/Property/BackgroundSolidV2.h>
+#include <AUI/ASS/Property/SolidFill.h>
 #include "AUI/View/AScrollArea.h"
 #include <AUI/View/ATextField.h>
 #include <AUI/View/AText.h>
@@ -136,7 +136,7 @@ AUI_ENTRY {
             .text = AUI_REACT("{} contact(s)"_format(state->contactCount)),
         },
     };
-    const auto panelStyle = Modifier {} | Expanding {} | MinSize { 300_dp } | BackgroundSolidV2 { AColor::WHITE };
+    const auto panelStyle = Modifier {} | Expanding {} | MinSize { 300_dp } | SolidFill { AColor::WHITE };
     auto details = Stacked { .modifier = panelStyle } += AUI_FOR(
         contact, ranges::yield_if(state->selectedContact != nullptr, *state->selectedContact)) {
         return contactDetails(state, contact);
