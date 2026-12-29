@@ -25,8 +25,8 @@ _unique<AImeConnection::IServer> createServer(HWND window);
 
 /**
  * @brief Passes WM_IME_COMPOSITION to the connection.
- * @details The result string is committed, then the composition string becomes the preedit. Without either, the
- * composition was cancelled and the preedit is cleared.
+ * @details Commits any result, then refreshes the preedit for changes to its text, cursor or attributes.
+ * A message without any GCS flags cancels the composition and clears the preedit.
  */
 void handleComposition(HWND window, AImeConnection& connection, LPARAM changes);
 

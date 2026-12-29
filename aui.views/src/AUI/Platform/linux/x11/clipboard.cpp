@@ -200,7 +200,7 @@ AString PlatformAbstractionX11::getClipboardText() {
         return {};
     }
     return AString::fromUtf8(
-        std::string_view(reinterpret_cast<const char*>(property.data.get()), property.itemCount));
+        AStringView(reinterpret_cast<const char*>(property.data.get()), property.itemCount));
 }
 
 void PlatformAbstractionX11::xClipboardClear(const XSelectionClearEvent& event) {

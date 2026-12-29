@@ -17,6 +17,10 @@
 
 namespace {
 
+constexpr LPARAM PREEDIT_CHANGES = GCS_COMPSTR | GCS_COMPATTR | GCS_COMPCLAUSE | GCS_CURSORPOS | GCS_DELTASTART;
+constexpr LPARAM COMPOSITION_CHANGES = PREEDIT_CHANGES | GCS_COMPREADSTR | GCS_COMPREADATTR | GCS_COMPREADCLAUSE |
+                                      GCS_RESULTSTR | GCS_RESULTCLAUSE | GCS_RESULTREADSTR | GCS_RESULTREADCLAUSE;
+
 /**
  * @brief Input context of a window, released with it (ImmGetContext/ImmReleaseContext).
  */
@@ -120,18 +124,16 @@ void aui::win32::ime::handleComposition(HWND window, AImeConnection& connection,
             connection.commit(AString(result));
         }
     }
-    if (changes & GCS_COMPSTR) {
+    if (changes & PREEDIT_CHANGES) {
+        // The flags tell us which fields changed. Read the full state to preserve the other fields.
         const auto text = compositionString(context.get(), GCS_COMPSTR);
-        size_t cursor = text.size();
-        if (changes & GCS_CURSORPOS) {
-            cursor = size_t(std::max<LONG>(0, ImmGetCompositionStringW(context.get(), GCS_CURSORPOS, nullptr, 0)));
-        }
-        const auto [targetBegin, targetEnd] =
-            changes & GCS_COMPATTR ? targetClause(context.get()) : std::pair<size_t, size_t> {};
+        const LONG nativeCursor = ImmGetCompositionStringW(context.get(), GCS_CURSORPOS, nullptr, 0);
+        const size_t cursor = nativeCursor >= 0 ? size_t(nativeCursor) : text.size();
+        const auto [targetBegin, targetEnd] = targetClause(context.get());
         connection.preedit(AImeConnection::preeditFromUtf16(text, cursor, targetBegin, targetEnd));
         return;
     }
-    if (!(changes & GCS_RESULTSTR)) {
+    if (!(changes & COMPOSITION_CHANGES)) {
         connection.preedit({});
     }
 }

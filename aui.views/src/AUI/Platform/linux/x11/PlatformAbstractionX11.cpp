@@ -298,9 +298,6 @@ void PlatformAbstractionX11::xProcessEvent(XEvent& ev) {
         while (XPending(ourDisplay)) {
             AWindow::getWindowManager().watchdog().runOperation([&] {
                 XNextEvent(ourDisplay, &ev);
-                if (XFilterEvent(&ev, None)) {
-                    return;
-                }
                 _<AWindow> window;
                 switch (ev.type) {
                     case KeyPress:
@@ -313,6 +310,10 @@ void PlatformAbstractionX11::xProcessEvent(XEvent& ev) {
                             return;
                         }
                         break;
+                }
+                // XIM may synchronously publish a preedit while filtering a key. Check modal input first.
+                if (XFilterEvent(&ev, None)) {
+                    return;
                 }
                 switch (ev.type) {
                     case Expose: {
