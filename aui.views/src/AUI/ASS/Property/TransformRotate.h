@@ -36,6 +36,9 @@ namespace ass {
      * @ingroup ass_properties
      */
     struct TransformRotate {
+        static constexpr bool IS_BACKGROUND = false;
+        API_AUI_VIEWS void draw(Modifier::RenderCtx ctx) const;
+
         AAngleRadians angle;
     };
 

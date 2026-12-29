@@ -55,7 +55,6 @@
 class AWindow;
 class ASurface;
 class AViewContainerBase;
-class AAnimator;
 class AAssHelper;
 class AStylesheet;
 class ViewPropertiesView;
@@ -518,9 +517,6 @@ public:
     void setExpanding(int expanding) { setExpanding(glm::ivec2(expanding)); }
     void setExpanding() { setExpanding(2); }
 
-    const _<AAnimator>& getAnimator() const { return mAnimator; }
-
-    void setAnimator(const _<AAnimator>& animator);
     void getTransform(glm::mat4& transform) const;
 
     [[nodiscard]]
@@ -539,7 +535,7 @@ public:
     void setPosition(glm::ivec2 position);
 
     /**
-     * Set size ignoring all restrictions (i.e. min size, max size, fixed size, etc...). Used by AAnimator.
+     * Set size ignoring all restrictions (i.e. min size, max size, fixed size, etc...).
      * @param size
      */
     void setSizeForced(glm::ivec2 size) { mSize = size; }
@@ -1229,11 +1225,6 @@ private:
      * @see AView::isLayoutBoundary
      */
     bool enqueueAsLayoutRoot();
-
-    /**
-     * @brief Animation.
-     */
-    _<AAnimator> mAnimator;
 
     /**
      * @brief Controls how does the overflow (stencil) mask is produced.

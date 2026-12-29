@@ -98,7 +98,7 @@ The UI thread shares one clock across animated properties. Open **Animations** i
 or the `aui-remote` application to pause, step and change speed. The CLI has the same controls
 ([agentic-development]). Pause before triggering a state change to capture a specific point in the transition.
 A step always uses animation time, even at quarter speed. These controls apply to `animateAsState` and `Ripple`.
-Independent timers and view animators continue on their own schedules.
+Independent timers continue on their own schedules.
 
 For a deterministic test, give the animation its own clock and advance it explicitly.
 
@@ -117,26 +117,48 @@ clock->step(100ms);
 EXPECT_FLOAT_EQ(*value, 5.f);
 ```
 
-## Animators
+## Replace a view animator
 
-An animator ([AAnimator]) transforms how a view is painted over a period of time. Create one, set the duration in
-seconds and assign it to the view. The view is repainted continuously until the animation finishes.
+For a slide-in, animate a distance and use it in a paint modifier. Move the target to zero after creating
+the state. The same progress can drive rotation and scale, keeping all three effects synchronized.
 
 ```cpp
-auto animator = _new<ATranslationAnimator>(glm::vec2 { -100, 0 });   // slide in from the left
-animator->setDuration(0.3f);
-view->setAnimator(animator);
+#include <AUI/Animator/AnimatedState.h>
+#include <AUI/ASS/Property/TransformOffset.h>
+#include <AUI/ASS/Property/TransformRotate.h>
+#include <AUI/ASS/Property/TransformScale.h>
+#include <AUI/View/ALabel.h>
+
+using namespace std::chrono_literals;
+using namespace ass;
+
+auto target = _new<AProperty<float>>(0.f);
+auto progress = aui::animateAsState(AUI_REACT(**target), aui::Tween { .duration = 300ms });
+auto title = aui::Label {
+    .modifier = Modifier {}
+        | AUI_REACT(TransformOffset { 100_dp * (*progress - 1.f), 0_dp })
+        | AUI_REACT(TransformRotate { 15_deg * (*progress - 1.f) })
+        | AUI_REACT(TransformScale { 0.8f + 0.2f * *progress }),
+    .text = "Welcome",
+};
+*target = 1.f;
 ```
 
-The other stock animators are `ARotationAnimator` (between two [AAngleRadians], i.e., `0_deg` and `90_deg`) and
-`ASizeAnimator`. `AAnimator::combine({ a, b })` runs several at once; `setRepeating(true)` makes the animation loop
-(useful for a busy indicator like [ASpinner]); `setCurve` replaces the easing. Ready-made curves live in
-`aui::animation_curves` (`Linear`, `CubicBezier`, `Standard`).
+Paint modifiers run from left to right. Place a transform before a fill to move both the fill and the
+content. Put it after the fill to keep the background stationary. Rotation and scale pivot around the view
+center. These transforms leave layout and hit testing unchanged.
 
-Animators change only the painting: the layout and hit testing of the view are not affected, except for
-`ASizeAnimator`, which really changes the size.
+For a real resize, use an animated metric in `.modifier = AUI_REACT(Modifier {} | FixedSize { *width, 40_dp })`.
+This updates layout on each size change. A dropdown uses the same principle to grow its list and hit target
+together over 150 ms, anchored to the edge of the button.
 
-A custom animator is a class overriding `doAnimation(view, theta, renderer)` where `theta` goes from 0 to 1.
+Use a separate state for each independent duration or easing curve. Set `Tween::iterations` for repeated
+motion and `Tween::repeatMode` to play alternating iterations in reverse. With `.iterations = Tween::FOREVER`,
+a nonzero-duration tween repeats until you drop the last state handle or change the target.
+
+For custom painting, define a
+property with `static constexpr bool IS_BACKGROUND = false` and `void draw(ass::Modifier::RenderCtx ctx) const`.
+Use it in `Modifier {} | AUI_REACT(MyPaint { *progress })` to subscribe only the paint operation.
 
 ## Animating a property
 

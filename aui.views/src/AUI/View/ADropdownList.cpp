@@ -20,10 +20,28 @@
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Layout/AVerticalLayout.h>
 #include <AUI/Util/kAUI.h>
-#include <AUI/Animator/ATranslationAnimator.h>
-#include <AUI/Animator/ASizeAnimator.h>
+#include <AUI/Animator/AnimatedState.h>
 #include <AUI/Layout/AStackedLayout.h>
 #include <AUI/ASS/ASS.h>
+
+namespace {
+// Keep the popup surface stationary. The list and its hit target grow together from the edge next to the button.
+class DropdownLayout final : public AVerticalLayout {
+public:
+    DropdownLayout(const aui::AnimatedState<float>& reveal, bool above)
+      : progress(AUI_REACT(*reveal)), mAbove(above) {}
+
+    void layout(int x, int y, int width, int height) override {
+        const int visible = glm::round(height * *progress);
+        AVerticalLayout::layout(x, mAbove ? y + height - visible : y, width, visible);
+    }
+
+    APropertyPrecomputed<float> progress;
+
+private:
+    bool mAbove;
+};
+}   // namespace
 
 ADropdownList::ADropdownList(const _<IListModel<AString>>& model):
         ADropdownList()
@@ -105,35 +123,22 @@ void ADropdownList::onPointerReleased(const APointerReleasedEvent& event) {
         const int listWidth = (glm::max)(getWidth(), list->computeMinMaxAxis().max);
         const auto listSize = list->measure(AConstraints::fixedInline(listWidth));
         int listHeight = listSize.y + 2; // bias
-        auto comboBoxPos = getPositionInWindow();
-        unsigned usedPositionIndex;
+        const auto button = getPositionInWindow();
+        const auto below = button + glm::ivec2(0, getHeight());
+        const auto above = button - glm::ivec2(0, listHeight - 1);
+        const bool openAbove = below.y + listHeight > parentWindow->getHeight() && above.y >= 0;
         auto comboWindow = parentWindow->createOverlappingSurface(
-                [&](unsigned attempt) -> AOptional<glm::ivec2> {
-                    usedPositionIndex = attempt;
-                    switch (attempt) {
-                        case 0: return comboBoxPos + glm::ivec2(0, getHeight()); // below
-                        case 1: return comboBoxPos - glm::ivec2(0, listHeight - 1); // above
-                        default: return std::nullopt;
-                    }
-                },{
-                        listWidth,
-                        listHeight
-                });
-        comboWindow->setLayout(std::make_unique<AVerticalLayout>());
+            openAbove ? above : below, { listWidth, listHeight }, true);
+        using namespace std::chrono_literals;
+        auto target = _new<AProperty<float>>(0.f);
+        auto reveal = aui::animateAsState(AUI_REACT(**target), aui::Tween { .duration = 150ms });
+        auto layout = std::make_unique<DropdownLayout>(reveal, openAbove);
+        connect(layout->progress.changed, comboWindow, &AView::requestLayout);
+        comboWindow->setLayout(std::move(layout));
         comboWindow->addView(list);
         mComboWindow = comboWindow;
+        *target = 1.f;
 
-        // when list floats up from below, we should apply only size animation
-        if (usedPositionIndex == 0) {
-            list->setAnimator(_new<ASizeAnimator>(
-                    glm::ivec2{list->getWidth(), 0}) AUI_LET { it->setDuration(0.15f); });
-        } else {
-            // when list floats up from above, we should apply both position and size animations
-            list->setAnimator(AAnimator::combine({
-                                                         _new<ATranslationAnimator>(glm::ivec2(0, listHeight)) AUI_LET { it->setDuration(0.15f); },
-                                                         _new<ASizeAnimator>(glm::ivec2{list->getWidth(), 0}) AUI_LET { it->setDuration(0.15f); }
-                                                 }));
-        }
         connect(list->selectionChanged, this, [&](const AListModelSelection<AString>& s) {
             if (!s.getIndices().empty()) {
                 setSelectionId(s.getIndices().begin()->getRow());

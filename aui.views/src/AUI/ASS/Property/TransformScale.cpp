@@ -36,14 +36,17 @@ void ass::legacy::Property<ass::TransformScale>::updateInvalidPixelRect(ARect<in
 }
 
 namespace ass {
-Modifier operator|(Modifier thiz, TransformScale value) {
-    return thiz.renderBehind([value = std::move(value)](ass::Modifier::RenderCtx ctx) {
-        auto pivot = glm::vec2(ctx.size) / 2.f;
-        glm::mat4 m(1.f);
-        m = glm::translate(m, glm::vec3(pivot, 0.f));
-        m = glm::scale(m, glm::vec3(value.scale, 1.0f));
-        m = glm::translate(m, glm::vec3(-pivot, 0.f));
-        ctx.render.setTransform(m);
-    });
+void TransformScale::draw(Modifier::RenderCtx ctx) const {
+    auto pivot = glm::vec2(ctx.size) / 2.f;
+    glm::mat4 m(1.f);
+    m = glm::translate(m, glm::vec3(pivot, 0.f));
+    m = glm::scale(m, glm::vec3(scale, 1.0f));
+    m = glm::translate(m, glm::vec3(-pivot, 0.f));
+    ctx.render.setTransform(m);
+}
+
+Modifier operator|(Modifier modifier, TransformScale value) {
+    modifier.renderBehind([value = std::move(value)](Modifier::RenderCtx ctx) { value.draw(ctx); });
+    return modifier;
 }
 }   // namespace ass

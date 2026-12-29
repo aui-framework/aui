@@ -6,6 +6,7 @@
 #include <chrono>
 #include <cmath>
 #include <functional>
+#include <limits>
 #include <vector>
 
 namespace aui {
@@ -13,6 +14,9 @@ enum class RepeatMode { RESTART, REVERSE };
 
 /** Duration per iteration. A delay applies once, before the first iteration. */
 struct Tween {
+    static constexpr unsigned FOREVER = (std::numeric_limits<unsigned>::max)();
+
+
     std::chrono::milliseconds duration { 300 };
     std::chrono::milliseconds delay {};
     std::function<float(float)> easing = animation_curves::Standard {};

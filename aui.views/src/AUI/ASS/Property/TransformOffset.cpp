@@ -31,9 +31,12 @@ void ass::legacy::Property<ass::TransformOffset>::updateInvalidPixelRect(ARect<i
 }
 
 namespace ass {
-Modifier operator|(Modifier thiz, TransformOffset value) {
-    return thiz.renderBehind([value = std::move(value)](ass::Modifier::RenderCtx ctx) {
-        ctx.render.setTransform(glm::translate(glm::mat4(1.f), glm::vec3{value.offsetX, value.offsetY, 0.0}));
-    });
+void TransformOffset::draw(Modifier::RenderCtx ctx) const {
+    ctx.render.setTransform(glm::translate(glm::mat4(1.f), glm::vec3{offsetX, offsetY, 0.0}));
+}
+
+Modifier operator|(Modifier modifier, TransformOffset value) {
+    modifier.renderBehind([value = std::move(value)](Modifier::RenderCtx ctx) { value.draw(ctx); });
+    return modifier;
 }
 }   // namespace ass

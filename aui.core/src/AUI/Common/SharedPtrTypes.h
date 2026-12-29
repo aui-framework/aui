@@ -674,21 +674,21 @@ inline AArc<TO> _cast(std::shared_ptr<FROM>&& object)
  *   <tr>
  *     <td>
  *       ```cpp
- *       if (getAnimator()) getAnimator()->postRender(this);
+ *       if (getWindow()) getWindow()->flagRedraw();
  *       ```
  *     </td>
  *     <td>
  *       ```cpp
- *       AUI_NULLSAFE(getAnimator())->postRender(this);
+ *       AUI_NULLSAFE(getWindow())->flagRedraw();
  *       ```
  *     </td>
  *   </tr>
  * </table>
  *
- * which is shorter, avoids code duplication and calls <code>getAnimator()</code> only once because <code>AUI_NULLSAFE</code> expands to:
+ * which is shorter, avoids code duplication and calls <code>getWindow()</code> only once because <code>AUI_NULLSAFE</code> expands to:
  *
  * ```cpp
- * if (auto& _tmp = (getAnimator())) _tmp->postRender(this);
+ * if (auto& _tmp = (getWindow())) _tmp->flagRedraw();
  * ```
  *
  * Since `AUI_NULLSAFE` is a macro that expands to `if`, you can use `else` keyword:

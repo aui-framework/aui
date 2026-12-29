@@ -32,14 +32,17 @@ ass::legacy::PropertySlot ass::legacy::Property<ass::TransformRotate>::getProper
 }
 
 namespace ass {
-Modifier operator|(Modifier thiz, TransformRotate value) {
-    return thiz.renderBehind([value = std::move(value)](ass::Modifier::RenderCtx ctx) {
-        auto pivot = glm::vec2(ctx.size) / 2.f;
-        glm::mat4 m(1.f);
-        m = glm::translate(m, glm::vec3(pivot, 0.f));
-        m = glm::rotate(m, value.angle.radians(), glm::vec3{0, 0, 1});
-        m = glm::translate(m, glm::vec3(-pivot, 0.f));
-        ctx.render.setTransform(m);
-    });
+void TransformRotate::draw(Modifier::RenderCtx ctx) const {
+    auto pivot = glm::vec2(ctx.size) / 2.f;
+    glm::mat4 m(1.f);
+    m = glm::translate(m, glm::vec3(pivot, 0.f));
+    m = glm::rotate(m, angle.radians(), glm::vec3{0, 0, 1});
+    m = glm::translate(m, glm::vec3(-pivot, 0.f));
+    ctx.render.setTransform(m);
+}
+
+Modifier operator|(Modifier modifier, TransformRotate value) {
+    modifier.renderBehind([value = std::move(value)](Modifier::RenderCtx ctx) { value.draw(ctx); });
+    return modifier;
 }
 }   // namespace ass

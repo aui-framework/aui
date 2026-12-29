@@ -180,7 +180,8 @@ private:
             }
             const auto& tween = std::get<Tween>(spec);
             const bool reverse = tween.repeatMode == RepeatMode::REVERSE;
-            if (tween.duration.count() == 0 || elapsed / tween.duration >= tween.iterations) {
+            if (tween.duration.count() == 0 ||
+                (tween.iterations != Tween::FOREVER && elapsed / tween.duration >= tween.iterations)) {
                 finish(reverse && tween.iterations % 2 == 0 ? from : to);
                 return;
             }

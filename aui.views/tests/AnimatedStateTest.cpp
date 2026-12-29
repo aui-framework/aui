@@ -226,3 +226,17 @@ TEST_F(AnimatedStateTest, RejectsInvalidAnimationSpecs) {
     EXPECT_THROW((void)animateAsState(AUI_REACT(0.f), Tween { .iterations = 0 }, clock), AException);
     EXPECT_THROW((void)(Keyframes { { 0.7f, 1.f }, { 0.5f, 0.f } }), AException);
 }
+
+TEST_F(AnimatedStateTest, IndefiniteRepeatRunsUntilLastOwnerDropsIt) {
+    auto target = _new<AProperty<float>>(0.f);
+    linear.duration = 1ms;
+    linear.iterations = Tween::FOREVER;
+    {
+        auto progress = animateAsState(AUI_REACT(**target), linear, clock);
+        *target = 1.f;
+        clock->step(1ms * Tween::FOREVER + 500us);
+        EXPECT_TRUE(progress.isRunning());
+        EXPECT_FLOAT_EQ(*progress, 0.5f);
+    }
+    EXPECT_FALSE(clock->hasAnimations());
+}

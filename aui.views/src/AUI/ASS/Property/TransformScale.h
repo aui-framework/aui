@@ -28,6 +28,9 @@ namespace ass {
      * @ingroup ass_properties
      */
     struct TransformScale {
+        static constexpr bool IS_BACKGROUND = false;
+        API_AUI_VIEWS void draw(Modifier::RenderCtx ctx) const;
+
         glm::vec2 scale;
 
         TransformScale(float scaleX, float scaleY) : scale(scaleX, scaleY) {}

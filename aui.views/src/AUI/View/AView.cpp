@@ -25,7 +25,6 @@
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Url/AUrl.h>
 #include <AUI/Render/RenderHints.h>
-#include <AUI/Animator/AAnimator.h>
 #include <AUI/IO/AStringStream.h>
 #include <AUI/Util/kAUI.h>
 #include <AUI/ASS/AStylesheet.h>
@@ -147,9 +146,6 @@ void AView::drawStencilMask(ARenderContext ctx) {
 }
 
 void AView::postRender(ARenderContext ctx) {
-    if (mAnimator) {
-        mAnimator->postRender(this, ctx.render);
-    }
     popStencilIfNeeded(ctx);
 
     emit redrawn;
@@ -168,11 +164,6 @@ void AView::popStencilIfNeeded(ARenderContext ctx) {
 }
 
 void AView::render(ARenderContext ctx) {
-    if (mAnimator)
-        mAnimator->animate(this, ctx.render);
-
-    // ensureAssUpdated();
-
     // draw list
     for (unsigned i = 0; i <= int(ass::legacy::PropertySlot::SHADOW); ++i) {
         if (i == int(ass::legacy::PropertySlot::BACKGROUND_EFFECT))
@@ -581,12 +572,6 @@ void AView::updateEnableState() {
     setSignalsEnabled(mEnabled);
     emit customCssPropertyChanged();
     redraw();
-}
-
-void AView::setAnimator(const _<AAnimator>& animator) {
-    mAnimator = animator;
-    if (mAnimator)
-        mAnimator->setView(this);
 }
 
 glm::ivec2 AView::getPositionInWindow() const {
