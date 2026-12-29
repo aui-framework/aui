@@ -51,6 +51,7 @@ extern "C" {
 #include <dlfcn.h>
 }
 
+#include <cstdlib>
 #include <cxxabi.h>
 void restoreRt() {
     printf("restoreRt");
@@ -88,12 +89,14 @@ static void onSignal(int c, siginfo_t * info, void *_p __attribute__ ((__unused_
         case SIGSEGV:
         case SIGABRT:
             unblockSignal(c);
-#if !AUI_COMPILER_CLANG
-            std::exit(-1);
-            //throw e;
-#else
-            std::exit(-1);
-#endif
+            // The process state here is already broken. Unlike _Exit, std::exit runs atexit handlers and destructors
+            // of static objects inside the signal handler, causing secondary crashes that hide the original signal
+            // (observed on iOS: abort() -> onSignal -> std::exit -> static ~Lua -> lua_close -> SIGSEGV).
+            // std::_Exit is async-signal-safe and leaves static objects alone. No explicit flushing is needed: ALogger
+            // flushes both stdout and its log file on every entry (sinks receive their entries synchronously as well).
+            // Note that ALogger and AStacktrace::capture are not strictly async-signal-safe themselves - a deliberate
+            // tradeoff in favor of logging the crash reason.
+            std::_Exit(-1);
     }
 }
 
