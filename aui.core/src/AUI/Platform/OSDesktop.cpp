@@ -16,7 +16,6 @@
 #include <AUI/Thread/IEventLoop.h>
 #include <AUI/Common/AException.h>
 #include "AUI/Logging/ALogger.h"
-#include "AUI/Util/Util.h"
 #include "AUI/Util/kAUI.h"
 #include <AUI/Util/ACleanup.h>
 #include <AUI/Common/ATimer.h>
@@ -35,7 +34,6 @@
 using namespace std::chrono_literals;
 static constexpr auto MAX_PROCESSING_ITERATIONS_PER_FRAME = 100'000;
 static constexpr auto MAX_PROCESSING_TIME_FOR_ALL_TASKS = 10ms;
-static constexpr auto MAX_PROCESSING_TIME_FOR_ONE_TASK = 1ms;
 
 class UIThread: public AAbstractThread {
 public:
@@ -55,21 +53,7 @@ protected:
             auto f = std::move(mMessageQueue.messages().front());
             mMessageQueue.messages().pop_front();
             lock.unlock();
-            auto time = util::measureExecutionTime<microseconds>(f);
-            // TODO dynamically enable/disable logging
-            /*
-            ALOG_DEBUG("Performance")
-                    << "Executing:\n"
-                    << f.stacktrace
-                    << " - ...\n";
-            */
-
-            if (time >= MAX_PROCESSING_TIME_FOR_ONE_TASK) {
-                ALogger::warn("Performance")
-                    << "Execution of a task took " << time.count() << "us to execute which may cause UI lag.\n"
-                    << " - ...\n";
-            }
-
+            f();
             if (i % 10000 == 0) {
                 if (system_clock::now() - beginTime >= MAX_PROCESSING_TIME_FOR_ALL_TASKS) {
                     break;
