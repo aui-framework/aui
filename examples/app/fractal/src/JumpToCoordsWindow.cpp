@@ -31,39 +31,40 @@ JumpToCoordsWindow::JumpToCoordsWindow(_<FractalView> fractalView, AWindow* pare
       .parent = parent ? AOptional<Init::Parent>(Init::Parent { .window = *parent }) : std::nullopt,
       .resizable = false,
     }) {
-    auto re = _new<ATextField>();
-    auto im = _new<ATextField>();
-    auto scale = _new<ATextField>();
-
     auto pos = fractalView->getPlotPosition();
-    re->setText(AString::number(pos.x));
-    im->setText(AString::number(pos.y));
-    scale->setText(AString::number(fractalView->getPlotScale()));
+    auto re = makeView(TextField { .text = AString::number(pos.x) });
+    auto im = makeView(TextField { .text = AString::number(pos.y) });
+    auto scale = makeView(TextField { .text = AString::number(fractalView->getPlotScale()) });
 
     setContent(
         *this,
         Vertical { .modifier = LayoutSpacing { 4_dp } } += {
-          aui::form({
+          aui::withModifier(aui::form({
             { "Re="_as, re },
             { "Im="_as, im },
             { "Scale="_as, scale },
-          }) AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
+          }), LayoutSpacing { 4_dp }),
           Horizontal { .modifier = LayoutSpacing { 4_dp } } += {
             SpacerExpanding {},
-            _new<AButton>("Jump").connect(
-                &AButton::clicked, this,
-                [&, fractalView, re, im, scale]() {
-                    try {
-                        auto dRe = std::stod((*re->text()).toStdString());
-                        auto dIm = -std::stod((*re->text()).toStdString());
-                        auto dScale = std::stod((*re->text()).toStdString());
-                        fractalView->setPlotPositionAndScale(glm::dvec2 { dRe, dIm }, dScale);
-                        close();
-                    } catch (...) {
-                        AMessageBox::show(this, "Error", "Please check your values are valid numbers.");
-                    }
-                }) AUI_LET { it->setDefault(); },
-            _new<AButton>("Cancel").connect(&AButton::clicked, me::close),
+            Button {
+              .onClick = [this, fractalView, re, im, scale] {
+                  try {
+                      auto dRe = std::stod((*re->text()).toStdString());
+                      auto dIm = std::stod((*im->text()).toStdString());
+                      auto dScale = std::stod((*scale->text()).toStdString());
+                      fractalView->setPlotPositionAndScale(glm::dvec2 { dRe, dIm }, dScale);
+                      close();
+                  } catch (...) {
+                      AMessageBox::show(this, "Error", "Please check your values are valid numbers.");
+                  }
+              },
+              .isDefault = true,
+            } += {
+              Label { .text = "Jump" },
+            },
+            Button { .onClick = [this] { close(); } } += {
+              Label { .text = "Cancel" },
+            },
           },
         });
 

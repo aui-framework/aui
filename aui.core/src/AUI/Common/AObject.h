@@ -313,7 +313,7 @@ private:
  *
  * Basic example: (in context of member function of AView):
  * ```cpp
- * auto view = _new<AButton>("button"); // or whatever view
+ * auto view = aui::makeView(aui::Label { .text = "Click me" });
  * AUI_EMIT_FOREIGN(view, clicked);
  * ```
  *

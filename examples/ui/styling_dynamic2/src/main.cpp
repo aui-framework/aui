@@ -9,7 +9,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-/// [ACheckBox_example]
+/// [gradient_example]
 #include "AUI/View/AColorPicker.h"
 #include "AUI/View/AGroupBox.h"
 
@@ -17,7 +17,7 @@
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Util/UIBuildingHelpers.h>
 #include <AUI/Util/Declarative/Component.h>
-#include <AUI/View/ACheckBox.h>
+#include <AUI/View/ALabel.h>
 
 using namespace aui;
 using namespace ass;
@@ -27,18 +27,19 @@ struct State {
     AProperty<AColor> colorBottom = AColor::BLUE;
 };
 
-struct Gradient {
-    ModifierArg modifier;
+/// [compose_modifiers]
+static Modifier gradient(AColor top, AColor bottom) {
+    return BackgroundGradient { top, bottom, 180_deg };
+}
 
-    static _<AView> render(Gradient p) {
-        auto view = _new<AView>();
-        std::move(p.modifier).bindTo(AUI_SLOT(view)::setModifier);
-        return view;
-    }
-};
+static Modifier preview(AColor top, AColor bottom) {
+    static const auto frame = Modifier {} | MinSize { 100_dp, 100_dp } | Expanding {};
+    return frame | gradient(top, bottom);
+}
+/// [compose_modifiers]
 
 struct TitledColorPicker {
-    ModifierArg modifier;
+    contract::In<Modifier> modifier;
     contract::In<AString> title = "Color picker";
     contract::In<AColor> color;
     std::function<void(AColor)> onColorChanged;
@@ -62,11 +63,7 @@ AUI_ENTRY {
     auto state = _new<State>();
     window->setContents(
         Horizontal {} += {
-          Gradient {
-            .modifier = AUI_REACT(
-                Modifier {} | BackgroundGradient(state->colorTop, state->colorBottom, 180_deg) |
-                MinSize { 100_dp, 100_dp }),
-          },
+          View { .modifier = AUI_REACT(preview(*state->colorTop, *state->colorBottom)) },
           Vertical {} += {
             TitledColorPicker {
               .title = "Top",
@@ -84,4 +81,4 @@ AUI_ENTRY {
     return 0;
 }
 
-/// [ACheckBox_example]
+/// [gradient_example]

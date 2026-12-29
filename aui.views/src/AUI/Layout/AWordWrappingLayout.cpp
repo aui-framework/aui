@@ -20,14 +20,7 @@
 void AWordWrappingLayout::addView(const _<AView>& view, AOptional<size_t> index) {
     ALinearLayout::addView(view, index);
 
-    if (index) {
-        if (mViewEntry.size() <= *index) {
-            mViewEntry.resize(*index + 1);
-        }
-        mViewEntry[*index] = AViewEntry{ view };
-    } else {
-        mViewEntry << AViewEntry{ view };
-    }
+    mViewEntry.insert(mViewEntry.begin() + index.valueOr(mViewEntry.size()), AViewEntry { view });
 }
 
 void AWordWrappingLayout::removeView(aui::no_escape<AView> view, size_t index) {

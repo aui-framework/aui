@@ -10,6 +10,8 @@
  */
 
 /// [ACheckBox_example]
+#include <AUI/ASS/Property/LayoutSpacing.h>
+#include <AUI/ASS/Property/Padding.h>
 #include <AUI/Platform/Entry.h>
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Util/UIBuildingHelpers.h>
@@ -30,14 +32,13 @@ _<AView> minimalCheckBox(contract::In<bool> checked, std::function<void(bool)> o
 }
 
 AUI_ENTRY {
-    auto window = _new<AWindow>("Checkbox", 300_dp, 100_dp);
+    auto window = _new<AWindow>("Text color", 260_dp, 84_dp);
     auto state = _new<State>();
-    window->setContents(
-        Vertical {} += {
-          minimalCheckBox(AUI_REACT(state->checked), [=](bool checked) { state->checked = checked; }),
-          Label { .modifier = AUI_REACT(Modifier {} | TextColor { state->checked ? AColor::GREEN : AColor::RED }),
-                  .text = "This label reflects checkbox state." },
-        });
+    aui::setContent(*window, Vertical { .modifier = Modifier {} | Padding { 16_dp } | LayoutSpacing { 12_dp } } += {
+                                 minimalCheckBox(AUI_REACT(state->checked), [=](bool checked) { state->checked = checked; }),
+                                 Label { .modifier = AUI_REACT(Modifier {} | TextColor { state->checked ? AColor::GREEN : AColor::RED }),
+                                         .text = "This text follows the checkbox." },
+                             });
     window->show();
     return 0;
 }

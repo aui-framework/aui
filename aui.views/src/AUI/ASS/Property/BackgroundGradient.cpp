@@ -35,14 +35,22 @@ ass::legacy::PropertySlot ass::legacy::Property<ass::BackgroundGradient>::getPro
     return ass::legacy::PropertySlot::BACKGROUND_SOLID;
 }
 namespace ass {
-Modifier operator|(Modifier thiz, BackgroundGradient value) {
-    return thiz.renderBehind([value = std::move(value)](ass::Modifier::RenderCtx ctx) {
-        if (!value.gradient) {
-            return;
-        }
-        RenderHints::PushColor x(ctx.render);
+void BackgroundGradient::draw(Modifier::RenderCtx ctx) const {
+    if (!gradient) {
+        return;
+    }
+    RenderHints::PushColor x(ctx.render);
 
-        ctx.render.rectangle(ABrush(*value.gradient), { 0, 0 }, glm::vec2(ctx.size));
+    if (ctx.view && ctx.view->getBorderRadius() > 0) {
+        ctx.render.roundedRectangle(ABrush(*gradient), {}, ctx.size, ctx.view->getBorderRadius());
+    } else {
+        ctx.render.rectangle(ABrush(*gradient), {}, ctx.size);
+    }
+}
+
+Modifier operator|(Modifier thiz, BackgroundGradient value) {
+    return thiz.background([value = std::move(value)](ass::Modifier::RenderCtx ctx) {
+        value.draw(ctx);
     });
 }
 }   // namespace ass

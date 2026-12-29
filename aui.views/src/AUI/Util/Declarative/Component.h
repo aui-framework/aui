@@ -9,16 +9,21 @@ namespace aui {
 using ass::Modifier;
 using Children = ui_building::ViewGroup;
 
-/** A single style property, a modifier chain or a reactive expression returning a chain. */
-struct ModifierArg : contract::In<Modifier> {
-    using contract::In<Modifier>::In;
-    ModifierArg() : contract::In<Modifier>(Modifier {}) {}
+/** Attach a constant or reactive modifier to a retained view, preserving its concrete type. */
+template <std::derived_from<AView> T>
+_<T> withModifier(_<T> view, contract::In<Modifier> modifier) {
+    AView* target = view.get();
+    std::move(modifier).bindTo(target, &AView::setModifier);
+    return view;
+}
 
-    template <class Property>
-        requires requires(Modifier m, Property p) {
-            { std::move(m) | std::move(p) } -> std::same_as<Modifier>;
-        }
-    ModifierArg(Property property) : contract::In<Modifier>(Modifier {} | std::move(property)) {}
+/** An empty surface for drawing or sizing with modifiers. */
+struct View {
+    contract::In<Modifier> modifier;
+
+    static _<AView> render(View p) {
+        return withModifier(_new<AView>(), std::move(p.modifier));
+    }
 };
 
 namespace detail {
@@ -37,7 +42,7 @@ concept StaticRender = requires(T p, Args... args) {
 /** An aggregate describing a view. The framework calls its static render function. */
 template <class T>
 concept Component = requires(T p) {
-    requires std::same_as<decltype(p.modifier), ModifierArg>;
+    requires std::same_as<decltype(p.modifier), contract::In<Modifier>>;
     requires std::is_aggregate_v<T>;
     requires detail::RETURNS_VIEW<decltype(T::render(std::move(p)))>;
 } && (detail::StaticRender<T> || detail::StaticRender<T, Children>);

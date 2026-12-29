@@ -11,6 +11,9 @@
 
 #include "Methods.h"
 
+#include <AUI/Animator/AAnimationClock.h>
+#include <AUI/Thread/AThread.h>
+
 #include "AUI/View/AScrollArea.h"
 #include "AUI/View/AScrollAreaViewport.h"
 #include "Poller.h"
@@ -51,6 +54,35 @@ bool contains(const ARect<int>& outer, const ARect<int>& inner) {
 }   // namespace
 
 void registerWindowMethods(JsonRpcDispatcher& dispatcher, RefTable& refs) {
+    dispatcher.registerMethod("animation.clock", JsonRpcDispatcher::Handler([](const AJson& params) {
+        const auto pause = params.containsOpt("paused");
+        const auto step = params.containsOpt("stepMs");
+        const auto scale = params.containsOpt("scale");
+        if ((pause && !pause->isBool()) || (step && (!step->isInt() || step->asInt() < 0))
+            || (scale && (!scale->isNumber() || !(scale->asNumber() >= 0.01 && scale->asNumber() <= 100)))
+            || (pause && step && !pause->asBool())) {
+            throw RpcException(rpc_code::INVALID_PARAMS, "invalid animation clock parameters",
+                               "use paused (bool), stepMs (nonnegative integer, pauses) or scale (0.01..100)");
+        }
+        return AThread::main()->async([params] {
+            auto clock = AAnimationClock::current();
+            if (auto v = params.containsOpt("scale")) {
+                clock->setScale(float(v->asNumber()));
+            }
+            if (auto v = params.containsOpt("paused")) {
+                clock->setPaused(v->asBool());
+            }
+            if (auto v = params.containsOpt("stepMs")) {
+                clock->step(std::chrono::milliseconds(v->asInt()));
+            }
+            return AJson {
+                { "paused", clock->paused() },
+                { "scale", double(clock->scale()) },
+                { "active", clock->hasAnimations() },
+            };
+        });
+    }));
+
     // params: width, height, windowId (optional), timeoutMs (default 3000)
     dispatcher.registerMethod("window.resize", JsonRpcDispatcher::Handler([&refs](const AJson& params) {
         const glm::ivec2 requested { sizeParam(params, "width"), sizeParam(params, "height") };

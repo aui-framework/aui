@@ -9,6 +9,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
+#include <AUI/ASS/Property/BackgroundSolidV2.h>
 #include <range/v3/all.hpp>
 
 #include <AUI/Platform/Entry.h>
@@ -27,53 +28,37 @@ using namespace aui;
 using namespace ass;
 
 static auto headerWithContents(_<AView> content) {
-    auto result = Stacked {} += {
-        (ScrollArea {} += {
-content,
-}) AUI_OVERRIDE_STYLE {
-              Expanding(),
-              Padding { 80_dp, 0, 0 },
-            } AUI_LET {
-            it->setExtraStylesheet(AStylesheet {
-              {
-                c(".scroll-viewport"),
-                AOverflow::VISIBLE,
-              },
-            }); },
+    const auto lens = Modifier {} | FixedSize { 60_dp } | BorderRadius { 30_dp } |
+                      Padding { 0 } | ATextAlign::CENTER;
+    const auto shadow = BoxShadow { 0, 32_dp, 32_dp, AColor::BLACK.transparentize(0.8f) };
+    auto scroll = ScrollArea { .modifier = Modifier {} | Expanding {} | Padding { 80_dp, 0, 0 } } += {
+        std::move(content),
+    };
+    scroll->setExtraStylesheet(AStylesheet {
+        { c(".scroll-viewport"), AOverflow::VISIBLE },
+    });
+    return Stacked {} += {
+        scroll,
         Vertical { .modifier = Expanding {} } += {
-          (Centered {} += {
-            Horizontal {} += {
-                  Label { .text = "boll" } AUI_OVERRIDE_STYLE {
-                      FixedSize { 60_dp },
-                      BorderRadius { 60_dp / 2.f },
-                      Padding { 0 },
-                      ATextAlign::CENTER,
-                      Backdrop {
-                          Backdrop::LiquidFluid {},
-                      },
-//                      Border { 1_dp, AColor::GRAY.transparentize(0.7f) },
-                      BoxShadow { 0, 32_dp, 32_dp, AColor::BLACK.transparentize(0.8f) },
-                  },
-                  Label { .text = "boll" } AUI_OVERRIDE_STYLE {
-                      FixedSize { 60_dp },
-                      BorderRadius { 60_dp / 2.f },
-                      Padding { 0 },
-                      ATextAlign::CENTER,
-                      AOverflow::HIDDEN_FROM_THIS,
-                      AOverflowMask::ROUNDED_RECT,
-                      Backdrop {
-                          Backdrop::LiquidFluid {},
-                          Backdrop::GaussianBlur { 5_dp },
-                      },
-//                      Border { 1_dp, AColor::GRAY.transparentize(0.6f) },
-                      BoxShadow { 0, 32_dp, 32_dp, AColor::BLACK.transparentize(0.8f) },
-                      BackgroundSolid { AColor::WHITE.transparentize(0.5f) },
-                  },
-              },
-          }) AUI_OVERRIDE_STYLE { Padding { 50_dp } },
+            Centered { .modifier = Padding { 50_dp } } += {
+                Horizontal {} += {
+                    Label {
+                        .modifier = lens | shadow | Backdrop { Backdrop::LiquidFluid {} },
+                        .text = "boll",
+                    },
+                    Label {
+                        .modifier = lens | AOverflow::HIDDEN_FROM_THIS | AOverflowMask::ROUNDED_RECT | shadow |
+                                    Backdrop { Backdrop::LiquidFluid {}, Backdrop::GaussianBlur { 5_dp } } |
+                                    BackgroundSolidV2 {
+                                        AColor::WHITE.transparentize(0.5f),
+                                        AShapeRoundedRectangle { 30_dp },
+                                    },
+                        .text = "boll",
+                    },
+                },
+            },
         },
     };
-    return result;
 }
 
 AUI_ENTRY {
@@ -81,10 +66,10 @@ AUI_ENTRY {
 
     window->setContents(headerWithContents(
         Centered {} += {
-          (Vertical { .modifier = Expanding {} } += {
-             (Centered {} += {
-                Icon { .url = ":logo.svg" } AUI_OVERRIDE_STYLE { FixedSize { 128_dp } },
-              }) AUI_OVERRIDE_STYLE { FixedSize { 500_dp, {} } },
+          Vertical { .modifier = Modifier {} | Expanding {} | MaxSize { 550_dp, {} } | Padding { 16_dp } } += {
+             Centered { .modifier = FixedSize { 500_dp, {} } } += {
+                Icon { .modifier = FixedSize { 128_dp }, .url = ":logo.svg" },
+              },
              AText::fromString(
                  "    — Eh bien, mon prince. Gênes et Lucques ne sont plus que des apanages, des "
                  "поместья, de la famille Buonaparte. Non, je vous préviens que si vous ne me dites pas "
@@ -113,7 +98,7 @@ AUI_ENTRY {
                  "свойственны состаревшемуся в свете и при дворе значительному человеку. Он подошел к "
                  "Анне Павловне, поцеловал ее руку, подставив ей свою надушенную и сияющую лысину, и "
                  "покойно уселся на диване."),
-           }) AUI_OVERRIDE_STYLE { MaxSize { 550_dp, {} }, Padding { 16_dp } },
+           },
         }));
 
     window->show();

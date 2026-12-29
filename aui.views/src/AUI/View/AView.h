@@ -403,6 +403,8 @@ public:
      */
     virtual bool consumesClick(const glm::ivec2& pos);
 
+    [[nodiscard]] bool hasClickModifier() const noexcept { return mAppliedModifier.clickable(); }
+
     /**
      * @brief Returns the [padding](AView::mPadding).
      * @return padding
@@ -1285,6 +1287,8 @@ private:
      * Stored and re-applied after style updates to ensure it always takes effect.
      */
     ass::Modifier mAppliedModifier;
+    struct ModifierState;
+    std::unique_ptr<ModifierState> mModifierState;
 
     /**
      * @brief Called when parent's enable state is changed. Overridden in AViewContainer.

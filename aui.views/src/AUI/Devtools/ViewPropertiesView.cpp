@@ -152,7 +152,7 @@ void ViewPropertiesView::setTargetView(const _<AView>& targetView) {
             Label { .text = "Add \"DevtoolsTest\" stylesheet name" },
         },
         GroupBox { .title = Label { .text = "Visibility" } } += {
-            AUI_DECLARATIVE_FOR(i, aui::enumerate::ALL_VALUES<Visibility>, AVerticalLayout) {
+            Vertical {} += AUI_FOR(i, aui::enumerate::ALL_VALUES<Visibility>) {
                 return RadioButton {
                     .checked = AUI_REACT(targetView->visibility() == i),
                     .onClick = [=] { targetView->visibility() = i; },

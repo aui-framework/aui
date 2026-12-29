@@ -22,7 +22,7 @@ TEST_F(PairingDialogTest, CodeCanBeTypedRightAway) {
         dialog->onCharEntered(c);
         uitest::frame();
     }
-    By::type<ATextField>().check(text("123456"));
+    By::type<AAbstractTextField>().check(text("123456"));
 }
 
 /**

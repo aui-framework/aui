@@ -20,20 +20,39 @@ static constexpr auto POTENTIAL_PERFORMANCE_ISSUE_VIEWS_COUNT_THRESHOLD = 100;
 static constexpr auto INITIAL_MEASUREMENT_VIEWS_COUNT_LIMIT = 64;
 static constexpr auto LOG_TAG = "AForEachUIBase";
 
+AForEachUIBase::~AForEachUIBase() {
+    detachViewport();
+}
+
 void AForEachUIBase::setModelImpl(AForEachUIBase::List model) {
-    if (auto w = getWindow()) {
-        mLastKnownWindow = w;
-    }
+    const auto firstIndex = mCache && getViewsCache() ? mCache->firstIndex : 0;
+    const auto anchor = firstIndex && !getViews().empty() ? getViews().first() : nullptr;
     putOurViewsToSharedCache();
     mViewsModelCapabilities = model.capabilities();
     mViewsModel = std::move(model);
-    mLastOnLayoutSize = {};
+    mLastViewportSize = {};
 
     ensureViewport();
     if (auto viewport = mViewport.lock();
         viewport && getLayout() && getParent() != nullptr && !isModelEmpty() && getWidth() > 0 && getHeight() > 0) {
         mCache.emplace();
         mLastInflatedScroll = glm::ivec2(*viewport->scroll());
+
+        // Recreate iterators after a page append, keeping the same keyed window when
+        // its first row still occurs at the same offset in the new range.
+        if (anchor) {
+            auto it = mViewsModel.iteratorAt(firstIndex);
+            if (it != mViewsModel.end()) {
+                addView(it);
+                if (getViews().first() == anchor) {
+                    mCache->firstIndex = firstIndex;
+                    layoutLazyWindow();
+                } else {
+                    removeAllViews();
+                    mCache->items.clear();
+                }
+            }
+        }
         inflate();
         clearUnusedSharedCacheEntries();
     } else {
@@ -114,116 +133,101 @@ AMinMaxAxis AForEachUIBase::onComputeIntrinsicMinMaxAxis(int height) {
 }
 
 void AForEachUIBase::onViewGraphSubtreeChanged() {
-//    ALOG_DEBUG(LOG_TAG) << this << "(" << AReflect::name(this) << ") onViewGraphSubtreeChanged";
     AViewContainerBase::onViewGraphSubtreeChanged();
-    if (auto w = getWindow()) {
-        mLastKnownWindow = w;
+    detachViewport();
+    ensureViewport();
+    // An enclosing list may have replaced the subrange from which our rows were made.
+    putOurViewsToSharedCache();
+}
+
+void AForEachUIBase::detachViewport() {
+    if (auto viewport = mViewport.lock()) {
+        viewport->scroll().changed.clearAllOutgoingConnectionsWith(this);
+        if (mTracksLazyRows) {
+            --viewport->mLazyRowLists;
+        }
     }
+    mViewport.reset();
+    mLastViewportSize = {};
+    mLastInflatedScroll.reset();
+}
 
-    AUI_DEFER {
-        // if parent [AUI_DECLARATIVE_FOR] was invalidated, it would call ours onViewGraphSubtreeChanged. We might depend
-        // on parent's [AUI_DECLARATIVE_FOR] subrange, so we put our views to shared cache.
-        putOurViewsToSharedCache();
-    };
-
-    AUI_NULLSAFE(mViewport.lock())->scroll().changed.clearAllOutgoingConnectionsWith(this);
-    auto viewport = findViewport();
-    if (!viewport) {
-        mViewport.reset();
+void AForEachUIBase::ensureViewport() {
+    if (mViewport.lock()) {
         return;
     }
-
+    auto viewport = findViewport();
+    if (!viewport) {
+        return;
+    }
+    mViewport = viewport;
+    mTracksLazyRows = getLayout() && getLayout()->getLayoutDirection() == ALayoutDirection::VERTICAL;
+    if (mTracksLazyRows) {
+        ++viewport->mLazyRowLists;
+    }
     connect(viewport->scroll().changed, [this](glm::uvec2 scroll) {
-        static ASpinlockMutex ignoreScrollUpdates;
-        auto lock = aui::ptr::manage_shared(new std::unique_lock(ignoreScrollUpdates, std::try_to_lock));
-        if (!lock->owns_lock()) {
+        if (mScrollUpdateQueued) {
             return;
         }
-        const auto diffVec = glm::ivec2(scroll) - mLastInflatedScroll.valueOr(glm::ivec2 { 0 });
-        const auto diff = diffVec.x + diffVec.y;
-        if (glm::abs(diff) < INFLATE_THRESHOLD_PX) {
+        const auto axis = axisMask().x ? 0 : 1;
+        const auto previous = mLastInflatedScroll.valueOr(glm::ivec2(0))[axis];
+        if (glm::abs(int(scroll[axis]) - previous) < INFLATE_THRESHOLD_PX) {
             return;
         }
-        mLastInflatedScroll = glm::ivec2(scroll);
 
-        getThread()->enqueue([this, keepMeAlive = shared_from_this(), diff, viewport = mViewport.lock(), lock = std::move(lock)] {
-            if (getParent() == nullptr) {
-                // lost parent before queue message was processed - no need to operate.
+        // Coalesce updates per list and read the latest position after rapid scroll events.
+        mScrollUpdateQueued = true;
+        getThread()->enqueue([this, keepMeAlive = shared_from_this(), viewport = mViewport.lock(), axis] {
+            AUI_DEFER { mScrollUpdateQueued = false; };
+            if (!getParent() || !viewport || viewport != mViewport.lock() || !mCache) {
                 return;
             }
+            const auto current = glm::ivec2(*viewport->scroll());
+            const auto diff = current[axis] - mLastInflatedScroll.valueOr(glm::ivec2(0))[axis];
+            if (diff == 0) {
+                return;
+            }
+            mLastInflatedScroll = current;
             inflate({ .backward = diff < 0, .forward = diff > 0 });
             mLastInflatedScroll = *viewport->scroll();
         });
     });
-    mLastInflatedScroll.reset();
-    mViewport = std::move(viewport);
+
 }
 
 void AForEachUIBase::onLayout(glm::ivec2 size) {
-    if (auto window = getWindow()) {
-        mLastKnownWindow = window;
-    }
-    if (!getLayout()) {
-        AViewContainerBase::onLayout(size);
-        clearUnusedSharedCacheEntries();
-        mLastOnLayoutSize = size;
-        return;
-    }
-
-    auto viewport = mViewport.lock();
-    if (!viewport) {
-        if (!mCache) {
-            mCache.emplace();
-            removeAllViews();
-            for (auto i = mViewsModel.begin(); i != mViewsModel.end(); ++i) {
-                addView(i);
+    if (getLayout()) {
+        if (auto viewport = mViewport.lock()) {
+            if (!mCache || mLastViewportSize != viewport->getSize()) {
+                if (!mCache) {
+                    mCache.emplace();
+                }
+                mLastViewportSize = viewport->getSize();
+                mLastInflatedScroll = glm::ivec2(*viewport->scroll());
+                inflate();
             }
+        } else if (!mCache) {
+            materializeAllViewsForMeasurement();
         }
+    }
+    if (mViewport.lock() && mCache && !mCache->items.empty()) {
+        layoutLazyWindow();
+    } else {
         AViewContainerBase::onLayout(size);
-        clearUnusedSharedCacheEntries();
-        mLastOnLayoutSize = size;
-        return;
     }
-
-    if (!mLastInflatedScroll) {
-        mLastInflatedScroll = -calculateOffsetWithinViewportSlidingSurface();
-    }
-
-    if (!mCache) {
-        mCache.emplace();
-        inflate();
-    }
-
-    if (getViews().empty()) {
-        AViewContainerBase::onLayout(size);
-        clearUnusedSharedCacheEntries();
-        mLastOnLayoutSize = size;
-        return;
-    }
-
-    int diff = [&] {
-        switch (getLayout()->getLayoutDirection()) {
-            case ALayoutDirection::HORIZONTAL:
-                return mLastOnLayoutSize.x - size.x;
-
-            case ALayoutDirection::VERTICAL:
-                return mLastOnLayoutSize.y - size.y;
-
-            case ALayoutDirection::NONE:
-                break;
-        }
-        return 0;
-    }();
-    if (diff == 0) {
-        AViewContainerBase::onLayout(size);
-        clearUnusedSharedCacheEntries();
-        mLastOnLayoutSize = size;
-        return;
-    }
-    inflate({ .backward = diff < 0, .forward = diff > 0 });
-    AViewContainerBase::onLayout(size);
     clearUnusedSharedCacheEntries();
-    mLastOnLayoutSize = size;
+}
+
+void AForEachUIBase::layoutLazyWindow() {
+    // The parent has not measured the new rows yet. Using the old size would shrink all
+    // rows into the previous window and an infinite range could never reach the target.
+    auto size = getSize();
+    if (getLayout()->getLayoutDirection() == ALayoutDirection::HORIZONTAL) {
+        size.x = AViewContainerBase::onIntrinsicMeasure(AConstraints::fixedBlock(size.y)).x;
+    } else {
+        size.y = AViewContainerBase::onIntrinsicMeasure(AConstraints::fixedInline(size.x)).y;
+    }
+    AViewContainerBase::onLayout(size);
 }
 
 void AForEachUIBase::inflate(aui::for_each_ui::detail::InflateOpts opts) {
@@ -248,6 +252,7 @@ void AForEachUIBase::inflate(aui::for_each_ui::detail::InflateOpts opts) {
     const auto viewport = mViewport.lock();
 
     bool needsMinSizeUpdate = false;
+    const auto axis = axisMask().x ? 0 : 1;
 
     auto posWithinSlidingSurface = calculateOffsetWithinViewportSlidingSurface();
     auto lastScroll = glm::max(mLastInflatedScroll.valueOr(glm::ivec2(0)), glm::ivec2(0));
@@ -260,7 +265,7 @@ void AForEachUIBase::inflate(aui::for_each_ui::detail::InflateOpts opts) {
                     lastScroll - posWithinSlidingSurface + glm::ivec2(INFLATE_STEP_PX) + viewport->getSize() * 3;
                 auto firstValidView =
                     ranges::find_if(getViews() | ranges::views::reverse, [&](const _<AView>& view) {
-                        return glm::all(glm::lessThanEqual(view->getPosition(), uninflateFrom));
+                        return view->getPosition()[axis] <= uninflateFrom[axis];
                     }).base();
                 if (firstValidView == getViews().end()) {
                     return;
@@ -273,7 +278,7 @@ void AForEachUIBase::inflate(aui::for_each_ui::detail::InflateOpts opts) {
                 const auto uninflateFrom =
                     lastScroll - posWithinSlidingSurface - glm::ivec2(INFLATE_STEP_PX) - viewport->getSize() * 2;
                 auto firstValidView = ranges::find_if(getViews(), [&](const _<AView>& view) {
-                    return glm::all(glm::greaterThan(view->getPosition() + view->getSize(), uninflateFrom));
+                    return view->getPosition()[axis] + view->getSize()[axis] > uninflateFrom[axis];
                 });
                 if (firstValidView == getViews().begin()) {
                     return;
@@ -282,7 +287,11 @@ void AForEachUIBase::inflate(aui::for_each_ui::detail::InflateOpts opts) {
                     return;
                 }
 
-                removeViews({ getViews().begin(), firstValidView });
+                viewport->compensateLayoutUpdatesByScroll(*firstValidView, [&] {
+                    removeViews({ getViews().begin(), firstValidView });
+                    layoutLazyWindow();
+                }, axisMask());
+                lastScroll = glm::ivec2(*viewport->scroll());
             }();
         }
     }
@@ -293,13 +302,13 @@ void AForEachUIBase::inflate(aui::for_each_ui::detail::InflateOpts opts) {
         auto inflateTill =
             lastScroll - glm::ivec2(INFLATE_STEP_PX) - posWithinSlidingSurface - getViews().first()->getPosition();
         for (auto it = mCache->items.first().iterator;
-             it != mViewsModel.begin() && glm::all(glm::lessThanEqual(inflateTill, glm::ivec2(0)));) {
+             it != mViewsModel.begin() && inflateTill[axis] <= 0;) {
             --it;
             auto prevFirstView = getViews().first();
             addView(it, 0);
 
             viewport->compensateLayoutUpdatesByScroll(
-                prevFirstView, [this] { AViewContainerBase::onLayout(getSize()); }, axisMask());
+                prevFirstView, [this] { layoutLazyWindow(); }, axisMask());
             auto diff = prevFirstView->getPosition() - getViews().first()->getPosition();
             inflateTill += diff;
 
@@ -322,17 +331,30 @@ void AForEachUIBase::inflate(aui::for_each_ui::detail::InflateOpts opts) {
             }
             return mViewsModel.begin();
         }();
+        const auto trailingEdge = [&] {
+            if (getViews().empty()) {
+                return 0;
+            }
+            const auto& last = getViews().last();
+            return last->getPosition()[axis] + last->getSize()[axis];
+        };
+        int stalled = 0;
         for (; it != end; ++it) {
-            if (!getViews().empty()) {
-                const auto& lastView = getViews().last();
-                if (glm::any(glm::greaterThanEqual(lastView->getPosition() + lastView->getSize(), inflateTill))) {
-                    break;
-                }
+            const int before = trailingEdge();
+            if (!getViews().empty() && before >= inflateTill[axis]) {
+                break;
             }
             addView(it);
             needsMinSizeUpdate = true;
             viewport->compensateLayoutUpdatesByScroll(
-                getViews().first(), [this] { AViewContainerBase::onLayout(getSize()); }, axisMask());
+                getViews().first(), [this] { layoutLazyWindow(); }, axisMask());
+            if (mViewsModelCapabilities.infinite) {
+                // A stream of hidden or zero-size rows cannot advance a pixel-based window.
+                stalled = trailingEdge() > before ? 0 : stalled + 1;
+                if (stalled >= INITIAL_MEASUREMENT_VIEWS_COUNT_LIMIT) {
+                    break;
+                }
+            }
         }
     }
 
@@ -379,6 +401,9 @@ void AForEachUIBase::addView(List::iterator iterator, AOptional<std::size_t> ind
         at = mCache->items.begin() + *index;
     }
     entry.iterator = std::move(iterator);
+    if (index && *index == 0) {
+        --mCache->firstIndex;
+    }
     mCache->items.insert(at, std::move(entry));
 }
 
@@ -390,6 +415,9 @@ void AForEachUIBase::removeViews(aui::range<AVector<_<AView>>::const_iterator> i
     AUI_ASSERT(getViews().size() == mCache->items.size());
     auto idx = std::distance(getViews().begin(), iterators.begin());
     auto size = iterators.size();
+    if (idx == 0) {
+        mCache->firstIndex += size;
+    }
     AViewContainerBase::removeViews(iterators);
     mCache->items.erase(mCache->items.begin() + idx, mCache->items.begin() + idx + size);
 }
@@ -417,13 +445,6 @@ _<AScrollAreaViewport> AForEachUIBase::findViewport() {
         }
     }
     return nullptr;
-}
-
-void AForEachUIBase::ensureViewport() {
-    if (mViewport.lock()) {
-        return;
-    }
-    mViewport = findViewport();
 }
 
 void AForEachUIBase::ensureViewsForMeasurement(AConstraints constraints) {

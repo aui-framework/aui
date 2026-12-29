@@ -33,6 +33,9 @@ namespace ass {
  * ```
  */
 struct BackgroundSolidV2 {
+    static constexpr bool IS_BACKGROUND = true;
+    API_AUI_VIEWS void draw(Modifier::RenderCtx ctx) const;
+
     AColor color;
     AShape shape = AShapeRectangle{};
 };

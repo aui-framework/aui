@@ -21,7 +21,7 @@ TEST(ARulerArea, WrappedViewIsHitThroughExpandingOverlay) {
         Vertical { .modifier = ass::Expanding {} } += {
             Horizontal {} += {
                 SpacerExpanding {},
-                _new<AButton>("M"),
+                aui::Button {} += { aui::Label { .text = "M" }, },
             },
         },
     };

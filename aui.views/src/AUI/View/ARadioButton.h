@@ -184,7 +184,7 @@ namespace aui {
  */
 /// [RadioButton_component]
 struct RadioButton {
-    ModifierArg modifier;
+    contract::In<Modifier> modifier;
     contract::In<bool> checked = false;
     std::function<void()> onClick;
 
@@ -192,10 +192,9 @@ struct RadioButton {
         auto radio = _new<ARadioButton>(singleContent(std::move(content)));
         std::move(p.checked).bindTo(AUI_SLOT(radio->circle()->checked)::setValue);
         if (p.onClick) {
-            AObject::connect(radio->circle()->checked, AObject::GENERIC_OBSERVER, std::move(p.onClick));
+            AObject::connect(radio->clicked, AObject::GENERIC_OBSERVER, std::move(p.onClick));
         }
-        std::move(p.modifier).bindTo(AUI_SLOT(radio)::setModifier);
-        return radio;
+        return aui::withModifier(std::move(radio), std::move(p.modifier));
     }
 };
 /// [RadioButton_component]

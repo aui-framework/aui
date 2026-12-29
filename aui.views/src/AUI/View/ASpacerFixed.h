@@ -94,14 +94,13 @@ namespace aui {
  */
 /// [SpacerFixed_component]
 struct SpacerFixed {
-    ModifierArg modifier;
+    contract::In<Modifier> modifier;
     contract::In<AMetric> space = 0_dp;
 
     static _<ASpacerFixed> render(SpacerFixed p) {
         auto view = _new<ASpacerFixed>(0_dp);
         std::move(p.space).bindTo(AUI_SLOT(view)::setSpace);
-        std::move(p.modifier).bindTo(AUI_SLOT(view)::setModifier);
-        return view;
+        return aui::withModifier(std::move(view), std::move(p.modifier));
     }
 };
 /// [SpacerFixed_component]

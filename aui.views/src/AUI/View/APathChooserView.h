@@ -30,7 +30,7 @@
  */
 class API_AUI_VIEWS AFileChooserView: public AViewContainerBase {
 private:
-    _<ATextField> mPathField;
+    _<AAbstractTextField> mPathField;
     AAsyncHolder mAsync;
 
 public:
@@ -80,7 +80,7 @@ public:
  */
 class API_AUI_VIEWS ADirChooserView: public AViewContainerBase {
 private:
-    _<ATextField> mPathField;
+    _<AAbstractTextField> mPathField;
     AAsyncHolder mAsync;
 
 public:

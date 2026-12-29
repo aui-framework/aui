@@ -167,8 +167,10 @@ In addition to the previous example, we'd create some window:
 class TestWindow: public AWindow {
 public:
     TestWindow() {
-        setContents(Centered {
-            _new<AButton>("Hello!")
+        setContents(aui::Centered {} += {
+            aui::Button {} += {
+                aui::Label { .text = "Hello!" },
+            },
         });
     }
 };

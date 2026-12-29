@@ -24,10 +24,10 @@ public:
         setContents(
             Vertical {} += {
                 GroupBox { .title = Label { .text = "View" } } += {
-                    color_picker::ColorView { .color = AUI_REACT(**color) } AUI_OVERRIDE_STYLE {
-                        FixedSize(40_dp, 20_dp),
-                        Border { 1_px, AColor::BLACK },
-                        Padding { 2_px },
+                    color_picker::ColorView {
+                        .modifier = Modifier {} | FixedSize { 40_dp, 20_dp } | Border { 1_px, AColor::BLACK } |
+                                    Padding { 2_dp },
+                        .color = AUI_REACT(**color),
                     },
                 },
                 GroupBox { .title = Label { .text = "Sliders RGB" } } += {

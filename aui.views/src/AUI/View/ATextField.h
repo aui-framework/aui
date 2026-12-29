@@ -17,6 +17,38 @@
 #include "AAbstractTextField.h"
 #include <AUI/Util/ADataBinding.h>
 
+template <>
+struct ADataBindingDefault<AAbstractTextField, AString> {
+public:
+    static auto property(const _<AAbstractTextField>& view) { return view->text(); }
+
+    static void setup(const _<AAbstractTextField>& view) {}
+    static auto getGetter() { return (ASignal<AString> AAbstractTextField::*) &AAbstractTextField::textChanging; }
+    static auto getSetter() { return (void(AAbstractTextField::*)(const AString& t)) & AAbstractTextField::setText; }
+};
+
+namespace aui {
+/// [BasicTextField_component]
+struct BasicTextField {
+    contract::In<Modifier> modifier;
+    contract::In<AString> text = AString {};
+    std::function<void(AString)> onTextChanged;
+    bool password = false;
+    ATextInputType textInputType = ATextInputType::DEFAULT;
+
+    static _<AAbstractTextField> render(BasicTextField p) {
+        auto editor = _new<AAbstractTextField>();
+        editor->setPasswordMode(p.password);
+        editor->setTextInputType(p.textInputType);
+        std::move(p.text).bindTo(AUI_SLOT(editor)::setText);
+        if (p.onTextChanged) {
+            AObject::connect(editor->textChanging, AObject::GENERIC_OBSERVER, std::move(p.onTextChanged));
+        }
+        return withModifier(std::move(editor), std::move(p.modifier));
+    }
+};
+/// [BasicTextField_component]
+
 /**
  * @brief Editable field with text to receive a text input from the user.
  *
@@ -29,6 +61,10 @@
  * For composition use `aui::TextField`. Bind `text` to application state and update that state in
  * `onTextChanged`, which is called during user edits. Use the resulting view's `focus()` to place the
  * cursor after it has been added to the window.
+ *
+ * ++tab++ visits visible, enabled editors in tree order and wraps after the last editor. A frame around
+ * a `BasicTextField` does not add a tab stop. The editor owns the selection, so copying selected text skips
+ * any prefix or icon in the frame.
  *
  * ## Reading and writing the text
  *
@@ -64,51 +100,41 @@
  *
  * ## Build a text field for your UI kit
  *
- * Copy the component to add validation, set a keyboard type or connect your own input actions.
+ * The editor owns the cursor, selection, text input and focus. `aui::BasicTextField` gives you that
+ * editor without a border, background or padding. Put it inside a custom frame with a leading icon
+ * or add your own modifier. The stock `aui::TextField` decorates the same editor in place so clicks
+ * in the padding still reach the editor and `focus()` works on the returned view.
+ *
+ * <!-- aui:index_alias ATextField -->
+ * <!-- aui:component aui.views/src/AUI/View/ATextField.h BasicTextField_component -->
+ *
+ * Copy this wrapper for your UI kit and replace the `.input-field` class with your own decoration.
  *
  * <!-- aui:component aui.views/src/AUI/View/ATextField.h TextField_component -->
- */
-class API_AUI_VIEWS ATextField : public AAbstractTextField {
-public:
-    ATextField();
-    ~ATextField() override;
-
-protected:
-    bool isValidText(std::u32string_view text) override;
-};
-
-template <>
-struct ADataBindingDefault<ATextField, AString> {
-public:
-    static auto property(const _<ATextField>& view) { return view->text(); }
-
-    static void setup(const _<ATextField>& view) {}
-    static auto getGetter() { return (ASignal<AString> ATextField::*) &ATextField::textChanging; }
-    static auto getSetter() { return (void(ATextField::*)(const AString& t)) & ATextField::setText; }
-};
-
-namespace aui {
-/**
- * @brief An editable single-line field.
+ *
+ * This project uses a rounded frame and a prefix that stays outside the editable text.
+ * Clicking the prefix focuses the editor.
+ *
+ * <!-- aui:snippet examples/ui/design_system/TextField.h projectTextField -->
  */
 /// [TextField_component]
 struct TextField {
-    ModifierArg modifier;
+    contract::In<Modifier> modifier;
     contract::In<AString> text = AString {};
     std::function<void(AString)> onTextChanged;
     bool password = false;
     ATextInputType textInputType = ATextInputType::DEFAULT;
 
-    static _<ATextField> render(TextField p) {
-        auto view = _new<ATextField>();
-        view->setPasswordMode(p.password);
-        view->setTextInputType(p.textInputType);
-        std::move(p.text).bindTo(AUI_SLOT(view)::setText);
-        if (p.onTextChanged) {
-            AObject::connect(view->textChanging, AObject::GENERIC_OBSERVER, std::move(p.onTextChanged));
-        }
-        std::move(p.modifier).bindTo(AUI_SLOT(view)::setModifier);
-        return view;
+    static _<AAbstractTextField> render(TextField p) {
+        auto editor = makeView(BasicTextField {
+            .modifier = std::move(p.modifier),
+            .text = std::move(p.text),
+            .onTextChanged = std::move(p.onTextChanged),
+            .password = p.password,
+            .textInputType = p.textInputType,
+        });
+        editor->addAssName(".input-field");
+        return editor;
     }
 };
 /// [TextField_component]

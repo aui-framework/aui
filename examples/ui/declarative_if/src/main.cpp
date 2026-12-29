@@ -9,8 +9,8 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-#include "AUI/View/Dynamic.h"
-
+#include <AUI/ASS/Property/LayoutSpacing.h>
+#include <AUI/ASS/Property/Padding.h>
 #include <AUI/Platform/Entry.h>
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Util/UIBuildingHelpers.h>
@@ -24,22 +24,21 @@ struct State {
     AProperty<bool> showSpoiler = false;
 };
 
-_<AView> minimalCheckBox(_<AProperty<bool>> state) {
-    return CheckBox {
-        .checked = AUI_REACT(*state), .onCheckedChange = [state](bool checked) { *state = checked; }
-    } += {
-        Label { .text = "Show spoiler" },
-    };
-}
-
 AUI_ENTRY {
-    auto window = _new<AWindow>("Declarative if", 300_dp, 100_dp);
+    auto window = _new<AWindow>("Reactive visibility", 260_dp, 84_dp);
     auto state = _new<State>();
-    window->setContents(
-        Vertical {} += {
-          minimalCheckBox(AUI_PTR_ALIAS(state, showSpoiler)),
-          Dynamic { .content = AUI_REACT(state->showSpoiler ? Label { .text = "UwU" } : _<AView>(nullptr)) },
-        });
+    aui::setContent(*window, Vertical { .modifier = Modifier {} | Padding { 16_dp } | LayoutSpacing { 12_dp } } += {
+                                 CheckBox {
+                                     .checked = AUI_REACT(state->showSpoiler),
+                                     .onCheckedChange = [state](bool checked) { state->showSpoiler = checked; },
+                                 } += {
+                                     Label { .text = "Show spoiler" },
+                                 },
+                                 Label {
+                                     .modifier = AUI_REACT(Modifier {} | (state->showSpoiler ? Visibility::VISIBLE : Visibility::GONE)),
+                                     .text = "The butler did it.",
+                                 },
+                             });
     window->show();
     return 0;
 }

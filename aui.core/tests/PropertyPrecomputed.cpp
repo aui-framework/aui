@@ -179,3 +179,46 @@ static_assert(!std::is_copy_constructible_v<APropertyPrecomputed<AString>>, "APr
 static_assert(!std::is_copy_assignable_v<APropertyPrecomputed<AString>>, "APropertyPrecomputed must not be copyable");
 static_assert(!std::is_move_constructible_v<APropertyPrecomputed<AString>>, "APropertyPrecomputed must not be moveable");
 static_assert(!std::is_move_assignable_v<APropertyPrecomputed<AString>>, "APropertyPrecomputed must not be moveable");
+
+TEST_F(PropertyPrecomputedTest, PaintPassReusesSubscriptionsAndDropsUnusedBranches) {
+    using Scope = aui::react::DependencyObserverScope;
+    struct Observer final : aui::react::DependencyObserver {
+        int changes = 0;
+        void invalidate() override { ++changes; }
+    } observer;
+    AProperty<int> a = 0;
+    AProperty<int> b = 0;
+    AProperty<int> c = 0;
+    {
+        Scope pass(&observer, Scope::Mode::REUSE);
+        (void)*a;
+        (void)*b;
+        (void)*a;
+    }
+    ASSERT_EQ(connections(a.changed).size(), 1);
+    ASSERT_EQ(connections(b.changed).size(), 1);
+    auto original = connections(b.changed).front().value;
+    {
+        Scope pass(&observer, Scope::Mode::REUSE);
+        (void)*b;
+        (void)*c;
+        {
+            Scope pause(nullptr);
+            (void)*a;
+        }
+        (void)*b;
+    }
+    EXPECT_TRUE(connections(a.changed).empty());
+    ASSERT_EQ(connections(b.changed).size(), 1);
+    EXPECT_EQ(connections(b.changed).front().value, original);
+    EXPECT_EQ(connections(c.changed).size(), 1);
+    a = 1;
+    b = 1;
+    c = 1;
+    EXPECT_EQ(observer.changes, 2);
+    {
+        Scope pass(&observer, Scope::Mode::REUSE);
+    }
+    EXPECT_TRUE(connections(b.changed).empty());
+    EXPECT_TRUE(connections(c.changed).empty());
+}

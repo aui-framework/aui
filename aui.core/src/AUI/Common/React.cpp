@@ -16,24 +16,61 @@
 using namespace aui::react;
 
 namespace {
-thread_local DependencyObserver* gCurrentDependencyObserver = nullptr;
+thread_local DependencyObserverScope* gCurrentScope = nullptr;
 }
 
-DependencyObserverScope::DependencyObserverScope(DependencyObserver* observer)
-  : mPrevObserver(std::exchange(gCurrentDependencyObserver, observer)) {
-    AUI_NULLSAFE(observer)->mObserverConnections.clear();
+DependencyObserverScope::DependencyObserverScope(DependencyObserver* observer, Mode mode)
+  : mPrevious(std::exchange(gCurrentScope, this)), mObserver(observer), mMode(mode) {
+    if (mode == Mode::RESET && observer) {
+        observer->mObserverConnections.clear();
+    }
 }
 
-DependencyObserverScope::~DependencyObserverScope() { gCurrentDependencyObserver = mPrevObserver; }
+DependencyObserverScope::~DependencyObserverScope() {
+    gCurrentScope = mPrevious;
+    if (mMode == Mode::REUSE && mObserver) {
+        mObserver->mObserverConnections.resize(mUsed);
+    }
+}
 
 void DependencyObserverScope::addDependency(const AAbstractSignal& signal) {
-    if (!gCurrentDependencyObserver) {
+    auto scope = gCurrentScope;
+    if (!scope || !scope->mObserver) {
         return;
     }
-    if (signal.hasOutgoingConnectionsWith(gCurrentDependencyObserver)) {
+    auto observer = scope->mObserver;
+    auto& subscriptions = observer->mObserverConnections;
+    if (scope->mMode == Mode::REUSE) {
+        auto& used = scope->mUsed;
+        // A signal may be read repeatedly, or in a different order after a branch change.
+        for (std::size_t i = 0; i < subscriptions.size(); ++i) {
+            if (subscriptions[i].source != &signal) {
+                continue;
+            }
+            if (i < used) {
+                return;
+            }
+            // The previous signal may have been destroyed and its address reused.
+            if (signal.hasOutgoingConnectionsWith(observer)) {
+                if (i != used) {
+                    std::swap(subscriptions[i], subscriptions[used]);
+                }
+                ++used;
+                return;
+            }
+            break;
+        }
+    } else if (signal.hasOutgoingConnectionsWith(observer)) {
         return;
     }
     auto connection = const_cast<AAbstractSignal&>(signal).addGenericObserver(
-        gCurrentDependencyObserver, [observer = gCurrentDependencyObserver] { observer->invalidate(); });
-    gCurrentDependencyObserver->mObserverConnections << std::move(connection);
+        observer, [observer] { observer->invalidate(); });
+    subscriptions.push_back({ &signal, std::move(connection) });
+    if (scope->mMode == Mode::REUSE) {
+        // Keep the active prefix contiguous. Discard obsolete subscriptions on scope exit.
+        if (scope->mUsed + 1 != subscriptions.size()) {
+            std::swap(subscriptions[scope->mUsed], subscriptions.back());
+        }
+        ++scope->mUsed;
+    }
 }

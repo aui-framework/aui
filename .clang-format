@@ -56,6 +56,6 @@ StatementAttributeLikeMacros:
 Macros:
   - AUI_LET=+[]
   - AUI_THREADPOOL=[]
-  - AUI_DECLARATIVE_FOR(a,b,c)=[v2=b,v3=c](a)
-  - AUI_DECLARATIVE_FOR_EX(a,b,c,d)=[d,v2=b,v3=c](a)
+  - AUI_FOR(a,b)=[v2=b](a)
+  - AUI_FOR_EX(a,b,c)=[c,v2=b](a)
   - AUI_OVERRIDE_STYLE=+std::vector

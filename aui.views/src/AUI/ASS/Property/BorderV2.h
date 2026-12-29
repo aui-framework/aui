@@ -30,6 +30,9 @@ namespace ass {
  * ```
  */
 struct BorderV2 {
+    static constexpr bool IS_BACKGROUND = false;
+    API_AUI_VIEWS void draw(Modifier::RenderCtx ctx) const;
+
     AMetric width;
     AColor color;
     AShape shape = AShapeRectangle{};

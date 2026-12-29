@@ -119,7 +119,7 @@ public:
     ParentHelper(_<FakeContainer> fake): mFake(std::move(fake)) {
         setContents(
             Centered {} += {
-              mButton = _new<AButton>("Reinflate to parent"),
+              mButton = aui::Button {} += { aui::Label { .text = "Reinflate to parent" }, },
             });
         connect(mButton->clicked, me::reinflateToParent);
     }
@@ -135,7 +135,7 @@ signals:
 
 private:
     _<FakeContainer> mFake;
-    _<AButton> mButton;
+    _<AViewContainer> mButton;
 
     void reinflateToParent() {
         auto v = mFake->view();

@@ -30,6 +30,9 @@ namespace ass {
  * ```
  */
 struct BackgroundGradientV2 {
+    static constexpr bool IS_BACKGROUND = true;
+    API_AUI_VIEWS void draw(Modifier::RenderCtx ctx) const;
+
     AOptional<ALinearGradientBrush> gradient;
     AShape shape = AShapeRectangle{};
 };

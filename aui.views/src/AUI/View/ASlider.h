@@ -123,7 +123,7 @@ API_AUI_VIEWS _<AViewContainer> makeSlider(
  */
 /// [Slider_component]
 struct Slider {
-    ModifierArg modifier;
+    contract::In<Modifier> modifier;
     contract::In<float_within_0_1> value = 0.f;
     std::function<void(float_within_0_1)> onValueChanged;
 
@@ -139,19 +139,17 @@ struct Slider {
 
     /// [defaultHandle]
     static _<AView> defaultHandle() {
-        auto handle = _new<AView>();
-        handle->setModifier(
-            Modifier {} | ass::BackgroundSolidV2 { AStylesheet::getOsThemeColor() } | ass::FixedSize { 8_dp } |
-            ass::BorderRadius { 4_dp });
-        return handle;
+        return View {
+            .modifier = Modifier {} | ass::FixedSize { 8_dp } |
+                        ass::BackgroundSolidV2 { AStylesheet::getOsThemeColor(), ass::AShapeRoundedRectangle { 4_dp } },
+        };
     }
     /// [defaultHandle]
 
     static _<AViewContainer> render(Slider p) {
         auto track = defaultTrack(p.value);
         auto view = makeSlider(std::move(p.value), std::move(p.onValueChanged), std::move(track), defaultHandle());
-        std::move(p.modifier).bindTo(AUI_SLOT(view)::setModifier);
-        return view;
+        return aui::withModifier(std::move(view), std::move(p.modifier));
     }
 };
 /// [Slider_component]

@@ -12,28 +12,20 @@ in a room - once you place the elements, they stay there until explicitly moved 
 class MainWindow: public AWindow {
 public:
     MainWindow() {
-        setContents(Centered {
-            // pain point: has to set initial value
-            // pain point: has to use scary statements
-            // instead of invoking a contract that
-            // explicitly describes what the view
-            // expects to receive and give
-            mButton = _new<AButton>("0") AUI_LET {
-                connect(it->clicked, me::increase);
+        mCaption = _new<ALabel>("0");
+        setContents(aui::Centered {} += {
+            aui::Button { .onClick = [this] { increase(); } } += {
+                mCaption,
             },
         });
     }
 
     void increase() {
-        // pain point: has to manually maintain view's
-        // state
-        // pain point: has to somehow put together
-        // business logic and UI state updates
-        mButton->setText("{}"_format(++mCounter));
+        mCaption->setText("{}"_format(++mCounter));
     }
 
 private:
-    _<AButton> mButton;
+    _<ALabel> mCaption;
     int mCounter = 0;
 };
 ```
@@ -167,14 +159,11 @@ hybrid, and it applies functional decomposition *surgically*, exactly where stru
 
 - `AUI_REACT(expr)` is effectively "a function returning a value", lazily recomputed only when its dependencies change
   (see `APropertyPrecomputed`).
-- `aui::experimental::Dynamic { AUI_REACT(...) }` is "a function returning a view"; it swaps a **single** subtree via
-  `ALayoutInflater` when its input changes. This is functional style, but localized.
-- `AUI_DECLARATIVE_FOR` / `AForEachUI` is "a function that builds a row from an item", but with a key-based view cache
-  and virtualization inside an `AScrollArea` — conceptually Compose's `LazyColumn`, implemented on top of a retained
-  tree.
-
-So functional expressiveness is **available as an opt-in** where it is justified, while the default path stays a cheap
-in-place mutation.
+- A reactive modifier can change the visibility of an existing component. The component retains its state.
+- `AUI_FOR` builds one row per item. Inside a `ScrollArea`, a bidirectional range lets AUI discard
+  rows outside the visible window and recreate them as needed. A range with zero or one element can represent
+  the current selection.
+- `aui::Dynamic { .content = AUI_REACT(...) }` replaces a single subtree when its input changes.
 
 ### Takeaway on ergonomics
 
@@ -182,7 +171,7 @@ The right lesson to borrow from Compose is **decomposition into small component 
 model. Prefer writing UI as a set of small factories that return a view:
 
 ```cpp
-_<AView> notePreview(const _<Note>& note);
+_<AView> notePreview(const _<Note>& note, _<AProperty<_<Note>>> current);
 _<AView> noteEditor(const _<Note>& note);
 ```
 

@@ -49,12 +49,11 @@ namespace aui {
  */
 /// [SpacerExpanding_component]
 struct SpacerExpanding {
-    ModifierArg modifier;
+    contract::In<Modifier> modifier;
 
     static _<ASpacerExpanding> render(SpacerExpanding p) {
         auto view = _new<ASpacerExpanding>();
-        std::move(p.modifier).bindTo(AUI_SLOT(view)::setModifier);
-        return view;
+        return aui::withModifier(std::move(view), std::move(p.modifier));
     }
 };
 /// [SpacerExpanding_component]

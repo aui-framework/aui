@@ -16,19 +16,23 @@
 
 namespace ass {
 
+void BackgroundGradientV2::draw(Modifier::RenderCtx ctx) const {
+    if (!gradient) { return; }
+    RenderHints::PushColor x(ctx.render);
+    auto size = glm::vec2(ctx.size);
+    std::visit(aui::lambda_overloaded{
+        [&](const AShapeRoundedRectangle& rounded) {
+            ctx.render.roundedRectangle(ABrush(*gradient), {0, 0}, size, rounded.radius.getValuePx());
+        },
+        [&](const AShapeRectangle&) {
+            ctx.render.rectangle(ABrush(*gradient), {0, 0}, size);
+        },
+    }, shape);
+}
+
 Modifier operator|(Modifier thiz, BackgroundGradientV2 value) {
-    return thiz.renderBehind([value = std::move(value)](Modifier::RenderCtx ctx) {
-        if (!value.gradient) { return; }
-        RenderHints::PushColor x(ctx.render);
-        auto size = glm::vec2(ctx.size);
-        std::visit(aui::lambda_overloaded{
-            [&](const AShapeRoundedRectangle& rounded) {
-                ctx.render.roundedRectangle(ABrush(*value.gradient), {0, 0}, size, rounded.radius.getValuePx());
-            },
-            [&](const AShapeRectangle&) {
-                ctx.render.rectangle(ABrush(*value.gradient), {0, 0}, size);
-            },
-        }, value.shape);
+    return thiz.background([value = std::move(value)](Modifier::RenderCtx ctx) {
+        value.draw(ctx);
     });
 }
 

@@ -18,7 +18,7 @@ protected:
             _<AViewContainer> inner;
             auto container = Centered {} += {
                 inner = Vertical {} += {
-                  _new<AButton>("Say hello") AUI_LET { it->setDefault(); },
+                  aui::Button { .isDefault = true } += { aui::Label { .text = "Say hello" }, },
                 },
             };
 

@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: MPL-2.0
 #include <AUI/UITest.h>
 #include <AUI/View/AButton.h>
+#include <AUI/View/ARadioButton.h>
 #include <AUI/View/ATextField.h>
 #include <AUI/ASS/Property/Padding.h>
+#include <AUI/ASS/Property/FontSize.h>
 #include <AUI/ASS/Property/BackgroundSolidV2.h>
 
 namespace {
 namespace kit {
 struct Panel {
-    aui::ModifierArg modifier;
+    aui::contract::In<aui::Modifier> modifier;
     AString title;
 
     static _<AViewContainer> render(Panel p, aui::Children content = {}) {
@@ -24,17 +26,17 @@ aui::Modifier operator|(aui::Modifier modifier, Badge) {
 }
 
 struct MissingDefault {
-    aui::ModifierArg modifier;
+    aui::contract::In<aui::Modifier> modifier;
     static _<AView> render(MissingDefault, aui::Children);
 };
 
 struct WrongReturn {
-    aui::ModifierArg modifier;
+    aui::contract::In<aui::Modifier> modifier;
     static int render(WrongReturn);
 };
 
 struct BadRender {
-    aui::ModifierArg modifier;
+    aui::contract::In<aui::Modifier> modifier;
     _<AView> render(BadRender);
 };
 }   // namespace kit
@@ -94,6 +96,56 @@ TEST_F(UIComponentTest, CustomModifierSurvivesTemporary) {
     EXPECT_EQ(*label->text(), "2");
 }
 
+static_assert(std::default_initializable<aui::contract::In<aui::Modifier>>);
+static_assert(!std::default_initializable<aui::contract::In<bool>>);
+static_assert(sizeof(aui::Modifier) <= 2 * sizeof(void*));
+
+TEST_F(UIComponentTest, EmptyModifierAndStandaloneProperty) {
+    aui::contract::In<aui::Modifier> empty;
+    EXPECT_TRUE(empty->empty());
+    auto view = aui::makeView(aui::View { .modifier = kit::Badge {} });
+    EXPECT_EQ(view->getPadding().left, int(8_dp));
+}
+
+TEST_F(UIComponentTest, ReusingAChainPreservesItsOriginalProperties) {
+    const aui::Modifier base = ass::Padding { 2_px };
+    const aui::Modifier badge = kit::Badge {};
+    auto decorated = aui::makeView(aui::View { .modifier = base | badge });
+    auto plain = aui::makeView(aui::View { .modifier = base });
+    auto reversed = aui::makeView(aui::View { .modifier = badge | base });
+    EXPECT_EQ(decorated->getPadding().left, int(8_dp));
+    EXPECT_EQ(plain->getPadding().left, 2);
+    EXPECT_EQ(reversed->getPadding().left, 2);
+}
+
+TEST_F(UIComponentTest, ReactiveModifierKeepsTheSameView) {
+    auto expanded = _new<AProperty<bool>>(false);
+    auto view = aui::makeView(aui::View {
+        .modifier = AUI_REACT(aui::Modifier {} | ass::Padding { **expanded ? 10_px : 2_px }),
+    });
+    EXPECT_EQ(view->getPadding().left, 2);
+    *expanded = true;
+    EXPECT_EQ(view->getPadding().left, 10);
+    AWeakArc<AView> weak = view;
+    view = nullptr;
+    EXPECT_TRUE(weak.expired());
+    *expanded = false;
+}
+
+TEST_F(UIComponentTest, ReactiveBackgroundReplacesButtonFill) {
+    auto window = _new<AWindow>();
+    auto color = _new<AProperty<AColor>>(AColor::GREEN);
+    auto button = aui::makeView(aui::Button {
+        .modifier = AUI_REACT(aui::Modifier {} | ass::BackgroundSolidV2 { **color }),
+    });
+    aui::setContent(*window, button);
+    window->show();
+    By::value(button).check(pixelColorAt({ 0.5f, 0.5f }, AColor::GREEN));
+    *color = AColor::RED;
+    uitest::frame();
+    By::value(button).check(pixelColorAt({ 0.5f, 0.5f }, AColor::RED));
+}
+
 TEST_F(UIComponentTest, FocusThroughBaseView) {
     auto window = _new<AWindow>();
     window->show();
@@ -118,6 +170,41 @@ TEST_F(UIComponentTest, FocusThroughBaseView) {
     EXPECT_EQ(**name, "A");
 }
 
+TEST_F(UIComponentTest, RadioClickOnlyFollowsUserInput) {
+    auto window = _new<AWindow>();
+    auto selected = _new<AProperty<bool>>(false);
+    int clicks = 0;
+    auto radio = aui::RadioButton {
+        .checked = AUI_REACT(**selected),
+        .onClick = [&] {
+            ++clicks;
+            *selected = true;
+        },
+    } += {
+        aui::Label { .text = "Pick" },
+    };
+    aui::setContent(*window, radio);
+    window->show();
+    *selected = true;
+    *selected = false;
+    EXPECT_EQ(clicks, 0);
+    By::value(radio).perform(click());
+    EXPECT_EQ(clicks, 1);
+    EXPECT_TRUE(**selected);
+}
+
+TEST_F(UIComponentTest, RootFillsTheAvailableSpace) {
+    auto host = _new<AViewContainer>();
+    auto canvas = aui::makeView(aui::View { .modifier = ass::Expanding {} });
+    aui::setContent(*host, aui::Vertical {} += {
+        aui::Label { .text = "Toolbar" },
+        canvas,
+    });
+    host->layout({ 0, 0 }, { 300, 200 });
+    EXPECT_EQ(canvas->getWidth(), 300);
+    EXPECT_EQ(canvas->getHeight() + canvas->getPosition().y, 200);
+}
+
 TEST_F(UIComponentTest, RootKeepsModifier) {
     using namespace ass;
     auto window = _new<AWindow>();
@@ -131,3 +218,58 @@ TEST_F(UIComponentTest, RootKeepsModifier) {
     EXPECT_EQ(root->getPadding().left, int(16_dp));
 }
 }   // namespace
+
+TEST_F(UIComponentTest, ReactivePaintOnlyRedrawsTheCurrentBranch) {
+    using namespace ass;
+    auto first = _new<AProperty<AColor>>(AColor::GREEN);
+    auto second = _new<AProperty<AColor>>(AColor::BLUE);
+    auto alternate = _new<AProperty<bool>>(false);
+    auto paints = _new<int>(0);
+    int applications = 0;
+    Modifier frame;
+    frame.then([&](AView&) { ++applications; });
+    auto fill = Modifier {} | AUI_REACT(BackgroundSolidV2 { (++*paints, **alternate ? **second : **first) });
+    auto view = aui::makeView(aui::View { .modifier = frame | fill | Padding { 6_px } });
+    auto window = _new<AWindow>();
+    aui::setContent(*window, view);
+    window->show();
+    By::value(view).check(pixelColorAt({ 0.5f, 0.5f }, AColor::GREEN));
+    const auto initial = applications;
+    *first = AColor::RED;
+    uitest::frame();
+    By::value(view).check(pixelColorAt({ 0.5f, 0.5f }, AColor::RED));
+    *alternate = true;
+    uitest::frame();
+    By::value(view).check(pixelColorAt({ 0.5f, 0.5f }, AColor::BLUE));
+    EXPECT_EQ(applications, initial);
+    EXPECT_FALSE(first->changed);
+    EXPECT_TRUE(second->changed);
+    view->setModifier(BackgroundSolidV2 { AColor::GREEN });
+    EXPECT_FALSE(second->changed);
+    EXPECT_FALSE(alternate->changed);
+    const auto count = *paints;
+    *second = AColor::RED;
+    uitest::frame();
+    EXPECT_EQ(*paints, count);
+    By::value(view).check(pixelColorAt({ 0.5f, 0.5f }, AColor::GREEN));
+}
+
+TEST_F(UIComponentTest, ReactiveFontSizeRemeasuresTheSameLabel) {
+    auto floating = _new<AProperty<bool>>(false);
+    auto label = aui::makeView(aui::Label {
+        .modifier = AUI_REACT(aui::Modifier {} | ass::FontSize { **floating ? 9_pt : 12_pt }),
+        .text = "Full name",
+    });
+    auto window = _new<AWindow>();
+    aui::setContent(*window, label);
+    window->show();
+    uitest::frame();
+    const auto normal = label->measure(AConstraints {});
+    *floating = true;
+    uitest::frame();
+    EXPECT_LT(label->measure(AConstraints {}).x, normal.x);
+    EXPECT_LT(label->measure(AConstraints {}).y, normal.y);
+    *floating = false;
+    uitest::frame();
+    EXPECT_EQ(label->measure(AConstraints {}), normal);
+}

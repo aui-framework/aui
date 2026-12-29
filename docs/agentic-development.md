@@ -327,6 +327,7 @@ Text frames, JSON-RPC 2.0, protocol version 1. Errors carry `data.hint` with a s
 | `window.list`                                         | windows and their ids                                          |
 | `window.resize`                                       | resizes a window (`width`, `height`), answers when the layout is done |
 | `window.setScale`                                     | the DPI scale on top of the system one (`factor` or `reset`)   |
+| `animation.clock`                                     | controls animated properties (`paused`, `stepMs`, `scale`)      |
 | `window.vsync`                                        | reads or sets vertical sync (`interval` or `enabled`)          |
 | `view.tree`, `view.find`, `view.properties`           | inspect views; `view.find` filters by `type`, `text`, `assName`|
 | `view.hitTest`, `view.interactive`                    | the views under a point; controls, text fields and views with a `clicked` connection |
@@ -391,6 +392,20 @@ density while the window keeps its size in pixels, unless the contents no longer
 minimum size and stays like that after the scale goes back. `reset: true` returns to the system scale. It answers when the layout
 has settled, with `scalingFactor` and the resulting `dpi`. `window.list` and every `frames.frame` report
 `scalingFactor` too.
+
+`animation.clock` controls the UI thread's shared clock for [animated properties](ui-animations.md).
+With no parameters it returns `{ paused, scale, active }`. Use `paused` to stop or resume playback and `scale`
+to change its speed (0.01 to 100). A nonnegative integer `stepMs` pauses and advances the clock by that
+many milliseconds. `wait.idle` waits for running transitions and ignores paused ones.
+
+```sh
+aui-remote cli animations pause
+aui-remote cli click 200 80
+aui-remote cli animations step 100
+aui-remote cli wait-idle
+aui-remote cli screenshot
+aui-remote cli animations resume
+```
 
 `window.vsync` without params answers `{ supported, interval }`: the swap interval of the window's rendering context,
 0 when vsync is off. `interval` (0, 1, 2...) or `enabled` sets it through `IRenderingContext::setSwapInterval`; the

@@ -9,15 +9,15 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
+#include <AUI/ASS/Property/BackgroundSolidV2.h>
+#include <AUI/ASS/Property/BackgroundImageV2.h>
 #include <range/v3/all.hpp>
 #include <AUI/View/ARadioButton.h>
 #include <AUI/View/ARadioGroup.h>
 #include <AUI/Model/AListModel.h>
-#include <AUI/Audio/ASS/Property/Sound.h>
 #include "AUI/ASS/Property/BackgroundSolid.h"
 #include "AUI/ASS/Property/Border.h"
 #include "AUI/ASS/Property/TransformOffset.h"
-#include "AUI/ASS/Selector/on_state.h"
 #include "ExampleWindow.h"
 #include "AUI/Layout/AVerticalLayout.h"
 #include "AUI/Model/ATreeModel.h"
@@ -80,9 +80,15 @@
 using namespace aui;
 using namespace ass;
 
+static _<AViewContainer> textButton(AString title, std::function<void()> onClick = {}) {
+    return Button { .onClick = std::move(onClick) } += {
+        Label { .text = std::move(title) },
+    };
+}
+
 void fillWindow(_<AViewContainer> t) {
     t->setLayout(std::make_unique<AStackedLayout>());
-    t->addView(_new<ALabel>("Window contents"));
+    t->addView(Label { .text = "Window contents" });
 }
 
 class AllViewsWindow : public AWindow {
@@ -93,10 +99,10 @@ public:
                 ScrollArea { .modifier = Expanding {} } += {
                     (Vertical {} += {
                          Centered {} += {
-                             _new<ALabel>("ALabel"),
+                             Label { .text = "Label" },
                          },
                          Centered {} += {
-                             _new<AButton>("AButton"),
+                             textButton("Button"),
                          },
                          Centered {} += {
                              TextField { .text = "TextField" },
@@ -109,11 +115,10 @@ public:
 
 /// [label_coloring]
 static _<AView> link(const AString& url) {
-    return Label { .text = url } AUI_OVERRIDE_STYLE {
-               TextColor { AColor::BLUE },
-               BorderBottom { 1_px, AColor::BLUE },
-               ACursor::POINTER,
-           } AUI_LET { AObject::connect(it->clicked, AObject::GENERIC_OBSERVER, [url] { APlatform::openUrl(url); }); };
+    return Label {
+        .modifier = Modifier {} | TextColor { AColor::BLUE } | BorderBottom { 1_px, AColor::BLUE } | ACursor::POINTER,
+        .text = url,
+    } AUI_LET { AObject::connect(it->clicked, AObject::GENERIC_OBSERVER, [url] { APlatform::openUrl(url); }); };
 }
 /// [label_coloring]
 
@@ -163,35 +168,29 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
         c(".all_views_wrap") > t<AViewContainer>(),
         Padding { 16_dp },
     } });
+    Modifier layout = LayoutSpacing { 4_dp };
 #if AUI_PLATFORM_IOS || AUI_PLATFORM_ANDROID
-    setCustomStyle({
-        Padding { 64_dp, {}, 16_dp },
-    });
+    layout = std::move(layout) | Padding { 64_dp, {}, 16_dp };
 #endif
-
-    setCustomStyle({
-        LayoutSpacing { 4_dp },
-    });
+    setModifier(std::move(layout));
 
     addView(
         Horizontal { .modifier = Expanding { 1, 0 } } += {
-            _new<ADrawableView>(IDrawable::fromUrl(":img/logo.svg")) AUI_OVERRIDE_STYLE { FixedSize { 32_dp } },
-            AText::fromString("Building beautiful programs in pure C++ without chromium embedded framework")
-                AUI_OVERRIDE_STYLE {
-                    Expanding { 1, 1 },
-                },
+            Icon { .modifier = FixedSize { 32_dp }, .url = ":img/logo.svg" },
+            withModifier(
+                AText::fromString("Building beautiful programs in pure C++ without chromium embedded framework"),
+                Expanding {}),
             Horizontal {} AUI_LET {
                     // Bind the asynchronous update to the container while constructing the window.
                     mAsync << AThreadPool::global().async([container = _weak<AViewContainer>(it)] {
                         auto drawable = IDrawable::fromUrl(
                             "https://raster.shields.io/github/stars/aui-framework/aui?style=raster&logo=github");
                         AThread::main()->enqueue(container, [container, drawable] {
-                            auto view = Icon { .drawable = drawable } AUI_OVERRIDE_STYLE {
-                                FixedSize { 80_dp, 20_dp },
-                                BackgroundImage { {}, {}, {}, Sizing::COVER },
-                                Margin { 4_dp },
-                                ACursor::POINTER,
-                            };
+                            auto view = makeView(View {
+                                .modifier = Modifier {} | FixedSize { 80_dp, 20_dp } |
+                                            BackgroundImageV2 { .image = drawable, .sizing = Sizing::COVER } |
+                                            Margin { 4_dp } | ACursor::POINTER,
+                            });
                             AObject::connect(view->clicked, view, [] {
                                 APlatform::openUrl("https://github.com/aui-framework/aui/stargazers");
                             });
@@ -261,11 +260,8 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
 
         auto dragArea = GroupBox { .modifier = Expanding {}, .title = Label { .text = "Drag area" } } += {
             _new<ADragArea>() AUI_LET {
-                    it AUI_OVERRIDE_STYLE {
-                        MinSize { 100_dp },
-                        Border { 1_px, 0x0_rgb },
-                    };
-                    it->addView(ADragArea::convertToDraggable(_new<AButton>("Drag me!"), false));
+                    it->setModifier(Modifier {} | MinSize { 100_dp } | Border { 1_px, 0x0_rgb });
+                    it->addView(ADragArea::convertToDraggable(textButton("Drag me!"), false));
                 },
         };
 
@@ -273,124 +269,107 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
         auto windowFactory = GroupBox { .title = Label { .text = "Window factory" } } += {
             Vertical { .modifier = LayoutSpacing { 4_dp } } += {
                 // CheckBoxWrapper { Label { "Resizeable" } }, TODO
-                _new<AButton>("Show window")
-                    .connect(&AButton::clicked, this,
-                             [&] {
-                                 auto w = _new<AWindow>(AWindow::Init {
-                                     .title = "Basic window",
-                                     .width = 400_dp,
-                                     .height = 300_dp,
-                                     .parent = AWindow::Init::Parent { .window = *this, .modal = true },
-                                     .decoration =
-                                         AWindow::Init::DecorationDefault {
-                                             .buttons = { .minimize = false, .maximize = false },
-                                         },
-                                     .resizable = false,
-                                 });
-                                 fillWindow(w);
-                                 w->show();
-                                 mWindows << w;
-                             }),
-                _new<AButton>("Show window without caption")
-                    .connect(&AButton::clicked, this,
-                             [&] {
-                                 auto w = _new<AWindow>(AWindow::Init {
-                                     .title = "Custom window without caption",
-                                     .width = 400_dp,
-                                     .height = 300_dp,
-                                     .decoration = AWindow::Init::DecorationBorderless {},
-                                 });
-                                 w->setContents(
-                                     Vertical {} += {
-                                         Titlebar {} += {
-                                             Label { .modifier = Padding { 4_dp }, .text = "Drag me" },
-                                         },
-                                         Centered { .modifier = Expanding {} } += {
-                                             Label { .text = "Window contents" },
-                                         },
-                                     });
-                                 w->show();
-                                 mWindows << w;
-                             }),
-                _new<AButton>("Show window custom caption")
-                    .connect(&AButton::clicked, this,
-                             [&] {
-                                 auto w = _new<AWindow>(AWindow::Init {
-                                     .title = "Custom window custom caption",
-                                     .width = 400_dp,
-                                     .height = 300_dp,
-                                     .decoration = AWindow::Init::DecorationExtended {},
-                                 });
-                                 w->setContents(
-                                     Stacked {} += {
-                                         Centered {} += {
-                                             Label { .text = "Window contents" },
-                                         },
-                                         Vertical { .modifier = Expanding {} } += {
-                                             Titlebar {},
-                                             SpacerExpanding {},
-                                         },
-                                     });
-                                 w->show();
-                                 mWindows << w;
-                             }),
-                _new<AButton>("Close all windows")
-                    .connect(&AButton::clicked, this,
-                             [&] {
-                                 for (auto& w : mWindows) w->close();
-                                 mWindows.clear();
-                             }),
+                textButton("Show window", [this] {
+                    auto w = _new<AWindow>(AWindow::Init {
+                        .title = "Basic window",
+                        .width = 400_dp,
+                        .height = 300_dp,
+                        .parent = AWindow::Init::Parent { .window = *this, .modal = true },
+                        .decoration =
+                            AWindow::Init::DecorationDefault {
+                                .buttons = { .minimize = false, .maximize = false },
+                            },
+                        .resizable = false,
+                    });
+                    fillWindow(w);
+                    w->show();
+                    mWindows << w;
+                }),
+                textButton("Show window without caption", [this] {
+                    auto w = _new<AWindow>(AWindow::Init {
+                        .title = "Custom window without caption",
+                        .width = 400_dp,
+                        .height = 300_dp,
+                        .decoration = AWindow::Init::DecorationBorderless {},
+                    });
+                    w->setContents(
+                        Vertical {} += {
+                            Titlebar {} += {
+                                Label { .modifier = Padding { 4_dp }, .text = "Drag me" },
+                            },
+                            Centered { .modifier = Expanding {} } += {
+                                Label { .text = "Window contents" },
+                            },
+                        });
+                    w->show();
+                    mWindows << w;
+                }),
+                textButton("Show window custom caption", [this] {
+                    auto w = _new<AWindow>(AWindow::Init {
+                        .title = "Custom window custom caption",
+                        .width = 400_dp,
+                        .height = 300_dp,
+                        .decoration = AWindow::Init::DecorationExtended {},
+                    });
+                    w->setContents(
+                        Stacked {} += {
+                            Centered {} += {
+                                Label { .text = "Window contents" },
+                            },
+                            Vertical { .modifier = Expanding {} } += {
+                                Titlebar {},
+                                SpacerExpanding {},
+                            },
+                        });
+                    w->show();
+                    mWindows << w;
+                }),
+                textButton("Close all windows", [this] {
+                    for (auto& w : mWindows) w->close();
+                    mWindows.clear();
+                }),
             },
         };
 #endif
 
         auto systemDialogs = GroupBox { .title = Label { .text = "System dialog" } } += {
             Vertical { .modifier = LayoutSpacing { 4_dp } } += {
-                _new<AButton>("Show file chooser")
-                    .connect(&AView::clicked, this,
-                             [&] {
-                                 /// [browse_file]
-                                 mAsync << ADesktop::browseForFile(this).onValue([&](const APath& f) {
-                                     if (f.empty()) {
-                                         AMessageBox::show(this, "Result", "Cancelled");
-                                     } else {
-                                         AMessageBox::show(this, "Result", "File: {}"_format(f));
-                                     }
-                                 });
-                                 /// [browse_file]
-                             }),
-                _new<AButton>("Show folder chooser")
-                    .connect(&AView::clicked, this,
-                             [&] {
-                                 mAsync << ADesktop::browseForDir(this).onValue([&](const APath& f) {
-                                     if (f.empty()) {
-                                         AMessageBox::show(this, "Result", "Cancelled");
-                                     } else {
-                                         AMessageBox::show(this, "Result", "Folder: {}"_format(f));
-                                     }
-                                 });
-                             }),
-                _new<AButton>("Message box")
-                    .connect(&AView::clicked, this,
-                             [&] {
-                                 /// [AMessageBox]
-                                 auto response = AMessageBox::show(
-                                     this, "Title", "Message", AMessageBox::Icon::NONE, AMessageBox::Button::OK);
-                                 ALogger::info("Example") << "Response: " << int(response);
-                                 /// [AMessageBox]
-                             }),
-                _new<AButton>("Cause assertion fail")
-                    .connect(&AView::clicked, this, [&] { AUI_ASSERT_NO_CONDITION("assertion fail"); }),
-                _new<AButton>("Cause hang").connect(&AView::clicked, this, [&] { for (;;); }),
-                _new<AButton>("Cause access violation")
-                    .connect(&AView::clicked, this,
-                             [&] {
-                                 try {
-                                     *((volatile int*) nullptr) = 123;
-                                 } catch (const AException& e) {
-                                     ALogger::info("Example") << "Successfully caught access violation: " << e;
-                                 }
-                             }),
+                textButton("Show file chooser", [this] {
+                    /// [browse_file]
+                    mAsync << ADesktop::browseForFile(this).onValue([&](const APath& f) {
+                        if (f.empty()) {
+                            AMessageBox::show(this, "Result", "Cancelled");
+                        } else {
+                            AMessageBox::show(this, "Result", "File: {}"_format(f));
+                        }
+                    });
+                    /// [browse_file]
+                }),
+                textButton("Show folder chooser", [this] {
+                    mAsync << ADesktop::browseForDir(this).onValue([&](const APath& f) {
+                        if (f.empty()) {
+                            AMessageBox::show(this, "Result", "Cancelled");
+                        } else {
+                            AMessageBox::show(this, "Result", "Folder: {}"_format(f));
+                        }
+                    });
+                }),
+                textButton("Message box", [this] {
+                    /// [AMessageBox]
+                    auto response = AMessageBox::show(
+                        this, "Title", "Message", AMessageBox::Icon::NONE, AMessageBox::Button::OK);
+                    ALogger::info("Example") << "Response: " << int(response);
+                    /// [AMessageBox]
+                }),
+                textButton("Cause assertion fail", [&] { AUI_ASSERT_NO_CONDITION("assertion fail"); }),
+                textButton("Cause hang", [&] { for (;;); }),
+                textButton("Cause access violation", [this] {
+                    try {
+                        *((volatile int*) nullptr) = 123;
+                    } catch (const AException& e) {
+                        ALogger::info("Example") << "Successfully caught access violation: " << e;
+                    }
+                }),
             },
         };
 
@@ -401,10 +380,10 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
 
                 return Vertical { .modifier = LayoutSpacing { 4_dp } } += {
                     Horizontal { .modifier = LayoutSpacing { 4_dp } } += {
-                        _new<AButton>("Add").connect(&AButton::clicked, AUI_SLOT(model)::addItem),
-                        _new<AButton>("Remove").connect(&AButton::clicked, AUI_SLOT(model)::removeItem),
+                        textButton("Add", [model] { model->addItem(); }),
+                        textButton("Remove", [model] { model->removeItem(); }),
                     },
-                    _new<AListView>(model) AUI_OVERRIDE_STYLE { MinSize { 60_dp, 60_dp } },
+                    withModifier(_new<AListView>(model), MinSize { 60_dp, 60_dp }),
                 };
             }(),
             /// [list_view]
@@ -419,33 +398,26 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
 
                 return Vertical {} += {
                     Horizontal { .modifier = LayoutSpacing { 4_dp } } += {
-                        _new<AButton>("Add").connect(
-                            &AButton::clicked, this,
-                            [state] {
-                                static std::default_random_engine re;
-                                AUI_DO_ONCE { re.seed(std::time(nullptr)); };
-                                static std::uniform_real_distribution<float> d(0.f, 1.f);
-                                state->colors.writeScope()->push_back({ AColor(d(re), d(re), d(re), 1.f) });
-                            }),
-                        _new<AButton>("Remove").connect(
-                            &AButton::clicked, this,
-                            [state] {
-                                if (!state->colors->empty()) {
-                                    state->colors.writeScope()->pop_back();
-                                }
-                            }),
-                        _new<ASpacerExpanding>(),
+                        textButton("Add", [state] {
+                            static std::default_random_engine re;
+                            AUI_DO_ONCE { re.seed(std::time(nullptr)); };
+                            static std::uniform_real_distribution<float> d(0.f, 1.f);
+                            state->colors.writeScope()->push_back({ AColor(d(re), d(re), d(re), 1.f) });
+                        }),
+                        textButton("Remove", [state] {
+                            if (!state->colors->empty()) {
+                                state->colors.writeScope()->pop_back();
+                            }
+                        }),
+                        SpacerExpanding {},
                     },
-                          AUI_DECLARATIVE_FOR(i, *state->colors, AWordWrappingLayout) {
-                        return (Horizontal {} += {
-                                    _new<ALabel>(i.toString()) AUI_OVERRIDE_STYLE {
-                                            TextColor { i.readableBlackOrWhite() },
-                                        },
-                                }) AUI_OVERRIDE_STYLE {
-                                   BackgroundSolid { i },
-                                   BorderRadius { 6_pt },
-                                   Margin { 2_dp, 4_dp },
-                               };
+                    WordWrap {} += AUI_FOR(i, *state->colors) {
+                        return Horizontal {
+                            .modifier = Modifier {} | BackgroundSolidV2 { i, AShapeRoundedRectangle { 6_pt } } |
+                                        Margin { 2_dp, 4_dp },
+                        } += {
+                            Label { .modifier = TextColor { i.readableBlackOrWhite() }, .text = i.toString() },
+                        };
                     },
                 };
             }(),
@@ -499,7 +471,7 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
         auto fields = GroupBox { .modifier = Expanding {}, .title = Label { .text = "Fields" } } += {
             Vertical { .modifier = Modifier {} | Expanding {} | LayoutSpacing { 4_dp } } += {
                 Label { .text = "Text field" },
-                _new<ATextField>() AUI_LET { it->focus(); },
+                makeView(TextField {}) AUI_LET { it->focus(); },
                 Label { .text = "Number picker" },
                 _new<ANumberPicker>(),
                 _new<ADoubleNumberPicker>(),
@@ -522,17 +494,10 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
             ScrollArea {} += {
                 ResponsiveLayout { .modifier = LayoutSpacing { 4_dp } } += {
                     Vertical { .modifier = LayoutSpacing { 4_dp } } += {
-                        // buttons
-                        buttons,
-
-                        // checkboxes
-                        checkBoxes,
-
-                        // radiobuttons
-                        radioButtons,
-
-                        // dropdown lists
                         cjk,
+                        buttons,
+                        checkBoxes,
+                        radioButtons,
                         dropdowns,
                         dragArea,
                     },
@@ -574,27 +539,28 @@ ResponsiveLayout {} += {
               Horizontal { .modifier = LayoutSpacing { 4_dp } } += {
                 // [audio_controls]
                 Vertical { .modifier = LayoutSpacing { 4_dp } } += {
-                  _new<ALabel>("Play music using AUI!"),
-                  _new<AButton>("Play .wav music").connect(&AButton::clicked, AUI_SLOT(mWavAudio)::play),
-                  _new<AButton>("Stop .wav music").connect(&AButton::clicked, AUI_SLOT(mWavAudio)::stop),
-                  _new<AButton>("Pause .wav music").connect(&AButton::clicked, AUI_SLOT(mWavAudio)::pause),
+                  Label { .text = "Play music using AUI!" },
+                  textButton("Play .wav music", [this] { mWavAudio->play(); }),
+                  textButton("Stop .wav music", [this] { mWavAudio->stop(); }),
+                  textButton("Pause .wav music", [this] { mWavAudio->pause(); }),
                 },
                 // [audio_controls]
                 Vertical { .modifier = LayoutSpacing { 4_dp } } += {
-                  _new<ALabel>("Play music using AUI!"),
-                  _new<AButton>("Play .ogg music").connect(&AButton::clicked, AUI_SLOT(mOggAudio)::play),
-                  _new<AButton>("Stop .ogg music").connect(&AButton::clicked, AUI_SLOT(mOggAudio)::stop),
-                  _new<AButton>("Pause .ogg music").connect(&AButton::clicked, AUI_SLOT(mOggAudio)::pause),
+                  Label { .text = "Play music using AUI!" },
+                  textButton("Play .ogg music", [this] { mOggAudio->play(); }),
+                  textButton("Stop .ogg music", [this] { mOggAudio->stop(); }),
+                  textButton("Pause .ogg music", [this] { mOggAudio->pause(); }),
                 },
-                // [audio_ass_sound]
-                Vertical { .modifier = LayoutSpacing { 4_dp } } += {
-                  _new<AButton>("Button produces sound when clicked") AUI_OVERRIDE_STYLE {
-                        ass::on_state::Activated {
-                          ass::Sound { IAudioPlayer::fromUrl(":sound/click.ogg") },
-                        },
-                      },
-                // [audio_ass_sound]
+                // [audio_button]
+                Button {
+                  .onClick = [player = IAudioPlayer::fromUrl(":sound/click.ogg")] {
+                      player->stop();
+                      player->play();
+                  },
+                } += {
+                  Label { .text = "Button produces sound when clicked" },
                 },
+                // [audio_button]
               },
             },
 },
@@ -606,13 +572,13 @@ ResponsiveLayout {} += {
                 ResponsiveLayout {} += {
                     Horizontal {} += {
                         Vertical {} += {
-                            _new<ALabel>("Gif support!"),
-                            _new<ADrawableView>(IDrawable::fromUrl(":img/gf.gif")) AUI_OVERRIDE_STYLE { FixedSize { 100_dp } },   // gif from
+                            Label { .text = "Gif support!" },
+                            Icon { .modifier = FixedSize { 100_dp }, .url = ":img/gf.gif" },   // gif from
                                                                         // https://tenor.com/view/cat-gif-26024730
                         },
                         Vertical {} += {
-                            _new<ALabel>("Animated WebP support!"),
-                            _new<ADrawableView>(AUrl(":img/anim.webp")) AUI_OVERRIDE_STYLE { FixedSize { 320_px, 240_px } },
+                            Label { .text = "Animated WebP support!" },
+                            Icon { .modifier = FixedSize { 320_px, 240_px }, .url = ":img/anim.webp" },
                         },
                     },
                 },
@@ -621,60 +587,61 @@ ResponsiveLayout {} += {
 
         it->addTab(
             Vertical { .modifier = LayoutSpacing { 4_dp } } += {
-                _new<ALabel>("Horizontal splitter"),
-                ASplitter::Horizontal()
+                Label { .text = "Horizontal splitter" },
+                withModifier(ASplitter::Horizontal()
                         .withItems({
-                            _new<AButton>("One"),
-                            _new<AButton>("Two"),
-                            _new<AButton>("Three"),
-                            _new<AButton>("Four"),
-                            _new<AButton>("Five"),
+                            textButton("One"),
+                            textButton("Two"),
+                            textButton("Three"),
+                            textButton("Four"),
+                            textButton("Five"),
                         })
-                        .build() AUI_OVERRIDE_STYLE { Expanding { 1, 0 }, LayoutSpacing { 4_dp } },
-                ASplitter::Horizontal()
+                        .build(), Modifier {} | Expanding { 1, 0 } | LayoutSpacing { 4_dp }),
+                withModifier(ASplitter::Horizontal()
                         .withItems({
-                            _new<AButton>("One"),
-                            _new<AButton>("Two"),
-                            _new<AButton>("Three"),
+                            textButton("One"),
+                            textButton("Two"),
+                            textButton("Three"),
                             SpacerExpanding {},
-                            _new<AButton>("Four"),
-                            _new<AButton>("Five"),
+                            textButton("Four"),
+                            textButton("Five"),
                         })
-                        .build() AUI_OVERRIDE_STYLE { Expanding { 1, 0 }, LayoutSpacing { 4_dp } },
-                _new<ALabel>("Vertical splitter"),
-                ASplitter::Vertical()
-                        .withItems({ _new<AButton>("One"), _new<AButton>("Two"), _new<AButton>("Three"),
-                                     _new<AButton>("Four"), _new<AButton>("Five") })
-                        .build() AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp }, Expanding {} },
-                _new<ALabel>("Grid splitter"),
-                AGridSplitter::Builder()
+                        .build(), Modifier {} | Expanding { 1, 0 } | LayoutSpacing { 4_dp }),
+                Label { .text = "Vertical splitter" },
+                withModifier(ASplitter::Vertical()
+                        .withItems({ textButton("One"), textButton("Two"), textButton("Three"),
+                                     textButton("Four"), textButton("Five") })
+                        .build(), Modifier {} | LayoutSpacing { 4_dp } | Expanding {}),
+                Label { .text = "Grid splitter" },
+                withModifier(AGridSplitter::Builder()
                         .withItems(AVector<AVector<_<AView>>>::generate(
                             5,
                             [](size_t y) {
                                 return AVector<_<AView>>::generate(5, [&](size_t x) {
-                                    return _new<AButton>("{}x{}"_format(x, y));
+                                    return textButton("{}x{}"_format(x, y));
                                 });
                             }))
-                        .build() AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp }, Expanding {} },
+                        .build(), Modifier {} | LayoutSpacing { 4_dp } | Expanding {}),
             },
             "Splitters");
 
         it->addTab(
             ScrollArea {} += {
 (Vertical {} += {
-                  ASplitter::Horizontal().withItems({
-                    (Vertical { .modifier = Expanding {} } += {
-                      _new<ALabel>("Default"),
-                      AText::fromString(
+                  withModifier(ASplitter::Horizontal().withItems({
+                    Vertical { .modifier = Modifier {} | Expanding {} | MinSize { 200_dp } } += {
+                      Label { .text = "Default" },
+                      withModifier(AText::fromString(
                           "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod "
                           "tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, "
                           "quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo "
                           "consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse "
                           "cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non "
-                          "proident, sunt in culpa qui officia deserunt mollit anim id est laborum") AUI_OVERRIDE_STYLE { ATextAlign::JUSTIFY },
-                    }) AUI_OVERRIDE_STYLE { MinSize { 200_dp } },
-                    (Vertical { .modifier = Expanding {} } += {
-                      _new<ALabel>("Word breaking"),
+                          "proident, sunt in culpa qui officia deserunt mollit anim id est laborum"),
+                            ATextAlign::JUSTIFY),
+                    },
+                    Vertical { .modifier = Modifier {} | Expanding {} | MinSize { 200_dp } } += {
+                      Label { .text = "Word breaking" },
                       AText::fromString(
                           "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod "
                           "tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, "
@@ -683,18 +650,26 @@ ResponsiveLayout {} += {
                           "cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non "
                           "proident, sunt in culpa qui officia deserunt mollit anim id est laborum",
                           { WordBreak::BREAK_ALL }),
-                    }) AUI_OVERRIDE_STYLE { MinSize { 200_dp } },
-                  }).build() AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
+                    },
+                  }).build(), LayoutSpacing { 4_dp }),
                   [] {
                       _<AViewContainer> v1 = Vertical {};
                       _<AViewContainer> v2 = Vertical {};
                       for (int i = 0; i <= 9; ++i) {
                           v1->addView(Horizontal {} += {
-                            _new<ALabel>("{} px"_format(i + 6)),
-                            _new<ALabel>("Hello! [] .~123`") AUI_OVERRIDE_STYLE { FontSize { AMetric(i + 6, AMetric::T_PX) } }, });
+                            Label { .text = "{} px"_format(i + 6) },
+                            Label {
+                                .modifier = FontSize { AMetric(i + 6, AMetric::T_PX) },
+                                .text = "Hello! [] .~123`",
+                            },
+                          });
                           v2->addView(Horizontal {} += {
-                            _new<ALabel>("{} px"_format(i + 16)),
-                            _new<ALabel>("Hello! [] .~123`") AUI_OVERRIDE_STYLE { FontSize { AMetric(i + 16, AMetric::T_PX) } }, });
+                            Label { .text = "{} px"_format(i + 16) },
+                            Label {
+                                .modifier = FontSize { AMetric(i + 16, AMetric::T_PX) },
+                                .text = "Hello! [] .~123`",
+                            },
+                          });
                       }
                       return Horizontal {} += { v1, v2, };
                   }(),
@@ -705,20 +680,16 @@ ResponsiveLayout {} += {
         it->addTab(
             (Vertical {} += {
                  _new<A2FingerTransformArea>() AUI_LET {
-                         it->setCustomStyle({
-                             MinSize { 256_dp },
-                             Border { 1_px, AColor::BLACK },
-                         });
+                         it->setModifier(Modifier {} | MinSize { 256_dp } | Border { 1_px, AColor::BLACK });
 
                          _<AView> blackRect = Stacked {} += {
-                             (Stacked {} += {
-                                  _new<AButton>("Hi"),
-                              }) AUI_OVERRIDE_STYLE {
-                                     FixedSize { 200_dp, 100_dp },
-                                     BackgroundSolid { AColor::BLACK },
-                                     TextColor { AColor::WHITE },
-                                     ATextAlign::CENTER,
-                                 },
+                             Stacked {
+                                 .modifier = Modifier {} | FixedSize { 200_dp, 100_dp } |
+                                             BackgroundSolidV2 { AColor::BLACK } | TextColor { AColor::WHITE } |
+                                             ATextAlign::CENTER,
+                             } += {
+                                 textButton("Hi"),
+                             },
                          };
                          ALayoutInflater::inflate(
                              it,
@@ -730,13 +701,12 @@ ResponsiveLayout {} += {
                              [blackRect = blackRect.get(),
                               keptTransform = _new<A2DTransform>()](const A2DTransform& transform) {
                                  keptTransform->applyDelta(transform);
-                                 blackRect->setCustomStyle({
-                                     TransformOffset {
+                                 blackRect->setModifier(
+                                     Modifier {} | TransformOffset {
                                          AMetric(keptTransform->offset.x, AMetric::T_PX),
-                                         AMetric(keptTransform->offset.y, AMetric::T_PX) },
-                                     TransformScale { keptTransform->scale },
-                                     TransformRotate { keptTransform->rotation },
-                                 });
+                                         AMetric(keptTransform->offset.y, AMetric::T_PX) } |
+                                     TransformScale { keptTransform->scale } |
+                                     TransformRotate { keptTransform->rotation });
                              });
                      },
                  _new<ADragNDropView>(),
@@ -744,21 +714,19 @@ ResponsiveLayout {} += {
                  Horizontal {} += {
                      Centered {} += {
                          Vertical {} += {
-                             Label { .text = "Custom cursor" } AUI_OVERRIDE_STYLE {
-                                     ACursor { ":img/logo.svg", 64 },
-                                 },
+                             Label { .modifier = ACursor { ":img/logo.svg", 64 }, .text = "Custom cursor" },
                              link("https://github.com/aui-framework/aui"),
                          },
                      },
                      Stacked {} += {
-                         Icon { .url = ":img/logo.svg" } AUI_OVERRIDE_STYLE { FixedSize(32_dp) },
-                         (Centered {} += {
-                              Label { .text = "Blur" } AUI_OVERRIDE_STYLE { Margin { 1_dp, 16_dp } },
-                          }) AUI_OVERRIDE_STYLE {
-                                 Expanding(1, 0),
-                                 Backdrop { Backdrop::GaussianBlur { 9_dp } },
-                                 BackgroundSolid { AColor::WHITE.transparentize(0.5f) },
-                             },
+                         Icon { .modifier = FixedSize { 32_dp }, .url = ":img/logo.svg" },
+                         Centered {
+                             .modifier = Modifier {} | Expanding { 1, 0 } |
+                                         Backdrop { Backdrop::GaussianBlur { 9_dp } } |
+                                         BackgroundSolidV2 { AColor::WHITE.transparentize(0.5f) },
+                         } += {
+                             Label { .modifier = Margin { 1_dp, 16_dp }, .text = "Blur" },
+                         },
                      },
                  },
              }) AUI_LET { it->setExpanding(); },
@@ -770,8 +738,7 @@ ResponsiveLayout {} += {
     addView(
         Horizontal { .modifier = Modifier {} | Expanding { 1, 0 } | LayoutSpacing { 4_dp } } += {
             Centered {} += {
-                _new<AButton>("Show all views...")
-                    .connect(&AButton::clicked, this, [] { _new<AllViewsWindow>()->show(); }),
+                textButton("Show all views...", [] { _new<AllViewsWindow>()->show(); }),
             },
             SpacerExpanding {},
             Centered {} += {
@@ -781,7 +748,7 @@ ResponsiveLayout {} += {
                        .onCheckedChange = [tabView](bool checked) { tabView->enabled() = checked; } } += {
                 Label { .text = "Enabled" },
             },
-            _new<ALabel>("\u00a9 Alex2772, 2026, alex2772.ru") AUI_LET {
+            Label { .text = "\u00a9 Alex2772, 2026, alex2772.ru" } AUI_LET {
                     it << "#copyright";
                     it->setEnabled(false);
                 },
@@ -797,23 +764,21 @@ void ExampleWindow::onDragDrop(const ADragNDrop::DropEvent& event) {
 
     auto surface = createOverlappingSurface({ 0, 0 }, { 100, 100 }, false);
     _<AViewContainer> popup = Vertical {} += {
-        Label { .text = "Drop event" } AUI_OVERRIDE_STYLE {
-                FontSize { 18_pt },
-                ATextAlign::CENTER,
-            },
+        Label { .modifier = Modifier {} | FontSize { 18_pt } | ATextAlign::CENTER, .text = "Drop event" },
         [&]() -> _<AView> {
             if (auto u = event.data.urls()) {
                 auto url = u->first();
                 if (auto icon = ADesktop::iconOfFile(url.path())) {
                     return Centered {} += {
-                        _new<ADrawableView>(icon) AUI_OVERRIDE_STYLE { FixedSize { 64_dp } },
+                        Icon { .modifier = FixedSize { 64_dp }, .drawable = icon },
                     };
                 }
             }
             return nullptr;
         }(),
-        AText::fromString("Caught drop event. See the logger output for contents.")
-            AUI_OVERRIDE_STYLE { ATextAlign::CENTER, MinSize { 100_dp, 40_dp } },
+        withModifier(
+            AText::fromString("Caught drop event. See the logger output for contents."),
+            Modifier {} | ATextAlign::CENTER | MinSize { 100_dp, 40_dp }),
         Centered {} += {
             Button { .onClick = [surface] { surface->close(); } } += {
                 Label { .text = "OK" },

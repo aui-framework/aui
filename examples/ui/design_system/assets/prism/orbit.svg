@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="296" height="216" viewBox="0 0 296 216">
+  <defs>
+    <linearGradient id="planet" x1="10%" y1="0%" x2="74%" y2="100%">
+      <stop stop-color="#fff"/>
+      <stop offset=".31" stop-color="#fff" stop-opacity=".72"/>
+      <stop offset=".68" stop-color="#fff" stop-opacity=".24"/>
+      <stop offset="1" stop-color="#fff" stop-opacity=".08"/>
+    </linearGradient>
+    <linearGradient id="ring" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop stop-color="#fff" stop-opacity=".56"/>
+      <stop offset=".52" stop-color="#fff"/>
+      <stop offset="1" stop-color="#fff" stop-opacity=".5"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(148 108) rotate(-23)">
+    <ellipse rx="146" ry="37" fill="none" stroke="#fff" stroke-opacity=".4"/>
+    <path d="M-131 0C-131 -35 131 -35 131 0" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2"/>
+    <circle r="78" fill="url(#planet)" stroke="#fff" stroke-opacity=".55"/>
+    <path d="M-77 -10Q0 14 77 -10Q0 7 -77 -10M-73 -26Q-20 -9 76 -19Q-20 -3 -73 -26" fill="#fff" fill-opacity=".29"/>
+    <path d="M-124 -8C-160 26 160 26 124 -8C191 40 -191 40 -124 -8" fill="url(#ring)"/>
+    <path d="M-130 -9C-180 43 180 43 130 -9" fill="none" stroke="#fff" stroke-opacity=".72"/>
+    <path d="M-68 38Q0 48 68 38Q0 57 -68 38" fill="#fff" fill-opacity=".21"/>
+    <circle cx="-108" cy="25" r="6" fill="#fff"/>
+  </g>
+  <g fill="#fff">
+    <path d="M43 32Q44 48 58 49Q44 50 43 66Q42 50 28 49Q42 48 43 32M244 136Q246 153 261 155Q246 156 244 173Q243 156 227 155Q243 153 244 136"/>
+    <path d="M223 9Q224 18 232 19Q224 20 223 29Q222 20 214 19Q222 18 223 9M91 177Q92 185 99 186Q92 187 91 195Q90 187 83 186Q90 185 91 177"/>
+    <circle cx="78" cy="24" r="3"/>
+    <circle cx="267" cy="119" r="2"/>
+    <circle cx="35" cy="110" r="2"/>
+    <circle cx="211" cy="192" r="2"/>
+    <circle cx="58" cy="86" r="1.5"/>
+    <circle cx="142" cy="9" r="1.5"/>
+  </g>
+  <circle cx="57" cy="205" r="9" fill="url(#planet)"/>
+  <circle cx="267" cy="29" r="14" fill="url(#planet)"/>
+</svg>

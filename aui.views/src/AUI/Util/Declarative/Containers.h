@@ -19,6 +19,7 @@
 #include <AUI/Layout/AHorizontalLayout.h>
 #include <AUI/Layout/AStackedLayout.h>
 #include <AUI/Layout/AAbsoluteLayout.h>
+#include <AUI/Layout/AWordWrappingLayout.h>
 
 namespace aui::ui_building {
 
@@ -346,7 +347,7 @@ namespace aui {
 /// [LayoutView_component]
 template <class Layout>
 struct LayoutView {
-    ModifierArg modifier;
+    contract::In<Modifier> modifier;
 
     static _<AViewContainer> render(LayoutView p, Children content = {}) {
         auto view = _new<AViewContainer>();
@@ -354,8 +355,7 @@ struct LayoutView {
             view->setLayout(std::make_unique<Layout>());
         }
         view->setViews(std::move(content));
-        std::move(p.modifier).bindTo(AUI_SLOT(view)::setModifier);
-        return view;
+        return aui::withModifier(std::move(view), std::move(p.modifier));
     }
 };
 
@@ -363,6 +363,7 @@ using Vertical = LayoutView<AVerticalLayout>;
 using Horizontal = LayoutView<AHorizontalLayout>;
 using Stacked = LayoutView<AStackedLayout>;
 using Absolute = LayoutView<AAbsoluteLayout>;
+using WordWrap = LayoutView<AWordWrappingLayout>;
 using CustomLayout = LayoutView<std::nullopt_t>;
 using Centered = Stacked;
 /// [LayoutView_component]
@@ -375,8 +376,11 @@ inline _<AView> singleContent(Children content) {
     return makeView(Vertical {}, std::move(content));
 }
 
-/** Keep the root and its modifiers alive when the host takes its layout and children. */
+/** Fill the host with a single root, preserving its layout and modifiers. */
 inline void setContent(AViewContainer& host, _<AView> root) {
+    if (root) {
+        root->setExpanding();
+    }
     host.setContents(Stacked {} += {
         std::move(root),
     });

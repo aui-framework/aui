@@ -130,7 +130,7 @@ API_AUI_VIEWS void setScrollAreaScrollbarAppearance(AView& view, ass::ScrollbarA
  */
 /// [ScrollArea_component]
 struct ScrollArea {
-    ModifierArg modifier;
+    contract::In<Modifier> modifier;
     bool wheelScrollable = true;
     bool stickToEnd = false;
     ass::ScrollbarAppearance scrollbarAppearance;
@@ -155,8 +155,7 @@ struct ScrollArea {
                 frame->addView(makeScrollbar(state, ALayoutDirection::HORIZONTAL, appearance.getHorizontal()));
                 return frame;
             });
-        std::move(p.modifier).bindTo(AUI_SLOT(area)::setModifier);
-        return area;
+        return aui::withModifier(std::move(area), std::move(p.modifier));
     }
 
 private:

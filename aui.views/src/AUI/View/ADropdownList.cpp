@@ -32,7 +32,8 @@ ADropdownList::ADropdownList(const _<IListModel<AString>>& model):
 }
 
 ADropdownList::ADropdownList() {
-
+    addAssName(".button");
+    addAssName(".override-title-dragging");
 }
 
 void ADropdownList::setModel(const _<IListModel<AString>>& model) {
@@ -64,11 +65,13 @@ void ADropdownList::updateText() {
     if (mModel->listSize() <= mSelectionId) {
         mSelectionId = 0;
     }
-    setText(mModel->listItemAt(mSelectionId));
+    setContents(aui::Centered {} += {
+        aui::Label { .text = mModel->listItemAt(mSelectionId) },
+    });
 }
 
 void ADropdownList::render(ARenderContext context) {
-    AButton::render(context);
+    AViewContainer::render(context);
     if (auto arrow = IDrawable::fromUrl(":uni/svg/combo.svg")) {
         auto size = arrow->getSizeHint();
         IDrawable::Params p;
@@ -79,11 +82,11 @@ void ADropdownList::render(ARenderContext context) {
 }
 
 glm::ivec2 ADropdownList::onIntrinsicMeasure(AConstraints constraints) {
-    return AButton::onIntrinsicMeasure(constraints) + glm::ivec2(20, 0);
+    return AViewContainer::onIntrinsicMeasure(constraints) + glm::ivec2(20, 0);
 }
 
 AMinMaxAxis ADropdownList::onComputeIntrinsicMinMaxAxis(int height) {
-    auto minMax = AButton::onComputeIntrinsicMinMaxAxis(height);
+    auto minMax = AViewContainer::onComputeIntrinsicMinMaxAxis(height);
     minMax.min += 20;
     minMax.max += 20;
     return minMax;
@@ -166,7 +169,7 @@ void ADropdownList::onComboBoxWindowCreated() {
 }
 
 IInspectable::DebugInspectorInfo ADropdownList::debugInspectorInfo() {
-    auto info = AButton::debugInspectorInfo();
+    auto info = AViewContainer::debugInspectorInfo();
     info.push_back({ "selection", getSelectionId() });
     return info;
 }

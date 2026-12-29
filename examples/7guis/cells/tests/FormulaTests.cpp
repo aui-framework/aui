@@ -20,6 +20,14 @@ protected:
     Spreadsheet mSpreadsheet{glm::uvec2(100)};
 };
 
+TEST(Cells_Headers, ColumnNamesMatchFormulaReferences) {
+    for (unsigned column = 0; column < 26; ++column) {
+        const auto name = Cell::columnName(column);
+        ASSERT_EQ(name.length(), 1);
+        EXPECT_EQ(Cell::fromName(name + "0"), glm::uvec2(column, 0));
+    }
+}
+
 TEST_F(Cells_Formula, Constant) {
     EXPECT_EQ(std::get<double>(formula::evaluate(mSpreadsheet, "0")), 0.0);
 }

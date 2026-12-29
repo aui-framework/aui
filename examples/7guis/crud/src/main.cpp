@@ -70,7 +70,7 @@ public:
         auto matchingUsers = ranges::views::filter([state](const _<User>& user) {
             return user->displayName->startsWith(*state->filterPrefix);
         });
-        auto users = AUI_DECLARATIVE_FOR(i, *state->users | matchingUsers, AVerticalLayout) {
+        auto users = Vertical {} += AUI_FOR(i, *state->users | matchingUsers) {
             _<AView> view = Label { .text = AUI_REACT(*i->displayName) };
             connect(state->selectedUser, view, [state, &view = *view, i] {
                 view.setAssName("selected", state->selectedUser == i);
@@ -103,10 +103,10 @@ public:
                     browser,
                     Centered { .modifier = Expanding {} } += {
                         /// [crud_form]
-                        aui::form({
-                            { "Name:", _new<ATextField>() && state->editedUser.name },
-                            { "Surname:", _new<ATextField>() && state->editedUser.surname },
-                        }) AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
+                        aui::withModifier(aui::form({
+                            { "Name:", makeView(TextField {}) && state->editedUser.name },
+                            { "Surname:", makeView(TextField {}) && state->editedUser.surname },
+                        }), LayoutSpacing { 4_dp }),
                         /// [crud_form]
                     },
                 },

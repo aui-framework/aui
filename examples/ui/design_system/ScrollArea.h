@@ -2,8 +2,7 @@
 #pragma once
 
 /// [scrollAreaKit]
-#include <AUI/ASS/Property/BackgroundSolidV2.h>
-#include <AUI/ASS/Property/Border.h>
+#include "Theme.h"
 #include <AUI/ASS/Property/Padding.h>
 #include <AUI/Event/APointerPressedEvent.h>
 #include <AUI/Event/APointerReleasedEvent.h>
@@ -15,8 +14,8 @@ namespace detail {
 class Scrollbar final : public AView {
 public:
     Scrollbar(_<aui::AScrollAreaState> state, ALayoutDirection direction, AColor accent)
-      : mState(std::move(state)), mDirection(direction), mAccent(accent) {
-        const auto thickness = int(10_dp);
+        : mState(std::move(state)), mDirection(direction), mAccent(accent) {
+        const auto thickness = int(layout::SCROLLBAR);
         setFixedSize(isVertical() ? glm::ivec2 { thickness, 0 } : glm::ivec2 { 0, thickness });
         setExpanding(isVertical() ? glm::ivec2 { 0, 1 } : glm::ivec2 { 1, 0 });
         connect(axis().metrics().changed, this, [this] { redraw(); });
@@ -26,11 +25,13 @@ public:
 
     void render(ARenderContext context) override {
         AView::render(context);
-        context.render.rectangle(ASolidBrush { mAccent.transparentize(0.85f) }, {}, getSize());
+        if (axis().metrics()->maximum() == 0) {
+            return;
+        }
         const auto [start, length] = thumb();
         const auto origin = isVertical() ? glm::vec2 { 0, start } : glm::vec2 { start, 0 };
         const auto size = isVertical() ? glm::vec2 { getWidth(), length } : glm::vec2 { length, getHeight() };
-        context.render.rectangle(ASolidBrush { mAccent }, origin, size);
+        context.render.roundedRectangle(ASolidBrush { mAccent }, origin, size, layout::SCROLLBAR * 0.5f);
     }
 
     void onPointerPressed(const APointerPressedEvent& event) override {
@@ -72,12 +73,12 @@ private:
     Thumb thumb() const {
         const auto metrics = *axis().metrics();
         const auto extent = trackLength();
-        const auto length =
-            metrics.maximum() == 0
-                ? extent
-                : std::clamp(
-                      extent * metrics.viewportSize / metrics.contentSize, std::min<float>(10_dp, extent), extent);
-        const auto start = metrics.maximum() == 0 ? 0.f : (extent - length) * metrics.position / metrics.maximum();
+        if (metrics.maximum() == 0) {
+            return { 0.f, extent };
+        }
+        const auto minimum = std::min<float>(layout::MIN_THUMB, extent);
+        const auto length = std::clamp(extent * metrics.viewportSize / metrics.contentSize, minimum, extent);
+        const auto start = (extent - length) * metrics.position / metrics.maximum();
         return { start, length };
     }
 
@@ -92,8 +93,8 @@ private:
 }   // namespace detail
 
 struct ScrollArea {
-    aui::ModifierArg modifier;
-    AColor accent = 0x567d64_rgb;
+    aui::contract::In<aui::Modifier> modifier;
+    AColor accent = colors::SCROLLBAR;
     _<aui::AScrollAreaState> state;
 
     static _<AViewContainer> render(ScrollArea p, aui::Children content = {}) {
@@ -103,16 +104,13 @@ struct ScrollArea {
                 auto frame = _new<AViewContainer>();
                 frame->setLayout(std::make_unique<AAdvancedGridLayout>(2, 2));
                 frame->setExpanding();
-                frame->setModifier(
-                    aui::Modifier {} | ass::BackgroundSolidV2 { AColor::WHITE } | ass::Border { 2_dp, accent } |
-                    ass::Padding { 8_dp });
+                frame->setModifier(ass::Padding { layout::SCROLLBAR, 0, 0, layout::SCROLLBAR });
                 frame->addView(std::move(viewport));
                 frame->addView(_new<detail::Scrollbar>(scrollState, ALayoutDirection::VERTICAL, accent));
                 frame->addView(_new<detail::Scrollbar>(scrollState, ALayoutDirection::HORIZONTAL, accent));
                 return frame;
             });
-        std::move(p.modifier).bindTo(AUI_SLOT(area)::setModifier);
-        return area;
+        return aui::withModifier(std::move(area), std::move(p.modifier));
     }
 };
 }   // namespace my_org

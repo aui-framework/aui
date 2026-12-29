@@ -1,0 +1,138 @@
+// SPDX-License-Identifier: MPL-2.0
+#include "../material/Button.h"
+#include "../material/Selection.h"
+#include "../material/TextField.h"
+#include <AUI/UITest.h>
+
+namespace {
+using MaterialDesignTest = testing::UITest;
+using aui::operator+=;
+
+TEST_F(MaterialDesignTest, ButtonsHaveSeparateHandlersAndLargeTouchTargets) {
+    auto window = _new<AWindow>("Buttons", 320_dp, 160_dp);
+    int clicks = 0;
+    auto add = aui::makeView(material::Button { .text = "Add", .onClick = [&] { ++clicks; } });
+    aui::setContent(*window, aui::Centered {} += {
+                                 aui::Horizontal {} += {
+                                     add,
+                                     material::Button {
+                                         .text = "Reset",
+                                         .style = material::Button::Style::OUTLINED,
+                                         .onClick = [&] { clicks = 0; },
+                                     },
+                                 },
+                             });
+    window->show();
+    By::text("Add").perform(click());
+    By::text("Add").perform(click());
+    EXPECT_EQ(clicks, 2);
+    EXPECT_EQ(add->getHeight(), int(material::layout::TOUCH_TARGET));
+    EXPECT_EQ(add->getViews().front()->getHeight(), int(material::layout::BUTTON_HEIGHT));
+    By::text("Reset").perform(click());
+    EXPECT_EQ(clicks, 0);
+}
+
+TEST_F(MaterialDesignTest, CheckboxUsesTheLatestExternalState) {
+    auto window = _new<AWindow>("Checkbox", 240_dp, 160_dp);
+    auto checked = _new<AProperty<bool>>(false);
+    auto toggle = aui::makeView(material::Checkbox {
+        .label = "Sketch kit",
+        .checked = AUI_REACT(**checked),
+        .onCheckedChange = [checked](bool value) { *checked = value; },
+    });
+    aui::setContent(*window, aui::Centered {} += {
+                                 toggle,
+                             });
+    window->show();
+    By::text("Sketch kit").perform(click());
+    EXPECT_TRUE(**checked);
+    *checked = false;
+    By::text("Sketch kit").perform(click());
+    EXPECT_TRUE(**checked);
+    By::text("Sketch kit").perform(click());
+    EXPECT_FALSE(**checked);
+}
+
+TEST_F(MaterialDesignTest, RadioGroupHasOneSourceOfTruth) {
+    auto window = _new<AWindow>("Radio", 240_dp, 160_dp);
+    auto afternoon = _new<AProperty<bool>>(false);
+    aui::setContent(*window, aui::Vertical {} += {
+                                 material::RadioButton {
+                                     .label = "Morning",
+                                     .selected = AUI_REACT(!**afternoon),
+                                     .onClick = [afternoon] { *afternoon = false; },
+                                 },
+                                 material::RadioButton {
+                                     .label = "Afternoon",
+                                     .selected = AUI_REACT(**afternoon),
+                                     .onClick = [afternoon] { *afternoon = true; },
+                                 },
+                             });
+    window->show();
+    By::text("Afternoon").perform(click());
+    EXPECT_TRUE(**afternoon);
+    By::text("Afternoon").perform(click());
+    EXPECT_TRUE(**afternoon);
+    By::text("Morning").perform(click());
+    EXPECT_FALSE(**afternoon);
+}
+
+TEST_F(MaterialDesignTest, TextFieldKeepsLabelOutsideEditableText) {
+    auto window = _new<AWindow>("Field", 260_dp, 120_dp);
+    auto value = _new<AProperty<AString>>();
+    auto field = aui::makeView(material::TextField {
+        .label = "Name",
+        .text = AUI_REACT(**value),
+        .onTextChanged = [value](AString name) { *value = std::move(name); },
+    });
+    aui::setContent(*window, aui::Centered {} += {
+                                 field,
+                             });
+    window->show();
+    By::text("Name").perform(click());
+    auto editor = _cast<AAbstractTextField>(By::type<AAbstractTextField>().one());
+    ASSERT_TRUE(editor);
+    EXPECT_TRUE(editor->hasFocus());
+    EXPECT_EQ(field->getHeight(), int(material::layout::FIELD_HEIGHT));
+    editor->onCharEntered('M');
+    EXPECT_EQ(**value, "M");
+    *value = "Maya";
+    EXPECT_EQ(editor->getText(), "Maya");
+}
+
+TEST_F(MaterialDesignTest, TabMovesBetweenEditorsAndFloatsTheActiveLabel) {
+    auto window = _new<AWindow>("Tab", 300_dp, 180_dp);
+    window->setFocusNextViewOnTab(true);
+    auto first = aui::makeView(material::TextField { .label = "Name", .text = "" });
+    auto second = aui::makeView(material::TextField { .label = "Email", .text = "" });
+    aui::setContent(*window, aui::Vertical {} += {
+                                 first,
+                                 second,
+                             });
+    window->show();
+    By::text("Name").perform(click());
+    auto name = _cast<AAbstractTextField>(first->getViews().back());
+    auto email = _cast<AAbstractTextField>(second->getViews().back());
+    ASSERT_TRUE(name && email);
+    ASSERT_TRUE(name->hasFocus());
+    auto firstLabel = _cast<ALabel>(first->getViews().front());
+    auto secondLabel = _cast<ALabel>(second->getViews().front());
+    ASSERT_TRUE(firstLabel && secondLabel);
+    EXPECT_EQ(first->getPadding().left, int(16_dp));
+    EXPECT_EQ(first->getPadding().top, int(8_dp));
+    EXPECT_EQ(firstLabel->getContentHeight(), int(16_dp));
+    EXPECT_EQ(firstLabel->getFontStyle().size, int(12_dp));
+    EXPECT_EQ(secondLabel->getContentHeight(), int(24_dp));
+    EXPECT_EQ(secondLabel->getFontStyle().size, int(16_dp));
+    EXPECT_EQ(name->getContentHeight(), int(24_dp));
+    window->onKeyDown(AInput::TAB);
+    window->onKeyUp(AInput::TAB);
+    uitest::frame();
+    EXPECT_TRUE(email->hasFocus());
+    EXPECT_EQ(firstLabel->getContentHeight(), int(24_dp));
+    EXPECT_EQ(firstLabel->getFontStyle().size, int(16_dp));
+    EXPECT_EQ(secondLabel->getContentHeight(), int(16_dp));
+    EXPECT_EQ(secondLabel->getFontStyle().size, int(12_dp));
+}
+
+}   // namespace

@@ -60,11 +60,11 @@ namespace ass {
      * For example:
      * ```cpp
      * {
-     *   t<AButton>(),
+     *   t<ALabel>(),
      *   BackgroundSolid(...),
      * }
      * ```
-     * This will select all `AButton`s.
+     * This will select all `ALabel` views.
      *
      */
     template<typename T>

@@ -96,7 +96,7 @@ float AMetric::getValueDp() const {
         case T_DP:
             return mValue;
         case T_PT:
-            return mValue * 3.f / 4.f;
+            return mValue * 4.f / 3.f;
 
         default:
             return mValue;

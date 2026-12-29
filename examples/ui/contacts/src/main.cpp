@@ -17,7 +17,6 @@
 #include <AUI/Util/Declarative/Component.h>
 #include <AUI/ASS/Property/BackgroundSolidV2.h>
 #include "AUI/View/AScrollArea.h"
-#include "AUI/Model/AListModel.h"
 #include <AUI/View/ATextField.h>
 #include <AUI/View/AText.h>
 #include "model/PredefinedContacts.h"
@@ -26,11 +25,10 @@
 #include <view/common.h>
 #include <AUI/View/ASpacerFixed.h>
 #include "AUI/Platform/AMessageBox.h"
-#include "AUI/View/Dynamic.h"
+#include <AUI/Layout/AStackedLayout.h>
 
 using namespace aui;
 using namespace ass;
-using namespace std::chrono_literals;
 
 static constexpr auto CONTACTS_SORT = ranges::actions::sort(std::less {}, [](const _<Contact>& c) -> decltype(auto) {
     return *c->displayName;
@@ -38,10 +36,15 @@ static constexpr auto CONTACTS_SORT = ranges::actions::sort(std::less {}, [](con
 
 static AChar groupLetter(const AString& s) { return s.empty() ? AChar(U'_') : s.utf8().first(); }
 
+static AVector<_<Contact>> initialContacts() {
+    return predefined::PERSONS
+           | ranges::views::transform([](const Contact& contact) { return _new<Contact>(contact); })
+           | ranges::to_vector
+           | CONTACTS_SORT;
+}
+
 struct ContactsState {
-    AProperty<AVector<_<Contact>>> contacts =
-        predefined::PERSONS | ranges::views::transform([](Contact& p) { return _new<Contact>(std::move(p)); }) |
-        ranges::to_vector | CONTACTS_SORT;
+    AProperty<AVector<_<Contact>>> contacts = initialContacts();
     APropertyPrecomputed<std::size_t> contactCount = [this] { return contacts->size(); };
     AProperty<_<Contact>> selectedContact = nullptr;
     AProperty<AString> searchQuery;
@@ -53,8 +56,8 @@ struct ContactsState {
         }
         if (AMessageBox::show(
                 dynamic_cast<AWindow*>(AWindow::current()), "Do you really want to delete?",
-                "This action is irreversible!", AMessageBox::Icon::NONE, AMessageBox::Button::YES_NO) !=
-            AMessageBox::ResultButton::YES) {
+                "This action is irreversible!", AMessageBox::Icon::NONE, AMessageBox::Button::YES_NO)
+            != AMessageBox::ResultButton::YES) {
             return;
         }
         contacts.writeScope()->removeFirst(selectedContact);
@@ -63,101 +66,90 @@ struct ContactsState {
 };
 
 static _<AView> contactPreview(_<ContactsState> state, const _<Contact>& contact) {
-    return (Vertical {} += {
-              Label { .text = AUI_REACT(contact->displayName) } AUI_OVERRIDE_STYLE { Padding { 8_dp, 0 }, Margin { 0 }, ATextOverflow::ELLIPSIS },
-              common_views::divider(),
-            }) AUI_LET {
-               AObject::connect(it->clicked, AObject::GENERIC_OBSERVER, [state, contact] {
-                   state->selectedContact = contact;
-               });
-           };
+    auto preview = Vertical {} += {
+        Label {
+            .modifier = Modifier {} | Padding { 8_dp, 0 } | Margin { 0 } | ATextOverflow::ELLIPSIS,
+            .text = AUI_REACT(contact->displayName),
+        },
+        common_views::divider(),
+    };
+    AObject::connect(preview->clicked, preview, [state, contact] { state->selectedContact = contact; });
+    return preview;
 }
 
-static _<AView> indexedList(_<ContactsState> state) {
-    return AUI_DECLARATIVE_FOR(
-        group, *state->contacts | ranges::views::chunk_by([](const _<Contact>& lhs, const _<Contact>& rhs) {
-            return groupLetter(lhs->displayName) == groupLetter(rhs->displayName);
-        }),
-        AVerticalLayout) {
-        auto firstContact = *ranges::begin(group);
-        auto firstLetter = groupLetter(firstContact->displayName);
-        ALogger::info("Test") << "Computing view for group " << AString(1, firstLetter);
+/// [contactsList]
+static _<AView> contactsList(_<ContactsState> state) {
+    auto matches = ranges::views::filter([state](const _<Contact>& contact) {
+        const auto& query = *state->searchQueryLowercased;
+        return query.empty() || contact->displayName->lowercase().contains(query)
+               || contact->note->lowercase().contains(query);
+    });
+    auto byInitial = ranges::views::chunk_by([state](const _<Contact>& lhs, const _<Contact>& rhs) {
+        return !state->searchQuery->empty() || groupLetter(lhs->displayName) == groupLetter(rhs->displayName);
+    });
+
+    return Vertical {} += AUI_FOR(group, *state->contacts | matches | byInitial) {
+        auto rows = Vertical {} += AUI_FOR(contact, group) {
+            return contactPreview(state, contact);
+        };
+        if (!state->searchQuery->empty()) {
+            return rows;
+        }
+        const auto& first = *ranges::begin(group);
         return Vertical {} += {
-            Label { .text = firstLetter } AUI_OVERRIDE_STYLE {
-                  Opacity(0.5f),
-                  Padding { 12_dp, 0, 4_dp },
-                  Margin { 0 },
-                  FontSize { 8_pt },
-                },
-            common_views::divider(),
-            AUI_DECLARATIVE_FOR(i, group, AVerticalLayout) {
-                ALogger::info("Test") << "Computing view for item " << i->displayName;
-                return contactPreview(state, i);
+            Label {
+                .modifier = Modifier {} | Opacity { 0.5f } | Padding { 12_dp, 0, 4_dp }
+                            | Margin { 0 } | FontSize { 8_pt },
+                .text = groupLetter(first->displayName),
             },
+            common_views::divider(),
+            rows,
         };
     };
 }
+/// [contactsList]
 
-static _<AView> searchQueryList(_<ContactsState> state) {
-    auto searchFilter = ranges::views::filter([state](const _<Contact>& c) {
-        for (const auto& field : { c->displayName, c->note }) {
-            if (field->lowercase().contains(*state->searchQueryLowercased)) {
-                return true;
-            }
-        }
-        return false;
+static _<AView> contactDetails(_<ContactsState> state, const _<Contact>& contact) {
+    auto details = contactDetailsView(contact, [state] { state->deleteCurrentContact(); });
+    AObject::connect(contact->displayName.changed, details, [state] {
+        *state->contacts.writeScope() |= CONTACTS_SORT;
     });
-    return AUI_DECLARATIVE_FOR(
-        i, *state->contacts | searchFilter, AVerticalLayout) { return contactPreview(state, i); };
+    return details;
 }
-
-static _<ContactDetailsView> contactDetails(_<ContactsState> state, const _<Contact>& contact) {
-    if (!contact) {
-        return nullptr;
-    }
-    auto d = _new<ContactDetailsView>(contact);
-    AObject::connect(contact->displayName.changed, d, [state] { *state->contacts.writeScope() |= CONTACTS_SORT; });
-    AObject::connect(d->deleteAction, AObject::GENERIC_OBSERVER, [state] { state->deleteCurrentContact(); });
-    return d;
-}
-
-class ContactsWindow : public AWindow {
-public:
-    ContactsWindow() : AWindow("AUI Contacts", 600_dp, 300_dp) {
-        auto state = _new<ContactsState>();
-        auto contacts = Vertical { .modifier = Padding { 0, 8_dp } } += {
-            SpacerFixed { .space = 8_dp },
-            TextField {
-              .text = AUI_REACT(state->searchQuery),
-              .onTextChanged = [state](AString text) { state->searchQuery = std::move(text); },
-            },
-            SpacerFixed { .space = 8_dp },
-            AText::fromString(predefined::DISCLAIMER) AUI_OVERRIDE_STYLE { ATextAlign::CENTER },
-            SpacerFixed { .space = 8_dp },
-            Dynamic { .content = AUI_REACT(state->searchQuery->empty() ? indexedList(state) : searchQueryList(state)) },
-            Label {
-              .modifier = AUI_REACT(
-                  Modifier {} | FontSize { 10_pt } | ATextAlign::CENTER | Margin { 8_dp } |
-                  (state->searchQuery->empty() ? Visibility::VISIBLE : Visibility::GONE)),
-              .text = AUI_REACT("{} contact(s)"_format(state->contactCount)),
-            },
-        };
-        setContent(
-            *this,
-            Horizontal { .modifier = Padding { 0 } } += {
-              ScrollArea { .modifier = Modifier {} | Expanding { 0, 1 } | MinSize { 200_dp } } += {
-                contacts,
-              },
-              Dynamic {
-                .modifier = Modifier {} | Expanding {} | MinSize { 300_dp } | BackgroundSolidV2 { AColor::WHITE },
-                .content = AUI_REACT(
-                    state->selectedContact != nullptr ? contactDetails(state, state->selectedContact) : nullptr),
-              },
-            });
-    }
-};
 
 AUI_ENTRY {
-    _new<ContactsWindow>()->show();
+    auto window = _new<AWindow>("AUI Contacts", 600_dp, 300_dp);
+    auto state = _new<ContactsState>();
+    const auto countStyle = Modifier {} | FontSize { 10_pt } | ATextAlign::CENTER | Margin { 8_dp };
+    auto contacts = Vertical { .modifier = Padding { 0, 8_dp } } += {
+        SpacerFixed { .space = 8_dp },
+        TextField {
+            .text = AUI_REACT(state->searchQuery),
+            .onTextChanged = [state](AString text) { state->searchQuery = std::move(text); },
+        },
+        SpacerFixed { .space = 8_dp },
+        withModifier(AText::fromString(predefined::DISCLAIMER), ATextAlign::CENTER),
+        SpacerFixed { .space = 8_dp },
+        contactsList(state),
+        Label {
+            .modifier = AUI_REACT(countStyle | (state->searchQuery->empty() ? Visibility::VISIBLE : Visibility::GONE)),
+            .text = AUI_REACT("{} contact(s)"_format(state->contactCount)),
+        },
+    };
+    const auto panelStyle = Modifier {} | Expanding {} | MinSize { 300_dp } | BackgroundSolidV2 { AColor::WHITE };
+    auto details = Stacked { .modifier = panelStyle } += AUI_FOR(
+        contact, ranges::yield_if(state->selectedContact != nullptr, *state->selectedContact)) {
+        return contactDetails(state, contact);
+    };
+    setContent(
+        *window,
+        Horizontal {} += {
+            ScrollArea { .modifier = Modifier {} | Expanding { 0, 1 } | MinSize { 200_dp } } += {
+                contacts,
+            },
+            details,
+        });
+    window->setModifier(Padding { 0 });
+    window->show();
     return 0;
 }

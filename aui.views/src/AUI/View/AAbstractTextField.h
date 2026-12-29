@@ -20,8 +20,8 @@
 #include <AUI/Render/IRenderer.h>
 
 /**
- * @brief Text field implementation
- * @details ATextField is separated into the different class in order to simplify styling.
+ * @brief Single-line editor with cursor, selection and clipboard support.
+ * @details Use `aui::BasicTextField` for an unstyled editor or `aui::TextField` for AUI’s standard appearance.
  */
 class API_AUI_VIEWS AAbstractTextField : public AAbstractTypeableView<AView>, public IStringable {
 public:

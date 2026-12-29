@@ -10,6 +10,7 @@
  */
 
 #include <gtest/gtest.h>
+#include <range/v3/view/iota.hpp>
 #include <AUI/View/AForEachUI.h>
 #include <AUI/View/AScrollArea.h>
 
@@ -17,7 +18,9 @@ namespace {
 
 class FixedRowView : public AView {
 public:
-    explicit FixedRowView(glm::ivec2 size) : mSize(size) {}
+    explicit FixedRowView(glm::ivec2 size, int index = 0) : index(index), mSize(size) {}
+
+    const int index;
 
     glm::ivec2 onIntrinsicMeasure(AConstraints) override { return mSize; }
 
@@ -34,11 +37,40 @@ private:
 
 }   // namespace
 
+TEST(AForEachUI, ComponentOwnsLayoutAndReactiveModifier) {
+    auto show = _new<AProperty<bool>>(true);
+    const AVector<int> items = { 1, 2, 3 };
+    auto rows = aui::WordWrap {
+        .modifier = AUI_REACT(aui::Modifier {} | (**show ? Visibility::VISIBLE : Visibility::GONE)),
+    } += AUI_FOR(item, items) {
+        return _new<FixedRowView>(glm::ivec2(40, 20), item);
+    };
+    static_assert(std::same_as<decltype(rows), _<AForEachUI<int>>>);
+    ASSERT_NE(dynamic_cast<AWordWrappingLayout*>(rows->getLayout().get()), nullptr);
+    rows->layout({ 0, 0 }, { 90, 100 });
+    ASSERT_EQ(rows->getViews().size(), items.size());
+    EXPECT_GT(rows->getViews()[2]->getPosition().y, rows->getViews()[0]->getPosition().y);
+    EXPECT_EQ(rows->getVisibility(), Visibility::VISIBLE);
+    *show = false;
+    EXPECT_EQ(rows->getVisibility(), Visibility::GONE);
+}
+
+TEST(AForEachUI, WordWrapPreservesExistingCellsWhenPrepending) {
+    auto first = _new<FixedRowView>(glm::ivec2(40, 20));
+    auto second = _new<FixedRowView>(glm::ivec2(40, 20));
+    AWordWrappingLayout layout;
+    layout.addView(second, std::nullopt);
+    layout.addView(first, 0);
+    layout.layout(0, 0, 90, 100);
+    EXPECT_EQ(first->getPosition().x, 0);
+    EXPECT_EQ(second->getPosition().x, 40);
+}
+
 TEST(AForEachUI, MaterializesWholeFiniteModelWithoutViewport) {
     const AVector<int> items = { 1, 2, 3, 4, 5 };
     std::size_t created = 0;
 
-    auto forEach = AUI_DECLARATIVE_FOR_EX(i, items, AVerticalLayout, &) {
+    auto forEach = aui::Vertical {} += AUI_FOR_EX(i, items, &) {
         ++created;
         return _new<FixedRowView>(glm::ivec2(150, 20));
     };
@@ -53,7 +85,7 @@ TEST(AForEachUI, RepeatedMeasurementWithoutViewportKeepsViews) {
     const AVector<int> items = { 1, 2, 3, 4, 5 };
     std::size_t created = 0;
 
-    auto forEach = AUI_DECLARATIVE_FOR_EX(i, items, AVerticalLayout, &) {
+    auto forEach = aui::Vertical {} += AUI_FOR_EX(i, items, &) {
         ++created;
         return _new<FixedRowView>(glm::ivec2(150, 20));
     };
@@ -83,7 +115,7 @@ TEST(AForEachUI, ScrollAreaMaterializesOnlyInitialLazyWindow) {
 
     auto state = _new<aui::AScrollAreaState>();
     auto scrollArea = aui::ScrollArea { .state = state } += {
-        AUI_DECLARATIVE_FOR_EX(i, items, AVerticalLayout, &) {
+        aui::Vertical {} += AUI_FOR_EX(i, items, &) {
             ++created;
             return _new<FixedRowView>(glm::ivec2(150, 20));
         },
@@ -96,4 +128,174 @@ TEST(AForEachUI, ScrollAreaMaterializesOnlyInitialLazyWindow) {
     EXPECT_GT(state->vertical.metrics()->maximum(), 0);
     const auto& frame = _cast<AViewContainer>(scrollArea->getViews().at(0));
     EXPECT_TRUE(bool(frame->getViews().at(1)->getVisibility() & Visibility::FLAG_RENDER_NEEDED));
+}
+
+TEST(AForEachUI, SimultaneousScrollInflatesBothLists) {
+    auto first = _new<aui::AScrollAreaState>();
+    auto second = _new<aui::AScrollAreaState>();
+    auto list = [](const _<aui::AScrollAreaState>& state) {
+        return aui::ScrollArea { .state = state } += {
+            aui::Vertical {} += AUI_FOR(i, ranges::views::iota(0, 200)) {
+                return _new<FixedRowView>(glm::ivec2(150, 20));
+            },
+        };
+    };
+    auto left = list(first);
+    auto right = list(second);
+    left->layout({ 0, 0 }, { 150, 200 });
+    right->layout({ 0, 0 }, { 150, 200 });
+
+    auto initial = first->vertical.metrics()->maximum();
+    ASSERT_GT(initial, 0);
+    first->vertical.scrollTo(initial);
+    second->vertical.scrollTo(initial);
+    AThread::processMessages();
+    left->layout({ 0, 0 }, { 150, 200 });
+    right->layout({ 0, 0 }, { 150, 200 });
+    EXPECT_GT(first->vertical.metrics()->maximum(), initial);
+    EXPECT_GT(second->vertical.metrics()->maximum(), initial);
+}
+
+TEST(AForEachUI, InfiniteRangeStaysBoundedWhileScrollingDownAndBack) {
+    auto state = _new<aui::AScrollAreaState>();
+    auto rows = aui::Vertical {} += AUI_FOR(i, ranges::views::ints) {
+        if (i > 1000) {
+            throw AException("Scrolled beyond the lazy window");
+        }
+        return _new<FixedRowView>(glm::ivec2(150, 20), i);
+    };
+    auto area = aui::ScrollArea { .state = state } += {
+        rows,
+    };
+    area->layout({ 0, 0 }, { 150, 200 });
+
+    auto scrollTo = [&](int position) {
+        state->vertical.scrollTo(position);
+        AThread::processMessages();
+        area->layout({ 0, 0 }, { 150, 200 });
+        ASSERT_FALSE(rows->getViews().empty());
+        EXPECT_LT(rows->getViews().size(), 150u);
+    };
+    auto first = [&] { return _cast<FixedRowView>(rows->getViews().first())->index; };
+    for (int step = 0; step < 10; ++step) {
+        scrollTo(state->vertical.metrics()->maximum());
+    }
+    EXPECT_GT(first(), 0);
+    for (int step = 0; step < 12 && first() != 0; ++step) {
+        scrollTo(0);
+    }
+    EXPECT_EQ(first(), 0);
+}
+
+TEST(AForEachUI, AppendingPageKeepsVisibleRows) {
+    auto items = _new<AProperty<AVector<int>>>();
+    *items = AVector<int>::generate(300, [](size_t i) { return static_cast<int>(i); });
+    auto state = _new<aui::AScrollAreaState>();
+    auto rows = aui::Vertical {} += AUI_FOR(i, **items) {
+        return _new<FixedRowView>(glm::ivec2(150, 20), i);
+    };
+    rows->setKeyFunction([](int i) { return i; });
+    auto area = aui::ScrollArea { .state = state } += {
+        rows,
+    };
+    area->layout({ 0, 0 }, { 150, 200 });
+    for (int step = 0; step < 6; ++step) {
+        state->vertical.scrollTo(state->vertical.metrics()->maximum());
+        AThread::processMessages();
+        area->layout({ 0, 0 }, { 150, 200 });
+    }
+    ASSERT_FALSE(rows->getViews().empty());
+    auto first = rows->getViews().first();
+    ASSERT_GT(_cast<FixedRowView>(first)->index, 0);
+    const auto position = first->getPositionInWindow();
+    items->writeScope()->push_back(300);
+    AThread::processMessages();
+    area->layout({ 0, 0 }, { 150, 200 });
+    ASSERT_FALSE(rows->getViews().empty());
+    EXPECT_EQ(rows->getViews().first(), first);
+    EXPECT_EQ(first->getPositionInWindow(), position);
+}
+
+TEST(AForEachUI, InfiniteRangeWithZeroHeightRowsTerminates) {
+    auto rows = aui::Vertical {} += AUI_FOR(i, ranges::views::ints) {
+        if (i > 500) {
+            throw AException("Cannot fill a viewport with zero-height rows");
+        }
+        return _new<FixedRowView>(glm::ivec2(150, 0));
+    };
+    auto area = aui::ScrollArea {} += {
+        rows,
+    };
+    area->layout({ 0, 0 }, { 150, 200 });
+    EXPECT_LT(rows->getViews().size(), 500u);
+}
+
+TEST(AForEachUI, HorizontalRangeUsesHorizontalScroll) {
+    auto state = _new<aui::AScrollAreaState>();
+    auto rows = aui::Horizontal {} += AUI_FOR(i, ranges::views::ints) {
+        if (i > 500) {
+            throw AException("Scrolled beyond the horizontal window");
+        }
+        return _new<FixedRowView>(glm::ivec2(20, 1'000), i);
+    };
+    auto area = aui::ScrollArea { .state = state } += {
+        rows,
+    };
+    area->layout({ 0, 0 }, { 200, 150 });
+    const auto initial = state->horizontal.metrics()->maximum();
+    ASSERT_GT(initial, 0);
+    state->horizontal.scrollTo(initial);
+    AThread::processMessages();
+    area->layout({ 0, 0 }, { 200, 150 });
+    EXPECT_GT(state->horizontal.metrics()->maximum(), initial);
+}
+
+TEST(AForEachUI, ResizingViewportInflatesAdditionalRows) {
+    auto rows = aui::Vertical {} += AUI_FOR(i, ranges::views::iota(0, 200)) {
+        return _new<FixedRowView>(glm::ivec2(150, 20), i);
+    };
+    auto area = aui::ScrollArea {} += {
+        rows,
+    };
+    area->layout({ 0, 0 }, { 150, 100 });
+    area->layout({ 0, 0 }, { 150, 1'600 });
+    EXPECT_GE(rows->getViews().size(), 80u);
+    EXPECT_LT(rows->getViews().size(), 200u);
+}
+
+TEST(AForEachUI, LoadingPagesDoesNotIncreaseTheWindowMinimumHeight) {
+    auto items = _new<AProperty<AVector<int>>>();
+    auto state = _new<aui::AScrollAreaState>();
+    auto rows = aui::Vertical {} += AUI_FOR(i, **items) {
+        return _new<FixedRowView>(glm::ivec2(150, 20), i);
+    };
+    auto area = aui::ScrollArea { .state = state } += {
+        aui::Vertical {} += {
+            rows,
+            _new<FixedRowView>(glm::ivec2(150, 16)),
+        },
+    };
+    area->layout({ 0, 0 }, { 150, 200 });
+    const auto minimum = area->measure(AConstraints::fixedInline(150)).y;
+    *items = AVector<int>::generate(100, [](size_t i) { return static_cast<int>(i); });
+    area->layout({ 0, 0 }, { 150, 200 });
+    EXPECT_EQ(area->measure(AConstraints::fixedInline(150)).y, minimum);
+    EXPECT_LE(minimum, 200);
+    EXPECT_GT(state->vertical.metrics()->maximum(), 0);
+}
+
+TEST(AForEachUI, RemovingLastLazyListRestoresNaturalHeight) {
+    auto content = _new<AViewContainer>();
+    content->setLayout(std::make_unique<AVerticalLayout>());
+    auto rows = aui::Vertical {} += AUI_FOR(i, ranges::views::iota(0, 100)) {
+        return _new<FixedRowView>(glm::ivec2(150, 20), i);
+    };
+    content->addView(rows);
+    auto area = aui::ScrollArea {} += {
+        content,
+    };
+    area->layout({ 0, 0 }, { 150, 200 });
+    EXPECT_LE(area->measure(AConstraints::fixedInline(150)).y, 200);
+    content->setViews({ _new<FixedRowView>(glm::ivec2(150, 800)) });
+    EXPECT_EQ(area->measure(AConstraints::fixedInline(150)).y, 800);
 }

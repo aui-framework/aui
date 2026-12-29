@@ -235,7 +235,7 @@ TEST_F(UIWindowLifecycle, TitlebarCaptionHitTest) {
         .decoration = AWindow::Init::DecorationExtended {},
     });
     auto label = _new<ALabel>("Title");
-    auto button = _new<AButton>("Button");
+    auto button = aui::Button {} += { aui::Label { .text = "Button" }, };
     auto dragExcluded = _new<ALabel>("Excluded");
     dragExcluded->addAssName(".override-title-dragging");
     auto outside = _new<ALabel>("Outside");

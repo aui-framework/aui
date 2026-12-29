@@ -9,6 +9,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
+#include <AUI/ASS/Property/BackgroundSolidV2.h>
 #include <AUI/Platform/Entry.h>
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Util/UIBuildingHelpers.h>
@@ -81,12 +82,8 @@ static constexpr auto MAX_RADIUS = 128.f;
 class CircleDrawArea : public AView {
 public:
     CircleDrawArea(_<State> state) : mState(std::move(state)) {
-        setCustomStyle({
-            Expanding(),
-            BackgroundSolid(AColor::WHITE),
-            Border(1_px, AColor::GRAY),
-            AOverflow::HIDDEN_FROM_THIS,
-        });
+        setModifier(Modifier {} | Expanding {} | BackgroundSolidV2 { AColor::WHITE } |
+                    Border { 1_px, AColor::GRAY } | AOverflow::HIDDEN_FROM_THIS);
         connect(mState->circles.changed, me::redraw);
         connect(mHoveredCircle.changed, me::redraw);
     }

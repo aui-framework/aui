@@ -1,19 +1,13 @@
 # Infinite Lazy List
 
 <!-- aui:example ui -->
-Usage of AUI_DECLARATIVE_FOR to make an infinite lazy list.
+[AUI_FOR] displays a feed that loads another page when the spinner becomes visible.
+The spinner can redraw many times during one request. The `loading` flag prevents duplicate requests,
+and a weak pointer lets the user close the window while the worker is sleeping.
 
-This example demonstrates making an optimal infinite list. That is, when you infinitely scroll down to load new items,
-the older items are unloaded from memory.
+<!-- aui:snippet examples/ui/infinite_lazy_list/src/main.cpp loadPage -->
 
-The "loading" action is performed on a worker thread and a delay is simulated by AThread::sleep.
+The model keeps every downloaded item. AUI releases the **views** that move far outside the viewport.
+Here the generated item names are unique and stable, so the list can use them as keys across page appends.
 
-As a bonus, we've added a [spinner](aspinnerv2.md) to indicate that loading is in progress.
-
-In this example, we've used functional style and decomposition technique instead of making custom view classes. The idea
-is hide the implementation specifics of `myLazyList` that makes a basic AView in return. The overall state of produced
-lazy list object is controlled by list model.
-
-`myLazyList` is limited to specific type of model by intention. AUI does not provide some kind of generalization on its
-own. In fact, we're demonstrating the whole concept in less than 100 lines of code. You certainly can make a
-generalization that suits your project's needs.
+<!-- aui:snippet examples/ui/infinite_lazy_list/src/main.cpp lazyList -->

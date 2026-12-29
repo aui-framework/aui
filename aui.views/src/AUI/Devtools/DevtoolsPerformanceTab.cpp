@@ -346,6 +346,7 @@ DevtoolsPerformanceTab::DevtoolsPerformanceTab(ASurface* targetWindow) : mTarget
 
     using ScrollPassthrough = aui::ui_building::view_container_layout<AStackedLayout, ScrollPassthroughImpl>;
 
+    auto self = this;
     setContents(Centered {} += {
         ScrollPassthrough::Expanding {
             graphView,
@@ -371,15 +372,10 @@ DevtoolsPerformanceTab::DevtoolsPerformanceTab(ASurface* targetWindow) : mTarget
         },
         Vertical { .modifier = Expanding {} } += {
             Centered {} += {
-                _new<AButton>(/* pause */) AUI_LET {
-                    connect(mState, [=](const State& state) {
-                      if (std::holds_alternative<Running>(state)) {
-                          it->setText("Pause");
-                      } else {
-                          it->setText("Resume");
-                      }
-                    });
-                    connect(it->clicked, me::toggleRunPause);
+                Button { .onClick = [this] { toggleRunPause(); } } += {
+                    Label {
+                        .text = AUI_REACT(std::holds_alternative<Running>(*self->mState) ? "Pause"_as : "Resume"_as),
+                    },
                 },
             },
         },

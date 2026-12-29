@@ -9,8 +9,6 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-#include <range/v3/all.hpp>
-
 #include <AUI/Platform/Entry.h>
 #include "AUI/Platform/AWindow.h"
 #include <AUI/Util/UIBuildingHelpers.h>
@@ -19,70 +17,61 @@
 #include "AUI/View/AScrollArea.h"
 #include "AUI/View/ASpinnerV2.h"
 #include "AUI/View/AForEachUI.h"
-#include "AUI/Model/AListModel.h"
 #include "AUI/Thread/AAsyncHolder.h"
 
 using namespace aui;
 using namespace ass;
 using namespace std::chrono_literals;
 
-struct Item {
-    AProperty<AString> value;
-};
-
+/// [loadPage]
 struct State {
-    AProperty<AVector<_<Item>>> items;
-    AProperty<bool> needMore = false;
+    AProperty<AVector<AString>> items;
+    bool loading = false;
     AAsyncHolder asyncTasks;
 };
 
-_<AView> myLazyList(_<State> state) {
-    // note that we observe for transition to true here, not the current state of property
-    // see PropertyTest_Observing_changes for more info
-    AObject::connect(state->needMore.changed, AObject::GENERIC_OBSERVER, [state](bool newState) {
-        if (!newState) {   // we're interested in transitions to true state only.
-            return;
-        }
-        auto loadFrom = state->items->size();   // base index to load from.
-        state->asyncTasks << AThreadPool::global().async([state, loadFrom] {
-            // perform "loading" task on a worker thread.
-
-            AThread::sleep(500ms);   // imitate hard work here
-
-            // aka "loaded" from backend storage of some kind
-            auto loadedItems = AVector<_<Item>>::generate(20, [&](size_t i) {
-                return aui::ptr::manage_shared(new Item { .value = "Item {}"_format(loadFrom + i) });
-            });
-
-            AThread::main()->enqueue([state, items = std::move(loadedItems)] {
-                state->items.writeScope()->insertAll(items);
-                state->needMore = false;
-            });
+static void loadNextPage(const _<State>& state) {
+    if (state->loading) {
+        return;
+    }
+    state->loading = true;
+    const auto offset = state->items->size();
+    state->asyncTasks << AThreadPool::global().async([weak = state.weak(), offset] {
+        AThread::sleep(500ms);   // Simulate a network request.
+        auto page = AVector<AString>::generate(20, [offset](size_t i) { return "Item {}"_format(offset + i); });
+        AThread::main()->enqueue([weak, page = std::move(page)] {
+            if (auto state = weak.lock()) {
+                state->items.writeScope()->insertAll(page);
+                state->loading = false;
+            }
         });
     });
+}
+/// [loadPage]
 
-    return Vertical {} += {
-        AUI_DECLARATIVE_FOR(
-            i, *state->items, AVerticalLayout) { return Label { .text = AUI_REACT("{}"_format(*i->value)) }; },
-        Centered {} += {
-            _new<ASpinnerV2>() AUI_LET {
-                    AObject::connect(it->redrawn, AObject::GENERIC_OBSERVER, [state] {
-                        // when a spinner appears, we indicate that we need more items.
-                        state->needMore = true;
-                    });
-                },
+/// [lazyList]
+static _<AView> myLazyList(_<State> state) {
+    auto rows = Vertical {} += AUI_FOR(text, *state->items) {
+        return Label { .text = text };
+    };
+    rows->setKeyFunction(std::hash<AString> {});
+
+    auto spinner = _new<ASpinnerV2>();
+    AObject::connect(spinner->redrawn, spinner, [state] { loadNextPage(state); });
+    return ScrollArea {} += {
+        Vertical {} += {
+            rows,
+            Centered {} += {
+                spinner,
+            },
         },
     };
 }
+/// [lazyList]
 
 AUI_ENTRY {
     auto window = _new<AWindow>("Infinite Lazy List", 200_dp, 300_dp);
-    window->setContents(
-        Stacked {} += {
-            ScrollArea {} += {
-                myLazyList(_new<State>()),
-            },
-        });
+    setContent(*window, myLazyList(_new<State>()));
     window->show();
 
     return 0;

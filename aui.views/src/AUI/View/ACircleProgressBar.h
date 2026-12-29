@@ -103,14 +103,13 @@ namespace aui {
  */
 /// [CircleProgressBar_component]
 struct CircleProgressBar {
-    ModifierArg modifier;
+    contract::In<Modifier> modifier;
     contract::In<float_within_0_1> progress = 0.f;
 
     static _<ACircleProgressBar> render(CircleProgressBar p) {
         auto view = _new<ACircleProgressBar>();
         std::move(p.progress).bindTo(AUI_SLOT(view)::setValue);
-        std::move(p.modifier).bindTo(AUI_SLOT(view)::setModifier);
-        return view;
+        return aui::withModifier(std::move(view), std::move(p.modifier));
     }
 };
 /// [CircleProgressBar_component]

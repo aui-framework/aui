@@ -110,7 +110,7 @@ protected:
 
 TEST_F(EndToEndTest, WindowsTreeAndClick) {
     int clicks = 0;
-    auto button = _new<AButton>("Press me");
+    auto button = aui::Button {} += { aui::Label { .text = "Press me" }, };
     AObject::connect(button->clicked, button, [&] { ++clicks; });
     auto window = showWindow(
         aui::Vertical {} += {

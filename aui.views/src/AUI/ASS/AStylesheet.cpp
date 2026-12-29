@@ -41,7 +41,6 @@
 #include "AStylesheet.h"
 #include "ASS.h"
 #include "AUI/View/ASpinner.h"
-#include "AUI/View/AGroupBox.h"
 #include "AUI/View/ASlider.h"
 #include "AUI/View/ATextArea.h"
 #include "AUI/View/ASpinnerV2.h"
@@ -134,7 +133,7 @@ AStylesheet::AStylesheet() {
 
         /// [AButton]
         {
-            t<AButton>(),
+            c(".button"),
             BackgroundSolid {0xffffff_rgb},
             Padding {3_dp, 5_dp},
             MinSize {60_dp, 22_dp },
@@ -145,15 +144,15 @@ AStylesheet::AStylesheet() {
             BoxShadow {{}, 1_dp, 4_dp, -2_dp, 0x80000000_argb},
         },
         {
-            t<AButton>::hover(),
+            c::hover(".button"),
             Border {1_dp, getOsThemeColor() * glm::vec4(1, 1, 1, 0.3f)}
         },
         {
-            t<AButton>::active(),
+            c::active(".button"),
             BackgroundSolid{0xfafafa_rgb},
         },
         {
-            button::Default(t<AButton>()),
+            c(".default-button"),
             FontRendering::ANTIALIASING,
             BackgroundGradient { ALinearGradientBrush{
                     .colors = {
@@ -166,15 +165,15 @@ AStylesheet::AStylesheet() {
             TextColor { 0xffffff_rgb },
         },
         {
-            button::Default(t<AButton>::hover()),
+            c::hover(".default-button"),
             BoxShadow { 0, 1_dp, 6_dp, -1_dp, getOsThemeColor() },
         },
         {
-            t<AButton>::active(),
+            c::active(".button"),
             BoxShadow { nullptr },
         },
         {
-            button::Default(t<AButton>::hover()),
+            c::hover(".default-button"),
             BackgroundGradient { ALinearGradientBrush{
                     .colors = {
                             {0.f, getOsThemeColorLighter()},
@@ -183,11 +182,11 @@ AStylesheet::AStylesheet() {
             } },
         },
         {
-            button::Default(t<AButton>::active()),
+            c::active(".default-button"),
             BackgroundSolid { getOsThemeColor() }
         },
         {
-            t<AButton>::disabled(),
+            c::disabled(".button"),
             BackgroundSolid { 0xcccccc_rgb },
             BoxShadow { nullptr },
             Border { 1_dp, 0xbfbfbf_rgb },
@@ -201,7 +200,7 @@ AStylesheet::AStylesheet() {
             ACursor::TEXT,
         },
         {
-            { t<ATextField>(), c(".number-picker") >> t<AAbstractTypeable>() },
+            c(".number-picker") >> t<AAbstractTypeable>(),
             Padding { 3_dp, 6_dp },
         },
         {
@@ -252,7 +251,7 @@ AStylesheet::AStylesheet() {
             //BackgroundSolid { 0xf0f0f0_rgb }
         },
         {
-            c(".number-picker") >> t<AButton>(),
+            c(".number-picker") >> c(".button"),
             Padding { 3_dp, 0 },
             FixedSize { 19_dp, 10_dp },
             MinSize { {}, 3_dp },
@@ -678,9 +677,9 @@ AStylesheet::AStylesheet() {
             BackgroundImage { {}, {}, {}, Sizing::CONTAIN },
         },
 
-        // AGroupBox
+        // Group box
         {
-          t<AGroupBox>(),
+          c(".agroupbox"),
           LayoutSpacing { -6_pt /* half of the title's height */ }
         },
         {

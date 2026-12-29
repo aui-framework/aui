@@ -217,13 +217,13 @@ using decode_type_t = typename decode_type<T>::type;
  *   <tr>
  *     <td>
  *       ```cpp
- *       auto tf = _new<ATextField>();
+ *       auto tf = aui::makeView(aui::TextField {});
  *       tf->setText("Hello!");
  *       ```
  *     </td>
  *     <td>
  *       ```cpp
- *       auto tf = _new<ATextField>() AUI_LET { it->setText("Hello!"); };
+ *       auto tf = aui::makeView(aui::TextField {}) AUI_LET { it->setText("Hello!"); };
  *       ```
  *     </td>
  *   </tr>
@@ -239,12 +239,12 @@ using decode_type_t = typename decode_type<T>::type;
  *   <tr>
  *     <td>
  *       ```cpp
- *       auto tf1 = _new<ATextField>();
+ *       auto tf1 = aui::makeView(aui::TextField {});
  *       tf1->setText("Hello!");
- *       auto tf2 = _new<ATextField>();
+ *       auto tf2 = aui::makeView(aui::TextField {});
  *       tf2->setText("World!");
  *       ...
- *       setContents(Vertical { // confusing
+ *       setContents(aui::Vertical {} += { // confusing
  *           tf1,
  *           tf2,
  *       });
@@ -253,9 +253,9 @@ using decode_type_t = typename decode_type<T>::type;
  *     <td>
  *       ```cpp
  *       // clean, less code and easy to understand
- *       setContents(Vertical {
- *           _new<ATextField>() AUI_LET { it->setText("Hello!") },
- *           _new<ATextField>() AUI_LET { it->setText("World!") },
+ *       setContents(aui::Vertical {} += {
+ *           aui::makeView(aui::TextField {}) AUI_LET { it->setText("Hello!"); },
+ *           aui::makeView(aui::TextField {}) AUI_LET { it->setText("World!"); },
  *       });
  *       ```
  *     </td>
@@ -265,32 +265,19 @@ using decode_type_t = typename decode_type<T>::type;
 #define AUI_LET ^[&](const auto& it)
 
 /**
- * @brief Allows to define a style to the view right in place.
+ * @brief Legacy inline ASS styling.
  * @ingroup useful_macros
  * @details
- * ```cpp
- * #include <AUI/ASS/ASS.h>
- * using namespace ass;
- * ...
- * setContents(Centered {
- *   _new<ALabel>("Red text!") AUI_OVERRIDE_STYLE { TextColor { AColor::RED } },
- * });
- * ```
+ * Existing views still support `AUI_OVERRIDE_STYLE` (formerly `AUI_WITH_STYLE` and `with_style`).
+ * Use the component's `.modifier` field for new code.
  *
- * Also applicable to declarative-style views:
  * ```cpp
- * #include <AUI/ASS/ASS.h>
- * using namespace ass;
- * ...
- * setContents(Centered {
- *   Label { "Red text!" } AUI_OVERRIDE_STYLE { TextColor { AColor::RED } },
- * });
- * ```
+ * #include <AUI/ASS/Property/TextColor.h>
+ * #include <AUI/View/ALabel.h>
  *
- * Former names:
- * 
- * - `AUI_WITH_STYLE`
- * - `with_style`
+ * auto legacy = _new<ALabel>("Red text!") AUI_OVERRIDE_STYLE { ass::TextColor { AColor::RED } };
+ * auto label = aui::Label { .modifier = ass::TextColor { AColor::RED }, .text = "Red text!" };
+ * ```
  */
 #define AUI_OVERRIDE_STYLE &ass::PropertyListRecursive
 

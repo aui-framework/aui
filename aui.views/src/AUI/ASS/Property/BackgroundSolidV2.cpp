@@ -15,18 +15,22 @@
 
 namespace ass {
 
+void BackgroundSolidV2::draw(Modifier::RenderCtx ctx) const {
+    ASolidBrush brush{color};
+    auto size = glm::vec2(ctx.size);
+    std::visit(aui::lambda_overloaded{
+        [&](const AShapeRoundedRectangle& rounded) {
+            ctx.render.roundedRectangle(brush, {0, 0}, size, rounded.radius.getValuePx());
+        },
+        [&](const AShapeRectangle&) {
+            ctx.render.rectangle(brush, {0, 0}, size);
+        },
+    }, shape);
+}
+
 Modifier operator|(Modifier thiz, BackgroundSolidV2 value) {
-    return thiz.renderBehind([value = std::move(value)](Modifier::RenderCtx ctx) {
-        ASolidBrush brush{value.color};
-        auto size = glm::vec2(ctx.size);
-        std::visit(aui::lambda_overloaded{
-            [&](const AShapeRoundedRectangle& rounded) {
-                ctx.render.roundedRectangle(brush, {0, 0}, size, rounded.radius.getValuePx());
-            },
-            [&](const AShapeRectangle&) {
-                ctx.render.rectangle(brush, {0, 0}, size);
-            },
-        }, value.shape);
+    return thiz.background([value = std::move(value)](Modifier::RenderCtx ctx) {
+        value.draw(ctx);
     });
 }
 

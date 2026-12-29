@@ -7,7 +7,7 @@ call, so a matcher stays valid after the UI has changed.
 ## By text, name and type
 
 `By::text` matches views whose text equals the string: labels, buttons, text fields, anything that converts to a string
-via `IStringable` (so `AButton` is matched by its caption).
+via `IStringable`. Clicking a button’s label also activates its enclosing button.
 
 ```cpp
 By::text("Say hello").perform(click());
@@ -17,7 +17,7 @@ By::text("Say hello").perform(click());
 `addAssName`. A name is the most robust selector: it does not depend on a text that may be translated or changed.
 
 ```cpp
-mTextField = _new<ATextField>() << "#username",
+mTextField = aui::makeView(aui::TextField {}) << "#username",
 ...
 By::name("#username").perform(type("Steve"));
 ```
@@ -25,7 +25,7 @@ By::name("#username").perform(type("Steve"));
 `By::type<T>()` matches views of type `T` or derived from it, and `By::exactType<T>()` only of exactly `T`.
 
 ```cpp
-By::type<AButton>().check(sameWidth(), "widths of the buttons are not equal");
+By::type<AAbstractTextField>().check(sameWidth(), "field widths differ");
 ```
 
 `By::value(view)` matches a particular view object, which is handy for combining it with other matchers.
@@ -42,7 +42,7 @@ By::type<AButton>().check(sameWidth(), "widths of the buttons are not equal");
 
 ```cpp
 (By::text("Common button") | By::text("Show all views...")).check(sameHeight());
-(By::type<AButton>() & By::name(".primary")).perform(click());
+(By::name(".button") & By::name(".primary")).perform(click());
 ```
 
 Mind that `perform` is applied to every matched view, in unspecified order. When you need exactly one view, make the
@@ -78,9 +78,9 @@ Forms usually pair a label with a field. `findNearestTo` picks, among the matche
 view, measured from its bottom-right corner (the way a person scans a form). The argument must match exactly one view.
 
 ```cpp
-// layout: Label "Login", ATextField, Label "Password", ATextField
-By::type<ATextField>().findNearestTo(By::text("Login")).perform(type("alice"));
-By::type<ATextField>().findNearestTo(By::text("Password")).perform(type("secret"));
+// layout: Label "Login", TextField, Label "Password", TextField
+By::type<AAbstractTextField>().findNearestTo(By::text("Login")).perform(type("alice"));
+By::type<AAbstractTextField>().findNearestTo(By::text("Password")).perform(type("secret"));
 ```
 
 ## Many windows

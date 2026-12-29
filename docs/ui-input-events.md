@@ -6,7 +6,7 @@ custom views, override the function.
 ## Reacting to a click
 
 [AView] has the `clicked` signal, which every view emits when the user presses and releases the left mouse button
-(or taps) inside of it. A [AButton] is not special in this regard: a label or any other view can be clicked as well.
+(or taps) inside of it. A [aui::Button] is not special in this regard: a label or any other view can be clicked as well.
 
 ```cpp
 _new<ALabel>("Open website") AUI_LET {
@@ -33,7 +33,7 @@ Related signals of [AView]:
 
 To click a view from code (i.e., a hotkey that does the same as a button), call `AView::click()`; it emits `clicked`.
 
-For buttons specifically, see the examples on the [abutton] page.
+For buttons specifically, see the examples on the [aui::Button] page.
 
 ## Pointer events in a custom view
 
@@ -107,7 +107,7 @@ public:
 
 ### Intercepting a key before the text field
 
-A key that is not consumed by the focused view bubbles up: for instance, ++enter++ typed in an [ATextField] reaches the
+A key that is not consumed by the focused view bubbles up: for instance, ++enter++ typed in an [aui::TextField] reaches the
 `onKeyDown` of its parents. Overriding `onCharEntered` is the way to change what a text view does with typed
 characters. The notes example turns ++enter++ in the title into "go to the next field":
 
@@ -157,4 +157,4 @@ Override `AView::composeContextMenu()` to return a menu model that is shown on r
 ## Testing input
 
 UI tests simulate clicks, key presses and typing against a real window; see [writing-tests] and the `aui.uitests`
-module (`By::type<ATextField>().perform(click())`, `keyDownAndUp(AInput::RETURN)`, `type("text")`).
+module (`By::type<AAbstractTextField>().perform(click())`, `keyDownAndUp(AInput::RETURN)`, `type("text")`).

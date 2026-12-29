@@ -9,6 +9,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
+#include <AUI/ASS/Property/BackgroundSolidV2.h>
 #include "AUI/GL/State.h"
 #include "AUI/Platform/ARenderingContextOptions.h"
 
@@ -142,21 +143,20 @@ AUI_ENTRY {
 
     auto window = _new<AWindow>("OpenGL Demo", 600_dp, 300_dp);
     auto state = _new<State>();
-    window->setContents(
-        (Stacked {} += {
-          _new<MyRenderer>(state) AUI_OVERRIDE_STYLE { Expanding() },
-          Horizontal { .modifier = Expanding {} } += {
+    aui::setContent(*window, Stacked { .modifier = Padding { 0 } } += {
+        withModifier(_new<MyRenderer>(state), Expanding {}),
+        Horizontal { .modifier = Expanding {} } += {
             Vertical {} += {
-              (Vertical {} += {
-                Label { .text = AUI_REACT(fmt::format("FPS: {:.1f}", *state->fps)) },
-              }) AUI_OVERRIDE_STYLE {
-                    Padding(16_dp),
-                    BackgroundSolid { AColor::WHITE.transparentize(0.5f) },
-                    MinSize { 150_dp, {} },
-                  },
+                Vertical {
+                    .modifier = Modifier {} | Padding { 16_dp } |
+                                BackgroundSolidV2 { AColor::WHITE.transparentize(0.5f) } |
+                                MinSize { 150_dp, {} },
+                } += {
+                    Label { .text = AUI_REACT(fmt::format("FPS: {:.1f}", *state->fps)) },
+                },
             },
-          },
-        }) AUI_OVERRIDE_STYLE { Padding(0) });
+        },
+    });
     window->show();
     return 0;
 }

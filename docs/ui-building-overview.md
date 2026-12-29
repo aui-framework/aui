@@ -27,7 +27,7 @@ auto panel = aui::Vertical {
 };
 ```
 
-Use `aui::setContent(*window, panel)` to keep the root and its modifiers. The older
+Use `aui::setContent(*window, panel)` to fill the host while keeping the root and its modifiers. The older
 `window->setContents(panel)` transfers the layout and children to the window.
 
 C++ evaluates the children of `+=` from left to right **before** the parent expression.
@@ -65,24 +65,73 @@ aui::Modifier operator|(aui::Modifier modifier, Badge) {
 auto badge = aui::Label { .modifier = aui::Modifier {} | my_org::Badge {}, .text = "Ready" };
 ```
 
+## Animate a paint property
+
+Wrap just the changing part in `AUI_REACT` to keep the chain and the view's layout in place.
+
+```cpp
+#include <AUI/ASS/Property/BackgroundSolidV2.h>
+#include <AUI/ASS/Property/Padding.h>
+#include <AUI/ASS/Property/Ripple.h>
+#include <AUI/View/AButton.h>
+
+auto color = _new<AProperty<AColor>>(0x6746ed_rgb);
+auto button = aui::Button {
+    .modifier = aui::Modifier {} | ass::Padding { 12_dp, 24_dp }
+        | AUI_REACT(ass::BackgroundSolidV2 { **color, ass::AShapeRoundedRectangle { 14_dp } })
+        | ass::Ripple { .radius = 14_dp },
+    .onClick = [color] { *color = 0x167768_rgb; },
+} += {
+    aui::Label { .text = "Apply" },
+};
+```
+
+The expression runs during painting. A change to a property it reads requests a redraw.
+Keep the expression free of side effects. This form supports `BackgroundSolidV2`, `BackgroundGradient`,
+`BackgroundGradientV2` and `BorderV2`. For changes to layout or the composition of the chain, wrap
+the complete modifier in `AUI_REACT`. See [Animating views](ui-animations.md) for a continuous transition.
+
 ## Build your own UI kit
 
 Keep the standard components while they meet your needs. For a different color, use a modifier.
 For new behavior, copy the implementation from the component page or its public header into your project.
 Change the namespace and add your own attributes. Here the project keeps AUI's label and vertical layout
-and gives its button an accent color and a small animation on click.
+and gives its button a gradient, hover feedback and a ripple on press.
+
+Copy [Theme.h](https://github.com/aui-framework/aui/blob/master/examples/ui/design_system/Theme.h)
+alongside `Button.h`. The theme separates typography in points from layout in density-independent pixels.
+The [Prism example](prism-design-system.md) includes both files and the finished screen.
 
 <!-- aui:snippet examples/ui/design_system/Button.h projectButton -->
 
-AUI recognizes an aggregate with a `ModifierArg` field called `modifier` and a static
+AUI recognizes an aggregate with a `contract::In<Modifier>` field called `modifier` and a static
 `render` returning a view pointer. Accept `aui::Children content = {}` as a second parameter
 for a container. Import `aui::operator+=` for components outside namespace `aui`.
 Capture state by value in callbacks. The aggregate may be gone by the time the callback runs.
 
 The [design system example](https://github.com/aui-framework/aui/tree/master/examples/ui/design_system)
-uses both buttons inside a [custom scroll area](aui_scrollarea.md). Both update the same counter.
+uses the same button for gradient presets and for resetting the editor inside a [custom scroll area](aui_scrollarea.md).
+The reset button uses the same neutral color for both gradient stops. Copy
+[reset.svg](https://github.com/aui-framework/aui/blob/master/examples/ui/design_system/assets/prism/reset.svg)
+to `assets/prism/` and [embed your assets](aui-assets.md) to use the icon.
 
 <!-- aui:snippet examples/ui/design_system/src/main.cpp projectButtonUse -->
+
+For a second implementation, the [Material 3 example](material-design-3.md) builds a filled field,
+two button styles and selection controls on the same AUI primitives.
+
+## Composing modifiers
+
+A component can take a single property, a chain of properties or an expression that returns a modifier.
+Extract a chain into a function when several components share the same appearance. This follows
+[Compose's pattern for reusing modifiers](https://developer.android.com/develop/ui/compose/modifiers#extracting-and-reusing-modifiers).
+
+<!-- aui:snippet examples/ui/styling_dynamic2/src/main.cpp compose_modifiers -->
+
+Use `View { .modifier = AUI_REACT(preview(*state->colorTop, *state->colorBottom)) }` to draw the preview.
+The same modifier also works on a label or a container. Applying a modifier to a retained view with
+`aui::withModifier(view, std::move(p.modifier))` subscribes the view to changes for its lifetime.
+Forward `p.modifier` directly when the root is itself a component.
 
 ## Views
 

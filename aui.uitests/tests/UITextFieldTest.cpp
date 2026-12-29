@@ -52,7 +52,7 @@ protected:
             TestWindow() {
                 setContents(
                     Centered {} += {
-                      _new<ATextField>()
+                      aui::makeView(aui::TextField {})
                           AUI_OVERRIDE_STYLE { FixedSize { 300_dp, {} } } AUI_LET { it->setText("hello world!"); },
                     });
                 pack();
@@ -72,7 +72,7 @@ protected:
  * Checks that then clicking at the left border of the text field, cursor jumps to the first symbol.
  */
 TEST_F(UITextField, CursorAppearsAtTheStart) {
-    By::type<ATextField>().perform(click({0_dp, 0_dp})) // click at the left border
+    By::type<AAbstractTextField>().perform(click({0_dp, 0_dp})) // click at the left border
                           .check(selectionMatches(0));
 }
 
@@ -81,7 +81,7 @@ TEST_F(UITextField, CursorAppearsAtTheStart) {
  */
 // [click_position]
 TEST_F(UITextField, CursorAppearsAtTheEnd) {
-    By::type<ATextField>().perform(click({299_dp, 0_dp})) // click at the right border
+    By::type<AAbstractTextField>().perform(click({299_dp, 0_dp})) // click at the right border
                           .check(selectionMatches(12));
 }
 // [click_position]
@@ -91,7 +91,7 @@ TEST_F(UITextField, CursorAppearsAtTheEnd) {
  */
 // [double_click]
 TEST_F(UITextField, DoubleClickWordSelection1) {
-    By::type<ATextField>().perform(doubleClick({20_dp, 0_dp})) // click at the first word
+    By::type<AAbstractTextField>().perform(doubleClick({20_dp, 0_dp})) // click at the first word
                           .check(selectionMatches(0, 5));
 }
 // [double_click]
@@ -100,7 +100,7 @@ TEST_F(UITextField, DoubleClickWordSelection1) {
  * Checks that when doubleclicking a whole word is selected
  */
 TEST_F(UITextField, DoubleClickWordSelection2) {
-    By::type<ATextField>().perform(doubleClick({54_dp, 0_dp})) // click at the second word
+    By::type<AAbstractTextField>().perform(doubleClick({54_dp, 0_dp})) // click at the second word
                           .check(selectionMatches(6, 12));
 }
 
@@ -108,12 +108,12 @@ TEST_F(UITextField, DoubleClickWordSelection2) {
  * Checks cursor position when clicking between 'l' and 'o'.
  */
 TEST_F(UITextField, CursorClickPos1) {
-    By::type<ATextField>().perform(click({23_dp, 0_dp})) // hardcoded mouse position
+    By::type<AAbstractTextField>().perform(click({23_dp, 0_dp})) // hardcoded mouse position
             .check(selectionMatches(4));
 }
 
 TEST_F(UITextField, LeftRight) {
-    By::type<ATextField>()
+    By::type<AAbstractTextField>()
             .perform(click({0, 0}))
             .check(selectionMatches(0))
             .perform(keyDownAndUp(AInput::RIGHT))
@@ -125,7 +125,7 @@ TEST_F(UITextField, LeftRight) {
 
 // [key_press]
 TEST_F(UITextField, HomeEnd) {
-    By::type<ATextField>()
+    By::type<AAbstractTextField>()
             .perform(click({0, 0}))
             .check(selectionMatches(0))
             .perform(keyDownAndUp(AInput::END))
@@ -138,7 +138,7 @@ TEST_F(UITextField, HomeEnd) {
 
 // [ctrl_a]
 TEST_F(UITextField, CtrlA) {
-    By::type<ATextField>()
+    By::type<AAbstractTextField>()
             .perform(keyDownAndUp(AInput::CMD_CTRL + AInput::A))
             .perform(type("replace"))
             .check(text("replace"));
@@ -146,7 +146,7 @@ TEST_F(UITextField, CtrlA) {
 // [ctrl_a]
 
 TEST_F(UITextField, CtrlLeftRight) {
-    By::type<ATextField>()
+    By::type<AAbstractTextField>()
             .perform(click({0, 0}))
             .check(selectionMatches(0))
             .perform(keyDownAndUp(AInput::LCONTROL + AInput::RIGHT))
@@ -157,7 +157,7 @@ TEST_F(UITextField, CtrlLeftRight) {
 }
 
 TEST_F(UITextField, CtrlShiftLeftRight) {
-    By::type<ATextField>()
+    By::type<AAbstractTextField>()
             .perform(click({0, 0}))
             .check(selectionMatches(0))
             .perform(keyDownAndUp(AInput::LCONTROL + AInput::LSHIFT + AInput::RIGHT))
@@ -180,7 +180,7 @@ enum class FieldHeight {
  */
 uitest_util::InkGaps measureTextField(float lineSpacing, VerticalAlign verticalAlign, FieldHeight height, bool selected) {
     constexpr int TALL_FIELD_HEIGHT = 300;
-    auto field = _new<ATextField>() AUI_OVERRIDE_STYLE {
+    auto field = aui::makeView(aui::TextField {}) AUI_OVERRIDE_STYLE {
         FontSize { 80_pt },
         TextColor { 0x000000_rgb },
         BackgroundSolid { 0xffffff_rgb },

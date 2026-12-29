@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: MPL-2.0
+#pragma once
+
+#include <AUI/ASS/Property/BackgroundSolidV2.h>
+#include <AUI/ASS/Property/Expanding.h>
+#include <AUI/ASS/Property/FixedSize.h>
+#include <AUI/ASS/Property/FontSize.h>
+#include <AUI/ASS/Property/LayoutSpacing.h>
+#include <AUI/ASS/Property/Padding.h>
+#include <AUI/ASS/Property/TextColor.h>
+#include <AUI/ASS/Property/VerticalAlign.h>
+#include <AUI/Util/Declarative/Containers.h>
+#include <AUI/View/ALabel.h>
+
+namespace material {
+namespace typography {
+// At the default scale, 1 pt = 4/3 dp. M3 body large is 16 sp and label large is 14 sp.
+constexpr static AMetric HEADLINE_LARGE = 24_pt;
+constexpr static AMetric HEADLINE_SMALL = 18_pt;
+constexpr static AMetric TITLE_MEDIUM = 12_pt;
+constexpr static AMetric BODY_LARGE = 12_pt;
+constexpr static AMetric BODY_MEDIUM = 10.5_pt;
+constexpr static AMetric LABEL_LARGE = 10.5_pt;
+constexpr static AMetric LABEL_MEDIUM = 9_pt;
+}   // namespace typography
+
+namespace layout {
+constexpr static AMetric OUTLINE = 1_dp;
+constexpr static AMetric ACTIVE_OUTLINE = 2_dp;
+constexpr static AMetric TEXT_BUTTON_PADDING = 12_dp;
+constexpr static AMetric CHECKBOX_RADIUS = 2_dp;
+constexpr static AMetric TOUCH_TARGET = 48_dp;
+constexpr static AMetric BUTTON_HEIGHT = 40_dp;
+constexpr static AMetric BUTTON_RADIUS = 20_dp;
+constexpr static AMetric BUTTON_PADDING = 24_dp;
+constexpr static AMetric FIELD_HEIGHT = 56_dp;
+constexpr static AMetric FIELD_HORIZONTAL_INSET = 16_dp;
+constexpr static AMetric FIELD_VERTICAL_INSET = 8_dp;
+constexpr static AMetric FIELD_LABEL_LINE = 16_dp;
+constexpr static AMetric FIELD_INPUT_LINE = 24_dp;
+constexpr static AMetric FIELD_RADIUS = 4_dp;
+constexpr static AMetric CHECKBOX_SIZE = 18_dp;
+constexpr static AMetric RADIO_SIZE = 20_dp;
+constexpr static AMetric STATE_LAYER = 40_dp;
+constexpr static AMetric GAP = 12_dp;
+constexpr static AMetric ICON_SIZE = 20_dp;
+constexpr static AMetric SESSION_GAP = 20_dp;
+constexpr static AMetric PRICE_INSET = 18_dp;
+constexpr static AMetric PRICE_RADIUS = 16_dp;
+constexpr static AMetric CARD_RADIUS = 28_dp;
+constexpr static AMetric CARD_INSET = 28_dp;
+constexpr static AMetric CARD_HEIGHT = 452_dp;
+constexpr static AMetric CARD_WIDTH = 388_dp;
+constexpr static AMetric POSTER_WIDTH = 344_dp;
+constexpr static AMetric IMAGE_HEIGHT = 232_dp;
+constexpr static AMetric WINDOW_WIDTH = 816_dp;
+constexpr static AMetric WINDOW_HEIGHT = 508_dp;
+}   // namespace layout
+
+namespace color {
+constexpr static AColor PRIMARY = 0x6750a4_rgb;
+constexpr static AColor ON_PRIMARY = 0xffffff_rgb;
+constexpr static AColor PRIMARY_CONTAINER = 0xeaddff_rgb;
+constexpr static AColor ON_PRIMARY_CONTAINER = 0x21005d_rgb;
+constexpr static AColor SURFACE = 0xfffbfe_rgb;
+constexpr static AColor SURFACE_CONTAINER = 0xf3edf7_rgb;
+constexpr static AColor SURFACE_CONTAINER_HIGHEST = 0xe6e0e9_rgb;
+constexpr static AColor ON_SURFACE = 0x1d1b20_rgb;
+constexpr static AColor ON_SURFACE_VARIANT = 0x49454f_rgb;
+constexpr static AColor OUTLINE = 0x79747e_rgb;
+constexpr static AColor ERROR = 0xb3261e_rgb;
+}   // namespace color
+
+inline aui::Modifier textStyle(AMetric size, AColor ink = color::ON_SURFACE) {
+    return aui::Modifier {} | ass::FontSize { size } | ass::TextColor { ink } | VerticalAlign::MIDDLE;
+}
+}   // namespace material

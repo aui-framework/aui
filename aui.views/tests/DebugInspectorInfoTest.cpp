@@ -31,7 +31,7 @@ AString valueOf(IInspectable& view, const AString& name) {
 class DebugInspectorInfoTest : public testing::UITest {};
 
 TEST_F(DebugInspectorInfoTest, TextField) {
-    auto field = _new<ATextField>();
+    auto field = aui::makeView(aui::TextField {});
     field->setText("hello");
     EXPECT_EQ(valueOf(*field, "text"), "hello");
 }

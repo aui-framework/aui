@@ -28,9 +28,7 @@ namespace {
 class TestRender : public AView {
 public:
     TestRender() {
-        setCustomStyle({
-          FixedSize { 100_dp, 100_dp },
-        });
+        setModifier(FixedSize { 100_dp, 100_dp });
     }
     void render(ARenderContext ctx) override {
         AView::render(ctx);
@@ -62,11 +60,9 @@ void MyWindow::inflate() {
         Vertical { .modifier = LayoutSpacing { 4_dp } } += {
           _new<TestRender>(),
           Label { .text = "Hello, world" },
-          _new<AButton>("Click me") AUI_LET {
-                  AObject::connect(it->clicked, AObject::GENERIC_OBSERVER, [] {
-                      AMessageBox::show(nullptr, "Hello", "Hello, world!");
-                  });
-              },
+          Button { .onClick = [] { AMessageBox::show(nullptr, "Hello", "Hello, world!"); } } += {
+            Label { .text = "Click me" },
+          },
           CheckBox {
             .checked = AUI_REACT(state->checked), .onCheckedChange = [state](bool v) { state->checked = v; } } += {
             Label { .text = "Try check me" },

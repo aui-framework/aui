@@ -124,76 +124,36 @@ void ASurface::updateFocusChain() {
 }
 
 void ASurface::focusNextView() {
-    AView* beginPoint = getFocusedView().get();
+    auto focused = getFocusedView();
+    bool afterFocus = !focused;
+    AView* first = nullptr;
 
-    bool triedToSearchFromBeginning = false;
-
-    if (beginPoint == nullptr) {
-        beginPoint = this;
-        triedToSearchFromBeginning = true;
-    }
-    auto target = beginPoint;
-    while (target != nullptr) {
-        if (auto asContainer = dynamic_cast<AViewContainer*>(target)) {
-            // container
-            if (!asContainer->getViews().empty()) {
-                target = asContainer->getViews().first().get();
-                continue;
+    // Visit each view at most once. Remember the first eligible view for wraparound.
+    auto next = [&](auto&& visit, AView& view) -> AView* {
+        if (&view == focused.get()) {
+            afterFocus = true;
+        } else if (view.handlesNonMouseNavigation() && *view.enabled() &&
+                   view.getVisibilityRecursive() == Visibility::VISIBLE) {
+            if (afterFocus) {
+                return &view;
+            }
+            if (!first) {
+                first = &view;
             }
         }
-        if (target == beginPoint || !target->handlesNonMouseNavigation() ||
-            target->getVisibilityRecursive() == Visibility::GONE) {
-            // we should jump to the next element
-            if (target->getParent()) {
-                // up though hierarchy
-                while (auto parent = target->getParent()) {
-                    auto& parentViews = parent->getViews();
-
-                    auto index = [&]() -> size_t {
-                        for (size_t i = 0; i < parentViews.size(); ++i) {
-                            if (parentViews[i].get() == target)
-                                return i;
-                        }
-
-                        return static_cast<size_t>(-1);
-                    }() + 1;
-                    if (index >= parentViews.size()) {
-                        // jump to the next container since we already visited all the elements in current container
-                        target = target->getParent();
-                        if (target == nullptr) {
-                            if (triedToSearchFromBeginning) {
-                                break;
-                            } else {
-                                beginPoint = target = this;
-                                triedToSearchFromBeginning = true;
-                                break;
-                            }
-                        }
-                    } else {
-                        target = parentViews[index].get();
-                        break;
-                    }
-                }
-            } else {
-                // root element
-                if (triedToSearchFromBeginning) {
-                    // already tried searching from beginning, breaking loop
-                    target = nullptr;
-                    break;
-                } else {
-                    // try to search from beginning
-                    beginPoint = target = this;
-                    triedToSearchFromBeginning = true;
+        if (auto container = dynamic_cast<AViewContainerBase*>(&view)) {
+            for (const auto& child : container->getViews()) {
+                if (auto target = visit(visit, *child)) {
+                    return target;
                 }
             }
-        } else {
-            // found something what is not beginPoint
-            break;
         }
-    }
-
-    if (target != this) {
+        return nullptr;
+    };
+    if (auto target = next(next, *this)) {
         target->focus();
+    } else if (first) {
+        first->focus();
     }
 }
 

@@ -7,13 +7,13 @@ connect them to your state. For the layout side, see [layout-managers].
 
 | Need                          | View                                |
 |-------------------------------|-------------------------------------|
-| one line of text              | [ATextField]                        |
+| one line of text              | [aui::TextField]                        |
 | multiple lines of text        | [ATextArea]                         |
 | integer in a range            | [ANumberPicker]                     |
 | flag                          | [ACheckBox]                         |
 | one of a few options          | [ARadioButton], [ADropdownList]     |
 | value between 0 and 1         | [Slider]                            |
-| action                        | [AButton]                           |
+| action                        | [aui::Button]                           |
 
 ## State and layout first
 
@@ -30,54 +30,50 @@ struct Booking {
     bool isValid() const { return !name->empty() && *passengers > 0; }
 };
 
-...
-setContents(Vertical {
-    Horizontal {
-        Label { "Name:" },
-        _new<ATextField>() && state->name,
+using namespace aui;
+using namespace ass;
+auto state = _new<Booking>();
+auto form = Vertical { .modifier = LayoutSpacing { 4_dp } } += {
+    Horizontal {} += {
+        Label { .text = "Name:" },
+        makeView(TextField {}) && state->name,
     },
-    Label { AUI_REACT("Hello, {}!"_format(state->name)) },
-    Label { AUI_REACT("Passengers: {}"_format(state->passengers)) },
+    Label { .text = AUI_REACT("Hello, {}!"_format(state->name)) },
+    Label { .text = AUI_REACT("Passengers: {}"_format(state->passengers)) },
     Button {
-        .content = Label { AUI_REACT(state->isValid() ? "Book" : "Fill in the form") },
-        .onClick = [=] { book(*state); },
-    } AUI_LET { AObject::connect(AUI_REACT(state->isValid()), AUI_SLOT(it)::setEnabled); },
-} AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } });
+        .modifier = AUI_REACT(Modifier {} | Enabled { state->isValid() }),
+        .onClick = [state] { book(*state); },
+    } += {
+        Label { .text = AUI_REACT(state->isValid() ? "Book"_as : "Fill in the form"_as) },
+    },
+};
 ```
 
-`Label { AUI_REACT(...) }` and `Button { .content = Label { AUI_REACT(...) } }` are the main tools: the form reads as a
-description of what is shown for the given state, and handlers (`.onClick`) only change the state.
+The labels read the current state and the click handler submits it.
 
 ## Text input and two-way binding
 
-The `text()` property of [ATextField] and [ATextArea] can be bound to an `AProperty<AString>` of your state with `&&`.
+The `text()` property of [aui::TextField] and [ATextArea] can be bound to an `AProperty<AString>` of your state with `&&`.
 Typing updates the property; assigning the property updates the field.
 
 <!-- aui:snippet examples/7guis/crud/src/main.cpp crud_form -->
 
-`_form` lays out `{ label, view }` pairs in two columns. The same state can feed several views, because properties
-notify all of their observers. Here, `mEditedUser.name` is bound to the text field; when the user presses "Create",
+`aui::form` lays out `{ label, view }` pairs in two columns. The same state can feed several views, because properties
+notify all of their observers. Here, `state->editedUser.name` is bound to the text field; when the user presses "Create",
 the code simply reads (and resets) it, and the text field goes empty by itself.
 
 ## Enabling a button when the form is valid
 
-Express validity as a reactive expression over the state and connect it to `setEnabled` of the button:
+Use an `Enabled` modifier in a reactive expression. Keep the validation rule in the form state so the caption
+and the interaction state always agree.
 
 ```cpp
-Button {
-    .content = Label { "Book" },
-    .onClick = [=] { /* ... */ },
-} AUI_LET { AObject::connect(AUI_REACT(state->isValid()), AUI_SLOT(it)::setEnabled); },
-```
-
-This is how the 7GUIs "Flight Booker" does it. If the validity is used in several places, give it a name with
-`APropertyPrecomputed`, which recomputes whenever a property it read has changed, as the 7GUIs "CRUD"
-(`examples/7guis/crud`) does:
-
-```cpp
-APropertyPrecomputed<bool> mCreateEnabled = [this] { return !(mEditedUser.surname->empty() || mEditedUser.name->empty()); };
-...
-Button { Label { "Create" }, { me::createClicked } } & mCreateEnabled > &AView::setEnabled,
+auto button = aui::Button {
+    .modifier = AUI_REACT(aui::Modifier {} | ass::Enabled { state->isValid() }),
+    .onClick = [state] { book(*state); },
+} += {
+    aui::Label { .text = "Book" },
+};
 ```
 
 For details on properties and reactive expressions, see [property-system].
@@ -89,17 +85,16 @@ signal an error. The example parses the text of a field as a date and makes the 
 
 <!-- aui:snippet examples/7guis/flight_booker/src/main.cpp date_field -->
 
-If you want to forbid some characters altogether, subclass [ATextField] and override `isValidText`
+If you want to forbid some characters altogether, subclass [AAbstractTextField] and override `isValidText`
 (see `ANumberPicker`'s inner field for an example).
 
 ## Passwords, read-only fields, limits
 
 ```cpp
-auto password = _new<ATextField>();
-password->setPasswordMode(true);          // hides symbols, disables copy
+auto password = aui::makeView(aui::TextField { .password = true });
 password->setMaxTextLength(64);
 
-auto readOnly = _new<ATextField>();
+auto readOnly = aui::makeView(aui::TextField {});
 readOnly->setEditable(false);
 ```
 
@@ -145,4 +140,6 @@ showing the same property displays progress; see its page for styling.
 
 ## Grouping
 
-Wrap related inputs with [AGroupBox] (a frame with a title) and arrange them with `Vertical`, `Horizontal` or `_form`.
+Wrap related inputs with [aui::GroupBox]. A check box title controls whether users can interact with the group.
+
+<!-- aui:snippet aui.views/tests/AGroupBoxTest.cpp checkBoxTitle -->

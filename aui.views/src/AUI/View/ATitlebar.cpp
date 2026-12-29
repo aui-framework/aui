@@ -25,7 +25,7 @@ namespace {
 constexpr auto NC_HOVER = ".nc-hover";
 constexpr auto NC_HOVER_CLOSE = ".nc-hover-close";
 
-void toggleAssName(const _<AButton>& button, const char* name, bool value) {
+void toggleAssName(const _<AViewContainer>& button, const char* name, bool value) {
     if (!button) {
         return;
     }
@@ -72,7 +72,7 @@ void AWindowControls::build(AWindow& window) {
     }
     const auto& buttons = extended->buttons;
     auto makeButton = [&](const char* assName) {
-        auto b = _new<AButton>();
+        auto b = aui::makeView(aui::Button {});
         b->addAssName(assName);
         b->addAssName(".default");
         addView(b);
@@ -117,7 +117,7 @@ void AWindowControls::updateMaximizeIcon() {
 }
 
 AOptional<AWindowControls::Button> AWindowControls::buttonAt(glm::ivec2 p) const {
-    auto contains = [&](const _<AButton>& b) {
+    auto contains = [&](const _<AViewContainer>& b) {
         if (!b || b->getVisibility() == Visibility::GONE) {
             return false;
         }

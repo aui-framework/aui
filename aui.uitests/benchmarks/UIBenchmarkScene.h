@@ -83,9 +83,9 @@ static _<AView> uiBenchmarkScene() {
           // buttons
           GroupBox { .title = Label { .text = "Buttons" } } += {
             Vertical {} += {
-              _new<AButton>("Common button"),
-              _new<AButton>("Default button") AUI_LET { it->setDefault(); },
-              _new<AButton>("Disabled button") AUI_LET { it->setDisabled(); },
+              aui::Button {} += { aui::Label { .text = "Common button" }, },
+              aui::Button { .isDefault = true } += { aui::Label { .text = "Default button" }, },
+              (aui::Button {} += { aui::Label { .text = "Disabled button" }, }) AUI_LET { it->setDisabled(); },
               Button {} += {
                 Label { .text = "Button with icon" },
               },
@@ -122,7 +122,10 @@ static _<AView> uiBenchmarkScene() {
                          MinSize { 100_dp },
                          Border { 1_px, 0x0_rgb },
                      };
-                     it->addView(ADragArea::convertToDraggable(_new<AButton>("Drag me!"), false));
+                     auto button = aui::Button {} += {
+                         aui::Label { .text = "Drag me!" },
+                     };
+                     it->addView(ADragArea::convertToDraggable(button, false));
                  },
            }) AUI_OVERRIDE_STYLE { Expanding {} },
         },
@@ -130,21 +133,21 @@ static _<AView> uiBenchmarkScene() {
           GroupBox { .title = Label { .text = "Window factory" } } += {
             Vertical {} += {
               // CheckBoxWrapper { Label { "Resizeable" } }, TODO
-              _new<AButton>("Show window"),
-              _new<AButton>("Show window without caption"),
-              _new<AButton>("Show window custom caption"),
-              _new<AButton>("Close all windows"),
+              aui::Button {} += { aui::Label { .text = "Show window" }, },
+              aui::Button {} += { aui::Label { .text = "Show window without caption" }, },
+              aui::Button {} += { aui::Label { .text = "Show window custom caption" }, },
+              aui::Button {} += { aui::Label { .text = "Close all windows" }, },
             },
           },
 
           GroupBox { .title = Label { .text = "System dialog" } } += {
             Vertical {} += {
-              _new<AButton>("Show file chooser"),
-              _new<AButton>("Show folder chooser"),
-              _new<AButton>("Message box"),
-              _new<AButton>("Cause assertion fail"),
-              _new<AButton>("Cause hang"),
-              _new<AButton>("Cause access violation"),
+              aui::Button {} += { aui::Label { .text = "Show file chooser" }, },
+              aui::Button {} += { aui::Label { .text = "Show folder chooser" }, },
+              aui::Button {} += { aui::Label { .text = "Message box" }, },
+              aui::Button {} += { aui::Label { .text = "Cause assertion fail" }, },
+              aui::Button {} += { aui::Label { .text = "Cause hang" }, },
+              aui::Button {} += { aui::Label { .text = "Cause access violation" }, },
             },
           },
         },
@@ -165,7 +168,7 @@ static _<AView> uiBenchmarkScene() {
           GroupBox { .title = Label { .text = "Fields" } } += {
             Vertical { .modifier = ass::Expanding {} } += {
               Label { .text = "Text field" },
-              _new<ATextField>() AUI_LET { it->focus(); },
+              aui::makeView(aui::TextField {}) AUI_LET { it->focus(); },
               Label { .text = "Number picker" },
               _new<ANumberPicker>(),
               _new<ADoubleNumberPicker>(),

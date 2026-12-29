@@ -10,6 +10,10 @@
  */
 
 #include <benchmark/benchmark.h>
+#include <AUI/ASS/Property/BackgroundSolidV2.h>
+#include <AUI/ASS/Property/Padding.h>
+#include <AUI/ASS/Property/Margin.h>
+#include <AUI/ASS/Property/Ripple.h>
 #include "UIBenchmarkScene.h"
 #include "AUI/UITest.h"
 #include "AUI/Util/AStubWindowManager.h"
@@ -36,6 +40,7 @@ public:
             void addString(const glm::ivec2& position, std::u32string_view text) noexcept override {}
             _<IRenderer::IPrerenderedString> finalize() noexcept override { return _new<StubPrerenderedString>(); }
         };
+        return _new<Stub>();
     }
     void rectangle(const ABrush& brush, glm::vec2 position, glm::vec2 size) override {}
     void roundedRectangle(const ABrush& brush, glm::vec2 position, glm::vec2 size, float radius) override {}
@@ -122,3 +127,53 @@ static void UIStyleLegacy(benchmark::State& state) {
 }
 
 BENCHMARK(UIStyleLegacy);
+
+namespace {
+// Drive the same color changes and draw calls with a stub renderer. Include the property notification,
+// layout setters and CPU draw dispatch, excluding the OS event loop, GPU and animation interpolation.
+enum class PaintStrategy { WHOLE_CHAIN, PAINT_ONLY, IDLE_RIPPLE, ACTIVE_RIPPLE };
+
+void modifierFrame(benchmark::State& state, PaintStrategy strategy) {
+    using namespace ass;
+    using namespace std::chrono_literals;
+    StubRenderer renderer;
+    auto color = _new<AProperty<AColor>>(AColor::RED);
+    auto clock = _new<AAnimationClock>();
+    clock->setPaused(true);
+    auto view = _new<AView>();
+    view->setSize({ 180, 56 });
+    _<aui::RippleState> wave;
+    if (strategy == PaintStrategy::WHOLE_CHAIN) {
+        aui::withModifier(view, AUI_REACT(
+            Modifier {} | Padding { 12_px } | BackgroundSolidV2 { **color } | Margin { 4_px }));
+    } else {
+        auto style = Modifier {} | Padding { 12_px } | AUI_REACT(BackgroundSolidV2 { **color }) | Margin { 4_px };
+        if (strategy == PaintStrategy::IDLE_RIPPLE) {
+            style = std::move(style) | Ripple {};
+        } else if (strategy == PaintStrategy::ACTIVE_RIPPLE) {
+            wave = _new<aui::RippleState>(320ms, clock);
+            style = std::move(style) | Ripple { .state = wave };
+        }
+        view->setModifier(std::move(style));
+    }
+    const ARenderContext context { .render = renderer };
+    view->render(context);
+    bool red = true;
+    for (auto _ : state) {
+        if (wave) {
+            if (!wave->isRunning()) {
+                wave->trigger();
+            }
+            clock->step(16ms);
+        }
+        red = !red;
+        *color = red ? AColor::RED : AColor::BLUE;
+        view->render(context);
+    }
+}
+}   // namespace
+
+BENCHMARK_CAPTURE(modifierFrame, WholeChain, PaintStrategy::WHOLE_CHAIN);
+BENCHMARK_CAPTURE(modifierFrame, PaintOnly, PaintStrategy::PAINT_ONLY);
+BENCHMARK_CAPTURE(modifierFrame, IdleRipple, PaintStrategy::IDLE_RIPPLE);
+BENCHMARK_CAPTURE(modifierFrame, ActiveRipple, PaintStrategy::ACTIVE_RIPPLE);

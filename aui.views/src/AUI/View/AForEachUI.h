@@ -14,6 +14,7 @@
 #include <range/v3/view/transform.hpp>
 
 #include "AScrollAreaViewport.h"
+#include <AUI/Util/Declarative/Containers.h>
 #include "AViewContainer.h"
 #include <AUI/Model/IListModel.h>
 #include <functional>
@@ -60,7 +61,7 @@ public:
 
     using List = aui::any_view<Entry>;
     AForEachUIBase() {}
-    ~AForEachUIBase() override = default;
+    ~AForEachUIBase() override;
     void onLayout(glm::ivec2 size) override;
 
 protected:
@@ -69,10 +70,11 @@ protected:
             List::iterator iterator;
         };
         AVector<LazyListItemInfo> items;
+        std::size_t firstIndex = 0;
     };
 
     AOptional<Cache> mCache;
-    glm::ivec2 mLastOnLayoutSize = {0, 0};
+    glm::ivec2 mLastViewportSize = {0, 0};
 
     void onViewGraphSubtreeChanged() override;
     glm::ivec2 onIntrinsicMeasure(AConstraints constraints) override;
@@ -96,7 +98,8 @@ protected:
 
 private:
     _weak<AScrollAreaViewport> mViewport;
-    ASurface* mLastKnownWindow = nullptr;
+    bool mScrollUpdateQueued = false;
+    bool mTracksLazyRows = false;
     List mViewsModel;
     aui::dyn_range_capabilities mViewsModelCapabilities;
     AOptional<glm::ivec2> mLastInflatedScroll {};
@@ -114,11 +117,13 @@ private:
     void removeViews(aui::range<AVector<_<AView>>::const_iterator> iterators);
 
     void inflate(aui::for_each_ui::detail::InflateOpts opts = {});
+    void layoutLazyWindow();
     glm::ivec2 calculateOffsetWithinViewportSlidingSurface();
     glm::ivec2 axisMask();
 
     _<AScrollAreaViewport> findViewport();
     void ensureViewport();
+    void detachViewport();
 
 };
 
@@ -147,7 +152,7 @@ concept RangeFactory = requires(Factory&& factory) {
  * Many apps need to display collections of items. This document explains how you can efficiently do this in AUI.
  *
  * <!-- aui:experimental -->
- * <!-- aui:index_alias AUI_DECLARATIVE_FOR -->
+ * <!-- aui:index_alias AUI_FOR -->
  *
  * Used to lazily present possibly large or infinite linear non-hierarchical sequences of data.
  *
@@ -156,9 +161,9 @@ concept RangeFactory = requires(Factory&& factory) {
  *
  * ## API surface
  *
- * AForEachUI is created by using [AUI_DECLARATIVE_FOR] macro.
+ * AForEachUI is created by using [AUI_FOR] macro.
  *
- * [AUI_DECLARATIVE_FOR] mimics *ranged for loop* semantically.
+ * [AUI_FOR] mimics *ranged for loop* semantically.
  *
  * ```cpp
  * static const std::array users = { "Foo", "Bar", "Lol" };
@@ -170,7 +175,7 @@ concept RangeFactory = requires(Factory&& factory) {
  * static const std::array users = { "Foo", "Bar", "Lol" };
  * ...
  * aui::setContent(*window, aui::ScrollArea { .modifier = ass::FixedSize { 150_dp, 200_dp } } += {
- *     AUI_DECLARATIVE_FOR(user, users, AVerticalLayout) {
+ *     aui::Vertical {} += AUI_FOR(user, users) {
  *         return aui::Label { .text = "{}"_format(user) };
  *     },
  * });
@@ -178,11 +183,11 @@ concept RangeFactory = requires(Factory&& factory) {
  *
  * ![](imgs/UIDeclarativeForTest.Example_.png)
  *
- * [AUI_DECLARATIVE_FOR] consists of single entry variable name, a potentially reactive expression
- * evaluating to *range*, layout name (acceptable are `AVerticalLayout` and `AHorizontalLayout`) and a lambda that
- * creates a new view based on data entry. In terms of C++ syntax, the lambda is partially defined by
- * [AUI_DECLARATIVE_FOR] macro; the lambda's body (including curly braces) is left up to developer. The final
- * declaration of [AUI_DECLARATIVE_FOR] returns an instance of AForEachUI.
+ * The layout component controls the list's arrangement and modifier. Replace `Vertical` with `Horizontal`
+ * for a row or `WordWrap` for wrapping items. The layout and modifier are applied directly to [AForEachUI].
+ * `AUI_FOR(item, range)` takes an item name and a potentially reactive range expression.
+ * Its body returns one view per item. The result of `Vertical {} += AUI_FOR(...)` is a typed pointer
+ * so you can call `setKeyFunction` on it.
  *
  * *range* models one-dimensional list.
  *
@@ -202,11 +207,11 @@ concept RangeFactory = requires(Factory&& factory) {
  *
  * The range's type is erased with runtime-based *range* layer [aui::any_view].
  *
- * [AUI_DECLARATIVE_FOR] can be nested with no restrictions in both directions.
+ * [AUI_FOR] can be nested with no restrictions in both directions.
  *
  * ## Examples
  *
- * See examples of [AUI_DECLARATIVE_FOR].
+ * See examples of [AUI_FOR].
  *
  * ## Lazy Semantics
  *
@@ -313,10 +318,10 @@ public:
 
     /**
      * @internal
-     * @brief Helper function for AUI_DECLARATIVE_FOR
+     * @brief Helper function for AUI_FOR
      */
     template <aui::invocable<const T&> ViewFactoryT>
-    void operator-(ViewFactoryT&& f) {
+    void setViewFactory(ViewFactoryT&& f) {
         mFactory = std::forward<ViewFactoryT>(f);
         mViewsSharedCache = &VIEWS_SHARED_CACHE<ViewFactoryT>;
         updateUnderlyingModel();
@@ -325,7 +330,7 @@ public:
     /**
      * @brief Notifies that range was changed or iterators might have invalidated.
      * @details
-     * You do not need to call this manually, AUI_DECLARATIVE_FOR makes all essential connection automatically.
+     * You do not need to call this manually, AUI_FOR makes all essential connection automatically.
      */
     void invalidate() override {
         ALOG_TRACE("AForEachUIBase") << this << "(" << AReflect::name(this) << ") invalidate";
@@ -400,7 +405,7 @@ auto makeForEach(RangeFactory&& rangeFactory, _unique<ALayout> layout)
     // ```cpp
     // class MyWindow {
     //   void test() {
-    //     AUI_DECLARATIVE_FOR(i, ints, ... // error; mark ints as const
+    //     aui::Vertical {} += AUI_FOR(i, ints) // error; mark ints as const
     //   }
     //   AVector<int> ints = { 1, 2, 3 };
     // };
@@ -410,17 +415,17 @@ auto makeForEach(RangeFactory&& rangeFactory, _unique<ALayout> layout)
     // ```cpp
     // class MyWindow {
     //   void test() {
-    //     AUI_DECLARATIVE_FOR(i, ints | ranges::views::transform([](int i) { return true; }), ... // bad but compiles
+    //     aui::Vertical {} += AUI_FOR(i, ints | ranges::views::transform([](int i) { return true; })) // bad but compiles
     //   }
     //   AVector<int> ints = { 1, 2, 3 };
     // };
     // ```
     static_assert(!std::is_reference_v<ImmediateValueType> || std::is_const_v<std::remove_reference_t<ImmediateValueType>>,
                   "\n"
-                  "====================> AUI_DECLARATIVE_FOR: attempt to use a non-const reference. You can:\n"
-                  "====================> (1) transfer ownership of the container to AUI_DECLARATIVE_FOR by referencing a local, or\n"
+                  "====================> AUI_FOR: attempt to use a non-const reference. You can:\n"
+                  "====================> (1) transfer ownership of the container to AUI_FOR by referencing a local, or\n"
                   "====================> (2) define your container as const field and manually make sure its lifetime exceeds "
-                  "AUI_DECLARATIVE_FOR's, or\n"
+                  "AUI_FOR's, or\n"
                   "====================> (3) wrap your container as AProperty.\n"
                   "====================> Please consult with https://aui-framework.github.io/master/aforeachui/#AFOREACHUI_UPDATE for more info.");
 
@@ -430,12 +435,36 @@ auto makeForEach(RangeFactory&& rangeFactory, _unique<ALayout> layout)
     result->setLayout(std::move(layout));
     return result;
 }
+
+template <class RangeFactory, class ViewFactory>
+struct ForContent {
+    RangeFactory range;
+    ViewFactory row;
+};
+
+template <class RangeFactory>
+struct ForRange {
+    RangeFactory range;
+
+    template <class ViewFactory>
+    auto operator-(ViewFactory row) && {
+        return ForContent { std::move(range), std::move(row) };
+    }
+};
 }   // namespace aui::detail
 
-#define AUI_DECLARATIVE_FOR_EX(value, model, layout, ...)      \
-    aui::detail::makeForEach([=]() -> decltype(auto) { \
-        return (model);                                        \
-    }, std::make_unique<layout>()) - [__VA_ARGS__](const auto& value) -> _<AView>
+namespace aui {
+template <std::derived_from<ALayout> Layout, class RangeFactory, class ViewFactory>
+auto operator+=(LayoutView<Layout>&& p, detail::ForContent<RangeFactory, ViewFactory> content) {
+    auto list = detail::makeForEach(std::move(content.range), std::make_unique<Layout>());
+    list->setViewFactory(std::move(content.row));
+    return withModifier(std::move(list), std::move(p.modifier));
+}
+}   // namespace aui
+
+#define AUI_FOR_EX(value, model, ...)                                      \
+    aui::detail::ForRange { [=]() -> decltype(auto) { return (model); } } \
+        - [__VA_ARGS__](const auto& value) -> _<AView>
 
 /**
  * @brief ranged-for-loop style wrapped for [AForEachUI].
@@ -444,4 +473,4 @@ auto makeForEach(RangeFactory&& rangeFactory, _unique<ALayout> layout)
  * See [AForEachUI]
  * <!-- aui:no_dedicated_page -->
  */
-#define AUI_DECLARATIVE_FOR(value, model, layout) AUI_DECLARATIVE_FOR_EX(value, model, layout, =)
+#define AUI_FOR(value, model) AUI_FOR_EX(value, model, =)

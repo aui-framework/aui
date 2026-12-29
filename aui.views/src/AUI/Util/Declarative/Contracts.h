@@ -51,6 +51,9 @@ private:
     };
 
 public:
+    // The empty modifier is the identity. Other inputs stay required unless their component supplies a default.
+    In() requires std::same_as<T, ass::Modifier> : mImpl(Constant {}) {}
+
     template <aui::convertible_to<T> F>
     In(F&& t) : mImpl(Constant { std::forward<F>(t) }) {
         static_assert(

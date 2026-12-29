@@ -15,14 +15,18 @@
 
 namespace ass {
 
+void BorderV2::draw(Modifier::RenderCtx ctx) const {
+    auto size = glm::vec2(ctx.size);
+    float radius = std::visit(aui::lambda_overloaded{
+        [](const AShapeRoundedRectangle& r) { return r.radius.getValuePx(); },
+        [](const AShapeRectangle&) { return 0.f; },
+    }, shape);
+    ctx.render.roundedRectangleBorder(ASolidBrush{color}, {0, 0}, size, radius, width);
+}
+
 Modifier operator|(Modifier thiz, BorderV2 value) {
     return thiz.renderBehind([value = std::move(value)](Modifier::RenderCtx ctx) {
-        auto size = glm::vec2(ctx.size);
-        float radius = std::visit(aui::lambda_overloaded{
-            [](const AShapeRoundedRectangle& r) { return r.radius.getValuePx(); },
-            [](const AShapeRectangle&) { return 0.f; },
-        }, value.shape);
-        ctx.render.roundedRectangleBorder(ASolidBrush{value.color}, {0, 0}, size, radius, value.width);
+        value.draw(ctx);
     });
 }
 

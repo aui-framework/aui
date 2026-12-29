@@ -12,6 +12,8 @@
 /// [AButton_enabled_example]
 #include "AUI/Platform/AMessageBox.h"
 
+#include <AUI/ASS/Property/LayoutSpacing.h>
+#include <AUI/ASS/Property/Padding.h>
 #include <AUI/Platform/Entry.h>
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Util/UIBuildingHelpers.h>
@@ -28,26 +30,21 @@ struct State {
 };
 
 AUI_ENTRY {
-    auto window = _new<AWindow>("Dynamic Button Enable/Disable", 400_dp, 150_dp);
+    auto window = _new<AWindow>("Button state", 260_dp, 96_dp);
     auto state = _new<State>();
 
-    window->setContents(
-        Vertical {} += {
-          CheckBox {
-            .checked = AUI_REACT(state->buttonEnabled),
-            .onCheckedChange = [state](bool checked) { state->buttonEnabled = checked; } } += {
-            Label { .text = "Toggle button state" },
-          },
-          Label { .text = "This button's enabled state is controlled by Enabled modifier." },
-          Button {
-            .modifier = AUI_REACT(Modifier {} | Enabled { state->buttonEnabled }),
-            .onClick =
-                [] {
-                    AMessageBox::show(dynamic_cast<AWindow*>(AWindow::current()), "Dynamic", "No, it actually does");
-                } } += {
-            Label { .text = "This button does nothing" },
-          },
-        });
+    aui::setContent(*window, Vertical { .modifier = Modifier {} | Padding { 16_dp } | LayoutSpacing { 12_dp } } += {
+                                 CheckBox {
+                                     .checked = AUI_REACT(state->buttonEnabled),
+                                     .onCheckedChange = [state](bool checked) { state->buttonEnabled = checked; } } += {
+                                     Label { .text = "Enable preview" },
+                                 },
+                                 Button { .modifier = AUI_REACT(Modifier {} | Enabled { state->buttonEnabled }), .onClick = [] {
+                                             AMessageBox::show(dynamic_cast<AWindow*>(AWindow::current()), "Preview", "The button is enabled.");
+                                         } } += {
+                                     Label { .text = "Open preview" },
+                                 },
+                             });
     window->show();
     return 0;
 }

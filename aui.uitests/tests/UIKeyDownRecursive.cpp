@@ -30,7 +30,7 @@ namespace {
 
     class TestWindow : public AWindow {
     public:
-        _<ATextField> mTextField;
+        _<AAbstractTextField> mTextField;
         _<InnerDialogBox> mInnerDialogBox;
 
         TestWindow() {
@@ -39,8 +39,8 @@ namespace {
                   mInnerDialogBox = _new<InnerDialogBox>(
                       Vertical {} += {
                         Horizontal {} += {
-                          mTextField = _new<ATextField>() << "#username",
-                          _new<AButton>("Say hello"),
+                          mTextField = aui::makeView(aui::TextField {}) << "#username",
+                          aui::Button {} += { aui::Label { .text = "Say hello" }, },
                         },
                       }),
                 });
@@ -81,5 +81,5 @@ protected:
 TEST_F(UIKeyDownRecursive, TextField) {
     EXPECT_CALL(*mTestWindow->mInnerDialogBox, onKeyDown(AInput::RETURN)).Times(1);
 
-    By::type<ATextField>().perform(keyDownAndUp(AInput::RETURN));
+    By::type<AAbstractTextField>().perform(keyDownAndUp(AInput::RETURN));
 }

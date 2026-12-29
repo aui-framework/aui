@@ -121,7 +121,7 @@ TEST_F(UILayoutTest, LayoutSpacing1) {
                   Label { .text = "1" },
               }) AUI_OVERRIDE_STYLE { Expanding {} },
          }) AUI_OVERRIDE_STYLE { LayoutSpacing { 8_dp }, FixedSize(200_dp, {}) });
-    auto b = By::type<AButton>().one();
+    auto b = By::name(".button").one();
 
     // checks the buttons margins are perfectly equal
     auto parent = b->getParent();
@@ -140,7 +140,7 @@ TEST_F(UILayoutTest, LayoutSpacing2) {
               }) AUI_OVERRIDE_STYLE { Expanding {} },
          }) AUI_OVERRIDE_STYLE { LayoutSpacing { 8_dp }, FixedSize(200_dp, {}) });
 
-    By::type<AButton>().check(sameWidth(), "widths of the buttons are not equal");
+    By::name(".button").check(sameWidth(), "widths of the buttons are not equal");
 }
 // [same_width]
 
@@ -161,7 +161,7 @@ TEST_F(UILayoutTest, LayoutSpacing3) {
               }) AUI_OVERRIDE_STYLE { Expanding {} },
          }) AUI_OVERRIDE_STYLE { LayoutSpacing { 8_dp }, FixedSize(200_dp, {}) });
 
-    By::type<AButton>().check(sameWidth(), "widths of the buttons are not equal");
+    By::name(".button").check(sameWidth(), "widths of the buttons are not equal");
 }
 
 TEST_F(UILayoutTest, LayoutSpacing4) {
@@ -176,7 +176,7 @@ TEST_F(UILayoutTest, LayoutSpacing4) {
          }) AUI_OVERRIDE_STYLE { LayoutSpacing { -8_dp }, FixedSize(200_dp, {}) });
 
     uitest::frame();
-    auto i = By::type<AButton>().toVector();
+    auto i = By::name(".button").toVector();
     EXPECT_GT(i[0]->getPosition().y + i[0]->getSize().y, i[1]->getPosition().y);
     //EXPECT_LT(mWindow->getContentMinimumHeight(), i[0]->getMinimumHeight() + i[1]->getMinimumHeight());
 }

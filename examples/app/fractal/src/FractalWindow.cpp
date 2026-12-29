@@ -13,6 +13,7 @@
 // Created by alex2772 on 12/9/20.
 //
 
+#include <AUI/ASS/Property/BackgroundSolidV2.h>
 #include <AUI/View/ANumberPicker.h>
 #include <AUI/View/AButton.h>
 #include <AUI/Traits/strings.h>
@@ -29,15 +30,11 @@ using namespace aui;
 FractalWindow::FractalWindow() : AWindow("Mandelbrot set") {
     setLayout(std::make_unique<AHorizontalLayout>());
 
-    auto centerPosDisplay = _new<ALabel>("-");
-    {
-        centerPosDisplay->setCustomStyle({
-          BackgroundSolid { 0x80000000_argb },
-          Padding { 4_dp },
-          TextColor { 0xffffff_rgb },
-          FontSize { 11_pt },
-        });
-    }
+    auto centerPosDisplay = makeView(Label {
+        .modifier = Modifier {} | BackgroundSolidV2 { 0x80000000_argb } | Padding { 4_dp } |
+                    TextColor { 0xffffff_rgb } | FontSize { 11_pt },
+        .text = "-",
+    });
 
     auto fractal = _new<FractalView>();
     connect(fractal->centerPosChanged, this, [centerPosDisplay](const glm::dvec2& newPos, double scale) {
@@ -58,10 +55,13 @@ FractalWindow::FractalWindow() : AWindow("Mandelbrot set") {
             },
           },
           Vertical { .modifier = LayoutSpacing { 4_dp } } += {
-            _new<AButton>("Identity").connect(&AButton::clicked, AUI_SLOT(fractal)::reset),
-            _new<AButton>("Jump to coords...")
-                .connect(&AButton::clicked, this, [&, fractal]() { _new<JumpToCoordsWindow>(fractal, this)->show(); }),
-            _new<ALabel>("Iterations:"),
+            Button { .onClick = [fractal] { fractal->reset(); } } += {
+              Label { .text = "Identity" },
+            },
+            Button { .onClick = [this, fractal] { _new<JumpToCoordsWindow>(fractal, this)->show(); } } += {
+              Label { .text = "Jump to coords..." },
+            },
+            Label { .text = "Iterations:" },
             _new<ANumberPicker>().connect(
                 &ANumberPicker::valueChanged, this, [fractal](int v) { fractal->setIterations(v); }) AUI_LET {
                     it->setMax(1000);

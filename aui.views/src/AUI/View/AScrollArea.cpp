@@ -149,6 +149,11 @@ public:
         }
         const auto naturalWidth = content->computeMinMaxAxis().max + content->getMargin().horizontal();
         const auto width = std::clamp(naturalWidth, constraints.minInline, maxWidth);
+        // The window probes its minimum height at a fixed width. Counting overscan
+        // rows here would grow the window on every page load and reveal the next page.
+        if (constraints.isUnlimitedBlock() && !constraints.isUnlimitedInline() && viewport->hasLazyRows()) {
+            return { width, constraints.minBlock };
+        }
         const auto height = std::clamp(measureScrollContent(content, { width, 0 }).y, constraints.minBlock, maxHeight);
         const auto mapped = calculate(*viewport, *vertical, *horizontal, { width, height });
         return mapped.viewport +

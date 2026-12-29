@@ -124,7 +124,7 @@ glm::ivec2 marginBoxSize(const _<AView>& view) {
     return measured + view->getMargin().occupiedSize();
 }
 
-auto makeScrollArea(_<AView> content, aui::ModifierArg modifier = {}) {
+auto makeScrollArea(_<AView> content, aui::contract::In<aui::Modifier> modifier = aui::Modifier {}) {
     return aui::ScrollArea { .modifier = std::move(modifier) } += {
         std::move(content),
     };

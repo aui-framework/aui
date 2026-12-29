@@ -28,8 +28,24 @@ and a `scrollTo(view)` action for bringing a child into view.
 
 ## List of views from data
 
-[AForEachUI] and the `AUI_DECLARATIVE_FOR` macro create one view per item of an `AProperty<AVector<...>>` and keep them
-in sync with it.. See [aforeachui].
+Use `+= AUI_FOR(item, range)` in place of a fixed list of children. Put the modifier on the layout component.
+AUI applies it to [AForEachUI] directly. You can switch from `Vertical` to `Horizontal` or `WordWrap`
+without changing the loop.
+
+```cpp
+using namespace aui;
+using namespace ass;
+
+const AVector<AString> tags = { "C++", "UI", "AUI" };
+auto chips = WordWrap { .modifier = Padding { 8_dp } } += AUI_FOR(tag, tags) {
+    return Label { .modifier = Margin { 2_dp }, .text = tag };
+};
+```
+
+Place a large vertical or horizontal list inside a `ScrollArea` so AUI can instantiate rows near the viewport.
+The example uses stable, unique labels as keys to keep the current row in place when a new page arrives.
+
+<!-- aui:snippet examples/ui/infinite_lazy_list/src/main.cpp lazyList -->
 
 ## Model-based list
 
@@ -88,5 +104,5 @@ See the notes example, which has a list of notes and an editor in a splitter.
 
 ## Group boxes and dragging
 
-[AGroupBox] draws a titled frame around related controls. [ADragArea] lets the user drag views around inside it:
+[aui::GroupBox] draws a titled frame around related controls. [ADragArea] lets the user drag views around inside it:
 `ADragArea::convertToDraggable(view, false)` makes a view draggable.

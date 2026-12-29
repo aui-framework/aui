@@ -12,6 +12,7 @@
 #include "Methods.h"
 
 #include "Poller.h"
+#include <AUI/Animator/AAnimationClock.h>
 
 namespace aui::remote {
 
@@ -28,7 +29,8 @@ void registerWaitMethods(JsonRpcDispatcher& dispatcher, RefTable& refs) {
         auto quietSince = std::make_shared<AOptional<Clock::time_point>>();
         auto poller = std::make_shared<Poller>(
             [quiet, quietSince](std::chrono::milliseconds waited) -> AOptional<AJson> {
-                if (uiBusy()) {
+                const auto clock = AAnimationClock::current();
+                if (uiBusy() || (clock->hasAnimations() && !clock->paused())) {
                     *quietSince = std::nullopt;
                     return std::nullopt;
                 }

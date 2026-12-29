@@ -13,6 +13,7 @@
 
 #include <AUI/Common/AException.h>
 #include <range/v3/range/concepts.hpp>
+#include <range/v3/iterator/operations.hpp>
 
 
 
@@ -28,6 +29,7 @@ namespace aui {
 
 struct dyn_range_capabilities {
     bool implementsOperatorMinusMinus;
+    bool infinite;
 };
 
 /**
@@ -217,7 +219,12 @@ struct any_view {
      * @return polymorphic begin iterator.
      */
     iterator begin() const {
-        return mImpl->begin();
+        return iteratorAt(0);
+    }
+
+    /** @brief Seek to a zero-based offset, stopping at the end of a shorter range. */
+    iterator iteratorAt(std::size_t offset) const {
+        return mImpl->iteratorAt(offset);
     }
 
     /**
@@ -238,7 +245,7 @@ private:
     struct iface {
         virtual ~iface() = default;
 
-        virtual iterator begin() = 0;
+        virtual iterator iteratorAt(std::size_t offset) = 0;
         virtual iterator end() = 0;
         virtual std::unique_ptr<iface> clone() = 0;
         virtual dyn_range_capabilities capabilities() = 0;
@@ -255,9 +262,12 @@ private:
             rttified(Rng f): rng(std::forward<Rng>(f)) {}
             ~rttified() = default;
 
-            iterator begin() override {
-                return { rng, ranges::begin(rng) };
-
+            iterator iteratorAt(std::size_t offset) override {
+                auto it = ranges::begin(rng);
+                if (offset > 0) {
+                    ranges::advance(it, offset, ranges::end(rng));
+                }
+                return { rng, std::move(it) };
             }
 
             iterator end() override {
@@ -279,6 +289,7 @@ private:
             dyn_range_capabilities capabilities() override {
                 return {
                     .implementsOperatorMinusMinus = requires() { --++rng.begin(); },
+                    .infinite = ranges::is_infinite<std::remove_cvref_t<Rng>>::value,
                 };
             }
 

@@ -9,20 +9,19 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-#include "AUI/View/AButton.h"
-
+#include <AUI/ASS/Property/LayoutSpacing.h>
+#include <AUI/ASS/Property/Padding.h>
 #include <AUI/Platform/Entry.h>
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Util/UIBuildingHelpers.h>
 #include <AUI/Util/Declarative/Component.h>
-#include "AUI/View/AProgressBar.h"
 #include "AUI/View/ASlider.h"
 
 using namespace ass;
 using namespace aui;
 
 struct State {
-    AProperty<float> degrees = 0;   // 0-360
+    AProperty<float> degrees = 120;   // 0-360
 };
 
 // This example shows two ways of defining custom views: through function or through struct
@@ -40,7 +39,7 @@ _<AView> sliderMinMax(
 }
 
 struct SliderMinMax {
-    ModifierArg modifier;
+    contract::In<Modifier> modifier;
     contract::In<float> value;
     std::function<void(float)> onValueChanged;
     contract::In<float> min = 0.f;
@@ -62,20 +61,21 @@ struct SliderMinMax {
 };
 
 AUI_ENTRY {
-    auto window = _new<AWindow>("ui_struct_or_func", 300_dp, 100_dp);
+    auto window = _new<AWindow>("Two sliders, one value", 300_dp, 150_dp);
     auto state = _new<State>();
-    window->setContents(
-        Vertical {} += {
-          sliderMinMax(
-              AUI_REACT(state->degrees), [state](float v) { state->degrees = v; }, 0.f, 360.f),
-          SliderMinMax {
-            .value = AUI_REACT(state->degrees),
-            .onValueChanged = [state](float v) { state->degrees = v; },
-            .min = 0.f,
-            .max = 360.f,
-          },
-          Label { .text = AUI_REACT("Value: {}°"_format(int(state->degrees))) },
-        });
+    aui::setContent(*window, Vertical { .modifier = Modifier {} | Padding { 16_dp } | LayoutSpacing { 12_dp } } += {
+                                 Label { .text = "Function" },
+                                 sliderMinMax(
+                                     AUI_REACT(state->degrees), [state](float v) { state->degrees = v; }, 0.f, 360.f),
+                                 Label { .text = "Component" },
+                                 SliderMinMax {
+                                     .value = AUI_REACT(state->degrees),
+                                     .onValueChanged = [state](float v) { state->degrees = v; },
+                                     .min = 0.f,
+                                     .max = 360.f,
+                                 },
+                                 Label { .text = AUI_REACT("Value: {}°"_format(int(state->degrees))) },
+                             });
     window->show();
     return 0;
 }

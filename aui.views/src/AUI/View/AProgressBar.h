@@ -180,14 +180,13 @@ namespace aui {
  */
 /// [ProgressBar_component]
 struct ProgressBar {
-    ModifierArg modifier;
+    contract::In<Modifier> modifier;
     contract::In<float_within_0_1> progress = 0.f;
 
     static _<AProgressBar> render(ProgressBar p) {
         auto view = _new<AProgressBar>();
         std::move(p.progress).bindTo(AUI_SLOT(view)::setValue);
-        std::move(p.modifier).bindTo(AUI_SLOT(view)::setModifier);
-        return view;
+        return aui::withModifier(std::move(view), std::move(p.modifier));
     }
 };
 /// [ProgressBar_component]

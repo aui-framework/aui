@@ -212,7 +212,7 @@ namespace aui {
  */
 /// [CheckBox_component]
 struct CheckBox {
-    ModifierArg modifier;
+    contract::In<Modifier> modifier;
     contract::In<bool> checked = false;
     std::function<void(bool)> onCheckedChange;
 
@@ -227,8 +227,7 @@ struct CheckBox {
             AObject::connect(
                 checkBox->box()->userCheckedChange, AObject::GENERIC_OBSERVER, std::move(p.onCheckedChange));
         }
-        std::move(p.modifier).bindTo(AUI_SLOT(checkBox)::setModifier);
-        return checkBox;
+        return aui::withModifier(std::move(checkBox), std::move(p.modifier));
     }
 };
 /// [CheckBox_component]

@@ -18,15 +18,14 @@
 #include <AUI/View/AScrollArea.h>
 #include <AUI/View/ASplitter.h>
 #include <AUI/View/ATextArea.h>
-#include <AUI/Model/AListModel.h>
 #include "AUI/View/AButton.h"
 #include "AUI/View/ADrawableView.h"
 #include "AUI/Json/Conversion.h"
 #include "AUI/IO/AFileInputStream.h"
-#include "AUI/Reflect/for_each_field.h"
+#include <AUI/ASS/Property/BackgroundSolidV2.h>
 #include "AUI/Platform/AMessageBox.h"
 #include "AUI/View/ASpacerFixed.h"
-#include "AUI/View/Dynamic.h"
+#include <AUI/Layout/AStackedLayout.h>
 
 #include <AUI/View/AForEachUI.h>
 #include <AUI/Util/AWordWrappingEngineImpl.h>
@@ -56,7 +55,7 @@ public:
 };
 
 /// [notePreview]
-_<AView> notePreview(const _<Note>& note) {
+_<AView> notePreview(const _<Note>& note, _<AProperty<_<Note>>> current) {
     auto stringOneLinePreview = [](const AString& s) -> AString {
         if (s.empty()) {
             return "Empty";
@@ -64,16 +63,18 @@ _<AView> notePreview(const _<Note>& note) {
         return s.restrictLength(100, "").replacedAll('\n', ' ');
     };
 
+    const auto preview = Modifier {} | Padding { 4_dp, 8_dp } | Margin { 4_dp, 8_dp };
+    const auto selected = preview | BackgroundSolidV2 { AColor::WHITE, AShapeRoundedRectangle { 8_dp } };
     return Vertical {
-        .modifier = Modifier {} | Padding { 4_dp, 8_dp } | BorderRadius { 8_dp } | Margin { 4_dp, 8_dp }
+        .modifier = AUI_REACT(*current == note ? selected : preview),
     } += {
         Label {
-          .modifier = Modifier {} | FontSize { 10_pt } | ATextOverflow::ELLIPSIS,
-          .text = AUI_REACT(stringOneLinePreview(note->title)),
+            .modifier = Modifier {} | FontSize { 10_pt } | ATextOverflow::ELLIPSIS,
+            .text = AUI_REACT(stringOneLinePreview(note->title)),
         },
         Label {
-          .modifier = Modifier {} | ATextOverflow::ELLIPSIS | Opacity { 0.7f },
-          .text = AUI_REACT(stringOneLinePreview(note->content)),
+            .modifier = Modifier {} | ATextOverflow::ELLIPSIS | Opacity { 0.7f },
+            .text = AUI_REACT(stringOneLinePreview(note->content)),
         },
     };
 }
@@ -87,14 +88,13 @@ _<AView> noteEditor(const _<Note>& note) {
         };
     }
     auto fields = Vertical { .modifier = Padding { 8_dp, 16_dp } } += {
-        _new<TitleTextArea>("Untitled") AUI_LET {
-                it->setCustomStyle({ FontSize { 14_pt }, Expanding { 1, 0 } });
-                AObject::biConnect(note->title, it->text());
-                if (note->content.raw.empty()) {
-                    it->focus();
-                }
-            },
-        _new<ATextArea>("Text") AUI_OVERRIDE_STYLE { Expanding {} } && note->content,
+        withModifier(_new<TitleTextArea>("Untitled"), Modifier {} | FontSize { 14_pt } | Expanding { 1, 0 }) AUI_LET {
+            AObject::biConnect(note->title, it->text());
+            if (note->content.raw.empty()) {
+                it->focus();
+            }
+        },
+        withModifier(_new<ATextArea>("Text"), Expanding {}) && note->content,
     };
     return ScrollArea {} += {
         fields,
@@ -102,7 +102,7 @@ _<AView> noteEditor(const _<Note>& note) {
 }
 /// [noteEditor]
 
-struct NotesState {
+struct NotesState : AObject {
     AProperty<AVector<_<Note>>> notes;
     AProperty<_<Note>> currentNote;
     AProperty<bool> dirty = false;
@@ -114,6 +114,9 @@ struct NotesState {
                 return;
             }
             aui::from_json(AJson::fromStream(AFileInputStream("notes.json")), notes);
+            for (const auto& note : *notes) {
+                observeChangesForDirty(note);
+            }
         } catch (const AException& e) {
             ALogger::info(LOG_TAG) << "Can't load notes: " << e;
         }
@@ -130,6 +133,7 @@ struct NotesState {
     /// [newNote]
     void newNote() {
         auto note = aui::ptr::manage_shared(new Note { .title = "Untitled" });
+        observeChangesForDirty(note);
         notes.writeScope()->push_back(note);
         currentNote = std::move(note);
     }
@@ -143,7 +147,8 @@ struct NotesState {
         if (AMessageBox::show(
                 dynamic_cast<AWindow*>(AWindow::current()), "Do you really want to delete this note?",
                 "{}\n\nThis operation is irreversible!"_format((*currentNote)->title), AMessageBox::Icon::NONE,
-                AMessageBox::Button::OK_CANCEL) != AMessageBox::ResultButton::OK) {
+                AMessageBox::Button::OK_CANCEL)
+            != AMessageBox::ResultButton::OK) {
             return;
         }
 
@@ -156,53 +161,34 @@ struct NotesState {
     void markDirty() { dirty = true; }
 
     void observeChangesForDirty(const _<Note>& note) {
-        aui::reflect::for_each_field_value(
-            *note,
-            aui::lambda_overloaded {
-              [&](auto& field) {},
-              [&](APropertyReadable auto& field) {
-                  ALOG_DEBUG(LOG_TAG) << "Observing for changes " << &field;
-                  AObject::connect(field.changed, AObject::GENERIC_OBSERVER, [this] { markDirty(); });
-              },
-            });
+        connect(note->title.changed, this, [this] { markDirty(); });
+        connect(note->content.changed, this, [this] { markDirty(); });
     }
 };
 
 class MainWindow : public AWindow {
 public:
     MainWindow() : AWindow("Notes") {
-        setExtraStylesheet(AStylesheet {
-          {
-            c(".plain_bg"),
-            BackgroundSolid { AColor::WHITE },
-          },
-          {
-            t<AWindow>(),
-            Padding { 0 },
-          },
-        });
-
         auto state = _new<NotesState>();
         state->load();
 
-        AObject::connect(state->notes.changed, [state] { state->markDirty(); });
+        AObject::connect(state->notes.changed, state, &NotesState::markDirty);
 
-        auto saveButton =
-            Button {
-                .modifier = AUI_REACT(Modifier {} | Enabled { *state->dirty }),
-                .onClick = [state] { state->save(); },
-            } += {
-                Horizontal {} += {
-                  Icon { .url = ":img/save.svg" },
-                  SpacerFixed { .space = 2_dp },
-                  Label { .text = "Save" },
-                },
-            };
+        auto saveButton = Button {
+            .modifier = AUI_REACT(Modifier {} | Enabled { *state->dirty }),
+            .onClick = [state] { state->save(); },
+        } += {
+            Horizontal {} += {
+                Icon { .url = ":img/save.svg" },
+                SpacerFixed { .space = 2_dp },
+                Label { .text = "Save" },
+            },
+        };
         auto newButton = Button { .onClick = [state] { state->newNote(); } } += {
             Horizontal {} += {
-              Icon { .url = ":img/new.svg" },
-              SpacerFixed { .space = 2_dp },
-              Label { .text = "New Note" },
+                Icon { .url = ":img/new.svg" },
+                SpacerFixed { .space = 2_dp },
+                Label { .text = "New Note" },
             },
         };
         auto toolbar = Horizontal { .modifier = Modifier {} | LayoutSpacing { 4_dp } | Padding { 4_dp } } += {
@@ -211,15 +197,10 @@ public:
         };
 
         /// [scrollarea]
-        auto notesList = AUI_DECLARATIVE_FOR(note, *state->notes, AVerticalLayout) {
-            state->observeChangesForDirty(note);
-            return notePreview(note) AUI_LET {
-                AObject::connect(it->clicked, AObject::GENERIC_OBSERVER, [state, note] { state->currentNote = note; });
-                it & state->currentNote > [note](AView& view, const _<Note>& currentNote) {
-                    ALOG_DEBUG(LOG_TAG) << "currentNote == note " << currentNote << " == " << note;
-                    view.setAssName(".plain_bg", currentNote == note);
-                };
-            };
+        auto notesList = Vertical {} += AUI_FOR(note, *state->notes) {
+            auto preview = notePreview(note, AUI_PTR_ALIAS(state, currentNote));
+            AObject::connect(preview->clicked, preview, [state, note] { state->currentNote = note; });
+            return preview;
         };
         auto notes = ScrollArea {} += {
             notesList,
@@ -228,32 +209,41 @@ public:
 
         auto sidebar = Vertical { .modifier = MinSize { 200_dp } } += {
             Centered {} += {
-              toolbar,
+                toolbar,
             },
             notes,
         };
 
-        auto deleteButton =
-            Button {
-                .modifier = AUI_REACT(Modifier {} | Enabled { state->currentNote != nullptr }),
-                .onClick = [state] { state->deleteCurrentNote(); },
-            } += {
-                Horizontal {} += {
-                  Icon { .url = ":img/trash.svg" },
-                  SpacerFixed { .space = 2_dp },
-                  Label { .text = "Delete" },
-                },
-            };
-        auto editor = Vertical { .modifier = Modifier {} | Expanding {} | MinSize { 200_dp } } += {
-            Centered {} += {
-              deleteButton,
+        auto deleteButton = Button {
+            .modifier = AUI_REACT(Modifier {} | Enabled { state->currentNote != nullptr }),
+            .onClick = [state] { state->deleteCurrentNote(); },
+        } += {
+            Horizontal {} += {
+                Icon { .url = ":img/trash.svg" },
+                SpacerFixed { .space = 2_dp },
+                Label { .text = "Delete" },
             },
-            Dynamic { .modifier = Expanding {}, .content = AUI_REACT(noteEditor(state->currentNote)) },
+        };
+        /// [selection]
+        auto selection = Stacked { .modifier = Expanding {} } += AUI_FOR(
+            note, ranges::views::single(*state->currentNote) | ranges::views::const_) {
+            return noteEditor(note);
+        };
+        /// [selection]
+        auto editor = Vertical {
+            .modifier = Modifier {} | Expanding {} | MinSize { 200_dp } | BackgroundSolidV2 { AColor::WHITE },
+        } += {
+            Centered {} += {
+                deleteButton,
+            },
+            selection,
         };
         setContents(
             Vertical {} += {
-              ASplitter::Horizontal().withItems({ sidebar, editor << ".plain_bg" }).build() AUI_OVERRIDE_STYLE { Expanding {} },
+                withModifier(ASplitter::Horizontal().withItems({ sidebar, editor }).build(), Expanding {}),
             });
+
+        setModifier(Padding { 0 });
 
         if (state->notes->empty()) {
             state->newNote();

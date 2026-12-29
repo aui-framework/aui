@@ -10,6 +10,7 @@
  */
 
 #include <gmock/gmock.h>
+#include <AUI/Animator/AnimatedState.h>
 
 #include <atomic>
 #include <fstream>
@@ -41,6 +42,12 @@ using namespace ass;
 using namespace std::chrono_literals;
 
 namespace {
+_<AViewContainer> testButton(AString title) {
+    return aui::Button {} += {
+        aui::Label { .text = std::move(title) },
+    };
+}
+
 constexpr auto KEY = "test-key-0123456789abcdef";
 
 _<ARemoteDebug> agent() {
@@ -140,7 +147,7 @@ TEST_F(AgentTest, WindowList) {
 }
 
 TEST_F(AgentTest, TreeDescribesViews) {
-    auto button = _new<AButton>("Click me");
+    auto button = testButton("Click me");
     auto window = showWindow(
         Vertical {} += {
             Label { .text = "Hello" },
@@ -193,8 +200,8 @@ TEST_F(AgentTest, FindByTextTypeAndInteractivity) {
     auto window = showWindow(
         Vertical {} += {
             Label { .text = "Hello" },
-            _new<AButton>("Click me"),
-            _new<ATextField>(),
+            testButton("Click me"),
+            aui::makeView(aui::TextField {}),
         });
     auto byText = ok("view.find", AJson { { "text", "click" } });   // case-insensitive
     ASSERT_FALSE(byText.asArray().empty());
@@ -218,8 +225,8 @@ TEST_F(AgentTest, InteractiveListsRolesLabelsAndActions) {
     auto window = showWindow(
         Vertical {} += {
             Label { .text = "Static" },
-            _new<AButton>("Click me"),
-            _new<ATextField>(),
+            testButton("Click me"),
+            aui::makeView(aui::TextField {}),
         });
     auto elements = ok("view.interactive");
     ASSERT_TRUE(elements.isArray());
@@ -242,15 +249,15 @@ TEST_F(AgentTest, InteractiveListsRolesLabelsAndActions) {
 }
 
 TEST_F(AgentTest, InteractiveSkipsDisabledAndHidden) {
-    auto disabled = _new<AButton>("Disabled");
+    auto disabled = testButton("Disabled");
     disabled->setEnabled(false);
-    auto hidden = _new<AButton>("Hidden");
+    auto hidden = testButton("Hidden");
     hidden->setVisibility(Visibility::GONE);
     auto window = showWindow(
         Vertical {} += {
             disabled,
             hidden,
-            _new<AButton>("Fine"),
+            testButton("Fine"),
         });
     auto elements = ok("view.interactive");
     AVector<AString> labels;
@@ -263,7 +270,7 @@ TEST_F(AgentTest, InteractiveSkipsDisabledAndHidden) {
 }
 
 TEST_F(AgentTest, HitTestReturnsPathFromTheWindow) {
-    auto button = _new<AButton>("Click me");
+    auto button = testButton("Click me");
     auto window = showWindow(button);
     auto center = button->getCenterPointInWindow();
     auto result = ok("view.hitTest", AJson { { "x", center.x }, { "y", center.y } });
@@ -278,13 +285,13 @@ TEST_F(AgentTest, HitTestReturnsPathFromTheWindow) {
 }
 
 TEST_F(AgentTest, HitTestOutsideOfViewsIsEmpty) {
-    auto window = showWindow(_new<AButton>("Click me"));
+    auto window = showWindow(testButton("Click me"));
     auto result = ok("view.hitTest", AJson { { "x", -50 }, { "y", -50 } });
     EXPECT_TRUE(result["path"].asArray().empty());
 }
 
 TEST_F(AgentTest, PropertiesOfAView) {
-    auto field = _new<ATextField>();
+    auto field = aui::makeView(aui::TextField {});
     field->setText("typed");
     auto window = showWindow(field);
     auto found = ok("view.find", AJson { { "type", "textfield" } });
@@ -297,7 +304,7 @@ TEST_F(AgentTest, PropertiesOfAView) {
 TEST_F(AgentTest, RefsOfRemovedViewsAreStale) {
     auto window = showWindow(
         Vertical {} += {
-            _new<AButton>("Click me"),
+            testButton("Click me"),
         });
     auto found = ok("view.find", AJson { { "type", "AButton" } });
     auto ref = found.asArray().front()["ref"];
@@ -317,7 +324,7 @@ TEST_F(AgentTest, BadRefsAndMissingParams) {
 }
 
 TEST_F(AgentTest, WindowIdMustBeAWindow) {
-    auto button = _new<AButton>("Click me");
+    auto button = testButton("Click me");
     auto window = showWindow(button);
     auto found = ok("view.find", AJson { { "type", "AButton" } });
     auto buttonRef = found.asArray().front()["ref"];
@@ -325,7 +332,7 @@ TEST_F(AgentTest, WindowIdMustBeAWindow) {
 }
 
 TEST_F(AgentTest, ScreenshotSavesPngAndCrops) {
-    auto window = showWindow(_new<AButton>("Screenshot"));
+    auto window = showWindow(testButton("Screenshot"));
     auto full = ok("screenshot");
     const auto fullPath = full["path"].asString();
     EXPECT_TRUE(APath(fullPath).isRegularFileExists());
@@ -341,7 +348,7 @@ TEST_F(AgentTest, ScreenshotSavesPngAndCrops) {
 }
 
 TEST_F(AgentTest, ScreenshotCropsToAnArea) {
-    auto window = showWindow(_new<AButton>("Screenshot"));
+    auto window = showWindow(testButton("Screenshot"));
     const auto full = ok("screenshot");
     const float scale = full["scale"].asNumber();
 
@@ -381,7 +388,7 @@ TEST_F(AgentTest, ScreenshotCropsToAnArea) {
 }
 
 TEST_F(AgentTest, ScreenshotDownscales) {
-    auto window = showWindow(_new<AButton>("Screenshot"));
+    auto window = showWindow(testButton("Screenshot"));
     const auto full = ok("screenshot");
 
     const auto half = ok("screenshot", AJson { { "scale", 0.5 } });
@@ -418,13 +425,13 @@ TEST_F(AgentTest, ScreenshotDownscales) {
 
 TEST_F(AgentTest, AnnotatedScreenshotMarksInteractiveViews) {
     int clicks = 0;
-    auto second = _new<AButton>("Second");
+    auto second = testButton("Second");
     AObject::connect(second->clicked, second, [&] { ++clicks; });
     auto window = showWindow(
         Vertical {} += {
-            _new<AButton>("First"),
+            testButton("First"),
             second,
-            _new<ATextField>(),
+            aui::makeView(aui::TextField {}),
             Label { .text = "text" },
         });
     const auto plainBefore = ok("screenshot");
@@ -484,7 +491,7 @@ TEST_F(AgentTest, AnnotatedScreenshotMarksInteractiveViews) {
 
 TEST_F(AgentTest, ClickInvokesButton) {
     int clicks = 0;
-    auto button = _new<AButton>("Click me");
+    auto button = testButton("Click me");
     AObject::connect(button->clicked, button, [&] { ++clicks; });
     auto window = showWindow(button);
     auto ref = ok("view.find", AJson { { "type", "AButton" } }).asArray().front()["ref"].asString();
@@ -496,7 +503,7 @@ TEST_F(AgentTest, ClickInvokesButton) {
 
 TEST_F(AgentTest, ClickByCoordinates) {
     int clicks = 0;
-    auto button = _new<AButton>("Click me");
+    auto button = testButton("Click me");
     AObject::connect(button->clicked, button, [&] { ++clicks; });
     auto window = showWindow(button);
     const auto center = button->getCenterPointInWindow();
@@ -507,7 +514,7 @@ TEST_F(AgentTest, ClickByCoordinates) {
 }
 
 TEST_F(AgentTest, WaitIdleDoesNotWaitForTheBanner) {
-    auto window = showWindow(_new<AButton>("b"));
+    auto window = showWindow(testButton("b"));
     ok("input.pointer", AJson { { "x", 200 }, { "y", 150 } });
     EXPECT_TRUE(RemoteOverlay::isShown(*window));
     // the banner lives for 3 seconds; valgrind is slow enough to take seconds to get the UI idle
@@ -515,7 +522,7 @@ TEST_F(AgentTest, WaitIdleDoesNotWaitForTheBanner) {
 }
 
 TEST_F(AgentTest, ResizeHasAnUpperLimit) {
-    auto window = showWindow(_new<AButton>("b"));
+    auto window = showWindow(testButton("b"));
     // the stub window manager packs the window, see WindowResize; the size that was asked for can't be observed
     auto result = ok("window.resize", AJson { { "width", 1000000 }, { "height", 100 } });
     EXPECT_LE(result["width"].asInt(), 16384);
@@ -524,7 +531,7 @@ TEST_F(AgentTest, ResizeHasAnUpperLimit) {
 }
 
 TEST_F(AgentTest, ClickHoldsTheButtonBeforeRelease) {
-    auto button = _new<AButton>("Click me");
+    auto button = testButton("Click me");
     auto window = showWindow(button);
     auto ref = ok("view.find", AJson { { "type", "AButton" } }).asArray().front()["ref"].asString();
     const auto start = std::chrono::steady_clock::now();
@@ -535,7 +542,7 @@ TEST_F(AgentTest, ClickHoldsTheButtonBeforeRelease) {
 
 TEST_F(AgentTest, MoveHoversWithoutClick) {
     int clicks = 0;
-    auto button = _new<AButton>("Hover me");
+    auto button = testButton("Hover me");
     AObject::connect(button->clicked, button, [&] { ++clicks; });
     auto window = showWindow(button);
     uitest::frame();
@@ -550,7 +557,7 @@ TEST_F(AgentTest, MoveHoversWithoutClick) {
 
 TEST_F(AgentTest, FingerTapClicks) {
     int clicks = 0;
-    auto button = _new<AButton>("Tap me");
+    auto button = testButton("Tap me");
     AObject::connect(button->clicked, button, [&] { ++clicks; });
     auto window = showWindow(button);
     uitest::frame();
@@ -562,7 +569,7 @@ TEST_F(AgentTest, FingerTapClicks) {
 }
 
 TEST_F(AgentTest, OverlayIsOnAndScreenshotsDontLeaveItHidden) {
-    auto window = showWindow(_new<AButton>("Overlay"));
+    auto window = showWindow(testButton("Overlay"));
     ok("input.pointer", AJson { { "x", 5 }, { "y", 5 }, { "action", "move" } });   // remote input turns it on
     EXPECT_TRUE(RemoteOverlay::isEnabled(*window));
     ok("screenshot");
@@ -572,7 +579,7 @@ TEST_F(AgentTest, OverlayIsOnAndScreenshotsDontLeaveItHidden) {
 }
 
 TEST_F(AgentTest, TypeIntoTextField) {
-    auto field = _new<ATextField>();
+    auto field = aui::makeView(aui::TextField {});
     auto window = showWindow(field);
     auto ref = ok("view.find", AJson { { "type", "ATextField" } }).asArray().front()["ref"].asString();
     ok("input.type", AJson { { "ref", ref }, { "text", "hello" } });
@@ -589,9 +596,9 @@ TEST_F(AgentTest, TypeIntoTextField) {
 }
 
 TEST_F(AgentTest, KeyboardGoesToTheWindowOfTheRef) {
-    auto mainField = _new<ATextField>();
+    auto mainField = aui::makeView(aui::TextField {});
     auto window = showWindow(mainField);
-    auto dialogField = _new<ATextField>();
+    auto dialogField = aui::makeView(aui::TextField {});
     dialogField->setText("dialog");
     auto dialog = showWindow(dialogField);
 
@@ -628,7 +635,7 @@ TEST_F(AgentTest, PlainLabelsAreNotInteractive) {
     auto window = showWindow(
         Vertical {} += {
             Label { .text = "text" },
-            _new<AButton>("b"),
+            testButton("b"),
         });
     const auto interactive = ok("view.interactive");
     for (const auto& element : interactive.asArray()) {
@@ -637,7 +644,7 @@ TEST_F(AgentTest, PlainLabelsAreNotInteractive) {
 }
 
 TEST_F(AgentTest, InputErrors) {
-    auto window = showWindow(_new<AButton>("b"));
+    auto window = showWindow(testButton("b"));
     EXPECT_EQ(errorCode("input.key", AJson { { "key", "NO_SUCH_KEY" } }), rpc_code::INVALID_PARAMS);
     EXPECT_EQ(errorCode("input.pointer", AJson { { "action", "teleport" }, { "x", 1 }, { "y", 1 } }),
               rpc_code::INVALID_PARAMS);
@@ -824,6 +831,29 @@ TEST_F(AgentTest, ScrollIntoView) {
     EXPECT_EQ(errorCode("view.scrollIntoView", AJson { { "ref", "v0:99999" } }), rpc_code::STALE_REF);
 }
 
+TEST_F(AgentTest, AnimationClock) {
+    auto clock = AAnimationClock::current();
+    AUI_DEFER {
+        clock->setScale(1.f);
+        clock->setPaused(false);
+    };
+    EXPECT_TRUE(ok("animation.clock", AJson { { "paused", true } })["paused"].asBool());
+    auto target = _new<AProperty<float>>(0.f);
+    auto value = aui::animateAsState(
+        AUI_REACT(**target), { .duration = 100ms, .easing = aui::animation_curves::Linear {} });
+    *target = 10.f;
+    EXPECT_TRUE(ok("animation.clock")["active"].asBool());
+    EXPECT_DOUBLE_EQ(ok("animation.clock", AJson { { "scale", 0.5 } })["scale"].asNumber(), 0.5);
+    ok("animation.clock", AJson { { "stepMs", 50 } });
+    EXPECT_FLOAT_EQ(*value, 5.f);
+    EXPECT_TRUE(ok("wait.idle")["idle"].asBool());
+    EXPECT_FALSE(ok("animation.clock", AJson { { "stepMs", 50 } })["active"].asBool());
+    EXPECT_FLOAT_EQ(*value, 10.f);
+    EXPECT_FALSE(ok("animation.clock", AJson { { "paused", false } })["paused"].asBool());
+    EXPECT_EQ(errorCode("animation.clock", AJson { { "stepMs", -1 } }), rpc_code::INVALID_PARAMS);
+    EXPECT_EQ(errorCode("animation.clock", AJson { { "scale", 0.0 } }), rpc_code::INVALID_PARAMS);
+}
+
 TEST_F(AgentTest, WindowVsyncOfAContextWithoutControl) {
     // the rendering context of uitests has no swap control: the state is readable, setting it is an error
     showWindow(Label { .text = "hi" });
@@ -924,7 +954,7 @@ struct WebsocketSession {
 }   // namespace
 
 TEST_F(AgentTest, FullStackOverWebsocket) {
-    auto window = showWindow(_new<AButton>("Click me"));
+    auto window = showWindow(testButton("Click me"));
     const auto url = "wss://127.0.0.1:" + AString::number(agent()->port()) + "/?key=" + KEY;
     WebsocketSession session(url, R"({"jsonrpc":"2.0","id":1,"method":"view.interactive"})");
     session.waitPumping();

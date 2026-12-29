@@ -103,7 +103,7 @@ public:
      * Use it to get the actual view for direct inspection:
      *
      * ```cpp
-     * auto field = _cast<ATextField>(By::name("#username").one());
+     * auto field = _cast<AAbstractTextField>(By::name("#username").one());
      * ```
      *
      * The order of views is unspecified; when several views match, make the selector more precise.
@@ -153,12 +153,12 @@ public:
      * Useful when finding fields by their labels:
      * ```cpp
      * _new<ALabel>("Login"),
-     * _new<ATextField>(),
+     * aui::makeView(aui::TextField {}),
      * _new<ALabel>("Password"),
-     * _new<ATextField>(),
+     * aui::makeView(aui::TextField {}),
      * ...
-     * By::type<ATextField>().findNearestTo(By::text("Login")) // <- matches the first ATextField
-     * By::type<ATextField>().findNearestTo(By::text("Password")) // <- matches the second ATextField
+     * By::type<AAbstractTextField>().findNearestTo(By::text("Login")) // <- matches the first ATextField
+     * By::type<AAbstractTextField>().findNearestTo(By::text("Password")) // <- matches the second ATextField
      * ```
      * @param matcher UIMatcher of a view to find the nearest to. The UIMatcher is expected to match only one view.
      * @return the nearest view

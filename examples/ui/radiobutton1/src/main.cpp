@@ -31,7 +31,7 @@ _<AView> radioButtons(_<State> state) {
         std::make_tuple(2, "Option 2"),
     };
 
-    return AUI_DECLARATIVE_FOR(i, options, AVerticalLayout) {
+    return Vertical {} += AUI_FOR(i, options) {
         const auto& [index, text] = i;
         return RadioButton {
             .checked = AUI_REACT(state->selection == index), .onClick = [state, index] { state->selection = index; }

@@ -35,7 +35,7 @@
  *   <tr>
  *     <td>
  *       ```css
- *       AButton {
+ *       .button {
  *         background: red;
  *         color: white;
  *       }
@@ -44,8 +44,8 @@
  *     <td>
  *       ```cpp
  *       {
- *         t<AButton>(),
- *         BackgroundColor { AColor::RED },
+ *         c(".button"),
+ *         BackgroundSolid { AColor::RED },
  *         TextColor { AColor::WHITE },
  *       },
  *       ```
@@ -57,7 +57,7 @@
  *   <tr>
  *     <td>
  *       ```css
- *       ATextField::hover {
+ *       .input-field:hover {
  *         border: 1px solid #00f;
  *       }
  *       ```
@@ -65,7 +65,7 @@
  *     <td>
  *       ```cpp
  *       {
- *         t<ATextField>::hover(),
+ *         c::hover(".input-field"),
  *         Border { 1_dp, 0x0000ff_rgb },
  *       },
  *       ```
@@ -88,7 +88,7 @@
  *     TextAlign::CENTER,
  *   },
  *   {
- *     t<AButton>(),
+ *     c(".button"),
  *     BackgroundSolid { 0x000000_rgb },
  *     TextAlign::CENTER,
  *   },
@@ -106,7 +106,7 @@
  *     TextAlign::CENTER,
  *   },
  *   {
- *     t<AButton>(),
+ *     c(".button"),
  *     BackgroundSolid { 0x000000_rgb },
  *     TextAlign::CENTER,
  *   },
@@ -174,19 +174,19 @@
  * // ...
  * auto v = _new<AView>();
  * v->addAssName(".highlight");
- * setContents(Centered {} += {} += { v });
+ * setContents(Centered {} += { v, });
  * // or
  * setContents(Centered {} += {
  *     _new<AView>() << ".highlight",
  * });
  * ```
  *
- * ### Select all ALabel's or AButton's
+ * ### Select labels and buttons
  * ```cpp
  * using namespace ass;
  * AStylesheet::global().addRules({
  *   {
- *     {t<ALabel>(), t<AButton>()},
+ *     {t<ALabel>(), c(".button")},
  *     BackgroundSolid { AColor::RED },
  *     TextAlign::CENTER,
  *   },

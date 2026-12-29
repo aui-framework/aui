@@ -28,7 +28,7 @@ protected:
 
         class TestWindow: public AWindow {
         private:
-            _<ATextField> mTextField;
+            _<AAbstractTextField> mTextField;
             _<ALabel> mHelloLabel;
 
         public:
@@ -37,8 +37,8 @@ protected:
                     Centered {} += {
                       Vertical {} += {
                         Horizontal {} += {
-                          mTextField = _new<ATextField>() << "#username",
-                          _new<AButton>("Say hello")
+                          mTextField = aui::makeView(aui::TextField {}) << "#username",
+                          (aui::Button { .isDefault = true } += { aui::Label { .text = "Say hello" }, })
                                   .connect(&AView::clicked, this,
                                            [&] {
                                                if (mTextField->text()->empty()) {
@@ -47,14 +47,14 @@ protected:
                                                }
                                                mHelloLabel->text() = "Hello, {}!"_format(*mTextField->text());
                                                mHelloLabel->setVisibility(Visibility::VISIBLE);
-                                           }) AUI_OVERRIDE_STYLE { BackgroundSolid { 0xff0000_rgb } } AUI_LET { it->setDefault(); },
+                                           }) AUI_OVERRIDE_STYLE { BackgroundSolid { 0xff0000_rgb } },
                         },
                         mHelloLabel =
                             _new<ALabel>() AUI_LET {
                                 it->setVisibility(Visibility::INVISIBLE);
                                 it << "#hello";
                             },
-                        _new<AButton>("A basic button"),
+                        aui::Button {} += { aui::Label { .text = "A basic button" }, },
                       },
                     });
 

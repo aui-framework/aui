@@ -42,7 +42,7 @@
  *
  * <!-- aui:snippet examples/7guis/temperature_converter/src/main.cpp window -->
  *
- * Labels can be used to populate AButton (which is a bare container):
+ * A label can share a button with an icon.
  *
  * <!-- aui:snippet examples/ui/button_icon/src/main.cpp AButton_example -->
  *
@@ -111,14 +111,13 @@ public:
 namespace aui {
 /// [Label_component]
 struct Label {
-    ModifierArg modifier;
+    contract::In<Modifier> modifier;
     contract::In<AString> text = AString {};
 
     static _<ALabel> render(Label p) {
         auto label = _new<ALabel>();
         std::move(p.text).bindTo(AUI_SLOT(label)::setText);
-        std::move(p.modifier).bindTo(AUI_SLOT(label)::setModifier);
-        return label;
+        return aui::withModifier(std::move(label), std::move(p.modifier));
     }
 };
 /// [Label_component]

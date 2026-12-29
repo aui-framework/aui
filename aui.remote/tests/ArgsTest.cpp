@@ -235,6 +235,17 @@ TEST(ArgsTest, Resize) {
     EXPECT_THROW(buildRequest(parse({ "resize", "wide", "600" })), ArgsError);
 }
 
+TEST(ArgsTest, AnimationClock) {
+    EXPECT_EQ(request({ "animations" }).method, "animation.clock");
+    EXPECT_TRUE(request({ "animations", "pause" }).params["paused"].asBool());
+    EXPECT_FALSE(request({ "animations", "resume" }).params["paused"].asBool());
+    EXPECT_EQ(request({ "animations", "step", "16" }).params["stepMs"].asInt(), 16);
+    EXPECT_DOUBLE_EQ(request({ "animations", "scale", "0.5" }).params["scale"].asNumber(), 0.5);
+    EXPECT_THROW(buildRequest(parse({ "animations", "step", "-1" })), ArgsError);
+    EXPECT_THROW(buildRequest(parse({ "animations", "scale", "0" })), ArgsError);
+    EXPECT_THROW(buildRequest(parse({ "animations", "step" })), ArgsError);
+}
+
 TEST(ArgsTest, Vsync) {
     auto read = request({ "vsync" });
     EXPECT_EQ(read.method, "window.vsync");

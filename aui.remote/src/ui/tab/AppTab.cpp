@@ -1,5 +1,6 @@
 #include "AppTab.h"
 
+#include <AUI/Action/AMenu.h>
 #include <AUI/Logging/ALogger.h>
 #include <AUI/Model/AListModel.h>
 #include <AUI/Thread/AAsyncHolder.h>
@@ -45,12 +46,14 @@ public:
             auto button = Button { .onClick = [this, pointer] { mPointer = pointer; } } += {
                 Label { .text = std::move(text) },
             };
-            connect(AUI_REACT(*self->mPointer == pointer), AUI_SLOT(button)::setDefault);
+            connect(AUI_REACT(*self->mPointer == pointer), button, [target = button.get()](bool selected) {
+                target->setAssName(".default-button", selected);
+            });
             return button;
         };
 
         auto sizeField = [this] {
-            auto field = _new<ATextField>();
+            auto field = aui::makeView(aui::TextField {});
             connect(field->actionButtonPressed, me::resizeRemoteWindow);
             connect(field->textChanged, me::resizeRemoteWindow);   // editing finished
             return field AUI_OVERRIDE_STYLE { FixedSize { 56_dp, {} } };
@@ -121,6 +124,9 @@ public:
                                 AUI_SLOT(it)::setVisibility);
                     },
                 SpacerExpanding {},
+                Button { .onClick = [this] { animationMenu(); } } += {
+                    Label { .text = "Animations" },
+                },
                 Button { .onClick = [this] { inspect(); } } += {
                     Label { .text = "Reconnect" },
                 },
@@ -336,7 +342,7 @@ public:
     void showRemoteSize(glm::ivec2 size) {
         // a value being typed is not overwritten; a focused field that shows the old size is not being typed into, and
         // would send that size again when it loses focus
-        const auto update = [](ATextField& field, int oldValue, int value) {
+        const auto update = [](AAbstractTextField& field, int oldValue, int value) {
             if (!field.hasFocus() || field.text() == AString::number(oldValue)) {
                 field.setText(AString::number(value));
             }
@@ -360,6 +366,26 @@ public:
         // the next frame shows the size the window got, which may differ (its minimum size, the window manager)
         mAsync << mStream->request("window.resize", AJson { { "width", size.x }, { "height", size.y } })
                       .onException([](const AException& e) { ALogger::warn("AppTab") << "window.resize: " << e; });
+    }
+
+    void animationMenu() {
+        auto action = [weak = aui::ptr::weak_from_this(this)](AJson params) {
+            return [weak, params = std::move(params)] {
+                if (auto tab = weak.lock(); tab && tab->mStream) {
+                    tab->mAsync << tab->mStream->request("animation.clock", params)
+                        .onException([](const AException& e) { ALogger::warn("AppTab") << "animation.clock: " << e; });
+                }
+            };
+        };
+        AMenu::show({
+            { .name = "Pause", .onAction = action({ { "paused", true } }) },
+            { .name = "Resume", .onAction = action({ { "paused", false } }) },
+            { .name = "Step 16 ms", .onAction = action({ { "stepMs", 16 } }) },
+            { .type = AMenu::SEPARATOR },
+            { .name = "Quarter speed", .onAction = action({ { "scale", 0.25 } }) },
+            { .name = "Normal speed", .onAction = action({ { "scale", 1.0 } }) },
+            { .name = "Double speed", .onAction = action({ { "scale", 2.0 } }) },
+        });
     }
 
     void addScaleOption(float factor) {
@@ -402,8 +428,8 @@ private:
     AProperty<bool> mBusy = false;   // connecting
     AProperty<RemoteViewport::Pointer> mPointer = RemoteViewport::Pointer::MOUSE;
     _<RemoteViewport> mViewport;
-    _<ATextField> mWidthField;
-    _<ATextField> mHeightField;
+    _<AAbstractTextField> mWidthField;
+    _<AAbstractTextField> mHeightField;
     glm::ivec2 mRemoteSize { 0, 0 };
     _<ADropdownList> mScaleList;
     _<AListModel<AString>> mScaleModel;

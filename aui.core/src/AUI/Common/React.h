@@ -41,11 +41,19 @@ public:
     virtual void invalidate() = 0;
 
 private:
-    AVector<AAbstractSignal::AutoDestroyedConnection> mObserverConnections;
+    struct Subscription {
+        const AAbstractSignal* source;
+        AAbstractSignal::AutoDestroyedConnection connection;
+    };
+    AVector<Subscription> mObserverConnections;
 };
 
 struct API_AUI_CORE DependencyObserverScope {
-    explicit DependencyObserverScope(DependencyObserver* observer);
+    /** Reuse subscriptions across paint passes. Ordinary expressions disconnect before evaluation. */
+    enum class Mode { RESET, REUSE };
+    explicit DependencyObserverScope(DependencyObserver* observer, Mode mode = Mode::RESET);
+    DependencyObserverScope(const DependencyObserverScope&) = delete;
+    DependencyObserverScope& operator=(const DependencyObserverScope&) = delete;
     ~DependencyObserverScope();
 
     /**
@@ -54,6 +62,9 @@ struct API_AUI_CORE DependencyObserverScope {
     static void addDependency(const AAbstractSignal& signal);
 
 private:
-    DependencyObserver* mPrevObserver;
+    DependencyObserverScope* mPrevious;
+    DependencyObserver* mObserver;
+    std::size_t mUsed = 0;
+    Mode mMode;
 };
 }   // namespace aui::react

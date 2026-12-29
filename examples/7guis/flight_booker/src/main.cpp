@@ -17,6 +17,7 @@
 #include "AUI/View/ADropdownList.h"
 #include "AUI/Model/AListModel.h"
 #include "AUI/View/ATextField.h"
+#include <AUI/ASS/Property/BackgroundSolidV2.h>
 #include "AUI/Platform/AMessageBox.h"
 
 using namespace aui;
@@ -27,7 +28,6 @@ constexpr auto REGEX_DATE = ctre::match<"([0-9]+)\\.([0-9]+)\\.([0-9]{4})">;
 
 struct DateTextFieldState {
     AProperty<AOptional<system_clock::time_point>> parsed;
-    ASpinlockMutex userChangesText;
 };
 
 auto formatDate(system_clock::time_point date) { return "{0:%d}.{0:%m}.{0:%G}"_format(date); }
@@ -47,42 +47,15 @@ AOptional<system_clock::time_point> parseDate(AStringView s) {
     return sys_days(ymd);
 }
 
-/**
- * AUI_REACT(ass::PropertyList { !state->parsed->hasValue() ? BackgroundSolid(AColor::RED) : nullptr })
- */
-// template<typename T>
-// requires requires { typename ass::prop::Property<T>; }
-// struct std::common_type<T, std::nullptr_t> {
-//     using type = _<ass::prop::IPropertyBase>;
-// };
-
-template <>
-struct std::common_type<ass::BackgroundSolid, std::nullptr_t> {
-    using type = _<ass::legacy::IPropertyBase>;
-};
-
 /// [date_field]
 auto dateTextField(_<DateTextFieldState> state) {
-    return _new<ATextField>() AUI_LET {
-        AObject::connect(
-            state->parsed, it, [&it = *it, &state = *state](const AOptional<system_clock::time_point>& value) {
-                if (!value) {
-                    return;
-                }
-                if (state.userChangesText.is_locked()) {
-                    return;
-                }
-
-                it.text() = formatDate(*value);
-            });
-        AObject::connect(it->text().changed, state->parsed, [&it = *it, &state = *state](const AString& s) {
-            std::unique_lock lock(state.userChangesText);
-            state.parsed = parseDate(s);
-        });
-        AObject::connect(
-            AUI_REACT(ass::PropertyList { BackgroundSolid(!state->parsed->hasValue() ? AColor::RED : AColor::WHITE) }),
-            AUI_SLOT(it)::setCustomStyle);
-    };
+    return makeView(TextField {
+        .modifier = AUI_REACT(Modifier {} | BackgroundSolidV2 {
+            state->parsed->hasValue() ? AColor::WHITE : AColor::RED,
+        }),
+        .text = state->parsed->hasValue() ? formatDate(state->parsed->value()) : AString {},
+        .onTextChanged = [state](AString text) { state->parsed = parseDate(text); },
+    });
 }
 /// [date_field]
 

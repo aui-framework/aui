@@ -186,7 +186,7 @@ public:
                 continue;
             }
 
-            if (view->consumesClick(targetPos)) {
+            if (view->hasClickModifier() || view->consumesClick(targetPos)) {
                 if (flags.test(AViewLookupFlags::IGNORE_VISIBILITY) ||
                     !!(view->getVisibility() & Visibility::FLAG_CONSUME_CLICKS)) {
                     if (process(view)) {

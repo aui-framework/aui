@@ -50,6 +50,9 @@ public:
 
     void setScrollSurfaceSize(glm::ivec2 size);
 
+    /** @brief Whether the scroll surface contains a virtualized vertical list. */
+    [[nodiscard]] bool hasLazyRows() const noexcept { return mLazyRowLists != 0; }
+
     [[nodiscard]]
     glm::ivec2 scrollSurfaceSize() const noexcept {
         return mScrollSurfaceSize;
@@ -116,6 +119,8 @@ public:
     void compensateLayoutUpdatesByScroll(_<AView> anchor, ApplyLayoutUpdate&& applyLayoutUpdate, glm::ivec2 diffMask = glm::ivec2(1, 1));
 
 private:
+    friend class AForEachUIBase;
+    std::size_t mLazyRowLists = 0;
     _<Inner> mInner;
     _<AView> mContents;
     glm::ivec2 mScrollSurfaceSize = {};

@@ -1,35 +1,146 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "../Button.h"
+#include "../TextField.h"
 #include "../ScrollArea.h"
 #include <AUI/UITest.h>
+#include <array>
 #include <AUI/ASS/Property/MinSize.h>
 
 namespace {
 using DesignSystemTest = testing::UITest;
 using aui::operator+=;
 
+TEST_F(DesignSystemTest, TypographyPreservesScaledSizes) {
+    using namespace my_org::typography;
+    for (const auto& [font, size] : std::array {
+             std::pair { CAPTION, 12_dp },
+             std::pair { SMALL, 14_dp },
+             std::pair { DETAIL, 15_dp },
+             std::pair { BODY, 16_dp },
+             std::pair { EMPHASIS, 17_dp },
+             std::pair { TITLE, 24_dp },
+             std::pair { DISPLAY, 34_dp },
+         }) {
+        EXPECT_EQ(font.getUnit(), AMetric::T_PT);
+        EXPECT_FLOAT_EQ(font.getValuePx(), size.getValuePx());
+    }
+}
+
+TEST_F(DesignSystemTest, PrefixIsOutsideEditor) {
+    auto window = _new<AWindow>("Text field", 240_dp, 120_dp);
+    auto value = _new<AProperty<AString>>();
+    auto field = aui::makeView(my_org::TextField {
+        .prefix = "@",
+        .text = AUI_REACT(**value),
+        .onTextChanged = [value](AString text) { *value = std::move(text); },
+    });
+    aui::setContent(*window, field);
+    window->show();
+    By::text("@").perform(click());
+    auto editor = _cast<AAbstractTextField>(By::type<AAbstractTextField>().one());
+    ASSERT_TRUE(editor);
+    EXPECT_TRUE(editor->hasFocus());
+    EXPECT_FALSE(editor->getAssNames().contains(".input-field"));
+    editor->onCharEntered('x');
+    EXPECT_EQ(**value, "x");
+    *value = "test";
+    EXPECT_EQ(editor->getText(), "test");
+}
+
+TEST_F(DesignSystemTest, DefaultButtonFollowsWindowAndVisibility) {
+    auto window = _new<AWindow>("Default", 240_dp, 120_dp);
+    int clicks = 0;
+    auto button = aui::Button { .onClick = [&] { ++clicks; }, .isDefault = true } += {
+        aui::Label { .text = "Apply" },
+    };
+    auto panel = aui::Vertical {} += {
+        button,
+    };
+    aui::setContent(*window, panel);
+    window->show();
+    auto enter = [&] {
+        window->onKeyDown(AInput::RETURN);
+        window->onKeyUp(AInput::RETURN);
+    };
+    enter();
+    EXPECT_EQ(clicks, 1);
+    panel->setVisibility(Visibility::GONE);
+    EXPECT_EQ(button->getVisibilityRecursive(), Visibility::GONE);
+    enter();
+    panel->setVisibility(Visibility::VISIBLE);
+    button->setDisabled();
+    enter();
+    EXPECT_EQ(clicks, 1);
+    button->setEnabled(true);
+    panel->removeAllViews();
+    enter();
+    EXPECT_EQ(clicks, 1);
+    panel->addView(button);
+    enter();
+    EXPECT_EQ(clicks, 2);
+}
+
+TEST_F(DesignSystemTest, TabSkipsDisabledAndHiddenEditors) {
+    auto window = _new<AWindow>("Tab", 240_dp, 120_dp);
+    auto first = aui::makeView(aui::TextField {});
+    auto disabled = aui::makeView(aui::TextField {});
+    disabled->setDisabled();
+    auto hidden = aui::Vertical { .modifier = Visibility::GONE } += {
+        aui::TextField {},
+    };
+    auto last = aui::makeView(aui::BasicTextField {});
+    aui::setContent(*window, aui::Vertical {} += {
+                                 first,
+                                 disabled,
+                                 hidden,
+                                 last,
+                             });
+    window->show();
+    first->focus();
+    uitest::frame();
+    window->focusNextView();
+    uitest::frame();
+    EXPECT_TRUE(last->hasFocus());
+    window->focusNextView();
+    uitest::frame();
+    EXPECT_TRUE(first->hasFocus());
+    first->setDisabled();
+    last->setDisabled();
+    window->focusNextView();
+    uitest::frame();
+    EXPECT_FALSE(disabled->hasFocus());
+    EXPECT_FALSE(last->hasFocus());
+}
+
 TEST_F(DesignSystemTest, IndependentButtons) {
     auto window = _new<AWindow>("Buttons", 240_dp, 120_dp);
     window->show();
     int standardClicks = 0;
     int projectClicks = 0;
+    auto height = _new<AProperty<AMetric>>(my_org::layout::BUTTON_HEIGHT);
     auto face = aui::makeView(aui::Label { .text = "Project" });
     aui::setContent(*window, my_org::Vertical {} += {
-        aui::Button { .onClick = [&] { ++standardClicks; } } += {
-            aui::Label { .text = "Standard" },
-        },
-        my_org::Button { .accent = 0x86cfb7_rgb, .onClick = [&] { ++projectClicks; } } += {
-            face,
-        },
-    });
+                                 aui::Button { .onClick = [&] { ++standardClicks; } } += {
+                                     aui::Label { .text = "Standard" },
+                                 },
+                                 my_org::Button {
+                                     .modifier = AUI_REACT(aui::Modifier {} | ass::MinSize { {}, **height }),
+                                     .accent = 0x86cfb7_rgb,
+                                     .onClick = [&] { ++projectClicks; },
+                                 } += {
+                                     face,
+                                 },
+                             });
     By::text("Standard").perform(click());
     EXPECT_EQ(standardClicks, 1);
     EXPECT_EQ(projectClicks, 0);
-    EXPECT_FALSE(face->getAnimator());
     By::text("Project").perform(click());
     EXPECT_EQ(standardClicks, 1);
     EXPECT_EQ(projectClicks, 1);
-    EXPECT_TRUE(face->getAnimator());
+    *height = my_org::layout::COMPACT_HEIGHT;
+    uitest::frame();
+    By::text("Project").perform(click());
+    EXPECT_EQ(projectClicks, 2);
 }
 
 TEST_F(DesignSystemTest, WheelAndThumbShareState) {

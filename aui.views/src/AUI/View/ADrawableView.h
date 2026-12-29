@@ -165,7 +165,7 @@ namespace aui {
  */
 /// [Icon_component]
 struct Icon {
-    ModifierArg modifier;
+    contract::In<Modifier> modifier;
     AOptional<contract::In<AUrl>> url;
     contract::In<_<IDrawable>> drawable = _<IDrawable> {};
 
@@ -178,8 +178,7 @@ struct Icon {
         } else {
             std::move(p.drawable).bindTo(AUI_SLOT(view)::setDrawable);
         }
-        std::move(p.modifier).bindTo(AUI_SLOT(view)::setModifier);
-        return view;
+        return aui::withModifier(std::move(view), std::move(p.modifier));
     }
 };
 /// [Icon_component]

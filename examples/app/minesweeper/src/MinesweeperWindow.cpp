@@ -27,7 +27,9 @@ MinesweeperWindow::MinesweeperWindow() : AWindow("Minesweeper", 100_dp, 100_dp) 
         Vertical { .modifier = LayoutSpacing { 4_dp } } += {
           Horizontal {} += {
             Centered { .modifier = Expanding {} } += {
-              _new<AButton>("New game...").connect(&AButton::clicked, me::newGame),
+              Button { .onClick = [this] { newGame(); } } += {
+                Label { .text = "New game..." },
+              },
             },
           },
           Stacked {} += {

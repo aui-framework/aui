@@ -430,6 +430,9 @@ void AViewContainerBase::onScroll(const AScrollEvent& event) {
 }
 
 bool AViewContainerBase::consumesClick(const glm::ivec2& pos) {
+    if (hasClickModifier()) {
+        return true;
+    }
     if (mConsumesClickCache) {
         if (mConsumesClickCache->position == pos) {
             return mConsumesClickCache->value;
@@ -446,8 +449,7 @@ bool AViewContainerBase::consumesClick(const glm::ivec2& pos) {
         };
     };
 
-    // has layout check
-    if (mAss[int(ass::legacy::PropertySlot::BACKGROUND_SOLID)] ||
+    if (mAppliedModifier.hasBackground() || mAss[int(ass::legacy::PropertySlot::BACKGROUND_SOLID)] ||
         mAss[int(ass::legacy::PropertySlot::BACKGROUND_IMAGE)]) {
         return result = true;
     }
@@ -485,7 +487,7 @@ _<AView> AViewContainerBase::getViewAt(glm::ivec2 pos, ABitField<AViewLookupFlag
                 if (!possibleOutput && !flags.test(AViewLookupFlags::ONLY_THAT_CONSUMES_CLICK)) {
                     possibleOutput = view;
                 }
-                if (view->consumesClick(targetPos)) {
+                if (view->hasClickModifier() || view->consumesClick(targetPos)) {
                     return view;
                 }
             }

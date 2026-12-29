@@ -26,6 +26,9 @@ namespace ass {
      * @ingroup ass_properties
      */
     struct BackgroundGradient {
+        static constexpr bool IS_BACKGROUND = true;
+        API_AUI_VIEWS void draw(Modifier::RenderCtx ctx) const;
+
         AOptional<ALinearGradientBrush> gradient;
 
         BackgroundGradient(std::nullptr_t) noexcept {};

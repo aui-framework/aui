@@ -92,7 +92,7 @@ TEST_F(UIDataBindingTest, TextField1) {
     };
 
     auto user = aui::ptr::manage_shared(new User { .name = "Robert" });
-    auto tf = _new<ATextField>();
+    auto tf = aui::makeView(aui::TextField {});
     AObject::biConnect(user->name, tf->text());
     auto window = _new<AWindow>();
     window->setContents(
@@ -317,7 +317,7 @@ TEST_F(UIDataBindingTest, Bidirectional_connection) { // HEADER_H3
             setContents(
                 Centered {} += {
                   // AUI_DOCS_CODE_BEGIN
-                  _new<ATextField>() AUI_LET {
+                  aui::makeView(aui::TextField {}) AUI_LET {
                           // Data goes from left to right in the first place
                           // (i.e., user->name current value overrides it->text())
                           // if view's property gets changed (i.e., by user),
@@ -339,7 +339,7 @@ TEST_F(UIDataBindingTest, Bidirectional_connection) { // HEADER_H3
     // ![](imgs/UIDataBindingTest.Declarative_bidirectional_connection_1.png)
     //
 
-    auto tf = _cast<ATextField>(By::type<ATextField>().one());
+    auto tf = _cast<AAbstractTextField>(By::type<AAbstractTextField>().one());
 
     //
     // Let's change the name programmatically:
@@ -531,7 +531,7 @@ TEST_F(UIDataBindingTest, Declarative_bidirectional_connection) { // HEADER_H3
             setContents(
                 Centered {} += {
                   // AUI_DOCS_CODE_BEGIN
-                  _new<ATextField>() && user->name
+                  aui::makeView(aui::TextField {}) && user->name
                   // AUI_DOCS_CODE_END,
                 });
         }
@@ -546,7 +546,7 @@ TEST_F(UIDataBindingTest, Declarative_bidirectional_connection) { // HEADER_H3
     // ![](imgs/UIDataBindingTest.Declarative_bidirectional_connection_1.png)
     //
 
-    auto tf = _cast<ATextField>(By::type<ATextField>().one());
+    auto tf = _cast<AAbstractTextField>(By::type<AAbstractTextField>().one());
 
     //
     // Let's change the name programmatically:

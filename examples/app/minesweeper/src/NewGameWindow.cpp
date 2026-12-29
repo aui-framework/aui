@@ -71,7 +71,7 @@ NewGameWindow::NewGameWindow(MinesweeperWindow* minesweeper)
     setContent(
         *this,
         Vertical { .modifier = LayoutSpacing { 4_dp } } += {
-          aui::form({
+          aui::withModifier(aui::form({
             {
               "Cells by width:"_as,
               mWidth = _new<ANumberPicker>() AUI_LET {
@@ -90,15 +90,16 @@ NewGameWindow::NewGameWindow(MinesweeperWindow* minesweeper)
               "Mines count:"_as,
               mMines = _new<ANumberPicker>() AUI_LET { it->setMin(8); },
             },
-          }) AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
-          mDifficultyLabel = _new<ALabel>(),
+          }), LayoutSpacing { 4_dp }),
+          mDifficultyLabel = makeView(Label {}),
           Horizontal { .modifier = LayoutSpacing { 4_dp } } += {
-            _new<ASpacerExpanding>(),
-            _new<AButton>("Start game") AUI_LET {
-                    it->setDefault();
-                    connect(it->clicked, me::begin);
-                },
-            _new<AButton>("Cancel").connect(&AButton::clicked, me::close),
+            SpacerExpanding {},
+            Button { .onClick = [this] { begin(); }, .isDefault = true } += {
+              Label { .text = "Start game" },
+            },
+            Button { .onClick = [this] { close(); } } += {
+              Label { .text = "Cancel" },
+            },
           },
         });
 

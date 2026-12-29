@@ -33,16 +33,13 @@ namespace aui::color_picker {
  */
 /// [ColorView_component]
 struct ColorView {
-    ModifierArg modifier;
+    contract::In<Modifier> modifier;
     contract::In<AColor> color = AColor::BLACK;
 
     static _<AView> render(ColorView p) {
-        auto swatch = _new<AView>();
         auto color = std::move(p.color);
-        ModifierArg fill = AUI_REACT(Modifier {} | ass::BackgroundSolidV2 { *color } | ass::Expanding {});
-        std::move(fill).bindTo(AUI_SLOT(swatch)::setModifier);
         return Centered { .modifier = std::move(p.modifier) } += {
-            std::move(swatch),
+            View { .modifier = AUI_REACT(Modifier {} | ass::BackgroundSolidV2 { *color } | ass::Expanding {}) },
         };
     }
 };
@@ -62,39 +59,37 @@ struct ColorView {
 struct SlidersRGB {
     using Channel = float AColor::*;
 
-    ModifierArg modifier;
+    contract::In<Modifier> modifier;
     contract::In<AColor> color = AColor::BLACK;
     std::function<void(AColor)> onColorChanged;
 
     static _<AViewContainer> render(SlidersRGB p) {
-        auto sliders = Vertical {} += {
+        auto sliders = Vertical { .modifier = std::move(p.modifier) } += {
             channelSlider(p.color, p.onColorChanged, &AColor::r),
             channelSlider(p.color, p.onColorChanged, &AColor::g),
             channelSlider(std::move(p.color), std::move(p.onColorChanged), &AColor::b),
         };
         sliders->getLayout()->setSpacing(4_dp);
-        std::move(p.modifier).bindTo(AUI_SLOT(sliders)::setModifier);
         return sliders;
     }
 
 private:
     static _<AView>
     channelSlider(contract::In<AColor> color, std::function<void(AColor)> onColorChanged, Channel channel) {
-        auto track = _new<AView>();
-        ModifierArg trackStyle = AUI_REACT(
-            Modifier {} | ass::Expanding {} |
-            ass::BackgroundGradient {
-              adjustChannel(*color, channel, 0.f),
-              adjustChannel(*color, channel, 1.f),
-              90_deg,
-            } |
-            ass::MinSize { 20_dp });
-        std::move(trackStyle).bindTo(AUI_SLOT(track)::setModifier);
-
-        auto handle = _new<AView>();
-        handle->setModifier(
-            Modifier {} | ass::FixedSize { 3_px, {} } | ass::Expanding {} | ass::BackgroundSolidV2 { AColor::WHITE } |
-            ass::Border { 1_px, AColor::BLACK } | ass::Margin { 4_px, 0 });
+        auto track = View {
+            .modifier = AUI_REACT(
+                Modifier {} | ass::Expanding {} | ass::MinSize { 20_dp } |
+                ass::BackgroundGradient {
+                    adjustChannel(*color, channel, 0.f),
+                    adjustChannel(*color, channel, 1.f),
+                    90_deg,
+                }),
+        };
+        auto handle = View {
+            .modifier = Modifier {} | ass::FixedSize { 3_px, {} } | ass::Expanding {} |
+                        ass::BackgroundSolidV2 { AColor::WHITE } | ass::Border { 1_px, AColor::BLACK } |
+                        ass::Margin { 4_px, 0 },
+        };
 
         return makeSlider(
             AUI_REACT(std::invoke(channel, *color)),

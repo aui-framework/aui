@@ -51,7 +51,7 @@ protected:
             setContents(
                 Centered {} += {
                   Vertical {} += {
-                    _new<AButton>("Say hello")
+                    (aui::Button { .isDefault = true } += { aui::Label { .text = "Say hello" }, })
                             .connect(&AView::clicked, this,
                                      [&] {
                                          mHelloLabel->setVisibility(Visibility::VISIBLE);
@@ -59,7 +59,7 @@ protected:
                                      })
                             .connect(
                                 &AView::clickedRightOrLongPressed, this, [&] { onButtonClickedRightOrLongPressed(); })
-                            .connect(&AView::doubleClicked, this, [&] { onButtonDoubleClicked(); }) AUI_LET { it->setDefault(); },
+                            .connect(&AView::doubleClicked, this, [&] { onButtonDoubleClicked(); }),
                     mHelloLabel = _new<ALabel>("Hello!") AUI_LET { it->setVisibility(Visibility::INVISIBLE); },
                   },
                 });
@@ -200,7 +200,7 @@ TEST_F(UIClick, Click2) {
     mTestWindow->setContents(
         Centered {} += {
           Vertical {} += {
-            _new<AButton>("Say hello")
+            (aui::Button {} += { aui::Label { .text = "Say hello" }, })
                 .connect(&AView::clicked, mTestWindow, [this] { mTestWindow->onButtonClicked(); }),
           },
         });

@@ -95,9 +95,9 @@ _<AView> welcomePage(
                         .text = AUI_REACT(*state->skillStatus) },
             },
             heading("Available connections"),
-            AUI_DECLARATIVE_FOR(row, **rows, AVerticalLayout) {
+            Vertical { .modifier = LayoutSpacing { 4_dp } } += AUI_FOR(row, **rows) {
                 return state->connectionRow(row);
-            } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
+            },
             (Vertical { .modifier = LayoutSpacing { 4_dp } } += {
                  Horizontal { .modifier = LayoutSpacing { 8_dp } } += {
                      _new<ASpinnerV2>(),

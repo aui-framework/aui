@@ -106,7 +106,7 @@ _<AViewContainer> pairingDialog(AppInfo app, std::function<void()> onPaired) {
 
     _<AViewContainer> result = Vertical { .modifier = Modifier {} | LayoutSpacing { 4_dp } | Padding { 8_dp } } += {
         Label { .text = "Enter the 6-digit code shown in the window of the application." },
-        (_new<ATextField>() && state->code) AUI_LET {
+        (aui::makeView(aui::TextField {}) && state->code) AUI_LET {
                 AObject::connect(it->actionButtonPressed, it, [state = state.get()] { state->confirm(); });
                 it->focus();
                 state->field = it.get();

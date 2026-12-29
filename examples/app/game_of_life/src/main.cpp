@@ -9,6 +9,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
+#include <AUI/ASS/Property/BackgroundSolidV2.h>
 #include <range/v3/all.hpp>
 
 #include <AUI/Platform/AWindow.h>
@@ -179,25 +180,24 @@ private:
 class GameOfLifeWindow : public AWindow {
 public:
     GameOfLifeWindow() : AWindow("Game of Life") {
+        auto cells = &mCells;
         setContent(
             *this,
             Vertical { .modifier = LayoutSpacing { 4_dp } } += {
               Centered {} += {
                 Horizontal { .modifier = LayoutSpacing { 4_dp } } += {
-                  _new<AButton>("Randomize") AUI_LET { connect(it->clicked, AUI_SLOT(mCells)::randomize); },
-                  _new<AButton>() AUI_LET {
-                          it & mCells.isRunning > [](AButton& b, bool isRunning) {
-                              b.setText(isRunning ? "Pause" : "Run");
-                          };
-                          connect(it->clicked, [&] { mCells.isRunning = !mCells.isRunning; });
-                      },
+                  Button { .onClick = [this] { mCells.randomize(); } } += {
+                    Label { .text = "Randomize" },
+                  },
+                  Button { .onClick = [this] { mCells.isRunning = !mCells.isRunning; } } += {
+                    Label { .text = AUI_REACT(*cells->isRunning ? "Pause"_as : "Run"_as) },
+                  },
                 },
               },
               Centered {} += {
-                _new<CellsView>(aui::ptr::fake_shared(&mCells)) AUI_OVERRIDE_STYLE {
-                      Expanding(),
-                      BackgroundSolid(AColor::BLACK),
-                    },
+                aui::withModifier(
+                    _new<CellsView>(aui::ptr::fake_shared(&mCells)),
+                    Modifier {} | Expanding {} | BackgroundSolidV2 { AColor::BLACK }),
               },
             });
     }

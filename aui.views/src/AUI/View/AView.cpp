@@ -29,6 +29,7 @@
 #include <AUI/IO/AStringStream.h>
 #include <AUI/Util/kAUI.h>
 #include <AUI/ASS/AStylesheet.h>
+#include <AUI/Util/Declarative/InteractionBinding.h>
 #include <AUI/Traits/memory.h>
 #include <AUI/Logging/ALogger.h>
 #include <AUI/Traits/callables.h>
@@ -53,6 +54,13 @@ ASurface* AView::getWindow() const {
 
     return dynamic_cast<ASurface*>(parent);
 }
+
+struct AView::ModifierState final : aui::react::DependencyObserver {
+    explicit ModifierState(AView& view) : view(view) {}
+    void invalidate() override { view.redraw(); }
+    AView& view;
+    _<aui::detail::InteractionBinding> interactions;
+};
 
 AView::AView() {
     AUI_ASSERT_UI_THREAD_ONLY()
@@ -174,11 +182,6 @@ void AView::render(ARenderContext ctx) {
         }
     }
 
-    for (const auto& i : mAppliedModifier.data().renderBehind) {
-        ass::Modifier::RenderCtx renderCtx{ctx, getSize(), this};
-        i(renderCtx);
-    }
-
     //draw before drawing this element
     if (mOverflow == AOverflow::HIDDEN_FROM_THIS)
     {
@@ -192,9 +195,25 @@ void AView::render(ARenderContext ctx) {
          ++i) {
         if (i == int(ass::legacy::PropertySlot::BACKGROUND_EFFECT))
             continue;
+        if (i == int(ass::legacy::PropertySlot::BACKGROUND_SOLID)) {
+            std::optional<aui::react::DependencyObserverScope> scope;
+            if (mAppliedModifier.data().hasReactivePaint) {
+                scope.emplace(mModifierState.get(), aui::react::DependencyObserverScope::Mode::REUSE);
+            }
+            for (const auto& draw : mAppliedModifier.data().renderBehind) {
+                draw({ ctx, getSize(), this });
+            }
+            if (mAppliedModifier.hasBackground()) {
+                continue;
+            }
+        }
         if (auto w = mAss[i]) {
             w->renderFor(this, ctx);
         }
+    }
+
+    if (mModifierState && mModifierState->interactions) {
+        mModifierState->interactions->draw(ctx.render, getSize());
     }
 
     // draw stencil before drawing children elements
@@ -474,6 +493,10 @@ void AView::onMouseLeave() {
 void AView::onPointerPressed(const APointerPressedEvent& event) {
     if (!mPressed.contains(event.pointerIndex)) {
         mPressed << event.pointerIndex;
+        if (mEnabled && event.asButton == AInput::LBUTTON && mModifierState && mModifierState->interactions) {
+            auto binding = mModifierState->interactions;
+            binding->press(event.pointerIndex, event.position);
+        }
         emit pressedState(true, event.pointerIndex);
         emit pressed(event.pointerIndex);
     }
@@ -482,6 +505,10 @@ void AView::onPointerPressed(const APointerPressedEvent& event) {
 void AView::onPointerReleased(const APointerReleasedEvent& event) {
     mPressed.removeAll(event.pointerIndex);
     try {
+        if (mModifierState && mModifierState->interactions) {
+            auto binding = mModifierState->interactions;
+            binding->release(event.pointerIndex, event.position, event.triggerClick);
+        }
         emit pressedState(false, event.pointerIndex);
         emit released(event.pointerIndex);
 
@@ -545,6 +572,10 @@ void AView::updateEnableState() {
     }
 
     mEnabled = newEnabled;
+    if (!mEnabled && mModifierState && mModifierState->interactions) {
+        auto binding = mModifierState->interactions;
+        binding->reset();
+    }
     emit mEnabledChanged(newEnabled);
     emit customCssPropertyChanged;
     setSignalsEnabled(mEnabled);
@@ -656,21 +687,11 @@ void AView::focus(bool needFocusChainUpdate) {
 bool AView::capturesFocus() { return true; }
 
 Visibility AView::getVisibilityRecursive() const {
-    if (mVisibility == Visibility::GONE)
-        return Visibility::GONE;
-
-    int v = int(mVisibility);
-
-    for (auto target = mParent; target; target = target->mParent) {
-        if (v < int(target->mVisibility)) {
-            v = int(target->mVisibility);
-            if (v == int(Visibility::GONE)) {
-                return Visibility::GONE;
-            }
-        }
+    auto visibility = mVisibility;
+    for (auto parent = mParent; parent && visibility != Visibility::GONE; parent = parent->mParent) {
+        visibility = visibility & parent->mVisibility;
     }
-
-    return static_cast<Visibility>(v);
+    return visibility;
 }
 
 void AView::onDpiChanged() { mAssHelper = nullptr; }
@@ -742,10 +763,29 @@ void AView::setCustomStyle(ass::PropertyListRecursive rule) {
 }
 
 void AView::setModifier(ass::Modifier modifier) {
-    mAppliedModifier = std::move(modifier);
-    for (const auto& i : mAppliedModifier.data().elements) {
-        i(*this);
+    if (mAppliedModifier.empty() && modifier.empty()) {
+        return;
     }
+    auto previous = std::move(mModifierState);
+    mAppliedModifier = std::move(modifier);
+    if (mAppliedModifier.data().hasReactivePaint || mAppliedModifier.data().interactions) {
+        mModifierState = std::make_unique<ModifierState>(*this);
+        if (mAppliedModifier.data().interactions) {
+            auto binding = previous ? std::move(previous->interactions) : nullptr;
+            if (!binding) {
+                binding = _new<aui::detail::InteractionBinding>();
+            }
+            mModifierState->interactions = binding;
+            binding->update(*this, mAppliedModifier);
+        }
+    }
+    previous.reset();
+    for (const auto& apply : mAppliedModifier.data().elements) {
+        apply(*this);
+    }
+    // Font properties are committed together, after every modifier has updated the style.
+    commitStyle();
+    redraw();
 }
 
 bool AView::hasIndirectParent(const _<AView>& v) {
@@ -765,6 +805,10 @@ void AView::setExtraStylesheet(AStylesheet&& extraStylesheet) {
 }
 
 void AView::onClickPrevented() {
+    if (mModifierState && mModifierState->interactions) {
+        auto binding = mModifierState->interactions;
+        binding->cancelPresses();
+    }
     auto pressed = std::move(mPressed);
     for (auto v : pressed) {
         emit pressedState(false, v);

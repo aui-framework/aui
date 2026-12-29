@@ -25,7 +25,7 @@ public:
 
 private:
     ASurface* mTargetWindow;
-    _<ATextField> mAddress = _new<ATextField>();
+    _<AAbstractTextField> mAddress = aui::makeView(aui::TextField {});
     _<AViewContainer> mResultView = _new<AViewContainer>();
 
     void inspect(AView* ptr);

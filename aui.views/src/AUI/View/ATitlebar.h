@@ -17,7 +17,6 @@
 #include <AUI/Platform/AWindow.h>
 
 class AWindow;
-class AButton;
 class ADrawableView;
 class ATitlebar;
 
@@ -64,9 +63,9 @@ public:
 private:
     Side mSide;
     AWindow* mWindow = nullptr;
-    _<AButton> mMinimize;
-    _<AButton> mMaximize;
-    _<AButton> mClose;
+    _<AViewContainer> mMinimize;
+    _<AViewContainer> mMaximize;
+    _<AViewContainer> mClose;
 
     void build(AWindow& window);
     void updateMaximizeIcon();
@@ -135,12 +134,11 @@ API_AUI_VIEWS _<ATitlebar> makeTitlebar(_<AView> content);
  * ```
  */
 struct WindowTitle {
-    ModifierArg modifier;
+    contract::In<Modifier> modifier;
 
     static _<AWindowTitle> render(WindowTitle p) {
         auto view = _new<AWindowTitle>();
-        std::move(p.modifier).bindTo(AUI_SLOT(view)::setModifier);
-        return view;
+        return aui::withModifier(std::move(view), std::move(p.modifier));
     }
 };
 }   // namespace aui
@@ -228,13 +226,12 @@ namespace aui {
  */
 /// [Titlebar_component]
 struct Titlebar {
-    ModifierArg modifier;
+    contract::In<Modifier> modifier;
 
     static _<ATitlebar> render(Titlebar p, Children content = {}) {
         auto contents = content.empty() ? _<AView>(WindowTitle {}) : singleContent(std::move(content));
         auto view = makeTitlebar(std::move(contents));
-        std::move(p.modifier).bindTo(AUI_SLOT(view)::setModifier);
-        return view;
+        return aui::withModifier(std::move(view), std::move(p.modifier));
     }
 };
 /// [Titlebar_component]

@@ -9,6 +9,8 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
+#include <AUI/Animator/AAnimationClock.h>
+#include <AUI/View/AButton.h>
 #include <AUI/View/AScrollArea.h>
 #include <AUI/View/ASlider.h>
 #include "DevtoolsProfilingOptions.h"
@@ -45,6 +47,8 @@ _<ALabel> header(AString title) {
 }   // namespace
 
 DevtoolsProfilingOptions::DevtoolsProfilingOptions(ASurface* targetWindow) {
+    using namespace std::chrono_literals;
+    auto clock = AAnimationClock::current();
     auto usingSystemMenus = _new<AProperty<bool>>(AMenu::usingSystemMenus());
     auto scalingParams = _new<AProperty<aui::float_within_0_1>>(1.f / 3.f);
     auto content = Vertical { .modifier = Modifier {} | Expanding {} | MaxSize { 700_dp, {} } } += {
@@ -96,6 +100,22 @@ DevtoolsProfilingOptions::DevtoolsProfilingOptions(ASurface* targetWindow) {
                 "behaviour is undefined." }),
           /// [fromItems]
 
+          header("Animations"),
+          Horizontal { .modifier = LayoutSpacing { 6_dp } } += {
+              Button { .onClick = [clock] { clock->setPaused(!clock->paused()); } } += {
+                  Label { .text = AUI_REACT(clock->paused() ? "Resume" : "Pause") },
+              },
+              Button { .onClick = [clock] { clock->step(16ms); } } += {
+                  Label { .text = "Step 16 ms" },
+              },
+              Button { .onClick = [clock] { clock->setScale(0.25f); } } += {
+                  Label { .text = "0.25×" },
+              },
+              Button { .onClick = [clock] { clock->setScale(1.f); } } += {
+                  Label { .text = "1×" },
+              },
+              Label { .text = AUI_REACT("{}×"_format(clock->scale())) },
+          },
           header("Scale"),
           Vertical {} += {
             Slider {

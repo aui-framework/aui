@@ -36,7 +36,7 @@ log = logging.getLogger('mkdocs')
 # Map of macro aliases to their canonical symbol names
 # Used to add macro tokens for highlighting only when they're relevant
 _MACRO_ALIASES = {
-    'AUI_DECLARATIVE_FOR': ['AForEachUI'],
+    'AUI_FOR': ['AForEachUI'],
     'AUI_WITH_STYLE': ['PropertyListRecursive', 'ass::PropertyListRecursive'],
 }
 
@@ -54,7 +54,7 @@ def _add_relevant_macro_aliases(tokens: list[str], snippet: str) -> list[str]:
     
     This prevents unrelated macros from being highlighted. For example, when documenting
     PropertyListRecursive, we want AUI_WITH_STYLE highlighted in examples. But when 
-    documenting AForEachUI, we don't want AUI_DECLARATIVE_FOR highlighted in unrelated
+    documenting AForEachUI, we don't want AUI_FOR highlighted in unrelated
     examples that happen to contain it.
     """
     result_set = set(tokens)
@@ -417,9 +417,9 @@ def gen_pages():
                             # expand simple macro alias pair used by helpers so we check both forms
                             check_names = [n for n in (names_to_search or []) if n]
                             try:
-                                if 'AForEachUI' in check_names and 'AUI_DECLARATIVE_FOR' not in check_names:
-                                    check_names.append('AUI_DECLARATIVE_FOR')
-                                if 'AUI_DECLARATIVE_FOR' in check_names and 'AForEachUI' not in check_names:
+                                if 'AForEachUI' in check_names and 'AUI_FOR' not in check_names:
+                                    check_names.append('AUI_FOR')
+                                if 'AUI_FOR' in check_names and 'AForEachUI' not in check_names:
                                     check_names.append('AForEachUI')
                             except Exception:
                                 pass
@@ -492,12 +492,12 @@ def gen_pages():
                     exs = _examples_for_symbol_with_snippets(filter_names, anchors=filter_names+[parse_entry.name.split('::')[-1] if '::' in parse_entry.namespaced_name() else None], examples_lists=getattr(examples_page, 'examples_lists', None), examples_index=getattr(examples_page, 'examples_index', None))
                     exs = _dedupe_examples_list(exs)
                     # include known macro alias in the filter names so macro-only
-                    # snippets (AUI_DECLARATIVE_FOR) are considered relevant for
+                    # snippets (AUI_FOR) are considered relevant for
                     # AForEachUI class pages
                     try:
-                        if 'AForEachUI' in filter_names and 'AUI_DECLARATIVE_FOR' not in filter_names:
-                            filter_names.append('AUI_DECLARATIVE_FOR')
-                        if 'AUI_DECLARATIVE_FOR' in filter_names and 'AForEachUI' not in filter_names:
+                        if 'AForEachUI' in filter_names and 'AUI_FOR' not in filter_names:
+                            filter_names.append('AUI_FOR')
+                        if 'AUI_FOR' in filter_names and 'AForEachUI' not in filter_names:
                             filter_names.append('AForEachUI')
                     except Exception:
                         pass
@@ -517,9 +517,9 @@ def gen_pages():
                             # expand alias pair similar to helpers so macro-form usages are counted
                             check_names = [n for n in _extract_example_names(parse_entry) if n]
                             try:
-                                if 'AForEachUI' in check_names and 'AUI_DECLARATIVE_FOR' not in check_names:
-                                    check_names.append('AUI_DECLARATIVE_FOR')
-                                if 'AUI_DECLARATIVE_FOR' in check_names and 'AForEachUI' not in check_names:
+                                if 'AForEachUI' in check_names and 'AUI_FOR' not in check_names:
+                                    check_names.append('AUI_FOR')
+                                if 'AUI_FOR' in check_names and 'AForEachUI' not in check_names:
                                     check_names.append('AForEachUI')
                             except Exception:
                                 pass
@@ -567,7 +567,7 @@ def gen_pages():
             # (examples that reference the symbol but may appear on other pages)
             # and print them here. Do this even if page-level examples exist so
             # canonical macro-form examples found elsewhere are surfaced on the
-            # symbol's page (e.g., AForEachUI / AUI_DECLARATIVE_FOR).
+            # symbol's page (e.g., AForEachUI / AUI_FOR).
             if not isinstance(parse_entry, CppClass) and class_examples:
                 try:
                     # build names and anchors similar to class handling
@@ -582,10 +582,10 @@ def gen_pages():
 
                     # Expand well-known macro alias so macro-form usages are considered
                     try:
-                        if 'AForEachUI' in top_names and 'AUI_DECLARATIVE_FOR' not in top_names:
-                            top_names.append('AUI_DECLARATIVE_FOR')
-                            anchors.append('AUI_DECLARATIVE_FOR')
-                        if 'AUI_DECLARATIVE_FOR' in top_names and 'AForEachUI' not in top_names:
+                        if 'AForEachUI' in top_names and 'AUI_FOR' not in top_names:
+                            top_names.append('AUI_FOR')
+                            anchors.append('AUI_FOR')
+                        if 'AUI_FOR' in top_names and 'AForEachUI' not in top_names:
                             top_names.append('AForEachUI')
                             anchors.append('AForEachUI')
                     except Exception:
@@ -610,9 +610,9 @@ def gen_pages():
                         if exs:
                             check_names = [n for n in top_names if n]
                             try:
-                                if 'AForEachUI' in check_names and 'AUI_DECLARATIVE_FOR' not in check_names:
-                                    check_names.append('AUI_DECLARATIVE_FOR')
-                                if 'AUI_DECLARATIVE_FOR' in check_names and 'AForEachUI' not in check_names:
+                                if 'AForEachUI' in check_names and 'AUI_FOR' not in check_names:
+                                    check_names.append('AUI_FOR')
+                                if 'AUI_FOR' in check_names and 'AForEachUI' not in check_names:
                                     check_names.append('AForEachUI')
                             except Exception:
                                 pass

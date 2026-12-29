@@ -22,18 +22,21 @@
 
 ADirChooserView::ADirChooserView(const APath& defaultPath) {
     setLayout(std::make_unique<AHorizontalLayout>());
-    addView(mPathField = _new<ATextField>());
+    addView(mPathField = aui::makeView(aui::TextField {}));
     mPathField->setExpanding({ 2, 0 });
-    addView(_new<AButton>("...").connect(&AButton::clicked, this, [&]() {
-        auto c = mPathField;
-        mAsync << ADesktop::browseForDir(getWindow(), *mPathField->text()).onValue([&, c](const AString& path) {
-            c->getThread()->enqueue([path, c]() {
+    addView(aui::Button {
+        .modifier = ass::MinSize { 15_dp, {} },
+        .onClick = [this] {
+            auto result = ADesktop::browseForDir(getWindow(), *mPathField->text());
+            mAsync << result.onValue([field = mPathField](const AString& path) {
                 if (!path.empty()) {
-                    c->setText(path);
+                    field->getThread()->enqueue([path, field] { field->setText(path); });
                 }
             });
-        });
-    }) AUI_LET { it->setCustomStyle({ ass::MinSize { 15_dp, {} } }); });
+        },
+    } += {
+        aui::Label { .text = "..." },
+    });
 
     setPath(defaultPath);
 
@@ -46,18 +49,21 @@ APath ADirChooserView::getPath() const { return *mPathField->text(); }
 
 AFileChooserView::AFileChooserView(const APath& defaultPath, AVector<ADesktop::FileExtension> extensions) {
     setLayout(std::make_unique<AHorizontalLayout>());
-    addView(mPathField = _new<ATextField>());
+    addView(mPathField = aui::makeView(aui::TextField {}));
     mPathField->setExpanding({ 2, 0 });
-    addView(_new<AButton>("...").connect(&AButton::clicked, this, [&, extensions = std::move(extensions)]() {
-        auto c = mPathField;
-        mAsync << ADesktop::browseForFile(getWindow(), *mPathField->text(), extensions).onValue([&, c](const AString& path) {
-            c->getThread()->enqueue([path, c]() {
+    addView(aui::Button {
+        .modifier = ass::MinSize { 15_dp, {} },
+        .onClick = [this, extensions = std::move(extensions)] {
+            auto result = ADesktop::browseForFile(getWindow(), *mPathField->text(), extensions);
+            mAsync << result.onValue([field = mPathField](const AString& path) {
                 if (!path.empty()) {
-                    c->setText(path);
+                    field->getThread()->enqueue([path, field] { field->setText(path); });
                 }
             });
-        });
-    }) AUI_LET { it->setCustomStyle({ ass::MinSize { 15_dp, {} } }); });
+        },
+    } += {
+        aui::Label { .text = "..." },
+    });
 
     setPath(defaultPath);
 
