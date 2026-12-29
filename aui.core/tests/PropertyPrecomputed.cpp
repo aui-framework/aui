@@ -222,3 +222,32 @@ TEST_F(PropertyPrecomputedTest, PaintPassReusesSubscriptionsAndDropsUnusedBranch
     EXPECT_TRUE(connections(b.changed).empty());
     EXPECT_TRUE(connections(c.changed).empty());
 }
+
+TEST_F(PropertyPrecomputedTest, EagerEvaluationReusesTheEmittingConnection) {
+    AProperty<int> source = 0;
+    APropertyPrecomputed<int> result = [&] { return *source + *source; };
+    auto receiver = _new<AObject>();
+    int observed = -1;
+    AObject::connect(result.changed, receiver, [&](int value) { observed = value; });
+    EXPECT_EQ(*result, 0);
+    ASSERT_EQ(connections(source.changed).size(), 1);
+    auto original = connections(source.changed).front().value;
+    for (int i = 1; i <= 60; ++i) {
+        source = i;
+        ASSERT_EQ(observed, 2 * i);
+        ASSERT_EQ(connections(source.changed).size(), 1);
+        ASSERT_EQ(connections(source.changed).front().value, original);
+    }
+}
+
+TEST_F(PropertyPrecomputedTest, ReconnectsWhenSourceIsReconstructedAtTheSameAddress) {
+    AOptional<AProperty<int>> source;
+    source.emplace(1);
+    APropertyPrecomputed<int> result = [&] { return **source; };
+    EXPECT_EQ(*result, 1);
+    source.emplace(2);
+    result.invalidate();
+    EXPECT_EQ(*result, 2);
+    *source = 3;
+    EXPECT_EQ(*result, 3);
+}

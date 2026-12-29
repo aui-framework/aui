@@ -380,6 +380,9 @@ public:
          */
         virtual void disconnect() = 0;
 
+        /** Remains true during synchronous delivery, even while the sender iterates a detached slot list. */
+        [[nodiscard]] virtual bool isConnected() const noexcept = 0;
+
     private:
         /**
          * @brief Breaks connection in the sender side.

@@ -49,7 +49,7 @@ private:
 };
 
 struct API_AUI_CORE DependencyObserverScope {
-    /** Reuse subscriptions across paint passes. Ordinary expressions disconnect before evaluation. */
+    /** Choose how successive evaluations share subscriptions. */
     enum class Mode {
         RESET,
         REUSE,

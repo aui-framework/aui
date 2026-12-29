@@ -103,7 +103,8 @@ struct APropertyPrecomputed final : aui::react::DependencyObserver {
     template <aui::factory<T> Factory>
     APropertyPrecomputed(Factory&& expression)
       : mCurrentValue([this, expression = std::forward<Factory>(expression)] {   // NOLINT(*-explicit-constructor)
-          aui::react::DependencyObserverScope r(this);
+          using Scope = aui::react::DependencyObserverScope;
+          Scope scope(this, Scope::Mode::REUSE);
           return expression();
       }) {}
 

@@ -151,6 +151,11 @@ private:
     struct ConnectionImpl final : Connection {
         friend class ASignal;
 
+        [[nodiscard]] bool isConnected() const noexcept override {
+            std::unique_lock lock(AObjectBase::SIGNAL_SLOT_GLOBAL_SYNC);
+            return !toBeRemoved;
+        }
+
         void disconnect() override {
             std::unique_lock lock(AObjectBase::SIGNAL_SLOT_GLOBAL_SYNC);
             unlinkInSenderSideOnly(lock);

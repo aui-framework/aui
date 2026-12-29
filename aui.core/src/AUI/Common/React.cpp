@@ -47,18 +47,19 @@ void DependencyObserverScope::addDependency(const AAbstractSignal& signal) {
             if (subscriptions[i].source != &signal) {
                 continue;
             }
+            // The address can be reused after destruction. The handle also works during emission,
+            // when the signal temporarily moves its slot list out of the sender.
+            if (!subscriptions[i].connection.value->isConnected()) {
+                continue;
+            }
             if (i < used) {
                 return;
             }
-            // The previous signal may have been destroyed and its address reused.
-            if (signal.hasOutgoingConnectionsWith(observer)) {
-                if (i != used) {
-                    std::swap(subscriptions[i], subscriptions[used]);
-                }
-                ++used;
-                return;
+            if (i != used) {
+                std::swap(subscriptions[i], subscriptions[used]);
             }
-            break;
+            ++used;
+            return;
         }
     } else if (signal.hasOutgoingConnectionsWith(observer)) {
         return;
