@@ -101,16 +101,14 @@ private:
     bool mScrollUpdateQueued = false;
     bool mTracksLazyRows = false;
     List mViewsModel;
-    aui::dyn_range_capabilities mViewsModelCapabilities;
+    aui::dyn_range_capabilities mViewsModelCapabilities {};
     AOptional<glm::ivec2> mLastInflatedScroll {};
     AVector<aui::for_each_ui::Key> mPendingSharedCacheKeys;
 
     void ensureViewsForMeasurement(AConstraints constraints);
     void ensureViewsForLazyMeasurement(AConstraints constraints);
     void materializeAllViewsForMeasurement();
-    void restoreLazyViewportAfterMeasurement();
     void clearUnusedSharedCacheEntries();
-    bool measurementRequiresFullMaterialization(AConstraints constraints) const;
     bool isModelEmpty() const;
 
     void addView(List::iterator iterator, AOptional<std::size_t> index = std::nullopt);
@@ -189,7 +187,9 @@ concept RangeFactory = requires(Factory&& factory) {
  * Its body returns one view per item. The result of `Vertical {} += AUI_FOR(...)` is a typed pointer
  * so you can call `setKeyFunction` on it.
  *
- * *range* models one-dimensional list.
+ * Outside a scroll area the list creates every row. Wrap an infinite range such as `ranges::views::ints`
+ * in a [aui::ScrollArea] or limit it with `ranges::views::take(n)`. Measurement throws [AException] when
+ * a range known to be infinite has no viewport.
  *
  * AForEachUI works on iterator level by design. In fact, any kind of *range* (C++20 ranges/range-v3) can be used,
  * starting from bidirectional containers such as `std::vector` and `std::list`, lazy non-owning dummies like

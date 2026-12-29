@@ -94,15 +94,7 @@ glm::ivec2 AForEachUIBase::onIntrinsicMeasure(AConstraints constraints) {
         };
     }
 
-    ensureViewport();
-    if (measurementRequiresFullMaterialization(constraints)) {
-        materializeAllViewsForMeasurement();
-        AUI_DEFER {
-            restoreLazyViewportAfterMeasurement();
-        };
-    } else {
-        ensureViewsForMeasurement(constraints);
-    }
+    ensureViewsForMeasurement(constraints);
 
     const auto minMax =
         AViewContainerBase::onComputeIntrinsicMinMaxAxis(constraints.isUnlimitedBlock() ? -1 : constraints.maxBlock);
@@ -123,12 +115,7 @@ AMinMaxAxis AForEachUIBase::onComputeIntrinsicMinMaxAxis(int height) {
         return {};
     }
 
-    ensureViewport();
-    if (mViewport.lock()) {
-        ensureViewsForMeasurement({});
-        return AViewContainerBase::onComputeIntrinsicMinMaxAxis(height);
-    }
-    materializeAllViewsForMeasurement();
+    ensureViewsForMeasurement({});
     return AViewContainerBase::onComputeIntrinsicMinMaxAxis(height);
 }
 
@@ -455,18 +442,7 @@ void AForEachUIBase::ensureViewsForMeasurement(AConstraints constraints) {
         return;
     }
 
-    if (mCache) {
-        if (!getViews().empty()) {
-            return;
-        }
-        mCache->items.clear();
-    } else {
-        mCache.emplace();
-    }
-
-    for (auto i = mViewsModel.begin(); i != mViewsModel.end(); ++i) {
-        addView(i);
-    }
+    materializeAllViewsForMeasurement();
 }
 
 void AForEachUIBase::ensureViewsForLazyMeasurement(AConstraints constraints) {
@@ -531,32 +507,17 @@ void AForEachUIBase::ensureViewsForLazyMeasurement(AConstraints constraints) {
 }
 
 void AForEachUIBase::materializeAllViewsForMeasurement() {
-    if (mCache && !getViews().empty() && !mViewport.lock()) {
-        // without a viewport, every view is already materialized (see ensureViewsForMeasurement and onLayout). Don't
-        // recreate them: it throws away the views that have just been laid out, and they are not laid out again
-        // unless the layout is requested - which the recreation itself does.
+    if (mViewsModelCapabilities.infinite) {
+        throw AException("AUI_FOR needs a ScrollArea for an infinite range. Use views::take to bound the range.");
+    }
+    if (mCache && !getViews().empty()) {
+        // Keep the existing rows and their geometry across repeated intrinsic probes.
         return;
     }
-    if (mCache) {
-        removeAllViews();
-        mCache->items.clear();
-    } else {
-        mCache.emplace();
-    }
-
+    mCache.emplace();
     for (auto i = mViewsModel.begin(); i != mViewsModel.end(); ++i) {
         addView(i);
     }
-}
-
-void AForEachUIBase::restoreLazyViewportAfterMeasurement() {
-    if (!mViewport.lock()) {
-        return;
-    }
-    putOurViewsToSharedCache();
-    mCache.emplace();
-    mLastInflatedScroll.reset();
-    inflate();
 }
 
 void AForEachUIBase::clearUnusedSharedCacheEntries() {
@@ -578,24 +539,6 @@ void AForEachUIBase::clearUnusedSharedCacheEntries() {
         }
     }
     mPendingSharedCacheKeys.clear();
-}
-
-bool AForEachUIBase::measurementRequiresFullMaterialization(AConstraints constraints) const {
-    if (mViewport.lock()) {
-        return false;
-    }
-    if (!getLayout()) {
-        return true;
-    }
-    switch (getLayout()->getLayoutDirection()) {
-        case ALayoutDirection::HORIZONTAL:
-            return constraints.isUnlimitedInline();
-        case ALayoutDirection::VERTICAL:
-            return constraints.isUnlimitedBlock();
-        case ALayoutDirection::NONE:
-            return true;
-    }
-    return true;
 }
 
 bool AForEachUIBase::isModelEmpty() const {

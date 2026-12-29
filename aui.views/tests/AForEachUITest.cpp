@@ -299,3 +299,34 @@ TEST(AForEachUI, RemovingLastLazyListRestoresNaturalHeight) {
     content->setViews({ _new<FixedRowView>(glm::ivec2(150, 800)) });
     EXPECT_EQ(area->measure(AConstraints::fixedInline(150)).y, 800);
 }
+
+TEST(AForEachUI, InfiniteModelRequiresAViewportBeforeCreatingRows) {
+    std::size_t created = 0;
+    auto rows = aui::Vertical {} += AUI_FOR_EX(i, ranges::views::ints, &) {
+        if (++created > 4) {
+            throw std::runtime_error("Tried to materialize an infinite range");
+        }
+        return _new<FixedRowView>(glm::ivec2(150, 20), i);
+    };
+    EXPECT_THROW((void)rows->measure({}), AException);
+    EXPECT_THROW((void)rows->computeMinMaxAxis(-1), AException);
+    EXPECT_THROW(rows->layout({}, { 150, 200 }), AException);
+    EXPECT_EQ(created, 0u);
+}
+
+TEST(AForEachUI, AttachingToAScrollAreaAfterAnUnboundedProbeRestoresLazyMeasurement) {
+    std::size_t created = 0;
+    auto rows = aui::Vertical {} += AUI_FOR_EX(i, ranges::views::ints, &) {
+        if (++created > 100) {
+            throw std::runtime_error("Exceeded the initial lazy window");
+        }
+        return _new<FixedRowView>(glm::ivec2(150, 20), i);
+    };
+    EXPECT_THROW((void)rows->measure(AConstraints::fixedInline(150)), AException);
+    auto area = aui::ScrollArea {} += {
+        rows,
+    };
+    area->layout({}, { 150, 200 });
+    EXPECT_GE(rows->getViews().size(), 10u);
+    EXPECT_LT(created, 100u);
+}
