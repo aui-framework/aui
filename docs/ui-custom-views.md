@@ -114,6 +114,81 @@ and return `aui::withModifier(view, std::move(p.modifier))`. The helper applies 
 keeps it in sync with the caller. See [Properties](property-system.md) and
 [Building a UI kit](ui-building-overview.md).
 
+## Share a value during construction
+
+Use `aui::CompositionLocal<T>` for a value that many descendants need, such as a theme.
+Declare one key in a shared header. `current()` returns a copy of the nearest value for that key on the
+calling thread. Outside a provider it returns the default. Two keys of the same type are independent.
+
+```cpp
+#include <AUI/ASS/Property/TextColor.h>
+#include <AUI/Util/Declarative/CompositionLocal.h>
+#include <AUI/Util/Declarative/Containers.h>
+
+namespace my_org {
+struct Theme {
+    AProperty<AColor> accent = 0x5644ee_rgb;
+};
+
+inline const aui::CompositionLocal<_<Theme>> localTheme { _new<Theme>() };
+
+struct Heading {
+    aui::contract::In<aui::Modifier> modifier;
+    aui::contract::In<AString> text;
+
+    static _<ALabel> render(Heading p) {
+        auto theme = localTheme.current();
+        auto [modifier, text] = std::move(p);
+        return aui::makeView(aui::Label {
+            .modifier = AUI_REACT(aui::Modifier {} | ass::TextColor { *theme->accent } | *modifier),
+            .text = std::move(text),
+        });
+    }
+};
+
+_<AView> report(_<Theme> theme, _<Theme> warningTheme) {
+    return localTheme.provide(theme, [&] {
+        return aui::Vertical {} += {
+            Heading { .text = "Report" },
+            localTheme.provide(warningTheme, [] {
+                return Heading { .text = "Missing data" };
+            }),
+            Heading { .text = "Totals" },
+        };
+    });
+}
+}   // namespace my_org
+```
+
+`provide` runs the callback immediately. When the callback returns a component such as `Heading {}`, AUI
+builds its view before restoring the previous value. The warning uses `warningTheme`, then the totals use
+the report theme again. An exception also restores the previous value.
+
+The lookup itself is a snapshot. `Heading` reads `current()` once and captures the shared theme in
+`AUI_REACT`. Assigning `theme->accent` updates the report and totals after `report` returns.
+Calling `current()` inside the reactive expression instead would look up the provider active on each
+evaluation, which might be the default.
+
+### Deferred children
+
+The scope follows the synchronous call stack. It ends before a later event, a posted task or a lazy
+`AUI_FOR` row runs. Capture the value while building the list, then provide it again when building a row.
+
+```cpp
+#include <AUI/View/AForEachUI.h>
+
+namespace my_org {
+_<AView> headings(AVector<AString> names) {
+    auto theme = localTheme.current();
+    return aui::Vertical {} += AUI_FOR(name, names) {
+        return localTheme.provide(theme, [&] {
+            return Heading { .text = name };
+        });
+    };
+}
+}   // namespace my_org
+```
+
 ## Drawing with OpenGL
 
 A view can draw with raw OpenGL, too. In `render`, restore the GL state AUI relies on after your calls. The
