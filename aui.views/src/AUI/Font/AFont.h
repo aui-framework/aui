@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include <cmath>
 #include <cstdint>
 #include <string>
 #include <iterator>
@@ -165,7 +166,7 @@ public:
             if (rendering != FontRendering::FRACTIONAL) {
                 return { size, rendering };
             }
-            const auto units = static_cast<unsigned>(pixels * 64.f + 0.5f);
+            const auto units = static_cast<unsigned>(std::lround(pixels * 64.f));
             return { units / 64, rendering, static_cast<std::uint8_t>(units % 64) };
         }
 

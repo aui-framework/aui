@@ -185,7 +185,7 @@ void AView::ModifierState::updateFields(AView& view, Fields before, Fields after
     property(VISIBILITY, original.visibility, view.mVisibility, &AView::setVisibility);
     property(OPACITY, original.opacity, view.mOpacity, &AView::setOpacity);
     property(BORDER_RADIUS, original.radius, view.mBorderRadius, &AView::setBorderRadius);
-    property(OVERFLOW, original.overflow, view.mOverflow, &AView::setOverflow);
+    property(VIEW_OVERFLOW, original.overflow, view.mOverflow, &AView::setOverflow);
     property(OVERFLOW_MASK, original.mask, view.mOverflowMask, &AView::setOverflowMask);
     property(FLOATING, original.floating, view.mFloating, &AView::setFloating);
     property(TEXT_COLOR, original.color, view.mTextColor, &AView::setTextColor);
