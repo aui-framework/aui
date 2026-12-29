@@ -165,7 +165,57 @@ auto overlay = aui::Absolute {} += {
 ```
 
 Change the offset in a reactive modifier to move the actual view and its hit area. Use `TransformOffset`
-for a paint-only translation. The Material Design example moves its floating label independently of the editor.
+for a paint-only translation. The Material Design example uses custom placement for its floating label.
+
+### Measure siblings and place them together
+
+Use `aui::Layout` when positions depend on the measured sizes of other children. For example, an unread badge
+can straddle the top right corner of an icon. Reserve room for half the badge, then slide it without measuring
+the icon again.
+
+```cpp
+#include <AUI/Util/Declarative/Layout.h>
+#include <AUI/View/ALabel.h>
+
+_<AView> withBadge(_<AView> icon, _<AProperty<int>> offset) {
+    using namespace aui;
+    return Layout {
+        .measure = [offset](const MeasureScope& scope) {
+            const auto [image, badge] = scope.measure<2>();
+            const auto x = image.width() - badge.width() / 2;
+            const auto y = badge.height() / 2;
+            return scope.layout({ x + badge.width(), y + image.height() }, [=](const auto& place) {
+                place(image, { 0, y });
+                place(badge, { x, **offset });
+            });
+        },
+    } += {
+        std::move(icon),
+        Label { .text = "12" },
+    };
+}
+```
+
+`measure<2>()` returns two `Placeable` values in child order. Their sizes include margins. Pass them by value
+to the placement lambda. The parent applies its padding, so (0, 0) is the top left of the content area.
+All coordinates and constraints in the policy use pixels. For a varying number of children, use
+`scope.count()` and `scope.measure(index)`. The default constraints pass on the parent's upper bounds
+with zero minimums. Use `scope.measure(index, bounds)` to override them.
+
+A child can be measured once and placed once per pass. AUI can probe several constraint sets before
+picking the final box. Keep measurement free of side effects. An omitted child is hidden and cannot
+receive clicks at its previous position. A `GONE` child retains its index with a zero size.
+Never save a `Placeable` for another measurement pass or capture a scope by reference.
+
+| Where a property is read | Work after it changes |
+| --- | --- |
+| In the measure callback | Invalidate sizing and compute a fresh placement plan |
+| Inside the placement lambda | Reuse the measured children and update their positions and hit areas |
+| In a reactive paint element such as `AUI_REACT(SolidFill { **ink })` | Redraw the view |
+
+For an animated offset, read the animated value in the placement lambda. Reading it before that lambda
+also makes measurement depend on every frame. The Material Design example uses a transition for a
+floating label and its hint. Changes to the label's font metrics still require measurement.
 
 ## Styles
 

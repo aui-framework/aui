@@ -714,6 +714,9 @@ public:
      */
     virtual void requestLayout();
 
+    /** Called on attachment and when setContents transfers this manager to a new host. */
+    virtual void onAttached(AViewContainerBase& host) {}
+
     /**
      * @brief Applies geometry to children.
      * @param x x coordinate in container's coordinate space, add padding if necessary.

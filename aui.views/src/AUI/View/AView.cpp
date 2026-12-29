@@ -635,7 +635,7 @@ void AView::layout(int x, int y, int w, int h) {
         AUI_ASSERTX(lock.owns_lock(), "unable to lock layout of itself? recursive lock?");
         onLayout(mSize);
     }
-    mSkipUntilLayoutUpdate = false;
+    mPlacement = PlacementState::PLACED;
     mWantsLayoutUpdate = false;
     mPendingLayoutRoot = false;
     mLastLayoutSize = mSize;
@@ -647,7 +647,7 @@ void AView::layout(int x, int y, int w, int h) {
 void AView::onLayout(glm::ivec2 size) {}
 
 bool AView::consumesClick(const glm::ivec2& pos) {
-    if (mSkipUntilLayoutUpdate) {
+    if (mPlacement != PlacementState::PLACED) {
         return false;
     }
     return true;
@@ -760,6 +760,14 @@ void AView::setCustomStyle(ass::PropertyListRecursive rule) {
 void AView::setModifier(ass::Modifier modifier) {
     if (mAppliedModifier.empty() && modifier.empty()) {
         return;
+    }
+    if (mAppliedModifier.hasBackground() != modifier.hasBackground() ||
+        mAppliedModifier.clickable() != modifier.clickable()) {
+        if (auto container = dynamic_cast<AViewContainerBase*>(this)) {
+            container->invalidateHitTest();
+        } else if (mParent) {
+            mParent->invalidateHitTest();
+        }
     }
     auto previous = std::move(mModifierState);
     const auto oldOffset = absoluteOffset();

@@ -64,7 +64,7 @@ void AViewContainerBase::drawView(const _<AView>& view, ARenderContext contextOf
         return;
     }
 
-    if (view->mSkipUntilLayoutUpdate) [[unlikely]] {
+    if (view->mPlacement != PlacementState::PLACED) [[unlikely]] {
         return;
     }
 
@@ -147,7 +147,7 @@ void AViewContainerBase::addViews(AVector<_<AView>> views) {
     for (const auto& view : views) {
         adoptView(view, lock);
         view->mParent = this;
-        view->mSkipUntilLayoutUpdate = true;
+        view->mPlacement = PlacementState::PENDING;
         AUI_NULLSAFE(mLayout)->addView(view);
         view->onViewGraphSubtreeChanged();
     }
@@ -167,7 +167,7 @@ void AViewContainerBase::addView(const _<AView>& view) {
         throw AException("can't use addView when render/layout is in progress; please enqueue such operation");
     }
     AUI_NULLSAFE(view->mParent)->removeViewImpl(view, lock);
-    view->mSkipUntilLayoutUpdate = true;
+    view->mPlacement = PlacementState::PENDING;
     mViews << view;
     view->mParent = this;
     AUI_NULLSAFE(mLayout)->addView(view);
@@ -186,7 +186,7 @@ void AViewContainerBase::addViewCustomLayout(const _<AView>& view) {
     mViews << view;
     view->mParent = this;
     view->setSize(view->measure(AConstraints {}));
-    view->mSkipUntilLayoutUpdate = true;
+    view->mPlacement = PlacementState::PENDING;
     AUI_NULLSAFE(mLayout)->addView(view);
     view->onViewGraphSubtreeChanged();
     invalidateCaches();
@@ -199,7 +199,7 @@ void AViewContainerBase::addView(size_t index, const _<AView>& view) {
         throw AException("can't use addView when render/layout is in progress; please enqueue such operation");
     }
     adoptView(view, lock);
-    view->mSkipUntilLayoutUpdate = true;
+    view->mPlacement = PlacementState::PENDING;
     mViews.insert(mViews.begin() + index, view);
     view->mParent = this;
     AUI_NULLSAFE(mLayout)->addView(view, index);
@@ -226,6 +226,7 @@ void AViewContainerBase::setLayoutImpl(_unique<ALayout> layout, std::unique_lock
     mViews.clear();
     mLayout = std::move(layout);
     if (mLayout) {
+        mLayout->onAttached(*this);
         mViews = mLayout->getAllViews();
         for (const auto& v : mViews) {
             v->mParent = this;
@@ -457,8 +458,6 @@ bool AViewContainerBase::consumesClick(const glm::ivec2& pos) {
         }
     }
 
-    AView::consumesClick(pos);
-
     bool result = false;
     ARaiiHelper onExit = [&] {
         mConsumesClickCache = ConsumesClickCache {
@@ -481,6 +480,9 @@ _<AView> AViewContainerBase::getViewAt(glm::ivec2 pos, ABitField<AViewLookupFlag
     _<AView> possibleOutput = nullptr;
 
     for (auto view : aui::reverse_iterator_wrap(mViews)) {
+        if (view->mPlacement == PlacementState::OMITTED && !flags.test(AViewLookupFlags::IGNORE_VISIBILITY)) {
+            continue;
+        }
         auto targetPos = pos - view->getPosition();
 
         bool hitTest;
@@ -613,6 +615,24 @@ bool AViewContainerBase::onGesture(const glm::ivec2& origin, const AGestureEvent
     return false;
 }
 
+void AViewContainerBase::invalidateHitTest() {
+    for (auto ancestor = this; ancestor; ancestor = ancestor->getParent()) {
+        ancestor->mConsumesClickCache.reset();
+    }
+}
+
+void AViewContainerBase::requestPlacement() {
+    AUI_ASSERT_UI_THREAD_ONLY();
+    if (std::exchange(mWantsLayoutUpdate, true)) {
+        return;
+    }
+    invalidateHitTest();
+    if (!enqueueAsLayoutRoot() && getParent()) {
+        getParent()->requestPlacement();
+    }
+    redraw();
+}
+
 void AViewContainerBase::requestLayout() {
     AView::requestLayout();
     AUI_NULLSAFE(mLayout)->requestLayout();
@@ -690,7 +710,7 @@ void AViewContainerBase::setViews(AVector<_<AView>> views) {
     for (const auto& view : mViews) {
         adoptView(view, lock);
         view->mParent = this;
-        view->mSkipUntilLayoutUpdate = true;
+        view->mPlacement = PlacementState::PENDING;
         if (mLayout)
             mLayout->addView(view);
     }

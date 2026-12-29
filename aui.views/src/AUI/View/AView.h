@@ -584,13 +584,9 @@ public:
      * @param x,y position relative to the parent.
      * @param w,h size, subject to fixed/max size restrictions (@see AView::setSize).
      * @details
-     * Sets position and size, then calls AView::onLayout (which positions children of containers), and finally clears
-     * AView::mSkipUntilLayoutUpdate. Does nothing if neither position, size nor layout request changed.
-     *
-     * This is the **only** place that clears AView::mSkipUntilLayoutUpdate; AView::setPosition and AView::setSize do
-     * not. A view which is positioned by hand (i.e., not by a layout manager of its parent), e.g., rendered manually or
-     * attached to something outside the regular view hierarchy, must be placed with layout() otherwise it (and all its
-     * children, as AView::setSize does not lay them out) stays hidden:
+     * Sets position and size, calls AView::onLayout and marks the view as placed. A view positioned manually
+     * must also call layout() to place its children and become visible. Calling setPosition and setSize alone
+     * leaves it pending.
      * ```cpp
      * auto size = view->measure(AConstraints {});
      * view->layout(pos, size);
@@ -870,9 +866,11 @@ public:
     virtual bool wantsTouchscreenKeyboard();
 
     /**
-     * @see AView::mSkipUntilLayoutUpdate
+     * @see AView::mPlacement
      */
-    void setSkipUntilLayoutUpdate(bool skipUntilLayoutUpdate) { mSkipUntilLayoutUpdate = skipUntilLayoutUpdate; }
+    void setSkipUntilLayoutUpdate(bool skip) {
+        mPlacement = skip ? PlacementState::OMITTED : PlacementState::PLACED;
+    }
 
     /**
      * @brief Set floating value for AText.
@@ -1088,19 +1086,10 @@ protected:
      */
     AVector<AString> mAssNames;
 
-    /**
-     * @brief If set to true, AViewContainer is obligated ignore this view. This value is set to false by
-     * AView::layout.
-     * @details
-     * This flag addresses the issue when some container is filled with views by addView during several frames, causing
-     * to draw them in wrong place (then their layout is not processed yet).
-     *
-     * !!! note
-     *
-     *     Cleared **only** by AView::layout. AView::setSize and AView::setPosition do not clear it. While it is set,
-     *     the view is neither drawn nor does it consume clicks, without any error or warning.
-     */
-    bool mSkipUntilLayoutUpdate = true;
+    /** PENDING allows explicit targeting before the first frame. OMITTED children have been deliberately
+     * excluded by a placement policy and must not receive pointer events at their previous coordinates. */
+    enum class PlacementState : std::uint8_t { PENDING, PLACED, OMITTED };
+    PlacementState mPlacement = PlacementState::PENDING;
 
     /**
      * @brief Computes the preferred size of the **content area** under the given constraints.

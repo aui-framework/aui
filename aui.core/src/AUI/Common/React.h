@@ -50,7 +50,12 @@ private:
 
 struct API_AUI_CORE DependencyObserverScope {
     /** Reuse subscriptions across paint passes. Ordinary expressions disconnect before evaluation. */
-    enum class Mode { RESET, REUSE };
+    enum class Mode {
+        RESET,
+        REUSE,
+        /** Collect dependencies across multiple constraint probes until the next RESET. */
+        ACCUMULATE,
+    };
     explicit DependencyObserverScope(DependencyObserver* observer, Mode mode = Mode::RESET);
     DependencyObserverScope(const DependencyObserverScope&) = delete;
     DependencyObserverScope& operator=(const DependencyObserverScope&) = delete;

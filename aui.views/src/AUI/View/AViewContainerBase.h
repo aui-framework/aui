@@ -108,6 +108,9 @@ public:
 
     void requestLayout() override;
 
+    /** Schedule placement in the existing content box, retaining measurement caches. */
+    void requestPlacement();
+
     void setEnabled(bool enabled = true) override;
 
     auto begin() const { return mViews.cbegin(); }
@@ -175,6 +178,9 @@ public:
         };
 
         for (const auto& view : aui::reverse_iterator_wrap(mViews)) {
+            if (view->mPlacement == PlacementState::OMITTED && !flags.test(AViewLookupFlags::IGNORE_VISIBILITY)) {
+                continue;
+            }
             auto targetPos = pos - view->getPosition();
 
             if (targetPos.x < 0 || targetPos.y < 0 || targetPos.x >= view->getSize().x ||
@@ -340,7 +346,7 @@ protected:
      * @details
      * User is obligated to manage view's layout by themselves.
      *
-     * View is not visible until it's layout is determined. @see AView::mSkipUntilLayoutUpdate
+     * View is not visible until it's layout is determined. @see AView::mPlacement
      */
     void addViewCustomLayout(const _<AView>& view);
 
@@ -448,6 +454,7 @@ private:
 
     void notifyParentEnabledStateChanged(bool enabled) override;
     void invalidateCaches();
+    void invalidateHitTest();
 
     /**
      * @see mPointerEventsMapping

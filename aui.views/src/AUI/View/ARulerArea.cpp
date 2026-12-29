@@ -63,9 +63,7 @@ ARulerArea::ARulerArea(const _<AView>& wrappedView) : mWrappedView(wrappedView) 
 }
 
 void ARulerArea::onLayout(glm::ivec2 size) {
-    // the wrapper has no layout manager, so the wrapped view is laid out here; otherwise it would stay
-    // AView::mSkipUntilLayoutUpdate forever, would not consume clicks and views stacked above the ruler area would win
-    // the hit test
+    // The wrapper has no layout manager. Place its child explicitly so it participates in hit testing.
     // the wrapped view is positioned relative to the wrapper (the area without the rulers), so the wrapper is laid out
     // first
     AViewContainerBase::onLayout(size);
