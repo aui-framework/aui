@@ -145,7 +145,7 @@ public:
      *
      * Exposed for styling purposes.
      */
-    class Box : public AView, public ass::ISelectable {
+    class API_AUI_VIEWS Box : public AView, public ass::ISelectable {
     public:
         AProperty<bool> checked;
         emits<bool> userCheckedChange;
