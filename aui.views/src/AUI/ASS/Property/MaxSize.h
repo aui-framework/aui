@@ -33,6 +33,12 @@ namespace ass {
 
         MaxSize(const unset_wrap <AMetric>& width, const unset_wrap <AMetric>& height) : width(width), height(height) {}
         explicit MaxSize(const AMetric& side) : width(side), height(side) {}
+
+        [[nodiscard]] detail::ModifierFields modifierFields() const {
+            using enum detail::ModifierFields::Field;
+            return detail::ModifierFields::axes(MAX_WIDTH, MAX_HEIGHT, width, height);
+        }
+        API_AUI_VIEWS void apply(AView& view) const;
     };
 
     namespace legacy {

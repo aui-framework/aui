@@ -50,7 +50,7 @@ struct TextField {
                 aui::Tween { .duration = 75ms, .delay = 75ms });
             auto base = textStyle(typography::BODY_LARGE, color::ON_SURFACE_VARIANT);
             hint = aui::Label {
-                .modifier = AUI_REACT(base | Opacity { transition.targetState() == Phase::FILLED ? 0.f : *opacity }),
+                .modifier = base | AUI_REACT(Opacity { transition.targetState() == Phase::FILLED ? 0.f : *opacity }),
                 .text = std::move(placeholder),
             };
         }

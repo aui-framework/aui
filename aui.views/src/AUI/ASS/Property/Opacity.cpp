@@ -20,14 +20,16 @@
 
 
 void ass::legacy::Property<ass::Opacity>::applyFor(AView* view) {
-    view->setOpacity(mInfo.opacity);
+    mInfo.apply(*view);
 }
 
 namespace ass {
+void Opacity::apply(AView& view) const {
+    view.setOpacity(opacity);
+}
+
 Modifier operator|(Modifier thiz, Opacity value) {
-    thiz.then(detail::ModifierFields::OPACITY, [value](AView& view) {
-        view.setOpacity(value.opacity);
-    });
+    thiz.then(value.modifierFields(), [value](AView& view) { value.apply(view); });
     return thiz;
 }
 }   // namespace ass

@@ -14,6 +14,7 @@
 #include <AUI/ASS/Property/Padding.h>
 #include <AUI/ASS/Property/Margin.h>
 #include <AUI/ASS/Property/Ripple.h>
+#include <AUI/ASS/Property/FixedSize.h>
 #include <AUI/Util/Declarative/Layout.h>
 #include "UIBenchmarkScene.h"
 #include "AUI/UITest.h"
@@ -216,3 +217,33 @@ void layoutFrame(benchmark::State& state, bool deferRead) {
 
 BENCHMARK_CAPTURE(layoutFrame, Measure, false);
 BENCHMARK_CAPTURE(layoutFrame, Placement, true);
+
+namespace {
+// Both paths update the same axis between a fixed prefix and suffix. Include measurement and layout.
+void resizeFrame(benchmark::State& state, bool local) {
+    using namespace ass;
+    auto wide = _new<AProperty<bool>>(false);
+    auto view = _new<AView>();
+    if (local) {
+        view->setModifier(Modifier {} | Padding { 12_px }
+                          | AUI_REACT(FixedSize { **wide ? 181_px : 180_px, 56_px }) | Margin { 4_px });
+    } else {
+        aui::withModifier(view, AUI_REACT(
+            Modifier {} | Padding { 12_px } | FixedSize { **wide ? 181_px : 180_px, 56_px } | Margin { 4_px }));
+    }
+    view->layout({}, view->measure({}));
+    bool expanded = false;
+    for (auto _ : state) {
+        expanded = !expanded;
+        *wide = expanded;
+        view->layout({}, view->measure({}));
+        benchmark::DoNotOptimize(view->getSize());
+    }
+    if (view->getWidth() != (expanded ? 181 : 180)) {
+        state.SkipWithError("The modifier did not change the measured width");
+    }
+}
+}   // namespace
+
+BENCHMARK_CAPTURE(resizeFrame, WholeChain, false);
+BENCHMARK_CAPTURE(resizeFrame, SingleProperty, true);

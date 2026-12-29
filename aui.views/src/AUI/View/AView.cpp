@@ -63,6 +63,20 @@ struct AView::ModifierState final : aui::react::DependencyObserver {
     _<aui::detail::InteractionBinding> interactions;
     std::unique_ptr<ass::Modifier> pending;
 
+    // Layout and paint have independent lifetimes. Reading a layout value must not subscribe the paint pass.
+    struct Properties final : aui::react::DependencyObserver {
+        explicit Properties(AView& view) : view(view) {}
+        AView& view;
+        Fields fields;
+
+        void invalidate() override {
+            if (!view.mModifierState->pending) {
+                view.setModifier(view.mAppliedModifier);
+            }
+        }
+    };
+    std::unique_ptr<Properties> properties;
+
     // Most components start with the regular AView defaults. Only retain a snapshot for a non-default value.
     struct Original {
         glm::ivec2 fixed {}, minimum {}, maximum { -1, -1 }, expanding {};
@@ -938,8 +952,26 @@ void AView::applyModifierElements() {
 }
 
 void AView::replaceModifier(ass::Modifier modifier) {
-    const auto before = mAppliedModifier.data().fields;
-    const auto after = modifier.data().fields;
+    const bool sameChain = mAppliedModifier.mData == modifier.mData;
+    const auto before = mModifierState && mModifierState->properties
+                          ? mModifierState->properties->fields : mAppliedModifier.data().fields;
+    auto after = modifier.data().fields;
+    if (modifier.data().hasReactiveProperties) {
+        auto& properties = ModifierState::ensure(*this).properties;
+        if (!properties) {
+            properties = std::make_unique<ModifierState::Properties>(*this);
+        }
+        using Scope = aui::react::DependencyObserverScope;
+        Scope reads(properties.get(), Scope::Mode::REUSE);
+        for (const auto& element : modifier.data().elements) {
+            if (const auto* reactive = element.target<ass::Modifier::ReactiveElement>()) {
+                after = after | reactive->fields();
+            }
+        }
+        properties->fields = after;
+    } else if (mModifierState) {
+        mModifierState->properties.reset();
+    }
     if (mAppliedModifier.hasBackground() != modifier.hasBackground() ||
         mAppliedModifier.clickable() != modifier.clickable()) {
         if (auto container = dynamic_cast<AViewContainerBase*>(this)) {
@@ -948,7 +980,7 @@ void AView::replaceModifier(ass::Modifier modifier) {
             mParent->invalidateHitTest();
         }
     }
-    if (mAppliedModifier.data().hasReactivePaint) {
+    if (!sameChain && mAppliedModifier.data().hasReactivePaint) {
         // Disconnect the old paint expression before releasing its captures. Reuse the subscription storage.
         aui::react::DependencyObserverScope reset(mModifierState.get());
     }
@@ -966,7 +998,9 @@ void AView::replaceModifier(ass::Modifier modifier) {
         if (!binding) {
             binding = _new<aui::detail::InteractionBinding>();
         }
-        binding->update(*this, mAppliedModifier);
+        if (!sameChain) {
+            binding->update(*this, mAppliedModifier);
+        }
     } else if (mModifierState) {
         mModifierState->interactions = nullptr;
     }
@@ -974,7 +1008,7 @@ void AView::replaceModifier(ass::Modifier modifier) {
     AUI_DEFER { mApplyingStyles = wasApplyingStyles; };
     ModifierState::updateFields(*this, before, after);
     if (mModifierState && !data.hasReactivePaint && !data.interactions &&
-        !mModifierState->original && !mModifierState->pending) {
+        !mModifierState->properties && !mModifierState->original && !mModifierState->pending) {
         mModifierState.reset();
     }
     if (mAssHelper && !wasApplyingStyles && !(before - after).empty()) {

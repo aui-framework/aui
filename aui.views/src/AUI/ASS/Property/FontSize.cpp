@@ -18,21 +18,25 @@
 
 
 void ass::legacy::Property<ass::FontSize>::applyFor(AView* view) {
-    AUI_NULLSAFE(dynamic_cast<IFontView*>(view))->getFontStyle().size = mInfo.size.getValuePx();
+    mInfo.apply(*view);
 }
 
 namespace ass {
+void FontSize::apply(AView& view) const {
+    AUI_NULLSAFE(dynamic_cast<IFontView*>(&view))->getFontStyle().size = size.getValuePx();
+}
+
 Modifier operator|(Modifier thiz, FontSize value) {
-    thiz.then(detail::ModifierFields::FONT_SIZE, [value](AView& view) {
-        AUI_NULLSAFE(dynamic_cast<IFontView*>(&view))->getFontStyle().size = value.size.getValuePx();
-    });
+    thiz.then(value.modifierFields(), [value](AView& view) { value.apply(view); });
     return thiz;
 }
 
+void LetterSpacing::apply(AView& view) const {
+    AUI_NULLSAFE(dynamic_cast<IFontView*>(&view))->getFontStyle().letterSpacing = spacing.getValuePx();
+}
+
 Modifier operator|(Modifier thiz, LetterSpacing value) {
-    thiz.then(detail::ModifierFields::LETTER_SPACING, [value](AView& view) {
-        AUI_NULLSAFE(dynamic_cast<IFontView*>(&view))->getFontStyle().letterSpacing = value.spacing.getValuePx();
-    });
+    thiz.then(value.modifierFields(), [value](AView& view) { value.apply(view); });
     return thiz;
 }
 }   // namespace ass

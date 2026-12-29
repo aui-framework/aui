@@ -33,6 +33,12 @@ namespace ass {
         MinSize(const unset_wrap <AMetric>& width, const unset_wrap <AMetric>& height) : width(width), height(height) {}
 
         explicit MinSize(const AMetric& side) : width(side), height(side) {}
+
+        [[nodiscard]] detail::ModifierFields modifierFields() const {
+            using enum detail::ModifierFields::Field;
+            return detail::ModifierFields::axes(MIN_WIDTH, MIN_HEIGHT, width, height);
+        }
+        API_AUI_VIEWS void apply(AView& view) const;
     };
 
     namespace legacy {

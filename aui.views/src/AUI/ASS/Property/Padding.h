@@ -62,6 +62,11 @@ namespace ass {
                 bottom(bottom)
         {
         }
+
+        [[nodiscard]] detail::ModifierFields modifierFields() const {
+            return detail::ModifierFields::padding(*this);
+        }
+        API_AUI_VIEWS void apply(AView& view) const;
     };
 
     namespace legacy {

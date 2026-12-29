@@ -28,6 +28,11 @@ namespace ass {
      */
     struct FontSize {
         AMetric size;
+
+        [[nodiscard]] detail::ModifierFields modifierFields() const {
+            return detail::ModifierFields::FONT_SIZE;
+        }
+        API_AUI_VIEWS void apply(AView& view) const;
     };
 
     API_AUI_VIEWS Modifier operator|(Modifier thiz, FontSize value);
@@ -35,6 +40,11 @@ namespace ass {
     /** Additional advance per character, applied to both measurement and drawing. */
     struct LetterSpacing {
         AMetric spacing;
+
+        [[nodiscard]] detail::ModifierFields modifierFields() const {
+            return detail::ModifierFields::LETTER_SPACING;
+        }
+        API_AUI_VIEWS void apply(AView& view) const;
     };
 
     API_AUI_VIEWS Modifier operator|(Modifier thiz, LetterSpacing value);

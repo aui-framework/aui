@@ -16,22 +16,19 @@
 #include "MinSize.h"
 
 void ass::legacy::Property<ass::MinSize>::applyFor(AView* view) {
-    view->setMinSize({
-                               mInfo.width ? mInfo.width->getValuePx() : view->getMinSize().x,
-                               mInfo.height ? mInfo.height->getValuePx() : view->getMinSize().y
-                       });
+    mInfo.apply(*view);
 }
 
 namespace ass {
-Modifier operator|(Modifier thiz, MinSize value) {
-    using enum detail::ModifierFields::Field;
-    const auto fields = detail::ModifierFields::axes(MIN_WIDTH, MIN_HEIGHT, value.width, value.height);
-    thiz.then(fields, [value](AView& view) {
-        view.setMinSize({
-            value.width ? value.width->getValuePx() : view.getMinSize().x,
-            value.height ? value.height->getValuePx() : view.getMinSize().y
-        });
+void MinSize::apply(AView& view) const {
+    view.setMinSize({
+        width ? width->getValuePx() : view.getMinSize().x,
+        height ? height->getValuePx() : view.getMinSize().y
     });
+}
+
+Modifier operator|(Modifier thiz, MinSize value) {
+    thiz.then(value.modifierFields(), [value](AView& view) { value.apply(view); });
     return thiz;
 }
 }   // namespace ass

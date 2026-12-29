@@ -88,7 +88,11 @@ Focus raises it over 150 ms and fades in the hint during the second half. Typing
 immediately. A custom `aui::Layout` places the label and hint independently of the editor, so the
 editor keeps its hit area throughout the transition.
 A nonempty field keeps the label raised even after focus leaves. The optional `placeholder` is separate
-from the label and disappears as soon as the user types.
+from the label and disappears as soon as the user types. Only its opacity is reactive. The field
+updates all three label metrics together so its size, line height and tracking stay in sync.
+
+On Android, the keyboard's **Next** action moves from name to email. **Done** closes the keyboard.
+The caption and padding of a button share one click target, so neither takes focus from the editor.
 
 ![Focused email field with floating label and placeholder](imgs/focus.png)
 For the corresponding Compose defaults see

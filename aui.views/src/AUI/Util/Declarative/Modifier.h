@@ -148,6 +148,23 @@ public:
         return prefix;
     }
 
+    /** Update a property in place. The expression can change which axes or edges the property owns. */
+    template <class F, class Property = std::remove_cvref_t<std::invoke_result_t<F>>>
+        requires requires(const Property& property, AView& view) {
+            { property.modifierFields() } -> std::same_as<detail::ModifierFields>;
+            property.apply(view);
+        }
+    friend Modifier operator|(Modifier prefix, aui::react::Expression<F> expression) {
+        auto property = _new<APropertyPrecomputed<Property>>(std::move(expression));
+        auto& data = prefix.writable();
+        data.hasReactiveProperties = true;
+        data.elements << ReactiveElement {
+            .fields = [property] { return property->value().modifierFields(); },
+            .apply = [property = std::move(property)](AView& view) { property->value().apply(view); },
+        };
+        return prefix;
+    }
+
     friend Modifier operator|(Modifier modifier, AbsoluteOffset value) {
         modifier.writable().absoluteOffset = value;
         return modifier;
@@ -172,6 +189,7 @@ public:
                 prefix.appendInteractions(suffix);
             }
             target.hasReactivePaint |= suffix.mData->hasReactivePaint;
+            target.hasReactiveProperties |= suffix.mData->hasReactiveProperties;
             for (const auto& element : suffix.mData->elements) {
                 target.elements << element;
             }
@@ -190,12 +208,22 @@ private:
     aui::detail::InteractionOptions& writableInteractions();
     API_AUI_VIEWS void appendInteractions(const Modifier& suffix);
 
+    struct ReactiveElement {
+        std::function<detail::ModifierFields()> fields;
+        Element apply;
+        void operator()(AView& view) const {
+            aui::react::DependencyObserverScope isolate(nullptr);
+            apply(view);
+        }
+    };
+
     struct Data {
         std::optional<AbsoluteOffset> absoluteOffset;
         detail::ModifierFields fields;
         bool hasBackground = false;
         bool clickable = false;
         bool hasReactivePaint = false;
+        bool hasReactiveProperties = false;
         AArc<aui::detail::InteractionOptions> interactions;
         ASmallVector<Element, 4> elements;
         ASmallVector<RenderCallback, 2> renderBehind;

@@ -68,6 +68,73 @@ TEST(ModifierReplacementTest, ReplacingFromAnElementKeepsTheNewChain) {
     view->setModifier(outer | Padding { 16_px });
     EXPECT_EQ(view->getPadding().left, 8);
 }
+
+TEST(ModifierReplacementTest, ReactiveMiddlePreservesOrderAndReleasesUnspecifiedAxes) {
+    auto wide = _new<AProperty<bool>>(true);
+    auto view = _new<AView>();
+    view->setFixedSize({ 21, 22 });
+    auto size = Modifier {} | AUI_REACT(**wide ? FixedSize { 80_px, {} } : FixedSize { {}, 50_px });
+    view->setModifier(Modifier {} | Padding { 1_px } | size | Margin { 2_px });
+    EXPECT_EQ(view->getFixedSize(), glm::ivec2(80, 22));
+    *wide = false;
+    EXPECT_EQ(view->getFixedSize(), glm::ivec2(21, 50));
+    EXPECT_EQ(view->getPadding().left, 1);
+    EXPECT_EQ(view->getMargin().left, 2);
+
+    view->setModifier(size | FixedSize { 40_px, {} });
+    *wide = true;
+    EXPECT_EQ(view->getFixedSize(), glm::ivec2(40, 22));
+    view->setModifier({});
+    *wide = false;
+    EXPECT_EQ(view->getFixedSize(), glm::ivec2(21, 22));
+}
+
+TEST(ModifierReplacementTest, SharedExpressionsKeepEachViewsOwnDefaults) {
+    auto show = _new<AProperty<bool>>(true);
+    auto alpha = _new<AProperty<float>>(0.3f);
+    auto first = _new<AView>();
+    auto second = _new<AView>();
+    first->setPadding({ .left = 7 });
+    second->setPadding({ .left = 5 });
+    first->setOpacity(0.75f);
+    ASSERT_FLOAT_EQ(first->getOpacity(), 0.75f);
+    auto padding = Modifier {} | AUI_REACT(**show ? Padding { 4_px } : Padding { 9_px, {}, {}, {} });
+    const auto style = padding | AUI_REACT(Opacity { **alpha });
+    first->setModifier(style);
+    second->setModifier(style);
+    *show = false;
+    EXPECT_EQ(first->getPadding().left, 7);
+    EXPECT_EQ(second->getPadding().left, 5);
+    EXPECT_EQ(first->getPadding().top, 9);
+    first->setModifier({});
+    *alpha = 0.6f;
+    *show = true;
+    EXPECT_FLOAT_EQ(first->getOpacity(), 0.75f);
+    EXPECT_FLOAT_EQ(second->getOpacity(), 0.6f);
+    EXPECT_EQ(first->getPadding().left, 7);
+    EXPECT_EQ(second->getPadding().left, 4);
+    second->setModifier({});
+    EXPECT_FLOAT_EQ(second->getOpacity(), 1.f);
+    EXPECT_EQ(second->getPadding().left, 5);
+}
+
+TEST(ModifierReplacementTest, ReactiveElementCanRemoveItselfDuringDelivery) {
+    auto alpha = _new<AProperty<float>>(1.f);
+    auto view = _new<AView>();
+    auto style = Modifier {} | AUI_REACT(Opacity { **alpha });
+    style.then([](AView& target) {
+        if (target.getOpacity() < 0.5f) {
+            target.setModifier(Padding { 8_px });
+        }
+    });
+    view->setModifier(std::move(style));
+    *alpha = 0.25f;
+    EXPECT_FLOAT_EQ(view->getOpacity(), 1.f);
+    EXPECT_EQ(view->getPadding().left, 8);
+    *alpha = 0.75f;
+    EXPECT_FLOAT_EQ(view->getOpacity(), 1.f);
+}
+
 }   // namespace
 
 TEST(ModifierReplacementTest, ExtendingATemporaryDoesNotCopyPreviousElements) {

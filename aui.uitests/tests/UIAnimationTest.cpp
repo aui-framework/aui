@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+#include <AUI/ASS/Property/Clickable.h>
 #include <AUI/ASS/Property/FixedSize.h>
 #include <AUI/ASS/Property/SolidFill.h>
 #include <AUI/ASS/Property/TransformOffset.h>
@@ -32,6 +33,48 @@ protected:
     }
 };
 }   // namespace
+
+TEST_F(UIAnimationTest, ChangingWidthKeepsThePressAndMovesTheHitTarget) {
+    auto window = _new<AWindow>("Width", 180_px, 100_px);
+    auto expanded = _new<AProperty<bool>>(false);
+    auto source = _new<AInteractionSource>();
+    auto width = animateAsState(AUI_REACT(**expanded ? 120_px : 40_px),
+                                Tween { .duration = 200ms, .easing = animation_curves::Linear {} });
+    int clicks = 0;
+    auto button = makeView(View {
+        .modifier = Modifier {} | Clickable { .interactionSource = source, .onClick = [&] { ++clicks; } }
+                    | AUI_REACT(FixedSize { *width, 40_px })
+                    | AUI_REACT(SolidFill { source->pressed() ? AColor::RED : AColor::BLACK }),
+    });
+    window->setContents(Centered {} += {
+        button,
+    });
+    window->show();
+    uitest::frame();
+    const auto center = button->getCenterPointInWindow();
+    const auto edge = center + glm::ivec2(35, 0);
+    EXPECT_NE(window->getViewAt(edge), button);
+    window->onPointerPressed({ center });
+    *expanded = true;
+    clock->step(100ms);
+    uitest::frame();
+    EXPECT_EQ(button->getWidth(), 80);
+    EXPECT_EQ(window->getViewAt(edge), button);
+    ASSERT_TRUE(source->pressed());
+    auto red = [&] {
+        return ScreenshotAnalyzer::makeScreenshot().clip(button).clip({ 4, 4 }, { 2, 2 }).averageColor().r;
+    };
+    EXPECT_GT(red(), 0.9f);
+    window->onPointerReleased({ edge });
+    uitest::frame();
+    EXPECT_EQ(clicks, 1);
+    EXPECT_FALSE(source->pressed());
+    EXPECT_LT(red(), 0.1f);
+    clock->step(100ms);
+    uitest::frame();
+    EXPECT_EQ(button->getWidth(), 120);
+    EXPECT_EQ(clicks, 1);
+}
 
 TEST_F(UIAnimationTest, TransformMovesOnlyFollowingPaintWithoutChangingLayout) {
     auto window = _new<AWindow>("Translation", 160_px, 100_px);

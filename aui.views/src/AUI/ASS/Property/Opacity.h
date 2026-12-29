@@ -38,6 +38,11 @@ namespace ass {
         aui::float_within_0_1 opacity;
 
         explicit Opacity(float opacity) : opacity(opacity) {}
+
+        [[nodiscard]] detail::ModifierFields modifierFields() const {
+            return detail::ModifierFields::OPACITY;
+        }
+        API_AUI_VIEWS void apply(AView& view) const;
     };
 
     namespace legacy {

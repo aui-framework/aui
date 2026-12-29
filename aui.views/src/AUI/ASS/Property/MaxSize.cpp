@@ -16,22 +16,19 @@
 #include "MaxSize.h"
 
 void ass::legacy::Property<ass::MaxSize>::applyFor(AView* view) {
-    view->setMaxSize({
-        mInfo.width ? mInfo.width->getValuePx() : view->getMaxSize().x,
-        mInfo.height ? mInfo.height->getValuePx() : view->getMaxSize().y,
-    });
+    mInfo.apply(*view);
 }
 
 namespace ass {
-Modifier operator|(Modifier thiz, MaxSize value) {
-    using enum detail::ModifierFields::Field;
-    const auto fields = detail::ModifierFields::axes(MAX_WIDTH, MAX_HEIGHT, value.width, value.height);
-    thiz.then(fields, [value](AView& view) {
-        view.setMaxSize({
-            value.width ? value.width->getValuePx() : view.getMaxSize().x,
-            value.height ? value.height->getValuePx() : view.getMaxSize().y
-        });
+void MaxSize::apply(AView& view) const {
+    view.setMaxSize({
+        width ? width->getValuePx() : view.getMaxSize().x,
+        height ? height->getValuePx() : view.getMaxSize().y
     });
+}
+
+Modifier operator|(Modifier thiz, MaxSize value) {
+    thiz.then(value.modifierFields(), [value](AView& view) { value.apply(view); });
     return thiz;
 }
 }   // namespace ass

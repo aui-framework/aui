@@ -185,9 +185,40 @@ Paint modifiers run from left to right. Place a transform before a fill to move 
 content. Put it after the fill to keep the background stationary. Rotation and scale pivot around the view
 center. These transforms leave layout and hit testing unchanged.
 
-For a real resize, use an animated metric in `.modifier = AUI_REACT(Modifier {} | FixedSize { *width, 40_dp })`.
-This updates layout on each size change. A dropdown uses the same principle to grow its list and hit target
-together over 150 ms, anchored to the edge of the button.
+## Resize a view and its hit area
+
+Read the animated width in the middle of the chain. The label keeps its padding and margin as the
+width changes. Its parent can lay out siblings using the new size.
+
+```cpp
+#include <AUI/Animator/AnimatedState.h>
+#include <AUI/ASS/Property/FixedSize.h>
+#include <AUI/ASS/Property/Margin.h>
+#include <AUI/ASS/Property/Padding.h>
+#include <AUI/View/ALabel.h>
+
+using namespace ass;
+using namespace std::chrono_literals;
+
+auto expanded = _new<AProperty<bool>>(false);
+auto width = aui::animateAsState(AUI_REACT(**expanded ? 192_dp : 112_dp), aui::Tween { .duration = 150ms });
+auto title = aui::Label {
+    .modifier = Modifier {} | Padding { 8_dp }
+        | AUI_REACT(FixedSize { *width, 40_dp }) | Margin { 4_dp },
+    .text = "Details",
+};
+*expanded = true;
+```
+
+This form works with `FixedSize`, `MinSize`, `MaxSize`, `Padding`, `Margin`, `Opacity`, `FontSize` and
+`LetterSpacing`. AUI keeps the chain and reevaluates the expression that changed. It reapplies the
+setters in declaration order, so a later property can still override an earlier one. Keep custom
+`then` callbacks repeatable. When the expression stops setting a side or an axis, each view
+regains its own previous value unless another element in the chain sets it.
+
+Use `.modifier = AUI_REACT(...)` around the whole chain when several properties must change together
+or the set of modifiers changes. For movement that preserves the measured size, read the offset
+during [placement](ui-building-overview.md).
 
 Use a separate state for each independent duration or easing curve. Set `Tween::iterations` for repeated
 motion and `Tween::repeatMode` to play alternating iterations in reverse. With `.iterations = Tween::FOREVER`,

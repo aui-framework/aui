@@ -17,22 +17,19 @@
 
 
 void ass::legacy::Property<ass::FixedSize>::applyFor(AView* view) {
-    view->setFixedSize({
-                               mInfo.width ? mInfo.width->getValuePx() : view->getFixedSize().x,
-                               mInfo.height ? mInfo.height->getValuePx() : view->getFixedSize().y
-    });
+    mInfo.apply(*view);
 }
 
 namespace ass {
-Modifier operator|(Modifier thiz, FixedSize value) {
-    using enum detail::ModifierFields::Field;
-    const auto fields = detail::ModifierFields::axes(FIXED_WIDTH, FIXED_HEIGHT, value.width, value.height);
-    thiz.then(fields, [value](AView& view) {
-        view.setFixedSize({
-            value.width ? value.width->getValuePx() : view.getFixedSize().x,
-            value.height ? value.height->getValuePx() : view.getFixedSize().y
-        });
+void FixedSize::apply(AView& view) const {
+    view.setFixedSize({
+        width ? width->getValuePx() : view.getFixedSize().x,
+        height ? height->getValuePx() : view.getFixedSize().y
     });
+}
+
+Modifier operator|(Modifier thiz, FixedSize value) {
+    thiz.then(value.modifierFields(), [value](AView& view) { value.apply(view); });
     return thiz;
 }
 }   // namespace ass

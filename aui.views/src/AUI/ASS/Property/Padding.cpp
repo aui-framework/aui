@@ -16,26 +16,21 @@
 #include "Padding.h"
 
 void ass::legacy::Property<ass::Padding>::applyFor(AView* view) {
-    auto padding = view->getPadding();
-
-    mInfo.left.bindTo(padding.left);
-    mInfo.top.bindTo(padding.top);
-    mInfo.right.bindTo(padding.right);
-    mInfo.bottom.bindTo(padding.bottom);
-
-    view->setPadding(padding);
+    mInfo.apply(*view);
 }
 
 namespace ass {
+void Padding::apply(AView& view) const {
+    auto padding = view.getPadding();
+    left.bindTo(padding.left);
+    top.bindTo(padding.top);
+    right.bindTo(padding.right);
+    bottom.bindTo(padding.bottom);
+    view.setPadding(padding);
+}
+
 Modifier operator|(Modifier thiz, Padding value) {
-    thiz.then(detail::ModifierFields::padding(value), [value](AView& view) {
-        auto padding = view.getPadding();
-        value.left.bindTo(padding.left);
-        value.top.bindTo(padding.top);
-        value.right.bindTo(padding.right);
-        value.bottom.bindTo(padding.bottom);
-        view.setPadding(padding);
-    });
+    thiz.then(value.modifierFields(), [value](AView& view) { value.apply(view); });
     return thiz;
 }
 }   // namespace ass
