@@ -13,6 +13,7 @@
 #include <AUI/Common/AUtf8.hpp>
 #include <AUI/Logging/ALogger.h>
 #include <AUI/Platform/Entry.h>
+#include <AUI/Platform/AMessageBox.h>
 #include <AUI/Platform/APlatform.h>
 #include <AUI/Platform/AGLEmbedContext.h>
 #include <AUI/GL/OpenGLRenderer.h>
@@ -176,7 +177,9 @@ public:
 
     AMessageBox::ResultButton messageBoxShow(
         AWindow* parent, const AString& title, const AString& message, AMessageBox::Icon icon,
-        AMessageBox::Button b) override {}
+        AMessageBox::Button b) override {
+        return AMessageBox::ResultButton::INVALID;
+    }
 };
 
 /// [EmbedRenderingContext]

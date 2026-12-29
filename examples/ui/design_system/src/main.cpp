@@ -147,7 +147,7 @@ _<AView> resetButton(std::function<void()> reset) {
         .onClick = std::move(reset),
     } += {
         aui::Horizontal { .modifier = ass::LayoutSpacing { layout::GAP_SMALL } } += {
-            aui::Icon { .modifier = ass::FixedSize { layout::ICON_SMALL }, .url = ":prism/reset.svg" },
+            aui::Icon { .modifier = ass::FixedSize { layout::SMALL_ICON_SIZE }, .url = ":prism/reset.svg" },
             my_org::Label { .modifier = ass::FontSize { typography::SMALL }, .text = "Reset" },
         },
     };

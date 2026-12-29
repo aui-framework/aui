@@ -58,7 +58,7 @@ struct State {
         return *session == Session::MORNING ? "Saturday, June 12   •   10:00 AM" : "Saturday, June 12   •   2:00 PM";
     }
 
-    AColor statusColor() const { return *submitted && !confirmed() ? color::ERROR : color::ON_SURFACE; }
+    AColor statusColor() const { return *submitted && !confirmed() ? color::ERROR_COLOR : color::ON_SURFACE; }
 
     AString packageName() const { return *kit ? "Workshop + sketch kit" : "Workshop only"; }
     AString price() const { return *kit ? "$32" : "$24"; }

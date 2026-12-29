@@ -89,7 +89,7 @@ private:
 
     static aui::Modifier labelStyle(float progress, bool focused, bool error) {
         using namespace ass;
-        const auto ink = error ? color::ERROR : focused ? color::PRIMARY : color::ON_SURFACE_VARIANT;
+        const auto ink = error ? color::ERROR_COLOR : focused ? color::PRIMARY : color::ON_SURFACE_VARIANT;
         auto lerp = [progress](AMetric from, AMetric to) { return from * (1.f - progress) + to * progress; };
         constexpr auto from = typography::BODY_LARGE;
         constexpr auto to = typography::BODY_SMALL;
@@ -117,7 +117,7 @@ private:
             float radius = layout::FIELD_RADIUS;
             ctx.render.roundedRectangle(surface, {}, size, radius);
             ctx.render.rectangle(surface, { 0, size.y - radius }, { size.x, radius });
-            auto ink = error ? color::ERROR : focused ? color::PRIMARY
+            auto ink = error ? color::ERROR_COLOR : focused ? color::PRIMARY
                                                       : color::ON_SURFACE_VARIANT;
             float width = focused ? layout::ACTIVE_OUTLINE : layout::OUTLINE;
             ctx.render.rectangle(ASolidBrush { ink }, { 0, size.y - width }, { size.x, width });

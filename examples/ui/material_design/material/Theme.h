@@ -81,7 +81,7 @@ constexpr static AColor SURFACE_CONTAINER_HIGHEST = 0xe6e0e9_rgb;
 constexpr static AColor ON_SURFACE = 0x1d1b20_rgb;
 constexpr static AColor ON_SURFACE_VARIANT = 0x49454f_rgb;
 constexpr static AColor OUTLINE = 0x79747e_rgb;
-constexpr static AColor ERROR = 0xb3261e_rgb;
+constexpr static AColor ERROR_COLOR = 0xb3261e_rgb;
 }   // namespace color
 
 inline const aui::CompositionLocal<AColor> localContentColor { color::ON_SURFACE };
