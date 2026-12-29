@@ -21,7 +21,7 @@ void Stroke::draw(Modifier::RenderCtx ctx) const {
         [](const AShapeRoundedRectangle& r) { return r.radius.getValuePx(); },
         [](const AShapeRectangle&) { return 0.f; },
     }, shape);
-    ctx.render.roundedRectangleBorder(ASolidBrush{color}, {0, 0}, size, radius, width);
+    ctx.render.roundedRectangleBorder(ASolidBrush{color}, {0, 0}, size, radius, int(glm::round(width.getValuePx())));
 }
 
 Modifier operator|(Modifier thiz, Stroke value) {
