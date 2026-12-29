@@ -932,30 +932,35 @@ void AView::replaceModifier(ass::Modifier modifier) {
             mParent->invalidateHitTest();
         }
     }
-    auto previous = std::move(mModifierState);
+    if (mAppliedModifier.data().hasReactivePaint) {
+        // Disconnect the old paint expression before releasing its captures. Reuse the subscription storage.
+        aui::react::DependencyObserverScope reset(mModifierState.get());
+    }
     const auto oldOffset = absoluteOffset();
     mAppliedModifier = std::move(modifier);
     if (mParent && oldOffset != absoluteOffset()) {
         mParent->requestLayout();
     }
-    if (mAppliedModifier.data().hasReactivePaint || mAppliedModifier.data().interactions) {
-        mModifierState = std::make_unique<ModifierState>(*this);
-        if (mAppliedModifier.data().interactions) {
-            auto binding = previous ? std::move(previous->interactions) : nullptr;
-            if (!binding) {
-                binding = _new<aui::detail::InteractionBinding>();
-            }
-            mModifierState->interactions = binding;
-            binding->update(*this, mAppliedModifier);
+    const auto& data = mAppliedModifier.data();
+    if (data.hasReactivePaint || data.interactions) {
+        ModifierState::ensure(*this);
+    }
+    if (data.interactions) {
+        auto& binding = mModifierState->interactions;
+        if (!binding) {
+            binding = _new<aui::detail::InteractionBinding>();
         }
+        binding->update(*this, mAppliedModifier);
+    } else if (mModifierState) {
+        mModifierState->interactions = nullptr;
     }
-    if (previous && previous->original) {
-        ModifierState::ensure(*this).original = std::move(previous->original);
-    }
-    previous.reset();
     const auto wasApplyingStyles = std::exchange(mApplyingStyles, true);
     AUI_DEFER { mApplyingStyles = wasApplyingStyles; };
     ModifierState::updateFields(*this, before, after);
+    if (mModifierState && !data.hasReactivePaint && !data.interactions &&
+        !mModifierState->original && !mModifierState->pending) {
+        mModifierState.reset();
+    }
     if (mAssHelper && !wasApplyingStyles && !(before - after).empty()) {
         ModifierState::applyRules(*this);
     }
