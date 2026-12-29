@@ -273,7 +273,7 @@ void ASurface::onPointerReleased(const APointerReleasedEvent& event) {
             pointerEventsMapping().begin(), pointerEventsMapping().end(),
             [](const auto& event) { return !event.isBlockClicksWhenPressed; });
         // in case of multitouch, we should not treat pointer release event as a click.
-        copy.triggerClick =
+        copy.triggerClick = event.triggerClick &&
             pointerEventsMapping().size() - nonBlockingClicksPointers < 2 &&
             !mPreventClickOnPointerRelease.valueOr(true);
         mPreventClickOnPointerRelease.reset();
@@ -301,7 +301,7 @@ void ASurface::onPointerReleased(const APointerReleasedEvent& event) {
         }
 
         AViewContainer::onPointerReleased(copy);
-        if (mPerformDoubleClickOnPointerRelease) {
+        if (copy.triggerClick && mPerformDoubleClickOnPointerRelease) {
             onPointerDoubleClicked(
                 { .position = event.position, .pointerIndex = event.pointerIndex, .asButton = event.asButton });
         }
@@ -575,6 +575,18 @@ void ASurface::showTouchscreenKeyboardImpl() {
 
 void ASurface::hideTouchscreenKeyboardImpl() {
     // stub
+}
+
+void ASurface::cancelPointerInput() {
+    mScrolls.clear();
+    mPerformDoubleClickOnPointerRelease = false;
+    mLastButtonPressed.reset();
+    mLastButtonPressedTime = std::chrono::milliseconds::zero();
+    mPreventClickOnPointerRelease.reset();
+#if AUI_SHOW_TOUCHES
+    mShowTouches.clear();
+#endif
+    AViewContainer::onClickPrevented();
 }
 
 void ASurface::preventClickOnPointerRelease() {

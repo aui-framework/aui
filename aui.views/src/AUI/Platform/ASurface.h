@@ -125,6 +125,12 @@ public:
     void preventClickOnPointerRelease();
 
     /**
+     * @brief Stops all presses and scrolling when the platform takes over a gesture.
+     * @details No pointer release is expected after cancellation.
+     */
+    void cancelPointerInput();
+
+    /**
      * @see ASurface::preventClickOnPointerRelease
      */
     [[nodiscard]]

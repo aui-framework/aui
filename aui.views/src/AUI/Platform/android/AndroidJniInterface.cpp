@@ -19,6 +19,9 @@
 #include <AUI/Logging/ALogger.h>
 #include <unordered_map>
 
+// Only accessed from Android's UI thread. A pointer ID can be reused by the next gesture.
+static std::unordered_map<jint, glm::ivec2> fingerPositions;
+
 static void runOnGLThread(std::function<void()> callback) {
     AUI_NULLSAFE(ASurface::current())->getThread()->enqueue(std::move(callback));
 }
@@ -64,6 +67,7 @@ extern "C"
 JNIEXPORT void JNICALL
 Java_com_github_aui_android_AuiView_handlePointerButtonDown(JNIEnv *env, jclass clazz, jfloat x,
                                                           jfloat y, jint pointerId) {
+    fingerPositions[pointerId] = glm::ivec2(x, y);
     runOnGLThread([=] {
         AUI_NULLSAFE(ASurface::current())->onPointerPressed({{x, y}, APointerIndex::finger(pointerId)});
     });
@@ -72,9 +76,17 @@ extern "C"
 JNIEXPORT void JNICALL
 Java_com_github_aui_android_AuiView_handlePointerButtonUp(JNIEnv *env, jclass clazz, jfloat x,
                                                         jfloat y, jint pointerId) {
+    fingerPositions.erase(pointerId);
     runOnGLThread([=] {
         AUI_NULLSAFE(ASurface::current())->onPointerReleased({{x, y}, APointerIndex::finger(pointerId)});
     });
+}
+
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_github_aui_android_AuiView_cancelPointerInput(JNIEnv*, jclass) {
+    fingerPositions.clear();
+    runOnGLThread([] { AUI_NULLSAFE(ASurface::current())->cancelPointerInput(); });
 }
 
 extern "C"
@@ -82,12 +94,12 @@ JNIEXPORT void JNICALL
 Java_com_github_aui_android_AuiView_handlePointerMove(JNIEnv *env, jclass clazz, jfloat x,
                                                     jfloat y, jint pointerId) {
     // android sends move events for all fingers even if just one finger moved.
-    static std::unordered_map<jint /* pointerIndex */, glm::ivec2> prevValues;
     glm::ivec2 currentValue{x, y};
-    if (prevValues[pointerId] == currentValue) {
+    auto finger = fingerPositions.find(pointerId);
+    if (finger == fingerPositions.end() || finger->second == currentValue) {
         return;
     }
-    prevValues[pointerId] = currentValue;
+    finger->second = currentValue;
 
     runOnGLThread([=] {
         AUI_NULLSAFE(ASurface::current())->onPointerMove(currentValue, {APointerIndex::finger(pointerId)});

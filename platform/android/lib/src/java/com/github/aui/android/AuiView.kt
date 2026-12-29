@@ -45,6 +45,9 @@ class AuiView(context: Context) : GLSurfaceView(context) {
         private external fun handlePointerButtonUp(x: Float, y: Float, pointerId: Int)
 
         @JvmStatic
+        private external fun cancelPointerInput()
+
+        @JvmStatic
         private external fun handlePointerMove(x: Float, y: Float, pointerId: Int)
 
         @JvmStatic
@@ -57,7 +60,7 @@ class AuiView(context: Context) : GLSurfaceView(context) {
         private external fun handleResize(width: Int, height: Int)
 
         @JvmStatic
-        private external fun handleLongPress(width: Int, height: Int)
+        private external fun handleLongPress(x: Float, y: Float)
 
         @JvmStatic
         private external fun handleSafeAreaInsets(left: Int, top: Int, right: Int, bottom: Int)
@@ -86,7 +89,7 @@ class AuiView(context: Context) : GLSurfaceView(context) {
             }
 
             override fun onLongPress(event: MotionEvent) {
-                handleLongPress(event.x.toInt(), event.y.toInt())
+                handleLongPress(event.x, event.y)
             }
             override fun onFling(
                 start: MotionEvent?,
@@ -260,6 +263,7 @@ class AuiView(context: Context) : GLSurfaceView(context) {
         val index = event.actionIndex
         when (event.action and MotionEvent.ACTION_MASK) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> handlePointerButtonDown(event.getX(index), event.getY(index), event.getPointerId(index))
+            MotionEvent.ACTION_CANCEL -> cancelPointerInput()
             MotionEvent.ACTION_MOVE -> {
                 for (i in 0 until event.pointerCount) {
                     handlePointerMove(event.getX(i), event.getY(i), event.getPointerId(i))

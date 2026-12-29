@@ -261,3 +261,35 @@ TEST_F(UIGestureLifecycleTest, OmittingAPressedPlaceableCancelsTheGesture) {
     window->onPointerReleased({ point });
     EXPECT_EQ(*clicks, 1);
 }
+
+TEST_F(UIGestureLifecycleTest, SystemCancellationNeedsNoReleaseAndAllowsReusedFinger) {
+    auto finger = APointerIndex::finger(0);
+    auto doubleClicks = _new<int>(0);
+    AObject::connect(child->doubleClicked, child, [doubleClicks] { ++*doubleClicks; });
+    window->onPointerPressed({ point, finger });
+    ASSERT_TRUE(source->pressed());
+    window->cancelPointerInput();
+    window->cancelPointerInput();
+    EXPECT_FALSE(child->isPressed());
+    EXPECT_FALSE(source->pressed());
+    EXPECT_FALSE(ripple->isRunning());
+    EXPECT_EQ(*clicks, 0);
+
+    window->onPointerPressed({ point, finger });
+    window->onPointerReleased({ point, finger });
+    EXPECT_EQ(*clicks, 1);
+    EXPECT_EQ(*doubleClicks, 0);
+    using enum aui::Interaction::Type;
+    EXPECT_THAT(*gestures, testing::ElementsAre(PRESS, CANCEL, PRESS, RELEASE));
+}
+
+TEST_F(UIGestureLifecycleTest, CancelledSecondReleaseCannotDoubleClick) {
+    auto doubleClicks = _new<int>(0);
+    AObject::connect(child->doubleClicked, child, [doubleClicks] { ++*doubleClicks; });
+    window->onPointerPressed({ point });
+    window->onPointerReleased({ point });
+    window->onPointerPressed({ point });
+    window->onPointerReleased({ .position = point, .triggerClick = false });
+    EXPECT_EQ(*clicks, 1);
+    EXPECT_EQ(*doubleClicks, 0);
+}
