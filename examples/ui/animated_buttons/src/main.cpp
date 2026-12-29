@@ -30,7 +30,7 @@ struct State {
 };
 
 _<AView> modeButton(_<State> state, Mode choice, AString text, _<RippleState> ripple = nullptr) {
-    auto input = _new<InteractionSource>();
+    auto input = _new<AInteractionSource>();
     auto color = animateAsState(AUI_REACT(
         input->pressed() ? 0x392693_rgb :
         input->hovered() ? 0x7756ed_rgb :

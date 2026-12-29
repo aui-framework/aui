@@ -17,7 +17,7 @@ struct TextField {
     static _<AViewContainer> render(TextField p) {
         using namespace ass;
         using aui::operator+=;
-        auto interactions = _new<aui::InteractionSource>();
+        auto interactions = _new<AInteractionSource>();
         // The editor and label overlap so the entire field remains a hit target.
         // Inside the insets the floating label occupies the first line and the input the second.
         auto editor = aui::makeView(aui::BasicTextField {

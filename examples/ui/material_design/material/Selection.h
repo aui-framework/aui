@@ -51,7 +51,7 @@ inline _<AViewContainer> selection(
     AString label, std::function<void()> onClick) {
     using namespace ass;
     using aui::operator+=;
-    auto interactions = _new<aui::InteractionSource>();
+    auto interactions = _new<AInteractionSource>();
     auto action = aui::Modifier {} | FixedSize { {}, layout::TOUCH_TARGET }
                   | ACursor::POINTER | Clickable { .interactionSource = interactions, .onClick = std::move(onClick) };
     return aui::Horizontal { .modifier = AUI_REACT(action | *modifier) } += {

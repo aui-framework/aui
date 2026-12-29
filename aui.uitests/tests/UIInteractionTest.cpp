@@ -12,7 +12,7 @@ using namespace ass;
 namespace {
 class UIInteractionTest : public testing::UITest {
 protected:
-    _<InteractionSource> source = _new<InteractionSource>();
+    _<AInteractionSource> source = _new<AInteractionSource>();
     _<AView> view = _new<AView>();
 
     void SetUp() override {
@@ -181,7 +181,7 @@ TEST_F(UIInteractionTest, RebuiltChainsKeepOneSubscriptionAndDetachFromOldSource
 
     auto presses = _new<int>(0);
     auto effect = _new<AView>();
-    auto observe = [&](const _<InteractionSource>& interactions) {
+    auto observe = [&](const _<AInteractionSource>& interactions) {
         Modifier chain = Clickable { .interactionSource = interactions };
         chain.indication([presses](AView&, std::unique_ptr<Indication>) {
             return std::make_unique<Counter>(presses);
@@ -194,7 +194,7 @@ TEST_F(UIInteractionTest, RebuiltChainsKeepOneSubscriptionAndDetachFromOldSource
     view->onPointerPressed({ { 1, 2 } });
     view->onPointerReleased({ { 1, 2 } });
     EXPECT_EQ(*presses, 1);
-    observe(_new<InteractionSource>());
+    observe(_new<AInteractionSource>());
     view->onPointerPressed({ { 1, 2 } });
     EXPECT_EQ(*presses, 1);
     effect->onPointerPressed({ { 3, 4 } });

@@ -21,14 +21,16 @@ struct Interaction {
     glm::vec2 position {};
 };
 
+}   // namespace aui
+
 /**
  * @brief Shared input state for one or more clickable views.
  * @details
  * Read the three predicates in AUI_REACT, or observe the interaction signal for individual contacts.
  * A shared source stays pressed until the last pointer is released or cancelled.
  */
-class API_AUI_VIEWS InteractionSource final : public AObject {
-    friend class detail::InteractionBinding;
+class API_AUI_VIEWS AInteractionSource final : public AObject {
+    friend class aui::detail::InteractionBinding;
 
 public:
     [[nodiscard]] bool pressed() const noexcept { return *mPresses != 0; }
@@ -36,16 +38,17 @@ public:
     [[nodiscard]] bool focused() const noexcept { return *mFocuses != 0; }
 
 signals:
-    emits<Interaction> interaction;
+    emits<aui::Interaction> interaction;
 
 private:
     AProperty<unsigned> mPresses = 0u;
     AProperty<unsigned> mHovers = 0u;
     AProperty<unsigned> mFocuses = 0u;
 
-    void publish(const Interaction& event);
+    void publish(const aui::Interaction& event);
 };
 
+namespace aui {
 /** A visual response to user input. Each view owns its own instance. */
 class Indication {
 public:

@@ -11,11 +11,11 @@ before the corners finish moving to reverse the spring.
 
 ## One source for input
 
-Each button creates its own `InteractionSource`. The source exposes the current state and a stream of events.
+Each button creates its own `AInteractionSource`. The source exposes the current state and a stream of events.
 Use the state to choose a color and the events when the exact contact position matters.
 
 ```cpp
-auto input = _new<aui::InteractionSource>();
+auto input = _new<AInteractionSource>();
 auto style = aui::Modifier {}
     | ass::Clickable { .interactionSource = input, .onClick = save }
     | AUI_REACT(ass::BackgroundSolidV2 {

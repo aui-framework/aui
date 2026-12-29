@@ -11,7 +11,7 @@ move toward their new radius. Click **Read** during the transition to see the sp
 ## Follow the pointer
 
 1. AUI delivers the pointer position in the receiving view's local pixels. The origin is its upper left corner.
-2. `Clickable` publishes a press to the supplied `InteractionSource`. The event carries the position and pointer ID.
+2. `Clickable` publishes a press to the supplied `AInteractionSource`. The event carries the position and pointer ID.
 3. `Ripple` reads that event to start the wave. The color expression reads `pressed()` and `hovered()` from
    the same source. A focus border can use `focused()`.
 4. A release or cancellation ends the press. The click handler runs on successful activation. A keyboard click

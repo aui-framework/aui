@@ -21,7 +21,7 @@ struct Button {
     static _<AViewContainer> render(Button p) {
         using namespace ass;
         using aui::operator+=;
-        auto interactions = _new<aui::InteractionSource>();
+        auto interactions = _new<AInteractionSource>();
         auto shape = AShapeRoundedRectangle { layout::BUTTON_RADIUS };
         auto ink = p.style == Style::FILLED ? color::ON_PRIMARY : color::PRIMARY;
         auto padding = p.style == Style::TEXT ? layout::TEXT_BUTTON_PADDING : layout::BUTTON_PADDING;

@@ -4,10 +4,10 @@
 #include "Theme.h"
 #include <AUI/ASS/Property/Clickable.h>
 #include <AUI/ASS/Property/Cursor.h>
-#include <AUI/Util/Declarative/InteractionSource.h>
+#include <AUI/Util/Declarative/AInteractionSource.h>
 
 namespace material {
-inline AColor stateLayer(AColor tint, const aui::InteractionSource& interactions) {
+inline AColor stateLayer(AColor tint, const AInteractionSource& interactions) {
     if (interactions.pressed() || interactions.focused()) {
         return tint.transparentize(0.88f);
     }

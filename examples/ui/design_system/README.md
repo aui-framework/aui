@@ -33,7 +33,7 @@ Font sizes live in `my_org::typography` in points. Layout distances use density-
 
 ## Follow the interactions
 
-- **Button.h** shares one `InteractionSource` between `Clickable`, the gradient and the ripple. Hover lightens
+- **Button.h** shares one `AInteractionSource` between `Clickable`, the gradient and the ripple. Hover lightens
   both gradient stops. A press darkens them and starts a wave under the pointer.
 - **TextField.h** places the prefix next to a `BasicTextField`. Clicking the prefix focuses the editor.
   The prefix stays out of the selected text.

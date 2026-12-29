@@ -9,7 +9,7 @@
 #include <AUI/ASS/Property/MinSize.h>
 #include <AUI/ASS/Property/Padding.h>
 #include <AUI/ASS/Property/Ripple.h>
-#include <AUI/Util/Declarative/InteractionSource.h>
+#include <AUI/Util/Declarative/AInteractionSource.h>
 #include <AUI/View/AButton.h>
 
 namespace my_org {
@@ -30,7 +30,7 @@ struct Button {
                 aui::singleContent(std::move(content)),
             });
 
-        auto interactions = _new<aui::InteractionSource>();
+        auto interactions = _new<AInteractionSource>();
         auto [modifier, start, end, onClick] = std::move(p);
         auto style = Modifier {} | MinSize { {}, layout::BUTTON_HEIGHT }
                      | Padding { layout::CONTROL_PADDING, layout::BUTTON_INSET } | ACursor::POINTER
@@ -41,7 +41,7 @@ struct Button {
     }
 
 private:
-    static ass::BackgroundGradientV2 gradient(AColor start, AColor end, const aui::InteractionSource& interactions) {
+    static ass::BackgroundGradientV2 gradient(AColor start, AColor end, const AInteractionSource& interactions) {
         auto tint = [&](AColor color) {
             if (interactions.pressed()) {
                 return color.darker(colors::PRESS_SHADE);

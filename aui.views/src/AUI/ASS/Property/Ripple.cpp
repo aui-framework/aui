@@ -3,7 +3,7 @@
 
 #include <AUI/Render/RenderHints.h>
 #include <AUI/View/AView.h>
-#include <AUI/Util/Declarative/InteractionSource.h>
+#include <AUI/Util/Declarative/AInteractionSource.h>
 
 namespace aui {
 RippleState::RippleState(std::chrono::milliseconds duration, _<AAnimationClock> clock)

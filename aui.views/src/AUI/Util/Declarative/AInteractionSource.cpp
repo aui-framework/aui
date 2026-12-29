@@ -43,8 +43,8 @@ Modifier operator|(Modifier modifier, Clickable clickable) {
 }
 }   // namespace ass
 
-namespace aui {
-void InteractionSource::publish(const Interaction& event) {
+void AInteractionSource::publish(const aui::Interaction& event) {
+    using aui::Interaction;
     switch (event.type) {
         case Interaction::HOVER_ENTER: mHovers += 1u; break;
         case Interaction::HOVER_EXIT: mHovers -= 1u; break;
@@ -57,6 +57,7 @@ void InteractionSource::publish(const Interaction& event) {
     emit interaction(event);
 }
 
+namespace aui {
 namespace detail {
 InteractionBinding::~InteractionBinding() { reset(); }
 
