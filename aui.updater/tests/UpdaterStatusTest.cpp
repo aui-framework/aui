@@ -39,15 +39,11 @@ class MyUpdater : public AUpdater {
 public:
     MyUpdater() {
         ON_CALL(*this, checkForUpdatesImpl()).WillByDefault([] {
-            AFuture<void> f;
-            f.supplyValue();
-            return f;
+            return AFuture<>::fromValue();
         });
 
         ON_CALL(*this, downloadUpdateImpl(testing::_)).WillByDefault([] {
-            AFuture<void> f;
-            f.supplyValue();
-            return f;
+            return AFuture<>::fromValue();
         });
     }
 
@@ -60,6 +56,7 @@ TEST_F(UpdaterStatusTest, Test1) {
     auto mUpdater = _new<MyUpdater>();
 
     // AUI_DOCS_CODE_BEGIN
+    // [updater_status_ui] // HIDE
     auto project = [updater = mUpdater](const std::any& status) -> _<AView> {
         if (std::any_cast<AUpdater::StatusIdle>(&status)) {
             return Button { .onClick = [updater] { updater->checkForUpdates(); } } += {
@@ -83,6 +80,7 @@ TEST_F(UpdaterStatusTest, Test1) {
         return nullptr;
     };
     setContent(*mTestWindow, Dynamic { .content = AUI_REACT(project(*mUpdater->status)) });
+    // [updater_status_ui] // HIDE
     // AUI_DOCS_CODE_END
     mUpdater->status = AUpdater::StatusIdle {};
 

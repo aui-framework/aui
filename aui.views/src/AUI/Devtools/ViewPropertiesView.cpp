@@ -16,8 +16,10 @@
 #include <range/v3/all.hpp>
 
 #include "ViewPropertiesView.h"
+#include "InspectorRenderers.h"
 #include <AUI/ASS/ASS.h>
 #include <AUI/Common/IStringable.h>
+#include <AUI/Logging/ALogger.h>
 #include <AUI/Platform/AClipboard.h>
 #include <AUI/Reflect/AReflect.h>
 #include <AUI/Traits/iterators.h>
@@ -35,9 +37,23 @@
 #include "AUI/View/AGroupBox.h"
 #include "AUI/Common/AString.h"
 #include "AUI/View/AForEachUI.h"
+#include "AUI/View/ANumberPicker.h"
+
+#include <chrono>
 
 using namespace ass;
 using namespace aui;
+using namespace std::chrono;
+
+namespace {
+void logDurationIfNonZero(const char* phase, high_resolution_clock::time_point start) {
+    const auto durationMs = duration_cast<milliseconds>(high_resolution_clock::now() - start).count();
+    if (durationMs == 0) {
+        return;
+    }
+    ALogger::info("ViewPropertiesView") << phase << " took " << durationMs << " ms";
+}
+}
 
 ViewPropertiesView::ViewPropertiesView(const _<AView>& targetView) {
     setCustomStyle({
@@ -58,16 +74,23 @@ ViewPropertiesView::ViewPropertiesView(const _<AView>& targetView) {
     setTargetView(targetView);
 }
 
-void ViewPropertiesView::setTargetView(const _<AView>& targetView) {
-    if (!targetView) {
-        return;
-    }
-    AUI_NULLSAFE(targetView->getWindow())->profiling()->highlightView = targetView;
-    AUI_NULLSAFE(targetView->getWindow())->redraw();
+glm::ivec2 ViewPropertiesView::onIntrinsicMeasure(AConstraints constraints) {
+    const auto start = high_resolution_clock::now();
+    auto result = AViewContainer::onIntrinsicMeasure(constraints);
+    logDurationIfNonZero(("measure " + std::to_string(constraints.maxInline) + " " + std::to_string(constraints.maxBlock)).c_str(), start);
+    return result;
+}
 
-    mTargetView = targetView;
-    if (!targetView)
-        return;
+void ViewPropertiesView::setTargetView(const _<AView>& targetView) {
+  if (!targetView) {
+    return;
+  }
+  AUI_NULLSAFE(targetView->getWindow())->profiling()->highlightView = targetView;
+  AUI_NULLSAFE(targetView->getWindow())->flagRedraw();
+
+  mTargetView = targetView;
+  if (!targetView)
+    return;
 
     ADeque<ass::legacy::IPropertyBase*> applicableDeclarations;
 
@@ -79,9 +102,22 @@ void ViewPropertiesView::setTargetView(const _<AView>& targetView) {
             Button { .onClick = [addressStr] { AClipboard::copyToClipboard(addressStr); } } += {
                 Label { .text = "Copy" },
             },
+            Button { .onClick = [targetView] { targetView->requestLayout(); } } += {
+                Label { .text = "Request Layout" },
+            },
         },
-        Label { .text = AUI_REACT("Min size = {}px"_format(targetView->getMinimumSize())) },
-        Label { .text = AUI_REACT("Size = {}px"_format(targetView->size())) },
+        aui::inspector::render(targetView->debugInspectorInfo()),
+        Label { .text = AUI_REACT("Compute min size = {}px"_format(targetView->computeMinMaxAxis().min)) },
+        Label { .text = AUI_REACT("Compute max size = {}px"_format(targetView->computeMinMaxAxis().max)) },
+        Label { .text = AUI_REACT("Measure (width -1) = {}px"_format(targetView->measure(AConstraints {}))) },
+        Label { .text = AUI_REACT("Measure (width 0) = {}px"_format(targetView->measure(AConstraints::fixedInline(0)))) },
+        Label { .text = AUI_REACT("Measure (w 256 h 40) = {}px"_format(targetView->measure(AConstraints { .maxInline = 256,
+                                                                                                      .maxBlock = 40 }))) },
+        Label { .text = AUI_REACT("Measure (width 256) = {}px"_format(targetView->measure(AConstraints { .maxInline = 256 }))) },
+        Label { .text = AUI_REACT("Measure (width 512) = {}px"_format(targetView->measure(AConstraints { .maxInline = 512 }))) },
+        Label { .text = AUI_REACT("Measure (height 512) = {}px"_format(targetView->measure(AConstraints { .maxBlock = 512 }))) },
+        Label { .text = AUI_REACT("Measure (w 512 h 512) = {}px"_format(targetView->measure(AConstraints {
+              .maxInline = 512, .maxBlock = 512 }))) },
         Vertical {} += {
             CheckBox {
                 .checked = AUI_REACT(targetView->enabled()),
@@ -89,16 +125,23 @@ void ViewPropertiesView::setTargetView(const _<AView>& targetView) {
             } += {
                 Label { .text = "Enabled" },
             },
-            CheckBox {
-                .checked = AUI_REACT(targetView->expanding() != glm::ivec2(0)),
-                .onCheckedChange = [targetView](bool expanding) {
-                    targetView->expanding() = glm::ivec2(expanding ? 1 : 0);
-                },
-            } += {
+            Horizontal {} += {
                 Label { .text = "Expanding" },
+                _new<ANumberPicker>().connect(&ANumberPicker::valueChanged, [targetView](int64_t value) {
+                    targetView->expanding() = glm::ivec2(value, targetView->expanding()->y);
+                }) AUI_LET {
+                    it->setMin(0);
+                    it->setValue(targetView->expanding()->x);
+                },
+                _new<ANumberPicker>().connect(&ANumberPicker::valueChanged, [targetView](int64_t value) {
+                    targetView->expanding() = glm::ivec2(targetView->expanding()->x, value);
+                }) AUI_LET {
+                    it->setMin(0);
+                    it->setValue(targetView->expanding()->y);
+                },
             },
         },
-        AText::fromString((targetView->getAssNames() | ranges::to<AStringVector>()).join(", ")),
+        AText::fromString((targetView->getAssNames() | ranges::to<AStringVector>()).join(", "), { WordBreak::BREAK_ALL }),
         Button {
             .modifier = Enabled { !targetView->getAssNames().contains("DevtoolsTest") },
             .onClick = [this, targetView] {
@@ -122,7 +165,7 @@ void ViewPropertiesView::setTargetView(const _<AView>& targetView) {
         Label { .text = "{" } << ".declaration_br",
     };
 
-    displayApplicableRule(dst, applicableDeclarations, &targetView->getCustomAss());
+  displayApplicableRule(dst, applicableDeclarations, &targetView->getCustomAss());
 
     for (const auto& r : aui::reverse_iterator_wrap(targetView->getAssHelper()->getPossiblyApplicableRules())) {
         if (r.getSelector().isStateApplicable(targetView.get())) {
@@ -145,13 +188,13 @@ void ViewPropertiesView::setTargetView(const _<AView>& targetView) {
     dst->addView(_new<ALabel>("}") << ".declaration_br");
     aui::setContent(*mScrollContents, std::move(dst));
 
-    applyGeometryToChildrenIfNecessary();
-    redraw();
+  redraw();
 }
 
 void ViewPropertiesView::displayApplicableRule(
     const _<AViewContainer>& dst, ADeque<ass::legacy::IPropertyBase*>& applicableDeclarations,
     const ass::PropertyList* rule) {
+    const auto start = high_resolution_clock::now();
     for (const auto& decl : rule->declarations()) {
         applicableDeclarations.push_front(decl.get());
         dst->addView(_new<ALabel>(IStringable::toString(decl)) AUI_OVERRIDE_STYLE { Opacity { 0.7f } });
@@ -162,13 +205,15 @@ void ViewPropertiesView::displayApplicableRule(
     dst->addView(
         _new<AHDividerView>()
             AUI_OVERRIDE_STYLE { BackgroundSolid { 0x505050_rgb }, Margin { 5_dp, 0 }, MinSize { {}, 10_dp } });
+    logDurationIfNonZero("displayApplicableRule", start);
 }
 
 void ViewPropertiesView::requestTargetUpdate() {
+    const auto start = high_resolution_clock::now();
     if (auto targetView = mTargetView.lock()) {
         if (auto targetWindow = targetView->getWindow()) {
-            targetWindow->applyGeometryToChildrenIfNecessary();
-            targetWindow->redraw();
+            targetWindow->flagRedraw();
         }
     }
+    logDurationIfNonZero("requestTargetUpdate", start);
 }

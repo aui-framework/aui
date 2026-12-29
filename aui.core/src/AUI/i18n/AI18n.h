@@ -23,6 +23,22 @@
 /**
  * @brief Provides i18n (internationalization) support.
  * @ingroup core
+ * @details
+ * Add a key and translation to your application's `lang/en-US.lang` asset.
+ *
+ * ```text
+ * welcome.title=Welcome
+ * ```
+ *
+ * Look up the key with `_i18n`. A missing key returns the literal itself.
+ *
+ * ```cpp
+ * #include <AUI/i18n/AI18n.h>
+ *
+ * AString welcomeTitle() {
+ *     return "welcome.title"_i18n;
+ * }
+ * ```
  */
 class API_AUI_CORE AI18n {
     friend class Lang;

@@ -26,8 +26,8 @@ using namespace aui;
 class MockedViewContainer: public AViewContainer {
 public:
     MockedViewContainer() {
-        ON_CALL(*this, setSize).WillByDefault([this](glm::ivec2 size) {
-            AViewContainer::setSize(size);
+        connect(geometryChanged, this, [this](glm::ivec2, glm::ivec2 size) {
+            onSizeChanged(size);
         });
 
         setContents(
@@ -39,10 +39,10 @@ public:
         *this << ".container";
         setCustomStyle({ ass::BackgroundSolid{ AColor::BLUE } });
     
-        EXPECT_CALL(*this, setSize(testing::_)).Times(testing::AtLeast(1));
+        EXPECT_CALL(*this, onSizeChanged(testing::_)).Times(testing::AtLeast(1));
     }
 
-    MOCK_METHOD(void, setSize, (glm::ivec2), (override));
+    MOCK_METHOD(void, onSizeChanged, (glm::ivec2));
     _<ALabel> mBigContent;
     _<ALabel> mBottomLabel;
 };
@@ -54,7 +54,7 @@ protected:
     class TestWindow: public AWindow {
     public:
         TestWindow(): AWindow("Test window", 200_dp, 100_dp) {
-            setContent(*this, ScrollArea { .modifier = ass::MinSize { 100_dp }, .state = mScrollArea } += {
+            setContent(*this, ScrollArea { .modifier = ass::FixedSize { 180_dp, 80_dp }, .state = mScrollArea } += {
                 mMockedContainer = _new<MockedViewContainer>(),
             });
         }
@@ -80,20 +80,22 @@ protected:
     }
 };
 
+// [scroll]
 TEST_F(UIScrollTest, ContainedViewExpanded) {
     By::name(".scroll-area").perform(scroll({0, 500}));
     (By::name(".container") | By::name(".scroll-area")).check(areBottomAligned());
 }
+// [scroll]
 
 TEST_F(UIScrollTest, ScrollTo1) {
-    mTestWindow->applyGeometryToChildrenIfNecessary();
+    uitest::frame();
     By::text("Bottom").check(isBottomBelowBottomOf(By::name(".scroll-viewport")));
     mTestWindow->mScrollArea->scrollTo(mTestWindow->mMockedContainer->mBottomLabel);
     (By::text("Bottom") | By::name(".scroll-viewport")).check(areBottomAligned());
 }
 
 TEST_F(UIScrollTest, ScrollTo2) {
-    mTestWindow->applyGeometryToChildrenIfNecessary();
+    uitest::frame();
     mTestWindow->mScrollArea->scrollTo(mTestWindow->mMockedContainer->mBottomLabel);
     By::text("Content").check(isTopAboveTopOf(By::name(".scroll-area")), "first check");
     mTestWindow->mScrollArea->scrollTo(mTestWindow->mMockedContainer->mBigContent);
@@ -166,8 +168,9 @@ TEST_F(UIScrollChrome, CustomFrameAndScrollbars) {
             frame->addView(horizontal = _new<TestScrollbar>(scrollState, ALayoutDirection::HORIZONTAL));
             return frame;
         });
+    area->setModifier(Modifier {} | ass::FixedSize { 180_dp, 80_dp });
     setContent(*window, area);
-    window->applyGeometryToChildrenIfNecessary();
+    uitest::frame();
     ASSERT_GT(state->horizontal.metrics()->maximum(), 0);
     ASSERT_GT(state->vertical.metrics()->maximum(), 0);
 

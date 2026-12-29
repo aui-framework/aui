@@ -5,10 +5,10 @@ elements to create a visual container, defining the outer appearance of each AVi
 
 ## Box key components
 
-- **View's content box**: the area are whose size is defined by [AView::getContentMinimumSize()] and
-  [AView::getContentSize()]. The content area is the innermost area, wrapping view's specific contents only (i.e,
-  label's text); control it by implementing [AView::getContentMinimumWidth()] and
-  [AView::getContentMinimumHeight()].
+- **View's content box**: the area are whose size is defined by [AView::measure()] and
+  [AView::computeMinMaxAxis()]. The content area is the innermost area, wrapping view's specific contents only (i.e,
+  label's text); control it by implementing AView::onIntrinsicMeasure() and
+  AView::onComputeIntrinsicMinMaxAxis().
 - **View's box**: the area whose size is defined by AView::size(). Use [ass::FixedSize], [ass::MinSize] and
   [ass::MaxSize] to define an acceptable size range. Use [ass::Padding] to add a blank space between view's box
   and view's context box.
@@ -28,5 +28,25 @@ elements to create a visual container, defining the outer appearance of each AVi
   [layout managers](layout-managers.md) tend to honor children margins; with an exception to [AWindow] (it's
   margin has no effect) and [AAbsoluteLayout] (positioning and sizing is defined manually). As an AUI user, you
   wouldn't need to bother about that unless you are implementing custom layout manager.
+
+## Set the label's box
+
+Use padding to separate the text from the border. The margin adds space around the whole label.
+
+```cpp
+#include <AUI/ASS/ASS.h>
+#include <AUI/ASS/Property/BackgroundSolidV2.h>
+#include <AUI/View/ALabel.h>
+
+_<AView> statusBadge() {
+    using namespace aui;
+    using namespace ass;
+    return Label {
+        .modifier = Modifier {} | Padding { 8_dp } | Border { 1_dp, 0x426553_rgb } |
+                    BackgroundSolidV2 { 0xc3ebd7_rgb } | Margin { 4_dp },
+        .text = "Ready",
+    };
+}
+```
 
 <!-- aui:parse_tests aui.uitests/tests/UIAssSizingModel.cpp -->

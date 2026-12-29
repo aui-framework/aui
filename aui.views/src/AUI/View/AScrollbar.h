@@ -28,23 +28,34 @@ class AScrollAreaState;
 
 class AScrollbarButton: public AView {
 public:
-    AScrollbarButton() {
+    explicit AScrollbarButton(AScrollbar& scrollbar) : mScrollbar(scrollbar) {}
 
-    }
+    void onLayout(glm::ivec2 size) override;
+
+private:
+    AScrollbar& mScrollbar;
 };
 class AScrollbarHandle: public AView {friend class API_AUI_VIEWS AScrollbar;
 
 private:
-    int mScrollOffset = 0;
     bool mDragging = false;
+    int mInitialScroll = 0;
+    glm::vec2 mInitialMousePos;
 
 public:
-    void setSize(glm::ivec2 size) override;
+    glm::ivec2 onIntrinsicMeasure(AConstraints constraints) override;
+    AMinMaxAxis onComputeIntrinsicMinMaxAxis(int height) override;
+    void onLayout(glm::ivec2 size) override;
     void onPointerMove(glm::vec2 pos, const APointerMoveEvent& event) override;
     void onPointerPressed(const APointerPressedEvent& event) override;
     void onPointerReleased(const APointerReleasedEvent& event) override;
     void setOverridenSize(int overridenSize) {
+        if (mOverridenSize == overridenSize) {
+            return;
+        }
         mOverridenSize = overridenSize;
+        requestLayout();
+        redraw();
     }
 
 private:
@@ -59,14 +70,7 @@ public:
     AScrollbarOffsetSpacer(): ASpacerExpanding(0, 0) {
 
     }
-
-    int getMinimumWidth() override {
-        return 0;
-    }
-
-    int getMinimumHeight() override {
-        return 0;
-    }
+    AMinMaxAxis onComputeIntrinsicMinMaxAxis(int height) override { return {}; }
 };
 
 /**
@@ -80,6 +84,7 @@ public:
  */
 class API_AUI_VIEWS AScrollbar: public AViewContainerBase {
     friend class AScrollbarHandle;
+    friend class AScrollbarButton;
 public:
 
     explicit AScrollbar(ALayoutDirection direction = ALayoutDirection::VERTICAL);
@@ -118,6 +123,8 @@ public:
         }
     }
 
+    [[nodiscard]] ass::ScrollbarAppearance::AxisValue appearance() const noexcept { return mAppearance; }
+
     void setAppearance(ass::ScrollbarAppearance::AxisValue appearance);
 
     /** @brief Bind the default scrollbar to the matching axis of a scroll area. */
@@ -137,7 +144,9 @@ public:
 
     void onPointerPressed(const APointerPressedEvent& event) override;
 
-    void setSize(glm::ivec2 size) override;
+    void onLayout(glm::ivec2 size) override;
+    glm::ivec2 onIntrinsicMeasure(AConstraints constraints) override;
+    AMinMaxAxis onComputeIntrinsicMinMaxAxis(int height) override;
 
     static const _<ATimer>& buttonTimer();
 
@@ -179,7 +188,17 @@ protected:
     void scrollForward();
     void scrollBackward();
 
-    void handleScrollbar(int s);
+    void handleScrollbar(float delta, int baseScroll);
+
+    /**
+     * @brief Shrinks the child so that it does not stick out of our cross axis.
+     * @details
+     * ass::FixedSize is law for AView::setSize, so a scrollbar that was laid out thinner than its chrome (i.e. an
+     * ass::FixedSize on the scrollbar itself) would have its arrows and handle sticking out. Writing the cross axis
+     * into the child's own fixed size instead would feed back into AScrollbar::chromeThickness, making this scrollbar
+     * remember its previous thickness, see AScrollbar::onLayout.
+     */
+    void squeezeIntoCrossAxis(AView& child) const noexcept;
 
 
 private:
@@ -199,6 +218,9 @@ private:
     AOptional<StickToEnd> mStickToEnd;
     bool mSynchronizingScrollArea = false;
     ass::ScrollbarAppearance::AxisValue mAppearance = ass::ScrollbarAppearance::ON_DEMAND;
+
+    int getMeasuredButtonOccupiedSpace(const _<AView>& view) const;
+    int getMeasuredHandleOccupiedSpace() const;
+    int chromeThickness() const;
+    int minimumChromeLength() const;
 };
-
-

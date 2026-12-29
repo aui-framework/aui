@@ -42,8 +42,8 @@ struct CRUDState {
     bool isUpdateAvailable() const { return isCreateAvailable() && isDeleteAvailable(); }
 
     void createClicked() {
-        users.writeScope() << aui::ptr::manage_shared(new User {
-          .name = std::exchange(editedUser.name, {}), .surname = std::exchange(editedUser.surname, {}) });
+        users.writeScope() << aui::ptr::manage_shared(
+            new User { .name = std::exchange(editedUser.name, {}), .surname = std::exchange(editedUser.surname, {}) });
     }
 
     void updateClicked() {
@@ -61,8 +61,8 @@ class CRUDWindow : public AWindow {
 public:
     CRUDWindow() : AWindow("AUI - 7GUIs - CRUD", 300_dp, 200_dp) {
         setExtraStylesheet(AStylesheet { {
-          c("selected"),
-          BackgroundSolid { AColor::BLUE.transparentize(0.5f) },
+            c("selected"),
+            BackgroundSolid { AColor::BLUE.transparentize(0.5f) },
         } });
 
         auto state = _new<CRUDState>();
@@ -85,51 +85,53 @@ public:
         auto browser = Vertical { .modifier = Modifier {} | Expanding {} | LayoutSpacing { 4_dp } } += {
             Horizontal { .modifier = LayoutSpacing { 4_dp } } +=
             {
-              Label { .text = "Filter prefix:" },
-              TextField {
-                .modifier = Expanding { 1, 0 },
-                .text = AUI_REACT(state->filterPrefix),
-                .onTextChanged = [state](AString text) { state->filterPrefix = std::move(text); },
-              },
+                Label { .text = "Filter prefix:" },
+                TextField {
+                    .modifier = Expanding { 1, 0 },
+                    .text = AUI_REACT(state->filterPrefix),
+                    .onTextChanged = [state](AString text) { state->filterPrefix = std::move(text); },
+                },
             },
             ScrollArea { .modifier = BackgroundSolidV2 { AColor::WHITE } } +=
             {
-              users,
+                users,
             },
         };
 
         setContent(
             *this,
             Vertical { .modifier = LayoutSpacing { 4_dp } } += {
-              Horizontal { .modifier = Modifier {} | Expanding {} | LayoutSpacing { 4_dp } } +=
-              {
-                browser,
-                Centered { .modifier = Expanding {} } +=
+                Horizontal { .modifier = Modifier {} | Expanding {} | LayoutSpacing { 4_dp } } +=
                 {
-                  aui::form({
-                    { "Name:", _new<ATextField>() && state->editedUser.name },
-                    { "Surname:", _new<ATextField>() && state->editedUser.surname },
-                  }) AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
+                    browser,
+                    Centered { .modifier = Expanding {} } +=
+                    {
+                        /// [crud_form]
+                        aui::form({
+                            { "Name:", _new<ATextField>() && state->editedUser.name },
+                            { "Surname:", _new<ATextField>() && state->editedUser.surname },
+                        }) AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
+                        /// [crud_form]
+                    },
                 },
-              },
-              Horizontal { .modifier = LayoutSpacing { 4_dp } } +=
-              {
-                Button { .modifier = AUI_REACT(Modifier {} | Enabled(state->isCreateAvailable())),
-                         .onClick = [state] { state->createClicked(); } } +=
+                Horizontal { .modifier = LayoutSpacing { 4_dp } } +=
                 {
-                  Label { .text = "Create" },
+                    Button { .modifier = AUI_REACT(Modifier {} | Enabled(state->isCreateAvailable())),
+                             .onClick = [state] { state->createClicked(); } } +=
+                    {
+                        Label { .text = "Create" },
+                    },
+                    Button { .modifier = AUI_REACT(Modifier {} | Enabled(state->isUpdateAvailable())),
+                             .onClick = [state] { state->updateClicked(); } } +=
+                    {
+                        Label { .text = "Update" },
+                    },
+                    Button { .modifier = AUI_REACT(Modifier {} | Enabled(state->isDeleteAvailable())),
+                             .onClick = [state] { state->deleteClicked(); } } +=
+                    {
+                        Label { .text = "Delete" },
+                    },
                 },
-                Button { .modifier = AUI_REACT(Modifier {} | Enabled(state->isUpdateAvailable())),
-                         .onClick = [state] { state->updateClicked(); } } +=
-                {
-                  Label { .text = "Update" },
-                },
-                Button { .modifier = AUI_REACT(Modifier {} | Enabled(state->isDeleteAvailable())),
-                         .onClick = [state] { state->deleteClicked(); } } +=
-                {
-                  Label { .text = "Delete" },
-                },
-              },
             });
     }
 };

@@ -18,6 +18,7 @@
 #include <AUI/Util/AMetric.h>
 #include "IProperty.h"
 #include <AUI/Util/Declarative/Modifier.h>
+#include "AUI/Common/IStringable.h"
 
 namespace ass {
 
@@ -33,7 +34,7 @@ namespace ass {
 
     namespace legacy {
         template<>
-        struct API_AUI_VIEWS Property<FontSize>: IPropertyBase {
+        struct API_AUI_VIEWS Property<FontSize>: IPropertyBase, IStringable {
         private:
             FontSize mInfo;
 
@@ -47,6 +48,10 @@ namespace ass {
             [[nodiscard]]
             const auto& value() const noexcept {
                 return mInfo;
+            }
+
+            AString toString() const override {
+                return "FontSize({})"_format(mInfo.size);
             }
         };
     }

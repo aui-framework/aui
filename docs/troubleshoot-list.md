@@ -22,6 +22,27 @@ See also: [aui-assets]
    also with the final executable (`PUBLIC` linking does not solve this issue on Linux).
 4. Try using [WHOLEARCHIVE] flag.
 
+## MSVC internal compiler error C1001 { #MSVC_C1001 }
+
+MSVC v142 can crash when compiling C++20 designated initializers in nested UI components.
+Install the v143 toolset or newer and configure a fresh build directory.
+
+```sh
+cmake -S . -B build-v143 -G "Visual Studio 17 2022" -A x64 -T v143
+cmake --build build-v143 --config Debug
+```
+
+## Unresolved `__std_*` symbols on MSVC
+
+Symptoms: linking fails with `unresolved external symbol __std_rotate` (`__std_search_1`, `__std_find_trivial_1`, etc.)
+referenced from a library of a dependency, i.e., `gtest.lib`.
+
+Cause: the dependency was built by a newer MSVC toolset than the one linking it. `<BUILD_SPECIFIER>` includes the
+compiler name but not its version, so [AUIB_CACHE] shared between toolsets gives binaries of one toolset to the other.
+
+Solution: use a separate cache per toolset. On CI, include the toolset in the cache key and do not fall back to a key of
+another toolset. Locally, set a different `AUIB_CACHE_DIR` or delete the affected package from the cache.
+
 ## Build cache invalidation { #BUILD_CACHE_INVALIDATION }
 
 Symptoms:

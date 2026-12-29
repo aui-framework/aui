@@ -34,3 +34,12 @@ AUI.Boot forwards `CMAKE_TOOLCHAIN_FILE` across all the dependencies.
 2. Since Xcode does not support CMake, you will have to compile AUI (and your C++ AUI application) by yourself (by
    creating Xcode rules or manually dropping compiled binaries to Xcode project).
 3. [Take a look](https://github.com/aui-framework/aui/blob/master/aui.views/src/AUI/Platform/ios/AUIViewController.mm) on how does AUI handles its routines on iOS and implement them by yourself in your project.
+
+On macOS, set `AUI_SOURCE_DIR` to the checkout that contains the toolchain. Configure your
+CMake project from the directory containing its `CMakeLists.txt`.
+
+```sh
+cmake -S . -B build-ios \
+  -DCMAKE_TOOLCHAIN_FILE="$AUI_SOURCE_DIR/cmake/toolchains/arm64-ios.cmake"
+cmake --build build-ios
+```

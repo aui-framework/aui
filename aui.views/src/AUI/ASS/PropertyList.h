@@ -60,7 +60,7 @@ namespace ass {
             } else {
                 using declaration_t = ass::legacy::Property<std::decay_t<T>>;
                 static_assert(aui::is_complete<declaration_t>,
-                              "ass::prop::Property template specialization is not defined for this declaration");
+                              "ass::legacy::Property template specialization is not defined for this declaration");
 
                 mProperties << _new<declaration_t>(t);
             }

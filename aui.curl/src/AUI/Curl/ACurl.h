@@ -270,6 +270,10 @@ public:
 
         /**
          * @brief Specifies acceptable response time.
+         * @details
+         * This is not a limit of the total request duration. It is the same as `withLowSpeedTime`: the request is
+         * aborted when the transfer speed stays below the low speed limit (1 KiB/s by default, see `withLowSpeedLimit`)
+         * for `timeout`. Large transfers that make progress are not interrupted.
          * @return this
          */
         Builder& withTimeout(std::chrono::seconds timeout);
@@ -424,7 +428,13 @@ public:
         };
 
         Builder& withHeaders(AVector<AString> headers) {
-            mHeaders = std::move(headers);
+            if (mHeaders.empty()) {
+                mHeaders = std::move(headers);
+            } else {
+                for (auto& h : headers) {
+                    mHeaders.push_back(std::move(h));
+                }
+            }
             return *this;
         }
 

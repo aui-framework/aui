@@ -17,7 +17,7 @@
 #include "AUI/Platform/AWindow.h"
 
 ScreenshotAnalyzer ScreenshotAnalyzer::makeScreenshot() {
-    return AWindow::current()->getRenderingContext()->makeScreenshot();
+    return ASurface::current()->getRenderingContext()->makeScreenshot();
 }
 
 ScreenshotAnalyzer ScreenshotAnalyzer::clip(const _<AView>& view) const {

@@ -28,7 +28,7 @@ class API_AUI_CORE AStringVector;
  * @brief Non-owning view into a UTF-8 string - a lightweight `const` reference to character data you don't own.
  * @ingroup core
  * @details
- * `AStringView` is the read-only counterpart to @ref AString. It inherits from `std::string_view` and holds
+ * `AStringView` is the read-only counterpart to [AString]. It inherits from `std::string_view` and holds
  * only a pointer and a length - **no heap allocation, no copy**. This makes it the correct type to use
  * for any function parameter that only needs to *read* a string, regardless of whether the caller holds
  * an `AString`, a `std::string`, a `const char*`, or a string literal.
@@ -59,7 +59,7 @@ class API_AUI_CORE AStringVector;
  *     return local.trim();    // dangling - local is destroyed on return
  * }
  * ```
- * When ownership is needed, convert to @ref AString explicitly:
+ * When ownership is needed, convert to [AString] explicitly:
  * ```cpp
  * AString owned = AString(view);
  * ```
@@ -83,11 +83,13 @@ class API_AUI_CORE AStringVector;
  * AStringView("bad").toInt()       // AOptional<int32_t>{nullopt}
  * ```
  *
- * @note Methods that must produce a new string - `uppercase()`, `lowercase()`, `replacedAll()`,
- * `split()`, `encode()` - return an @ref AString or @ref AStringVector and allocate only at that point.
- * Pure view operations (`trim`, `substr`, `startsWith`, `contains`) return `AStringView` and never allocate.
+ * !!! note
  *
- * @see AString, AUtf8View, AByteBuffer, AStringVector
+ *     Methods that must produce a new string - `uppercase()`, `lowercase()`, `replacedAll()`, `split()`, `encode()` -
+ *     return an [AString] or [AStringVector] and allocate only at that point. Pure view operations (`trim`, `substr`,
+ *     `startsWith`, `contains`) return `AStringView` and never allocate.
+ *
+ * See also: [AString], `AUtf8View`, [AByteBuffer], [AStringVector].
  */
 class API_AUI_CORE AStringView: public std::string_view {
 private:
@@ -165,12 +167,12 @@ public:
     /**
      * @brief Returns a substring `[pos, pos + count)`.
      * @param pos The starting position of the substring.
-     * @param count The number of characters to include in the substring.
+     * @param count The number of bytes to include in the substring.
      * If the requested substring extends past the end of the string, i.e. the count is greater than `size() - pos`
      * (e.g. if `count == npos`), the returned substring is `[pos, size())`.
      *
-     * Since AString encapsulates a UTF-8 encoded string, the returned substring is always valid UTF-8, hence, it
-     * operates on top of UTF-8 code points. `pos` and `count` are interpreted as code points positions, not as byte.
+     * `pos` and `count` are interpreted as byte positions. Be careful not to cut a multibyte character in half; use
+     * `utf8().substr()` to count in Unicode characters.
      */
     [[nodiscard]]
     constexpr AStringView substr(size_type pos = 0, size_type count = npos) const noexcept {
@@ -179,19 +181,19 @@ public:
 
     /**
      * @brief Encodes the string into a null-terminated byte buffer using the specified encoding.
-     * @sa bytes, toUtf16, toUtf32
+     * See also: `bytes`, `toUtf16`, `toUtf32`.
      */
     AByteBuffer encode(AStringEncoding encoding) const;
 
     /**
      * @brief Encodes the UTF-8 string into a UTF-16 string
-     * @sa bytes, encode
+     * See also: `bytes`, `encode`.
      */
     std::u16string toUtf16() const;
 
     /**
      * @brief Encodes the UTF-8 string into a UTF-32 string
-     * @sa bytes, encode
+     * See also: `bytes`, `encode`.
      */
     std::u32string toUtf32() const;
 
@@ -199,7 +201,47 @@ public:
         return *this;
     }
 
-    constexpr AStringView trimLeft(AChar symbol = ' ') const {
+    /**
+     * @brief Whitespace removed by trim(), trimLeft() and trimRight() without arguments: space, `\t`, `\n`, `\v`,
+     * `\f`, `\r` (like `str.strip()` in Python).
+     */
+    static constexpr const char* WHITESPACE = " \t\n\v\f\r";
+
+    /**
+     * @brief Removes leading whitespace (WHITESPACE).
+     * @return view without leading whitespace.
+     */
+    constexpr AStringView trimLeft() const {
+        return trimLeft(AStringView(WHITESPACE));
+    }
+
+    /**
+     * @brief Removes trailing whitespace (WHITESPACE).
+     * @return view without trailing whitespace.
+     */
+    constexpr AStringView trimRight() const {
+        return trimRight(AStringView(WHITESPACE));
+    }
+
+    /**
+     * @brief Removes leading and trailing whitespace (WHITESPACE), line breaks included.
+     * @return trimmed view.
+     *
+     * ```cpp
+     * AStringView("  a b  ").trim();       // "a b"
+     * AStringView("\t a \r\n").trim();     // "a"
+     * ```
+     */
+    constexpr AStringView trim() const {
+        return trim(AStringView(WHITESPACE));
+    }
+
+    /**
+     * @brief Removes leading occurrences of `symbol`.
+     * @param symbol symbol to remove.
+     * @return view without leading `symbol`s.
+     */
+    constexpr AStringView trimLeft(AChar symbol) const {
         for (auto i = begin(); i != end(); ++i) {
             if (*i != symbol) {
                 return AStringView(&*i, static_cast<size_t>(end() - i));
@@ -208,7 +250,27 @@ public:
         return {};
     }
 
-    constexpr AStringView trimRight(AChar symbol = ' ') const {
+    /**
+     * @brief Removes leading symbols that belong to the set `symbols` (like `str.lstrip(chars)` in Python).
+     * @param symbols set of symbols to remove. Not a prefix: any symbol of this string is removed in any order and
+     * quantity. Empty set removes nothing.
+     * @return view without leading `symbols`.
+     */
+    constexpr AStringView trimLeft(AStringView symbols) const {
+        for (auto i = begin(); i != end(); ++i) {
+            if (!containsSymbol(symbols, *i)) {
+                return AStringView(&*i, static_cast<size_t>(end() - i));
+            }
+        }
+        return {};
+    }
+
+    /**
+     * @brief Removes trailing occurrences of `symbol`.
+     * @param symbol symbol to remove.
+     * @return view without trailing `symbol`s.
+     */
+    constexpr AStringView trimRight(AChar symbol) const {
         for (auto i = rbegin(); i != rend(); ++i) {
             if (*i != symbol) {
                 return AStringView(data(), static_cast<size_t>(i.base() - begin()));
@@ -217,8 +279,45 @@ public:
         return {};
     }
 
-    constexpr AStringView trim(AChar symbol = ' ') const {
+    /**
+     * @brief Removes trailing symbols that belong to the set `symbols` (like `str.rstrip(chars)` in Python).
+     * @param symbols set of symbols to remove. Not a suffix: any symbol of this string is removed in any order and
+     * quantity. Empty set removes nothing.
+     * @return view without trailing `symbols`.
+     */
+    constexpr AStringView trimRight(AStringView symbols) const {
+        for (auto i = rbegin(); i != rend(); ++i) {
+            if (!containsSymbol(symbols, *i)) {
+                return AStringView(data(), static_cast<size_t>(i.base() - begin()));
+            }
+        }
+        return {};
+    }
+
+    /**
+     * @brief Removes leading and trailing occurrences of `symbol`.
+     * @param symbol symbol to remove.
+     * @return trimmed view.
+     * @details
+     * Removes only the single symbol. To remove whitespace, use trim(); several symbols at once, trim(AStringView).
+     */
+    constexpr AStringView trim(AChar symbol) const {
         return trimLeft(symbol).trimRight(symbol);
+    }
+
+    /**
+     * @brief Removes leading and trailing symbols that belong to the set `symbols` (like `str.strip(chars)` in
+     * Python).
+     * @param symbols set of symbols to remove. Any symbol of this string is removed in any order and quantity.
+     * @return trimmed view.
+     *
+     * ```cpp
+     * AStringView(" \t a b \r\n").trim(" \t\r\n"); // "a b"
+     * AStringView("xyhixyx").trim("xy");           // "hi"
+     * ```
+     */
+    constexpr AStringView trim(AStringView symbols) const {
+        return trimLeft(symbols).trimRight(symbols);
     }
 
     AString uppercase() const;
@@ -314,7 +413,7 @@ public:
 
     /**
      * @brief Returns the string converted to an int using base. Returns std::nullopt if the conversion fails.
-     * @sa toNumberOrException
+     * See also: `toNumberOrException`.
      */
     AOptional<int> toNumber(aui::ranged_number<int, 2, 36> base) const noexcept;
 
@@ -354,6 +453,16 @@ public:
         return AUtf8View(bytes());
     }
 
+
+private:
+    static constexpr bool containsSymbol(AStringView set, AChar symbol) {
+        for (auto i = set.begin(); i != set.end(); ++i) {
+            if (*i == symbol) {
+                return true;
+            }
+        }
+        return false;
+    }
 };
 
 template<>

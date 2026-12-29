@@ -46,39 +46,42 @@ public:
         auto state = _new<TimerState>();
         setContents(
             Centered {} += {
-              Vertical { .modifier = Modifier {} | Expanding {} | LayoutSpacing { 4_dp } } +=
-              {
-                Horizontal { .modifier = LayoutSpacing { 4_dp } } +=
+                Vertical { .modifier = Modifier {} | Expanding {} | LayoutSpacing { 4_dp } } +=
                 {
-                  Label { .text = "Elapsed Time:" },
-                  Centered { .modifier = Expanding {} } +=
-                  {
-                    ProgressBar { .modifier = Expanding { 1, 0 }, .progress = AUI_REACT(*state->elapsedTimeRatio) },
-                  },
-                },
-                Label { .text = AUI_REACT(
-                            "{:.1f}s"_format(duration_cast<milliseconds>(*state->elapsedTime).count() / 1000.f)) },
-                Horizontal { .modifier = LayoutSpacing { 4_dp } } +=
-                {
-                  Label { .text = "Duration:" },
-                  Slider {
-                    .modifier = Expanding { 1, 0 },
-                    .value = AUI_REACT(float(state->duration->count()) / float(MAX_DURATION.count())),
-                    .onValueChanged =
-                        [state](aui::float_within_0_1 newValue) {
-                            state->duration =
-                                high_resolution_clock::duration(long(float(MAX_DURATION.count()) * float(newValue)));
+                    Horizontal { .modifier = LayoutSpacing { 4_dp } } +=
+                    {
+                        Label { .text = "Elapsed Time:" },
+                        Centered { .modifier = Expanding {} } +=
+                        {
+                            ProgressBar {
+                                .modifier = Expanding { 1, 0 }, .progress = AUI_REACT(*state->elapsedTimeRatio) },
                         },
-                  },
+                    },
+                    Label { .text = AUI_REACT(
+                                "{:.1f}s"_format(duration_cast<milliseconds>(*state->elapsedTime).count() / 1000.f)) },
+                    Horizontal { .modifier = LayoutSpacing { 4_dp } } +=
+                    {
+                        Label { .text = "Duration:" },
+                        /// [timer_slider]
+                        Slider {
+                            .modifier = Expanding { 1, 0 },
+                            .value = AUI_REACT(float(state->duration->count()) / float(MAX_DURATION.count())),
+                            .onValueChanged =
+                                [state](aui::float_within_0_1 newValue) {
+                                    state->duration = high_resolution_clock::duration(
+                                        long(float(MAX_DURATION.count()) * float(newValue)));
+                                },
+                        },
+                        /// [timer_slider]
+                    },
+                    Button {
+                        .modifier = Expanding { 1, 0 },
+                        .onClick = [state] { state->startTime = high_resolution_clock::now(); },
+                    } +=
+                    {
+                        Label { .text = "Reset Timer" },
+                    },
                 },
-                Button {
-                  .modifier = Expanding { 1, 0 },
-                  .onClick = [state] { state->startTime = high_resolution_clock::now(); },
-                } +=
-                {
-                  Label { .text = "Reset Timer" },
-                },
-              },
             });
 
         mTimer = _new<ATimer>(100ms);

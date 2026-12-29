@@ -11,6 +11,8 @@
 
 #pragma once
 #include "AUI/Views.h"
+#include "AUI/Common/AString.h"
+#include <functional>
 
 class AString;
 class AWindow;
@@ -139,4 +141,32 @@ enum class ResultButton {
  */
 API_AUI_VIEWS ResultButton
 show(AWindow* parent, const AString& title, const AString& message, Icon icon = Icon::NONE, Button b = Button::OK);
+
+/**
+ * @brief A message box about to be shown; see AMessageBox::setHandler.
+ */
+struct Request {
+    AWindow* parent;
+    AString title;
+    AString message;
+    Icon icon;
+    Button buttons;
+};
+
+/**
+ * @brief Answers message boxes instead of the platform.
+ */
+using Handler = std::function<ResultButton(const Request& request)>;
+
+/**
+ * @brief Makes AMessageBox::show call the handler instead of showing a native message box.
+ * @param handler called on the thread that called AMessageBox::show; its result is returned by AMessageBox::show. An
+ *        empty handler brings the native message box back.
+ * @return the handler that was set before.
+ * @details
+ * A native message box runs its own event loop until the user answers it. Nothing else the application does on that
+ * thread happens meanwhile, which stops automated tests and remote control (ARemoteDebug) for good. A handler lets them
+ * answer the message box without the user.
+ */
+API_AUI_VIEWS Handler setHandler(Handler handler);
 };   // namespace AMessageBox

@@ -14,6 +14,7 @@
 #include <AUI/ASS/Property/IProperty.h>
 #include <AUI/Util/AMetric.h>
 #include <AUI/Util/Declarative/Modifier.h>
+#include "AUI/Common/IStringable.h"
 
 namespace ass {
 /**
@@ -31,7 +32,7 @@ struct BorderRight {
 namespace legacy {
 
 template<>
-struct API_AUI_VIEWS Property<BorderRight> : IPropertyBase {
+struct API_AUI_VIEWS Property<BorderRight> : IPropertyBase, IStringable {
 private:
     BorderRight mInfo;
 
@@ -49,6 +50,10 @@ public:
     [[nodiscard]]
     const auto& value() const noexcept {
         return mInfo;
+    }
+
+    AString toString() const override {
+        return "BorderRight(width={}, color={})"_format(mInfo.width, mInfo.color);
     }
 };
 }

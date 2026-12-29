@@ -17,6 +17,10 @@
 #include <AUI/Common/AMap.h>
 
 #include <utility>
+#include <functional>
+
+template <typename T>
+class AFuture;
 
 /**
  * @brief Uniform Resource Locator implementation.
@@ -31,6 +35,7 @@
 class API_AUI_CORE AUrl {
 public:
     using Resolver = std::function<_unique<IInputStream>(const AUrl&)>;
+    using AsyncResolver = std::function<AFuture<_<IInputStream>>(AUrl)>;
 
     AUrl(AString full);
 
@@ -44,6 +49,15 @@ public:
 
     [[nodiscard]]
     _unique<IInputStream> open() const;
+
+    /**
+     * @brief Opens the URL asynchronously.
+     * @details Async resolvers are tried in reverse registration order. A null result declines the URL.
+     * If none handles it, the synchronous resolvers run on the thread pool. The returned stream has a read position
+     * of its own; its read operations may still be blocking.
+     */
+    [[nodiscard]]
+    AFuture<_<IInputStream>> openAsync() const;
 
     [[nodiscard]]
     const AString& path() const noexcept {
@@ -65,15 +79,21 @@ public:
     }
 
     static void registerResolver(const AString& protocol, Resolver resolver);
+    static void registerAsyncResolver(AString protocol, AsyncResolver resolver);
 
 private:
     AString mSchema;
     AString mPath;
-
-    static AMap<AString, AVector<AUrl::Resolver>>& resolvers();
 };
 
 
 inline AUrl operator""_url(const char* input, size_t s) {
     return AUrl(AString(input, s));
 }
+
+template <> struct fmt::formatter<AUrl>: fmt::formatter<std::string> {
+    auto format(const AUrl& s, fmt::format_context& ctx) const {
+        return fmt::formatter<std::string>::format(s.full(), ctx);
+    }
+};
+

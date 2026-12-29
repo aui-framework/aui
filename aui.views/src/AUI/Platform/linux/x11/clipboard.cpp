@@ -15,7 +15,7 @@ std::string gClipboardText;
 }
 
 void PlatformAbstractionX11::setClipboardText(const AString& text) {
-    auto basicWindow = AWindow::current();
+    auto basicWindow = ASurface::current();
     auto auiWindow = dynamic_cast<AWindow*>(basicWindow);
     if (!auiWindow)
         return;
@@ -31,11 +31,11 @@ AString PlatformAbstractionX11::getClipboardText() {
     {
         return {};
     }
-    auto basicWindow = AWindow::current();
+    auto basicWindow = ASurface::current();
     auto auiWindow = dynamic_cast<AWindow*>(basicWindow);
     if (!auiWindow)
         return {};
-    auto nativeHandle = auiWindow->getNativeHandle();
+    auto nativeHandle = auiWindow->nativeHandle();
     AUI_ASSERT(nativeHandle);
 
     XConvertSelection(PlatformAbstractionX11::ourDisplay, PlatformAbstractionX11::ourAtoms.clipboard, PlatformAbstractionX11::ourAtoms.utf8String, PlatformAbstractionX11::ourAtoms.auiClipboard, nativeHandle,

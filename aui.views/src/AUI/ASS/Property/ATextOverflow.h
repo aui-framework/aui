@@ -20,11 +20,12 @@
 #include <AUI/Enum/AOverflow.h> // defined here
 #include "IProperty.h"
 #include <AUI/Util/Declarative/Modifier.h>
+#include "AUI/Common/IStringable.h"
 
 namespace ass {
     namespace legacy {
         template<>
-        struct API_AUI_VIEWS Property<ATextOverflow>: IPropertyBase {
+        struct API_AUI_VIEWS Property<ATextOverflow>: IPropertyBase, IStringable {
         private:
             ATextOverflow mInfo;
 
@@ -38,6 +39,10 @@ namespace ass {
             [[nodiscard]]
             const auto& value() const noexcept {
                 return mInfo;
+            }
+
+            AString toString() const override {
+                return "ATextOverflow({})"_format(mInfo);
             }
         };
     }

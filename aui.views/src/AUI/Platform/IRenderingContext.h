@@ -15,7 +15,6 @@
 #include "AWindowNativePtr.h"
 #include "IRenderingContext.h"
 #include <AUI/Common/AString.h>
-#include <AUI/Enum/WindowStyle.h>
 #include <AUI/Image/AImage.h>
 
 class ASurface;
@@ -38,10 +37,19 @@ public:
     struct API_AUI_VIEWS Init {
         AWindow& window;
         AString name;
-        int width;
-        int height;
-        WindowStyle ws;
-        AWindow* parent;
+        int width = 0;
+        int height = 0;
+
+        /**
+         * @brief Whether this is a popup window (dropdown, context menu); see AWindow::isPopup.
+         */
+        bool popup = false;
+
+        /**
+         * @brief Parent window. Other creation parameters (decoration, modality, etc.) are available via
+         *        AWindow::init of `window`.
+         */
+        AWindow* parent = nullptr;
 
         void setRenderingContext(_unique<IRenderingContext>&& context) const;
     };
@@ -49,6 +57,12 @@ public:
     virtual ~IRenderingContext() = default;
     virtual void destroyNativeWindow(ASurface& window) = 0;
 
+    /**
+     * @brief Captures what the window currently shows.
+     * @return RGBA image of the window's size in pixels, top row first; empty image if the context can't capture.
+     * @details
+     * Call it from the UI thread, between frames.
+     */
     virtual AImage makeScreenshot() = 0;
 
     virtual void beginPaint(ASurface& window) = 0;
@@ -57,4 +71,35 @@ public:
     virtual void endResize(ASurface& window) = 0;
 
     virtual IRenderer& renderer() = 0;
+
+
+    /**
+     * @brief Reports whether VSync control is supported.
+     * @details
+     * The value only updates during the context's init, so it's sufficient to check it once
+     * before using the VSync control interface.
+     */
+    [[nodiscard]] virtual bool isVsyncSupported() const noexcept {
+        return false;
+    }
+    /**
+     * @brief Reports the latest recorded swap interval state.
+     * @return the last OpenGL reported value, not the requested state. See [IRenderingContext::setSwapInterval()] for more clarity.
+     * @throws [AException] if VSync control is unsupported. See [IRenderingContext::isVsyncSupported()].
+     */
+    [[nodiscard]] virtual int swapInterval() const {
+        throw AException("VSync is unsupported for this rendering context");
+    }
+    /**
+     * @brief Requests swap interval to be changed.
+     * @param interval should be >=0, as adaptive VSync is unsupported.
+     * @throws [AException] if VSync control is unsupported. See [IRenderingContext::isVsyncSupported()].
+     * @details
+     * Each window applies the request at the start of its next frame. Until then,
+     * [IRenderingContext::swapInterval()] would return the old state before that.
+     * The requested swap interval is shared by all windows using the same rendering backend.
+     */
+    virtual void setSwapInterval(int interval) {
+        throw AException("VSync is unsupported for this rendering context");
+    }
 };

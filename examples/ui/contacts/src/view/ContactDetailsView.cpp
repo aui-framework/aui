@@ -31,9 +31,9 @@ _<AView> profilePhoto(const _<Contact>& contact) {
                     BackgroundGradient { AColor::GRAY.lighter(0.5f), AColor::GRAY, 163_deg },
     } += {
         Label {
-          .modifier = Modifier {} | Opacity { 0.5f } | FontSize { 32_dp },
-          .text =
-              AUI_REACT(contact->displayName->empty() ? "?" : AString(1, contact->displayName->first()).uppercase()),
+            .modifier = Modifier {} | Opacity { 0.5f } | FontSize { 32_dp },
+            .text =
+                AUI_REACT(contact->displayName->empty() ? "?" : AString(1, contact->displayName->first()).uppercase()),
         },
     };
 }
@@ -63,17 +63,17 @@ _<AView> ContactDetailsView::presentation(AProperty<T>& property) {
 ContactDetailsView::ContactDetailsView(_<Contact> contact) : mContact(std::move(contact)) {
     mOriginalContact = mContact;
     setExtraStylesheet(AStylesheet {
-      {
-        c(".row-value"),
-        Expanding(1, 0),
-      },
+        {
+            c(".row-value"),
+            Expanding(1, 0),
+        },
     });
     connect(mEditorMode, [this] {
         auto profile = Horizontal { .modifier = Modifier {} | Margin { 8_dp, {} } | LayoutSpacing { 4_dp } } += {
             profilePhoto(mContact),
             Centered { .modifier = Expanding {} } +=
             {
-              presentation(mContact->displayName) AUI_OVERRIDE_STYLE { FontSize { 12_pt } },
+                presentation(mContact->displayName) AUI_OVERRIDE_STYLE { FontSize { 12_pt } },
             },
         };
         auto note =
@@ -82,10 +82,10 @@ ContactDetailsView::ContactDetailsView(_<Contact> contact) : mContact(std::move(
             } += {
                 Vertical {} +=
                 {
-                  Label {
-                    .modifier = Modifier {} | FixedSize { 100_dp, {} } | Opacity { 0.5f } | ATextAlign::RIGHT,
-                    .text = "Note",
-                  },
+                    Label {
+                        .modifier = Modifier {} | FixedSize { 100_dp, {} } | Opacity { 0.5f } | ATextAlign::RIGHT,
+                        .text = "Note",
+                    },
                 },
                 _new<ATextArea>() && mContact->note,
             };
@@ -109,26 +109,26 @@ ContactDetailsView::ContactDetailsView(_<Contact> contact) : mContact(std::move(
                 SpacerExpanding {},
                 Button { .onClick = [this] { drop(); } } +=
                 {
-                  Label { .text = mEditorMode ? "Discard" : "Delete" },
+                    Label { .text = mEditorMode ? "Discard" : "Delete" },
                 },
                 Button { .onClick = [this] { toggleEdit(); } } +=
                 {
-                  Label { .text = mEditorMode ? "Done" : "Edit" },
+                    Label { .text = mEditorMode ? "Done" : "Edit" },
                 },
             };
         setContents(
             Vertical {} += {
-              ScrollArea {} +=
-              {
+                ScrollArea {} +=
+                {
+                    Centered {} +=
+                    {
+                        fields,
+                    },
+                },
                 Centered {} +=
                 {
-                  fields,
+                    actions,
                 },
-              },
-              Centered {} +=
-              {
-                actions,
-              },
             });
     });
 }
@@ -142,7 +142,7 @@ void ContactDetailsView::drop() {
 
     // discard
     if (AMessageBox::show(
-            dynamic_cast<AWindow*>(AWindow::current()), "Do you really want to discard?",
+            dynamic_cast<AWindow*>(ASurface::current()), "Do you really want to discard?",
             "This action is irreversible!", AMessageBox::Icon::NONE, AMessageBox::Button::YES_NO) !=
         AMessageBox::ResultButton::YES) {
         return;
@@ -173,11 +173,11 @@ _<AView> ContactDetailsView::row(AString title, AProperty<T>& property) {
     return Vertical { .modifier = LayoutSpacing(4_dp) } += {
         Horizontal { .modifier = LayoutSpacing { 4_dp } } +=
         {
-          Label {
-            .modifier = Modifier {} | FixedSize { 100_dp, {} } | Opacity { 0.5f } | ATextAlign::RIGHT,
-            .text = std::move(title),
-          },
-          presentation(property),
+            Label {
+                .modifier = Modifier {} | FixedSize { 100_dp, {} } | Opacity { 0.5f } | ATextAlign::RIGHT,
+                .text = std::move(title),
+            },
+            presentation(property),
         },
         common_views::divider(),
     };

@@ -17,12 +17,28 @@ using DefaultSystemPlayer = OboeAudioPlayer;
 #elif AUI_PLATFORM_APPLE
 #include "apple/CoreAudioPlayer.h"
 using DefaultSystemPlayer = CoreAudioPlayer;
+#elif AUI_PLATFORM_EMSCRIPTEN
+#include "emscripten/WebAudioPlayer.h"
+using DefaultSystemPlayer = WebAudioPlayer;
 #else
 using DefaultSystemPlayer = StubAudioPlayer;
 #endif
 
 _<IAudioPlayer> IAudioPlayer::fromUrl(AUrl url) {
     return _new<DefaultSystemPlayer>(std::move(url));
+}
+
+AFuture<_<IAudioPlayer>> IAudioPlayer::fromUrlAsync(AUrl url) {
+    return ISoundInputStream::prepare(url).then([
+        url = std::move(url), thread = AThread::current()
+    ](const ISoundInputStream::Factory& factory) {
+        auto stream = factory();
+        // The decoder was initialized on the loading thread. Create the AObject on its owner's thread so its
+        // signals (including finished) are delivered there.
+        return thread->async([url, factory, stream = std::move(stream)]() mutable -> _<IAudioPlayer> {
+            return _new<DefaultSystemPlayer>(std::move(url), std::move(factory), std::move(stream));
+        });
+    });
 }
 
 _<IAudioPlayer> IAudioPlayer::fromStream(_<ISoundInputStream> stream) {
@@ -37,15 +53,23 @@ IAudioPlayer::IAudioPlayer(_<ISoundInputStream> stream) {
     mSourceStream = std::move(stream);
     mResamplerStream.emplace(aui::audio::platform::requested_sample_rate, mSourceStream);
     mResamplerStream->setVolume(mVolume);
+    mResamplerStream->setVolumeSmoothing(mVolumeSmoothing);
+}
+
+IAudioPlayer::IAudioPlayer(AUrl url, ISoundInputStream::Factory factory, _<ISoundInputStream> stream)
+    : IAudioPlayer(std::move(stream)) {
+    mUrl = std::move(url);
+    mSourceFactory = std::move(factory);
 }
 
 void IAudioPlayer::initialize() {
     if (!mUrl) {
         throw AException("url is empty");
     }
-    mSourceStream = ISoundInputStream::fromUrl(*mUrl);
+    mSourceStream = mSourceFactory ? mSourceFactory() : ISoundInputStream::fromUrl(*mUrl);
     mResamplerStream.emplace(aui::audio::platform::requested_sample_rate, mSourceStream);
     mResamplerStream->setVolume(mVolume);
+    mResamplerStream->setVolumeSmoothing(mVolumeSmoothing);
 }
 
 void IAudioPlayer::play() {
@@ -83,6 +107,11 @@ void IAudioPlayer::setVolume(aui::audio::VolumeLevel volume) {
     mVolume = volume;
     AUI_NULLSAFE(mResamplerStream)->setVolume(volume);
     onVolumeSet();
+}
+
+void IAudioPlayer::setVolumeSmoothing(std::chrono::milliseconds smoothing) {
+    mVolumeSmoothing = smoothing;
+    AUI_NULLSAFE(mResamplerStream)->setVolumeSmoothing(smoothing);
 }
 
 void IAudioPlayer::onFinished() {

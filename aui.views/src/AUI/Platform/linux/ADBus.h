@@ -213,10 +213,9 @@ struct converter<AVector<T>> {
         dbus_message_iter_recurse(iter, &sub);
 
         AVector<T> result;
-        for (;;) {
+        // empty array: sub points to DBUS_TYPE_INVALID right away
+        for (; dbus_message_iter_get_arg_type(&sub) != DBUS_TYPE_INVALID; dbus_message_iter_next(&sub)) {
             result << aui::dbus::iter_get<T>(&sub);
-            if (!dbus_message_iter_next(&sub))
-                break;
         }
 
         return result;
@@ -253,20 +252,23 @@ struct converter<AMap<K, V>> {
         dbus_message_iter_recurse(iter, &sub);
 
         AMap<K, V> result;
-        do {
-            AUI_ASSERT(dbus_message_iter_get_arg_type(&sub) == DBUS_TYPE_DICT_ENTRY);
+        // empty array: sub points to DBUS_TYPE_INVALID right away
+        for (; dbus_message_iter_get_arg_type(&sub) != DBUS_TYPE_INVALID; dbus_message_iter_next(&sub)) {
+            if (auto got = dbus_message_iter_get_arg_type(&sub); got != DBUS_TYPE_DICT_ENTRY) {
+                throw AException("type error: dict entry expected, got '{:c}'"_format(got));
+            }
             DBusMessageIter item;
             dbus_message_iter_recurse(&sub, &item);
             auto k = aui::dbus::iter_get<K>(&item);
             if (!dbus_message_iter_next(&item)) {
                 throw AException("bad dict");
             }
-            if (k == "current_filter") {   // TODO dirty hack of OpenFile
-                continue;
-            }
+            // if (k == "current_filter") {   // TODO dirty hack of OpenFile
+            //     continue;
+            // }
             auto v = aui::dbus::iter_get<V>(&item);
             result[k] = v;
-        } while (dbus_message_iter_next(&sub));
+        }
 
         return result;
     }
@@ -398,9 +400,9 @@ public:
 
             aui::parameter_pack::for_each([&](const auto& v) { aui::dbus::iter_append(&dbusArgs, v); }, args...);
         }
-        AFuture<Return> result;
+        return AFuture<Return>::create([&](typename AFuture<Return>::Resolver result) {
         UnixIoThread::inst().thread()->enqueue(
-            [this, msg = std::move(msg), result, formatError = std::move(formatError)]() mutable {
+            [this, msg = std::move(msg), result = std::move(result), formatError = std::move(formatError)]() mutable {
               try {
                   auto pending = aui::ptr::manage_unique(
                       [&] {
@@ -413,7 +415,7 @@ public:
                         return pending;
                       }(),
                       dbus_pending_call_unref);
-                  auto handler = [result = std::move(result), formatError = std::move(formatError)](DBusPendingCall* pending) {
+                  auto handler = [result, formatError](DBusPendingCall* pending) {
                     try {
                         auto msg =
                             aui::ptr::manage_unique(dbus_pending_call_steal_reply(pending), dbus_message_unref);
@@ -452,7 +454,7 @@ public:
                   result.supplyException();
               }
             });
-        return result;
+        });
     }
 
     struct MessageFilter {

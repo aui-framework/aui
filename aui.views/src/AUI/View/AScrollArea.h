@@ -12,7 +12,6 @@
 #pragma once
 
 #include <AUI/Common/AProperty.h>
-#include <AUI/Layout/AAdvancedGridLayout.h>
 #include <AUI/Util/Declarative/Containers.h>
 #include <AUI/View/AViewContainer.h>
 #include <AUI/View/AScrollbar.h>
@@ -85,6 +84,9 @@ struct ScrollAreaOptions {
 API_AUI_VIEWS _<AViewContainer> makeScrollArea(
     _<AView> content, ScrollAreaOptions options, std::function<_<AView>(_<AView>, const _<AScrollAreaState>&)> frame);
 
+/** @brief Layout for a viewport, a vertical scrollbar and a horizontal scrollbar, in that order. */
+API_AUI_VIEWS _unique<ALayout> makeScrollFrameLayout();
+
 namespace detail {
 API_AUI_VIEWS _<AScrollAreaState> findScrollAreaState(const AView& descendant);
 API_AUI_VIEWS void setScrollAreaScrollbarAppearance(AView& view, ass::ScrollbarAppearance appearance);
@@ -110,6 +112,9 @@ API_AUI_VIEWS void setScrollAreaScrollbarAppearance(AView& view, ass::ScrollbarA
  * ```
  *
  * ## Copy the default component
+ *
+ * Expanding content fills at least the viewport on each expanding axis. Content that wraps
+ * is measured at the available width after allowing for the scrollbar.
  *
  * Copy the component into your application's UI kit to change its frame and scrollbar arrangement.
  *
@@ -143,7 +148,7 @@ struct ScrollArea {
             },
             [appearance](_<AView> viewport, const _<AScrollAreaState>& state) mutable -> _<AView> {
                 auto frame = _new<AViewContainer>();
-                frame->setLayout(std::make_unique<AAdvancedGridLayout>(2, 2));
+                frame->setLayout(makeScrollFrameLayout());
                 frame->setExpanding();
                 frame->addView(std::move(viewport));
                 frame->addView(makeScrollbar(state, ALayoutDirection::VERTICAL, appearance.getVertical()));

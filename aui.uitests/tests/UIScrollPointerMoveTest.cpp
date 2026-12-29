@@ -11,6 +11,7 @@
 
 #include <gmock/gmock.h>
 #include <AUI/ASS/Property/MinSize.h>
+#include <AUI/ASS/Property/FixedSize.h>
 #include <AUI/UITest.h>
 #include <AUI/Util/UIBuildingHelpers.h>
 #include <AUI/View/AButton.h>
@@ -45,9 +46,9 @@ protected:
         using namespace ass;
         UITest::SetUp();
 
-        mWindow = _new<AWindow>();
+        mWindow = _new<AWindow>("Test window", 200_dp, 100_dp);
         using namespace aui;
-        setContent(*mWindow, ScrollArea { .modifier = MinSize { 100_dp } } += {
+        auto area = ScrollArea { .modifier = FixedSize { 150_dp, 100_dp }, .state = mScrollState } += {
             Label { .text = "Before" },
             Label { .text = "Before" },
             Label { .text = "Before" },
@@ -64,8 +65,14 @@ protected:
             Label { .text = "After" },
             Label { .text = "After" },
             Label { .text = "After" },
+        };
+        mWindow->setContents(Centered {} += {
+            std::move(area),
         });
         mWindow->show();
+        uitest::frame();
+        ASSERT_GT(mScrollState->vertical.metrics()->maximum(), 0);
+        ASSERT_TRUE(By::type<AScrollbar>().one());
     }
 
     void TearDown() override {
@@ -75,6 +82,7 @@ protected:
     }
 
     _<AWindow> mWindow;
+    _<aui::AScrollAreaState> mScrollState = _new<aui::AScrollAreaState>();
     _<ViewMock> mView;
 };
 

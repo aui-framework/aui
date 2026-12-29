@@ -20,7 +20,7 @@ static void Layout(benchmark::State& state) {
             uiBenchmarkScene(),
         };
         v->pack();
-        v->applyGeometryToChildrenIfNecessary();
+        v->layout(v->getPosition(), v->getSize());
     }
 }
 

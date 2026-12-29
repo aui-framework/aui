@@ -17,6 +17,7 @@
 
 #include <AUI/Common/AStaticVector.h>
 #include <AUI/Common/AByteBuffer.h>
+#include <AUI/Common/AUtf8.hpp>
 #include <simdutf.h>
 
 bool AStringView::contains(AStringView str) const noexcept {
@@ -92,11 +93,7 @@ AString AStringView::uppercase() const {
 }
 
 AString AStringView::lowercase() const {
-    std::string buf{bytes()};
-    std::transform(buf.begin(), buf.end(), buf.begin(), [](unsigned char c) {
-        return std::tolower(c);
-    });
-    return buf;
+    return utf8().lowercase();
 }
 
 template<typename T>

@@ -19,10 +19,11 @@
 #include <AUI/Enum/TextTransform.h> // defined here
 #include "IProperty.h"
 #include <AUI/Util/Declarative/Modifier.h>
+#include "AUI/Common/IStringable.h"
 
 namespace ass::legacy {
     template<>
-    struct API_AUI_VIEWS Property<TextTransform>: IPropertyBase {
+    struct API_AUI_VIEWS Property<TextTransform>: IPropertyBase, IStringable {
     private:
         TextTransform mInfo;
 
@@ -37,7 +38,14 @@ namespace ass::legacy {
         const auto& value() const noexcept {
             return mInfo;
         }
+
+        AString toString() const override {
+            return "TextTransform({})"_format(mInfo);
+        }
     };
 
-    API_AUI_VIEWS Modifier operator|(Modifier thiz, TextTransform value);
-}
+}   // namespace ass::legacy
+
+namespace ass {
+API_AUI_VIEWS Modifier operator|(Modifier thiz, TextTransform value);
+}   // namespace ass

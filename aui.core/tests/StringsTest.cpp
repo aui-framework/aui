@@ -15,9 +15,11 @@
 
 #include <gtest/gtest.h>
 #include <AUI/Common/AString.h>
+#include <AUI/Common/AStringVector.h>
 
 
 TEST(Strings, ToInt) {
+    // [core_str_to_int]
     EXPECT_EQ("123"_as.toInt(), 123);
     EXPECT_EQ("0"_as.toInt(), 0);
     EXPECT_EQ("-251"_as.toInt(), -251);
@@ -29,6 +31,7 @@ TEST(Strings, ToInt) {
     EXPECT_EQ("0xabcdef"_as.toInt(), 0xabcdef);
     EXPECT_EQ("0xabcdef123456"_as.toInt(), std::nullopt); // overflow
     EXPECT_EQ("123456214214"_as.toInt(), std::nullopt); // overflow
+    // [core_str_to_int]
 }
 
 TEST(Strings, ToUInt) {
@@ -51,8 +54,10 @@ TEST(Strings, ToFloat) {
 }
 
 TEST(Strings, Uppercase1) {
+    // [core_str_case]
     EXPECT_EQ("a"_as.uppercase(), "A"); // ascii
     EXPECT_EQ("å"_au8.uppercase(), "Å"); // unicode
+    // [core_str_case]
 }
 
 TEST(Strings, Uppercase2) {
@@ -64,8 +69,52 @@ TEST(Strings, Downcase1) {
     EXPECT_EQ("Å"_au8.lowercase(), "å"); // unicode
 }
 
+TEST(Strings, DowncaseUtf8) {
+    // ascii behaviour is unchanged
+    EXPECT_EQ("Hello World 123!@#"_as.lowercase(), "hello world 123!@#");
+    EXPECT_EQ("MIXED cAsE"_as.lowercase(), "mixed case");
+    // cyrillic, including Ё - the only Cyrillic capital outside А-Я
+    EXPECT_EQ("ПРИВЕТ МИР"_as.lowercase(), "привет мир");
+    EXPECT_EQ("ЁЖИК"_as.lowercase(), "ёжик");
+    EXPECT_EQ("ёжик"_as.lowercase(), "ёжик");
+    // mixed scripts; emoji and CJK are kept intact
+    EXPECT_EQ("Привет, Ёлка! Å 123 🤡 嗨"_as.lowercase(), "привет, ёлка! å 123 🤡 嗨");
+    EXPECT_EQ(""_as.lowercase(), "");
+
+    // lowercasing edits bytes in place: the UTF-8 byte length is preserved
+    AString s = "Привет, Ёлка! 🤡";
+    EXPECT_EQ(s.lowercase().size(), s.size());
+}
+
+TEST(Strings, DowncaseInvalidUtf8) {
+    // a trailing truncated multi-byte sequence must pass through unchanged: the case tables below assume
+    // well-formed input, so invalid bytes are never fed to them. The long strings defeat the small string
+    // optimisation so that sanitizers see the heap buffer.
+    for (auto s : {
+             AString("abc \xc3"),
+             AString("abc \xe1\x80"),
+             AString("abc \xf0"),
+             AString("abc \xf0\x90"),
+             AString("abc \xf0\x90\x80"),
+             AString("abcdefghijklmnopqrstuvwxyz \xc3"),
+             AString("abcdefghijklmnopqrstuvwxyz \xe1\x80"),
+             AString("abcdefghijklmnopqrstuvwxyz \xf0"),
+             AString("abcdefghijklmnopqrstuvwxyz \xf0\x90"),
+             AString("abcdefghijklmnopqrstuvwxyz \xf0\x90\x80"),
+         }) {
+        EXPECT_EQ(s.lowercase(), s);
+        EXPECT_EQ(s.uppercase(), s);
+    }
+    // stray continuation bytes are invalid UTF-8 as well
+    AString stray = "abcdefghijklmnopqrstuvwxyz \x80";
+    EXPECT_EQ(stray.lowercase(), stray);
+    EXPECT_EQ(stray.uppercase(), stray);
+}
+
 TEST(Strings, ReplaceAll1) {
+    // [core_str_replace]
     EXPECT_EQ("abcdef"_as.replaceAll("ab", "12"), "12cdef");
+    // [core_str_replace]
 }
 
 TEST(Strings, ReplaceAll2) {
@@ -124,11 +173,13 @@ TEST(Strings, Contains) {
 }
 
 TEST(Strings, StartsWith) {
+    // [core_str_starts_with]
     EXPECT_EQ("Ку🤡Ку"_as.utf8().startsWith(U'К'), true);
     EXPECT_EQ("Ку🤡Ку"_as.startsWith("Ку"), true); // russian letters
 
     EXPECT_EQ("Ку🤡Ку"_as.utf8().startsWith(U'K'), false);
     EXPECT_EQ("Ку🤡Ку"_as.startsWith("Ky"), false); // english letters
+    // [core_str_starts_with]
 }
 
 TEST(Strings, EndsWith) {
@@ -152,17 +203,21 @@ TEST(Strings, MultibyteErase) {
 }
 
 TEST(Strings, MultibyteInsert) {
+    // [core_str_insert]
     auto s = "AB"_as;
     s.insert(1, U'🤡');
     EXPECT_EQ(s, "A🤡B");
     EXPECT_EQ(s.bytes().size(), 6);
+    // [core_str_insert]
 }
 
 TEST(Strings, Chinese) {
+    // [core_str_length]
     EXPECT_EQ("嗨"_as, "嗨");
     EXPECT_EQ("嗨"_as.length(), 3);
     EXPECT_EQ("嗨"_as.utf8().length(), 1);
     EXPECT_EQ("嗨"_as.toStdString(), "嗨");
+    // [core_str_length]
 }
 
 TEST(Strings, Utf8Iterators) {
@@ -173,9 +228,11 @@ TEST(Strings, Utf8Iterators) {
 }
 
 TEST(Strings, UtfEncoding) {
+    // [core_str_encoding]
     AString str("Привет, 🤡, Как твои дела?");
     EXPECT_EQ(str.toUtf16(), u"Привет, 🤡, Как твои дела?");
     EXPECT_EQ(str.toUtf32(), U"Привет, 🤡, Как твои дела?");
+    // [core_str_encoding]
 }
 
 TEST(Strings, Substr1) {
@@ -185,8 +242,67 @@ TEST(Strings, Substr1) {
 }
 
 TEST(Strings, Substr2) {
+    // [core_str_utf8_substr]
     AString str("🤡, как твои дела?");
     EXPECT_EQ(str.utf8().substr(0, 1), "🤡");
     EXPECT_EQ(str.utf8().substr(1), ", как твои дела?");
     EXPECT_EQ(str.utf8().substr(1, 3), ", к");
+    // [core_str_utf8_substr]
+}
+
+TEST(Strings, TrimWhitespace) {
+    // [core_str_trim_whitespace]
+    EXPECT_EQ(AString("  a b  ").trim(), "a b");
+    EXPECT_EQ(AString("\t a \r\n").trim(), "a");
+    EXPECT_EQ(AString("\n a \n").trimLeft(), "a \n");
+    EXPECT_EQ(AString("\n a \n").trimRight(), "\n a");
+    // [core_str_trim_whitespace]
+}
+
+TEST(Strings, TrimWhitespaceOfProcessOutput) {
+    // the last line of what a process printed: its output ends with a line break
+    const AString out = "progress\n{\"ok\":true}\n";
+    EXPECT_EQ(AString(out.trim()).split('\n').last(), "{\"ok\":true}");
+    EXPECT_EQ(AString(" \t\r\n").trim(), "");
+}
+
+TEST(Strings, TrimSingleSymbol) {
+    // [core_str_trim_single]
+    EXPECT_EQ(AString("xxaxx").trim('x'), "a");
+    // only the given symbol is removed
+    EXPECT_EQ(AString("\t a \n").trim(' '), "\t a \n");
+    // [core_str_trim_single]
+}
+
+TEST(Strings, TrimSet) {
+    // [core_str_trim_set]
+    EXPECT_EQ(AString("\t a b \r\n").trim(" \t\r\n"), "a b");
+    EXPECT_EQ(AString("xyhixyx").trim("xy"), "hi");
+    // [core_str_trim_set]
+}
+
+TEST(Strings, TrimSetOrderDoesNotMatter) {
+    // the set is not a prefix/suffix: symbols are removed in any order and quantity
+    EXPECT_EQ(AString("\n \t a \t \n").trim("\t\n "), "a");
+    EXPECT_EQ(AString("\n \t a \t \n").trim(" \n\t"), "a");
+}
+
+TEST(Strings, TrimSetLeftRight) {
+    EXPECT_EQ(AString("\t\n a \t\n").trimLeft(" \t\n"), "a \t\n");
+    EXPECT_EQ(AString("\t\n a \t\n").trimRight(" \t\n"), "\t\n a");
+}
+
+TEST(Strings, TrimSetEdgeCases) {
+    EXPECT_EQ(AString("").trim(" \t"), "");
+    EXPECT_EQ(AString(" \t \t").trim(" \t"), "");
+    EXPECT_EQ(AString("abc").trim(" \t"), "abc");
+    // empty set removes nothing
+    EXPECT_EQ(AString("  a  ").trim(AStringView("")), "  a  ");
+    // inner symbols are untouched
+    EXPECT_EQ(AString(" a  b ").trim(" "), "a  b");
+}
+
+TEST(Strings, TrimSetUnicode) {
+    EXPECT_EQ(AString("🤡 привет 🤡").trim("🤡 "), "привет");
+    EXPECT_EQ(AString("ёёпривет!ё").trim("ё!"), "привет");
 }

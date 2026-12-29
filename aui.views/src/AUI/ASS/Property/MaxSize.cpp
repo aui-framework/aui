@@ -17,9 +17,9 @@
 
 void ass::legacy::Property<ass::MaxSize>::applyFor(AView* view) {
     view->setMaxSize({
-                               mInfo.width ? mInfo.width->getValuePx() : view->getMaxSize().x,
-                               mInfo.height ? mInfo.height->getValuePx() : view->getMaxSize().y
-                       });
+        mInfo.width ? mInfo.width->getValuePx() : view->getMaxSize().x,
+        mInfo.height ? mInfo.height->getValuePx() : view->getMaxSize().y,
+    });
 }
 
 namespace ass {

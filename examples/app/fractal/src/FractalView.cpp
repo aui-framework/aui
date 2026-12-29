@@ -91,8 +91,8 @@ void FractalView::render(ARenderContext context) {
     context.render.rectangle(ACustomShaderBrush {}, { 0, 0 }, getSize());
 }
 
-void FractalView::setSize(glm::ivec2 size) {
-    AView::setSize(size);
+void FractalView::onLayout(glm::ivec2 size) {
+    AView::onLayout(size);
     mShader.use();
     mShader.set(UNIFORM_RATIO, mAspectRatio = float(size.x) / float(size.y));
 }
@@ -127,6 +127,7 @@ void FractalView::handleMatrixUpdated() {
     emit centerPosChanged(getPlotPosition(), getPlotScale());
 }
 
+/// [key_handling]
 void FractalView::onKeyDown(AInput::Key key) {
     AView::onKeyDown(key);
     onKeyRepeat(key);
@@ -160,6 +161,7 @@ void FractalView::onKeyRepeat(AInput::Key key) {
     }
     handleMatrixUpdated();
 }
+/// [key_handling]
 
 glm::dvec2 FractalView::getPlotPosition() const { return glm::dvec2(mTransform[3]); }
 

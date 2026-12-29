@@ -33,6 +33,9 @@ Android shares its kernel with [linux], but is not treated by AUI exactly as Lin
 
 ## AUI implementation specifics
 
+- `AApplication::activated` ([app-lifetime]) is not wired to `onNewIntent` yet, so it is never emitted on Android.
+  `AApplication::requestSingleInstanceLock` always succeeds: the system manages the activity lifecycle.
+
 ## Build the example APK
 
 From an AUI checkout on Linux with Ninja and a Java 17 toolchain installed, build the

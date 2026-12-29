@@ -4,7 +4,7 @@ if(AUIB_DISABLE)
     find_package(MbedTLS REQUIRED)
 else()
     auib_import(MbedTLS https://github.com/aui-framework/mbedtls
-                VERSION 864e7eb5089cdcfa0609013832891ee1a3ffb5d4
+                VERSION 6f8a525213ee33f9e07deecd72626c5d6c904d16
                 CMAKE_ARGS -DENABLE_PROGRAMS=OFF -DENABLE_TESTING=OFF
     )
 endif()
@@ -12,7 +12,7 @@ endif()
 aui_module(aui.crypt EXPORT aui)
 aui_enable_tests(aui.crypt)
 aui_link(aui.crypt PUBLIC aui::core)
-aui_link(aui.crypt PRIVATE MbedTLS::mbedcrypto)
+aui_link(aui.crypt PRIVATE MbedTLS::mbedtls MbedTLS::mbedx509 MbedTLS::mbedcrypto)
 
 set(MBEDTLS_INCLUDE_DIR "${MBEDTLS_ROOT_DIR}/include" CACHE STRING "MbedTLS include directory work-around")
 

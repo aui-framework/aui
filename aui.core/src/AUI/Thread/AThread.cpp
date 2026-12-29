@@ -80,9 +80,17 @@ void executeForcedPayload() {
     }
 }
 }   // namespace aui::impl::AThread
-class CurrentThread : public AAbstractThread {
+
+class NonAUIThread : public AAbstractThread {
 public:
-    using AAbstractThread::AAbstractThread;
+    NonAUIThread(const id& id) noexcept : AAbstractThread(id) {
+#if AUI_PLATFORM_LINUX
+        AString pThreadName;
+        pThreadName.reserve(0x100);
+        pThreadName.resize(pthread_getname_np(pthread_self(), pThreadName.data(), pThreadName.capacity()));
+        mThreadName = "{} ({})"_format(pThreadName, gettid());
+#endif
+    }
 };
 
 AAbstractThread::AAbstractThread(const id& id) noexcept : mId(id) {}
@@ -93,14 +101,15 @@ AStacktrace AAbstractThread::threadStacktrace() const {
     }
     auto& payloads = aui::impl::AThread::payloads();
     std::unique_lock lock(payloads);
-    AFuture<AStacktrace> future;
-    payloads.value()[mId] = [future] {
+    auto future = AFuture<AStacktrace>::create([&](AFuture<AStacktrace>::Resolver resolver) {
+        payloads.value()[mId] = [resolver = std::move(resolver)] {
 #if AUI_PLATFORM_WIN
-        future.supplyValue(AStacktrace::capture(1));
+            resolver.supplyValue(AStacktrace::capture(1));
 #else
-        future.supplyValue(AStacktrace::capture(6));
+            resolver.supplyValue(AStacktrace::capture(6));
 #endif
-    };
+        };
+    });
     lock.unlock();
 #if AUI_PLATFORM_WIN
     aui::win32::Handle h = OpenThread(
@@ -202,7 +211,7 @@ const _<AAbstractThread>& AThread::current() {
     auto& t = threadStorage();
     if (t == nullptr)   // abstract thread
     {
-        t = aui::ptr::manage_shared(new CurrentThread(std::this_thread::get_id()));
+        t = aui::ptr::manage_shared(new NonAUIThread(std::this_thread::get_id()));
     }
 
     return t;
@@ -231,6 +240,10 @@ void AThread::join() {
 
 void AAbstractThread::enqueue(AMessageQueue<>::Message f) {
     mMessageQueue.enqueue(std::move(f));
+    notifyCurrentEventLoop();
+}
+
+void AAbstractThread::notifyCurrentEventLoop() noexcept {
     if (mCurrentEventLoop) {
         std::unique_lock lock(mEventLoopLock);
         if (mCurrentEventLoop) {
@@ -293,9 +306,7 @@ const _<AAbstractThread>& AThread::main() noexcept {
 }
 
 AFuture<> AThread::asyncSleep(std::chrono::milliseconds duration) {
-    AFuture<> future;
-    ATimer::scheduler().enqueue(duration, [future] {
-        future.supplyValue();
+    return AFuture<>::create([&](AFuture<>::Resolver resolver) {
+        ATimer::scheduler().enqueue(duration, [resolver = std::move(resolver)] { resolver.supplyValue(); });
     });
-    return future;
 }

@@ -17,6 +17,7 @@
 
 #include <AUI/Util/AMetric.h>
 #include "IProperty.h"
+#include "AUI/Common/IStringable.h"
 
 namespace ass {
 
@@ -32,7 +33,7 @@ namespace ass {
 
     namespace legacy {
         template<>
-        struct API_AUI_VIEWS Property<FontFamily>: IPropertyBase {
+        struct API_AUI_VIEWS Property<FontFamily>: IPropertyBase, IStringable {
         private:
             FontFamily mInfo;
 
@@ -46,6 +47,10 @@ namespace ass {
             [[nodiscard]]
             const auto& value() const noexcept {
                 return mInfo;
+            }
+
+            AString toString() const override {
+                return "FontFamily({})"_format(mInfo.family);
             }
         };
     }

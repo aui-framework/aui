@@ -13,6 +13,7 @@
 // Created by alex2 on 5/22/2021.
 //
 
+#include <limits>
 #include <range/v3/all.hpp>
 #include "ATextArea.h"
 #include "AScrollArea.h"
@@ -162,6 +163,8 @@ namespace {
 
 ATextArea::ATextArea() {
     mIsMultiline = true;
+    // a text area holds text of any length; the 512 symbols of the single-line fields silently ate the input
+    mMaxTextLength = std::numeric_limits<size_t>::max();
 }
 
 ATextArea::ATextArea(const AString& text) :
@@ -183,6 +186,21 @@ void ATextArea::setText(const AString& t) {
 
 ATextArea::~ATextArea() {
 
+}
+
+AMinMaxAxis ATextArea::onComputeIntrinsicMinMaxAxis(int widthConstraint) {
+    auto minMax = ATextBase::onComputeIntrinsicMinMaxAxis(widthConstraint);
+
+    int minContentWidth = 0;
+    for (const auto& entry : mEngine.entries()) {
+        if (entry->forcesNextLine() || entry->escapesEdges()) {
+            continue;
+        }
+        minContentWidth = glm::max(minContentWidth, entry->getSize().x);
+    }
+
+    minMax.min = minContentWidth;
+    return minMax;
 }
 
 AString ATextArea::toString() const {
@@ -438,8 +456,8 @@ void ATextArea::onCursorIndexChanged() {
                                                        {1, getFontStyle().size}));
 }
 
-void ATextArea::setSize(glm::ivec2 size) {
-    ATextBase::setSize(size);
+void ATextArea::onLayout(glm::ivec2 size) {
+    ATextBase::onLayout(size);
     if (auto state = aui::detail::findScrollAreaState(*this)) {
         mUpdatedMaxScrollSignal = connect(state->dimensionsChanged, this, [this] {
             AObject::disconnect();
@@ -529,8 +547,10 @@ void ATextArea::fillStringCanvas(const _<IRenderer::IMultiStringCanvas>& canvas)
     auto ascender = glm::ivec2 {0,
                                 getFontStyle().getAscenderHeight() + getFontStyle().getDescenderHeight()
     };
+    const int textHeight =
+        this->measure(AConstraints::fixedInline(getContentWidth() + getPadding().horizontal())).y - getPadding().vertical();
     if (mVerticalAlign == VerticalAlign::MIDDLE) {
-        ascender.y += (getContentHeight() - this->getContentMinimumHeight()) / 2;
+        ascender.y += (getContentHeight() - textHeight) / 2;
     }
 
     auto wordEntries = entities()
@@ -552,4 +572,3 @@ bool ATextArea::isPasswordField() const noexcept {
 ATextInputType ATextArea::textInputType() const noexcept {
     return ATextInputType::MULTILINE;
 }
-

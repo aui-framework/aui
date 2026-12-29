@@ -1,4 +1,4 @@
-﻿/*
+/*
  * AUI Framework - Declarative UI toolkit for modern C++20
  * Copyright (C) 2020-2025 Alex2772 and Contributors
  *
@@ -12,11 +12,14 @@
 #include "AListView.h"
 
 #include <AUI/ASS/Property/ScrollbarAppearance.h>
+#include <AUI/ASS/ASS.h>
 #include <AUI/Common/SharedPtrTypes.h>
 #include <AUI/Enum/Visibility.h>
 #include <AUI/Layout/AHorizontalLayout.h>
+#include <AUI/Layout/AStackedLayout.h>
 #include <AUI/Layout/AVerticalLayout.h>
 #include <AUI/Platform/AWindow.h>
+#include <AUI/Util/AMetric.h>
 #include <AUI/Util/UIBuildingHelpers.h>
 
 #include "ALabel.h"
@@ -28,10 +31,10 @@ class AListViewContainer : public AViewContainer {
     mutable std::size_t mIndex = -1;
 
    public:
-    void applyGeometryToChildren() override {
+    void onLayout(glm::ivec2 size) override {
         if (getLayout())
-            getLayout()->onResize(mPadding.left, mPadding.top - mScrollY, getSize().x - mPadding.horizontal(),
-                                  getSize().y - mPadding.vertical());
+            getLayout()->layout(mPadding.left, mPadding.top - mScrollY, size.x - mPadding.horizontal(),
+                                  size.y - mPadding.vertical());
     }
 
     _<AView> getViewAt(glm::ivec2 pos, ABitField<AViewLookupFlags> flags) const noexcept override {
@@ -57,7 +60,7 @@ class AListViewContainer : public AViewContainer {
 
     void setScrollY(int scrollY) {
         mScrollY = scrollY;
-        applyGeometryToChildrenIfNecessary();
+        onLayout(getSize());
     }
 
     size_t getIndex() const { return mIndex; }
@@ -70,7 +73,10 @@ class AListItem : public ALabel, public ass::ISelectable {
    public:
     AListItem() { addAssName(".list-item"); }
 
-    AListItem(const AString& text) : ALabel(text) { addAssName(".list-item"); }
+    AListItem(const AString& text) : ALabel(text) {
+        addAssName(".list-item");
+        setExpanding({1, 0});
+    }
 
     virtual ~AListItem() = default;
 
@@ -115,16 +121,22 @@ AListView::~AListView() {}
 
 AListView::AListView(_<IListModel<AString>> model) {
     setExpanding();
+    setLayout(std::make_unique<AStackedLayout>());
+    setCustomStyle({
+        ass::MinSize { AMetric(0, AMetric::T_PX), AMetric(0, AMetric::T_PX) },
+    });
     mObserver = _new<AListModelObserver<AString>>(this);
     setModel(std::move(model));
 }
 
 void AListView::setModel(_<IListModel<AString>> model) {
     mContent = _new<AListViewContainer>();
-    aui::setContent(*this, aui::ScrollArea {
-        .scrollbarAppearance = { ass::ScrollbarAppearance::ON_DEMAND, ass::ScrollbarAppearance::NEVER },
-    } += {
-        mContent,
+    setViews({
+        aui::ScrollArea {
+            .scrollbarAppearance = { ass::ScrollbarAppearance::ON_DEMAND, ass::ScrollbarAppearance::NEVER },
+        } += {
+            mContent,
+        },
     });
 
     mContent->setLayout(std::make_unique<AVerticalLayout>());
@@ -171,7 +183,7 @@ void AListView::updateItem(size_t at, const AString& value) {
 
 void AListView::removeItem(size_t at) { mContent->removeView(at); }
 
-void AListView::onDataCountChanged() { markMinContentSizeInvalid(); }
+void AListView::onDataCountChanged() { requestLayout(); }
 
 void AListView::onDataChanged() { redraw(); }
 

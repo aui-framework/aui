@@ -45,6 +45,8 @@ TEST_F(DesignSystemTest, WheelAndThumbShareState) {
     uitest::frame();
     ASSERT_GT(state->horizontal.metrics()->viewportSize, 0);
     ASSERT_GT(state->vertical.metrics()->viewportSize, 0);
+    ASSERT_GT(state->horizontal.metrics()->maximum(), 0);
+    ASSERT_GT(state->vertical.metrics()->maximum(), 0);
     const auto origin = content->getPositionInWindow();
     area->onScroll(AScrollEvent { .origin = { 25, 25 }, .delta = { 20, 40 } });
     EXPECT_EQ(content->getPositionInWindow(), origin - glm::ivec2(20, 40));

@@ -35,3 +35,10 @@ _<AView> declarative::CheckBox::operator()() {
     return aui::CheckBox::render(
         { .checked = std::move(checked), .onCheckedChange = std::move(onCheckedChange) }, { std::move(content) });
 }
+
+IInspectable::DebugInspectorInfo ACheckBox::debugInspectorInfo() {
+    auto info = AViewContainerBase::debugInspectorInfo();
+    const bool checked = mBox->checked;
+    info.push_back({ "checked", checked });
+    return info;
+}

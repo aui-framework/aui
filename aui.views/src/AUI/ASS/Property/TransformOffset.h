@@ -18,6 +18,7 @@
 #include <AUI/Util/AMetric.h>
 #include "IProperty.h"
 #include <AUI/Util/Declarative/Modifier.h>
+#include "AUI/Common/IStringable.h"
 
 namespace ass {
 
@@ -34,7 +35,7 @@ struct TransformOffset {
 
 namespace legacy {
 template <>
-struct API_AUI_VIEWS Property<TransformOffset> : IPropertyBase {
+struct API_AUI_VIEWS Property<TransformOffset> : IPropertyBase, IStringable {
 private:
     TransformOffset mInfo;
 
@@ -49,6 +50,10 @@ public:
     [[nodiscard]]
     const auto& value() const noexcept {
         return mInfo;
+    }
+
+    AString toString() const override {
+        return "TransformOffset(x={}, y={})"_format(mInfo.offsetX, mInfo.offsetY);
     }
 };
 }   // namespace legacy

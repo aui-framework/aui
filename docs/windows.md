@@ -28,6 +28,11 @@ and tablets is Windows 11, while certain older versions are still supported and 
 
 ## AUI implementation specifics
 
+- Single instance ([app-lifetime]): `AApplication::requestSingleInstanceLock` creates a session-local mutex
+  `Local\aui.<key>.<sessionId>` and listens on the named pipe `\\.\pipe\aui.<key>.<sessionId>`. The secondary instance
+  calls `AllowSetForegroundWindow(ASFW_ANY)` before forwarding its activation, so the primary is allowed to call
+  `SetForegroundWindow` (see `AWindow::activate`).
+
 ## Build the examples on Windows
 
 Run these commands from an AUI checkout with MSVC and the Windows SDK installed.

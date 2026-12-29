@@ -12,6 +12,7 @@
 #include <gmock/gmock.h>
 #include "AUI/UITest.h"
 #include "AUI/GL/OpenGLRenderer.h"
+#include "AUI/Thread/AThread.h"
 #include "AUI/Util/UIBuildingHelpers.h"
 
 using namespace aui;
@@ -24,8 +25,9 @@ protected:
     void SetUp() override {
         Test::SetUp();
 
-        if (std::getenv("CI")) {
-            GTEST_SKIP() << "Disabled on CI";
+        // opens a real window on the user's desktop, so it's opt-in
+        if (!std::getenv("AUI_TEST_REAL_WINDOWS")) {
+            GTEST_SKIP() << "Opens a real window; set AUI_TEST_REAL_WINDOWS=1 to run";
         }
 
         ARenderingContextOptions::set({
@@ -49,7 +51,7 @@ protected:
 };
 
 TEST_F(UIOpenGLRendererTest, CheckRenderer) {
-    EXPECT_TRUE(dynamic_cast<OpenGLRenderer*>(&AWindow::current()->getRenderingContext()->renderer()));
+    EXPECT_TRUE(dynamic_cast<OpenGLRenderer*>(&ASurface::current()->getRenderingContext()->renderer()));
     auto square = _new<AView>() << ".test" AUI_OVERRIDE_STYLE {
         BackgroundSolid { AColor::RED },
         FixedSize { 32_dp },
@@ -58,4 +60,30 @@ TEST_F(UIOpenGLRendererTest, CheckRenderer) {
         square,
     });
     By::name(".test").check(averageColor(AColor::RED));
+}
+
+TEST_F(UIOpenGLRendererTest, VsyncControl) {
+    if (!mWindow->isVsyncSupported()) {
+        GTEST_SKIP() << "VSync control is unavailable";
+    }
+
+    auto secondWindow = _new<AWindow>();
+    secondWindow->show();
+    AUI_DEFER {
+        secondWindow->close();
+        AThread::processMessages();
+    };
+    AThread::processMessages();
+
+    EXPECT_EQ(mWindow->getRenderingContext()->swapInterval(), 0);
+    EXPECT_EQ(secondWindow->getRenderingContext()->swapInterval(), 0);
+
+    for (bool enabled : { true, false }) {
+        mWindow->setVsyncEnabled(enabled);
+        for (const auto& window : { mWindow, secondWindow }) {
+            window->redraw();
+            EXPECT_EQ(window->isVsyncEnabled(), enabled);
+            EXPECT_EQ(window->getRenderingContext()->swapInterval(), enabled ? 1 : 0);
+        }
+    }
 }

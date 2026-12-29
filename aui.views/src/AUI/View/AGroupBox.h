@@ -11,8 +11,7 @@
 
 #pragma once
 
-
-#include "AViewContainer.h"
+#include <AUI/View/AViewContainer.h>
 #include <AUI/Util/Declarative/Containers.h>
 
 /**
@@ -35,11 +34,9 @@
  *
  * <!-- aui:component aui.views/src/AUI/View/AGroupBox.h GroupBox_component -->
  */
-class API_AUI_VIEWS AGroupBox: public AViewContainerBase {
+class API_AUI_VIEWS AGroupBox : public AViewContainerBase {
 public:
     AGroupBox(_<AView> titleView, _<AView> contentView);
-
-    void applyGeometryToChildren() override;
 
 private:
     _<AView> mTitle;
@@ -49,16 +46,15 @@ private:
     void updateCheckboxState(bool checked);
 };
 
-
-
 namespace declarative {
-    /**
-     * @declarativeformof{AGroupBox}
-     */
-    struct GroupBox: aui::ui_building::view<AGroupBox> {
-        GroupBox(_<AView> titleView, _<AView> contentView): aui::ui_building::view<AGroupBox>(std::move(titleView), std::move(contentView)) {}
-    };
-}
+/**
+ * @declarativeformof{AGroupBox}
+ */
+struct GroupBox : aui::ui_building::view<AGroupBox> {
+    GroupBox(_<AView> titleView, _<AView> contentView)
+        : aui::ui_building::view<AGroupBox>(std::move(titleView), std::move(contentView)) {}
+};
+}   // namespace declarative
 
 namespace aui {
 /**

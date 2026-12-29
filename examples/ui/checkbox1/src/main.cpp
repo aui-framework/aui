@@ -15,6 +15,7 @@
 #include <AUI/Util/UIBuildingHelpers.h>
 #include <AUI/Util/Declarative/Component.h>
 #include <AUI/View/ACheckBox.h>
+#include <AUI/View/ALabel.h>
 
 using namespace ass;
 using namespace aui;
@@ -36,8 +37,8 @@ AUI_ENTRY {
     auto state = _new<State>();
     window->setContents(
         Vertical {} += {
-          minimalCheckBox(AUI_PTR_ALIAS(state, checked)),
-          Label { .text = AUI_REACT(state->checked ? "Checkbox is checked" : "Checkbox is not checked") },
+            minimalCheckBox(AUI_PTR_ALIAS(state, checked)),
+            Label { .text = AUI_REACT(state->checked ? "Checkbox is checked" : "Checkbox is not checked") },
         });
     window->show();
     return 0;

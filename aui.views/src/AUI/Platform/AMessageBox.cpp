@@ -17,8 +17,32 @@
 
 #include <AUI/Platform/APlatform.h>
 
+#include <mutex>
+#include <utility>
+
 namespace AMessageBox {
+namespace {
+std::mutex gHandlerMutex;
+Handler& handlerSlot() {
+    static Handler handler;
+    return handler;
+}
+}   // namespace
+
 ResultButton show(AWindow* parent, const AString& title, const AString& message, Icon icon, Button b) {
+    Handler handler;
+    {
+        std::lock_guard lock(gHandlerMutex);
+        handler = handlerSlot();
+    }
+    if (handler) {
+        return handler(Request { .parent = parent, .title = title, .message = message, .icon = icon, .buttons = b });
+    }
     return APlatform::current().messageBoxShow(parent, title, message, icon, b);
+}
+
+Handler setHandler(Handler handler) {
+    std::lock_guard lock(gHandlerMutex);
+    return std::exchange(handlerSlot(), std::move(handler));
 }
 }

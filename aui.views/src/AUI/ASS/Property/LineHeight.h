@@ -16,6 +16,7 @@
 #pragma once
 
 #include <AUI/Util/AMetric.h>
+#include "AUI/Common/IStringable.h"
 #include "IProperty.h"
 #include <AUI/Util/Declarative/Modifier.h>
 
@@ -39,7 +40,7 @@ namespace ass {
 
     namespace legacy {
         template<>
-        struct API_AUI_VIEWS Property<LineHeight>: IPropertyBase {
+        struct API_AUI_VIEWS Property<LineHeight>: IPropertyBase, IStringable {
         private:
             LineHeight mInfo;
 
@@ -54,6 +55,8 @@ namespace ass {
             const auto& value() const noexcept {
                 return mInfo;
             }
+
+            AString toString() const override { return "LineHeight({})"_format(mInfo.spacing); }
         };
     }
 }

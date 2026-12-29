@@ -15,6 +15,7 @@
 #include "AUI/Platform/AWindow.h"
 #include <AUI/Util/UIBuildingHelpers.h>
 #include <AUI/Util/Declarative/Component.h>
+#include <AUI/Thread/AThreadPool.h>
 #include "AUI/View/AScrollArea.h"
 #include "AUI/View/ASpinnerV2.h"
 #include "AUI/View/AForEachUI.h"
@@ -43,7 +44,7 @@ _<AView> myLazyList(_<State> state) {
             return;
         }
         auto loadFrom = state->items->size();   // base index to load from.
-        state->asyncTasks << AUI_THREADPOOL {
+        state->asyncTasks << AThreadPool::global().async([state, loadFrom] {
             // perform "loading" task on a worker thread.
 
             AThread::sleep(500ms);   // imitate hard work here
@@ -53,11 +54,11 @@ _<AView> myLazyList(_<State> state) {
                 return aui::ptr::manage_shared(new Item { .value = "Item {}"_format(loadFrom + i) });
             });
 
-            AUI_UI_THREAD {   // back to main thread.
-                state->items.writeScope()->insertAll(loadedItems);
+            AThread::main()->enqueue([state, items = std::move(loadedItems)] {
+                state->items.writeScope()->insertAll(items);
                 state->needMore = false;
-            };
-        };
+            });
+        });
     });
 
     return Vertical {} += {
@@ -65,12 +66,12 @@ _<AView> myLazyList(_<State> state) {
             i, *state->items, AVerticalLayout) { return Label { .text = AUI_REACT("{}"_format(*i->value)) }; },
         Centered {} +=
         {
-          _new<ASpinnerV2>() AUI_LET {
-                  AObject::connect(it->redrawn, AObject::GENERIC_OBSERVER, [state] {
-                      // when a spinner appears, we indicate that we need more items.
-                      state->needMore = true;
-                  });
-              },
+            _new<ASpinnerV2>() AUI_LET {
+                    AObject::connect(it->redrawn, AObject::GENERIC_OBSERVER, [state] {
+                        // when a spinner appears, we indicate that we need more items.
+                        state->needMore = true;
+                    });
+                },
         },
     };
 }
@@ -79,10 +80,10 @@ AUI_ENTRY {
     auto window = _new<AWindow>("Infinite Lazy List", 200_dp, 300_dp);
     window->setContents(
         Stacked {} += {
-          ScrollArea {} +=
-          {
-            myLazyList(_new<State>()),
-          },
+            ScrollArea {} +=
+            {
+                myLazyList(_new<State>()),
+            },
         });
     window->show();
 

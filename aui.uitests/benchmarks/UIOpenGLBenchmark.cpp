@@ -39,7 +39,7 @@ static void OpenGLRendering(benchmark::State& state) {
         });
     window->pack();
 
-    AUI_ASSERT(dynamic_cast<OpenGLRenderer*>(&AWindow::current()->getRenderingContext()->renderer()));
+    AUI_ASSERT(dynamic_cast<OpenGLRenderer*>(&ASurface::current()->getRenderingContext()->renderer()));
 
     for (auto _ : state) {
         window->redraw();

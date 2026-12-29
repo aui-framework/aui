@@ -14,10 +14,11 @@
 #include "IProperty.h"
 #include <AUI/Enum/Visibility.h> // defined here
 #include <AUI/Util/Declarative/Modifier.h>
+#include "AUI/Common/IStringable.h"
 
 namespace ass::legacy {
     template<>
-    struct API_AUI_VIEWS Property<Visibility>: IPropertyBase {
+    struct API_AUI_VIEWS Property<Visibility>: IPropertyBase, IStringable {
     private:
         Visibility mInfo;
 
@@ -31,6 +32,10 @@ namespace ass::legacy {
         [[nodiscard]]
         const auto& value() const noexcept {
             return mInfo;
+        }
+
+        AString toString() const override {
+            return "Visibility({})"_format(mInfo);
         }
     };
 

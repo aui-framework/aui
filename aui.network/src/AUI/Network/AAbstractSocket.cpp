@@ -49,9 +49,11 @@ void aui_wsa_init()
 #else
 
 #include <sys/socket.h>
+#include <poll.h>
 #include <netinet/in.h>
 #include <cstring>
 #include <netdb.h>
+#include <unistd.h>
 #include <AUI/Logging/ALogger.h>
 
 #endif
@@ -68,6 +70,14 @@ void AAbstractSocket::init()
 	if ((mHandle = createSocket()) < 0)
 	{
 		throw AIOException("Failed to create ASocket.");
+	}
+#endif
+
+#if !AUI_PLATFORM_WIN && defined(SO_NOSIGPIPE)
+	{
+		// writing to a socket closed by the peer must fail with an error instead of killing the process
+		const int one = 1;
+		setsockopt(mHandle, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof(one));
 	}
 #endif
 
@@ -88,8 +98,12 @@ AString AAbstractSocket::getErrorString()
 #endif
 }
 
-void AAbstractSocket::handleError(const AString& message, int code)
+void AAbstractSocket::handleError(const AString& message, [[maybe_unused]] int code)
 {
+#if !AUI_PLATFORM_WIN
+    // code is the return value of the failed syscall (-1); the actual reason is errno. getErrorString() may clobber it.
+    const int error = errno;
+#endif
 	AString msg = message + ": " + getErrorString();
 #if AUI_PLATFORM_WIN
 	switch (WSAGetLastError()) {
@@ -101,7 +115,7 @@ void AAbstractSocket::handleError(const AString& message, int code)
 		throw SocketException(msg);
 	}
 #else
-    switch (code) {
+    switch (error) {
         case EINTR:
             throw AThread::Interrupted();
         case ECONNRESET:
@@ -114,22 +128,35 @@ void AAbstractSocket::handleError(const AString& message, int code)
 
 void AAbstractSocket::bind(uint16_t bindingPort)
 {
-	mSelfAddress = AInet4Address(0u, bindingPort);
+	bind(AInet4Address(0u, bindingPort));
+}
+
+void AAbstractSocket::bind(const AInet4Address& bindingAddress)
+{
+	mSelfAddress = bindingAddress;
 	auto addr = mSelfAddress.addr();
+	const auto portString = bindingAddress.toString();
 	for (unsigned i = 5; i >= 0; --i) {
         const int res = ::bind(getHandle(), reinterpret_cast<const sockaddr*>(&addr), sizeof(sockaddr_in));
         if (res < 0) {
             if (i == 0) {
-                ALogger::err("failed to bind to port: " + AString::number(bindingPort) + ", giving up.");
-                handleError("failed to bind to port: " + AString::number(bindingPort), res);
+                ALogger::err("failed to bind to: " + portString + ", giving up.");
+                handleError("failed to bind to: " + portString, res);
             } else {
-                ALogger::err("failed to bind to port: " + AString::number(bindingPort) + ", trying again");
+                ALogger::err("failed to bind to: " + portString + ", trying again");
                 AThread::sleep(std::chrono::seconds(3));
             }
         } else {
             break;
         }
     }
+
+	// the actual port is assigned by the system when binding to port 0.
+	sockaddr_in actual {};
+	socklen_t actualLength = sizeof(actual);
+	if (getsockname(getHandle(), reinterpret_cast<sockaddr*>(&actual), &actualLength) == 0) {
+		mSelfAddress = AInet4Address(actual);
+	}
 }
 
 AAbstractSocket::AAbstractSocket()
@@ -150,17 +177,49 @@ void AAbstractSocket::close()
 		closesocket(mHandle);
 #else
 		shutdown(mHandle, 2);
+		::close(mHandle);
 #endif
 		mHandle = 0;
 	}
 }
 
 
-void AAbstractSocket::setTimeout(int secs) {
-	struct timeval tv;
+bool AAbstractSocket::waitForRead(std::chrono::milliseconds timeout) {
+    if (mHandle == 0) {
+        throw AIOException("socket is closed");
+    }
+#if AUI_PLATFORM_WIN
+    WSAPOLLFD fd {};
+    fd.fd = static_cast<SOCKET>(mHandle);
+    fd.events = POLLRDNORM;
+    const int res = WSAPoll(&fd, 1, static_cast<INT>(timeout.count()));
+#else
+    pollfd fd {};
+    fd.fd = mHandle;
+    fd.events = POLLIN;
+    const int res = poll(&fd, 1, static_cast<int>(timeout.count()));
+#endif
+    if (res < 0) {
+        throw AIOException(AString("poll error ") + getErrorString());
+    }
+    if (res == 0) {
+        return false;
+    }
+    if (fd.revents & POLLNVAL) {
+        throw AIOException("socket is closed");
+    }
+    return true;   // readable, or POLLHUP / POLLERR, which a read reports
+}
 
-	tv.tv_sec = secs * 1000;
-	tv.tv_usec = 0;
+void AAbstractSocket::setTimeout(std::chrono::milliseconds timeout) {
+#if AUI_PLATFORM_WIN
+	// winsock expects milliseconds as DWORD
+	const DWORD tv = static_cast<DWORD>(timeout.count());
+#else
+	struct timeval tv;
+	tv.tv_sec = static_cast<decltype(tv.tv_sec)>(timeout.count() / 1000);
+	tv.tv_usec = static_cast<decltype(tv.tv_usec)>((timeout.count() % 1000) * 1000);
+#endif
 	if (setsockopt(getHandle(), SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&tv), sizeof(tv)) < 0) {
 		throw AIOException(AString("setsockopt error ") + getErrorString());
 	}

@@ -15,15 +15,13 @@
 
 #pragma once
 
-
 #include <AUI/api.h>
-#include <AUI/Image/StbImageLoader.h>
+#include <AUI/Image/IImageLoader.h>
 
-class PngImageLoader: public StbImageLoader {
+class API_AUI_IMAGE PngImageLoader : public IImageLoader {
 public:
     bool matches(AByteBufferView buffer) override;
+    _<AImage> getRasterImage(AByteBufferView buffer) override;
 
-    API_AUI_IMAGE static void save(aui::no_escape<IOutputStream> outputStream, AImageView image);
+    static void save(aui::no_escape<IOutputStream> outputStream, AImageView image);
 };
-
-

@@ -166,7 +166,7 @@ public:
     draw(const ARenderContext& ctx, AView* view, const _<IDrawable>& drawable, const ass::BackgroundImage& info);
 };
 
-}   // namespace prop
+}   // namespace legacy
 
 }   // namespace ass
 

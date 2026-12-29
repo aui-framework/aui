@@ -11,7 +11,6 @@
 
 #pragma once
 
-
 #include <AUI/View/AScrollArea.h>
 
 class ViewPropertiesView: public AViewContainer {
@@ -20,12 +19,12 @@ private:
     _<AViewContainer> mScrollContents;
 
     void requestTargetUpdate();
+
 public:
     explicit ViewPropertiesView(const _<AView>& targetView);
     void displayApplicableRule(const _<AViewContainer>& dst,
                                ADeque<ass::legacy::IPropertyBase*>& applicableDeclarations,
                                const ass::PropertyList* rule);
+    glm::ivec2 onIntrinsicMeasure(AConstraints constraints) override;
     void setTargetView(const _<AView>& targetView);
 };
-
-

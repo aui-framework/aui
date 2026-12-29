@@ -18,39 +18,34 @@
 #include "VerticalAlign.h"
 #include "AUI/View/AText.h"
 #include "AUI/View/ATextArea.h"
+#include "AUI/View/AAbstractTextField.h"
+
+namespace {
+void applyVerticalAlign(AView& view, VerticalAlign value) {
+    if (auto label = dynamic_cast<AAbstractLabel*>(&view)) {
+        label->setVerticalAlign(value);
+        return;
+    }
+    if (auto text = dynamic_cast<AText*>(&view)) {
+        text->setVerticalAlign(value);
+        return;
+    }
+    if (auto textArea = dynamic_cast<ATextArea*>(&view)) {
+        textArea->setVerticalAlign(value);
+        return;
+    }
+    if (auto textField = dynamic_cast<AAbstractTextField*>(&view)) {
+        textField->setVerticalAlign(value);
+    }
+}
+}   // namespace
 
 void ass::legacy::Property<VerticalAlign>::applyFor(AView* view) {
-    if (auto v = dynamic_cast<AAbstractLabel*>(view)) {
-        v->setVerticalAlign(mInfo);
-        return;
-    }
-
-    if (auto v = dynamic_cast<AText*>(view)) {
-        v->setVerticalAlign(mInfo);
-        return;
-    }
-
-    if (auto v = dynamic_cast<ATextArea*>(view)) {
-        v->setVerticalAlign(mInfo);
-        return;
-    }
+    applyVerticalAlign(*view, mInfo);
 }
 
 namespace ass {
 Modifier operator|(Modifier thiz, VerticalAlign value) {
-    return thiz.then([value](AView& view) {
-        if (auto v = dynamic_cast<AAbstractLabel*>(&view)) {
-            v->setVerticalAlign(value);
-            return;
-        }
-        if (auto v = dynamic_cast<AText*>(&view)) {
-            v->setVerticalAlign(value);
-            return;
-        }
-        if (auto v = dynamic_cast<ATextArea*>(&view)) {
-            v->setVerticalAlign(value);
-            return;
-        }
-    });
+    return thiz.then([value](AView& view) { applyVerticalAlign(view, value); });
 }
 }   // namespace ass

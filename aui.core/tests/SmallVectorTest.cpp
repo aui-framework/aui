@@ -207,3 +207,20 @@ TEST_F(SmallVector, CopyConstructorDynamic) {
     EXPECT_EQ(copy.size(), 4u);
     EXPECT_EQ(*copy[1], 2); // copy still has 2
 }
+
+TEST_F(SmallVector, MoveKeepsNoExtraReferences) {
+    auto value = std::make_shared<int>(0);
+    for (int count : { 1, 4 }) {   // in place and dynamically allocated
+        {
+            ASmallVector<_<int>, 2> source;
+            for (int i = 0; i < count; ++i) {
+                source.push_back(value);
+            }
+            ASmallVector<_<int>, 2> moved(std::move(source));
+            EXPECT_EQ(moved.size(), count);
+            EXPECT_TRUE(source.empty());
+            EXPECT_EQ(value.use_count(), count + 1);
+        }
+        EXPECT_EQ(value.use_count(), 1);
+    }
+}

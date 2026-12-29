@@ -21,6 +21,9 @@
 
 
 void ass::legacy::Property<ImageRendering>::renderFor(AView* view, const ARenderContext& ctx) {
+    if (view->getAssHelper() == nullptr) {
+        return;
+    }
     view->getAssHelper()->state.imageRendering = mInfo;
 }
 
@@ -33,7 +36,9 @@ ass::legacy::PropertySlot ass::legacy::Property<ImageRendering>::getPropertySlot
 namespace ass {
 Modifier operator|(Modifier thiz, ImageRendering value) {
     return thiz.renderBehind([value = std::move(value)](ass::Modifier::RenderCtx ctx) {
-        if (ctx.view) { ctx.view->getAssHelper()->state.imageRendering = value; }
+        if (ctx.view && ctx.view->getAssHelper()) {
+            ctx.view->getAssHelper()->state.imageRendering = value;
+        }
     });
 }
 }   // namespace ass

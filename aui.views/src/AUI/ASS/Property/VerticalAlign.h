@@ -19,10 +19,11 @@
 #include <AUI/Enum/VerticalAlign.h> // defined here
 #include "IProperty.h"
 #include <AUI/Util/Declarative/Modifier.h>
+#include "AUI/Common/IStringable.h"
 
 namespace ass::legacy {
     template<>
-    struct API_AUI_VIEWS Property<VerticalAlign>: IPropertyBase {
+    struct API_AUI_VIEWS Property<VerticalAlign>: IPropertyBase, IStringable {
     private:
         VerticalAlign mInfo;
 
@@ -37,7 +38,14 @@ namespace ass::legacy {
         const auto& value() const noexcept {
             return mInfo;
         }
+
+        AString toString() const override {
+            return "VerticalAlign({})"_format(mInfo);
+        }
     };
 
-    API_AUI_VIEWS Modifier operator|(Modifier thiz, VerticalAlign value);
-}
+}   // namespace ass::legacy
+
+namespace ass {
+API_AUI_VIEWS Modifier operator|(Modifier thiz, VerticalAlign value);
+}   // namespace ass
