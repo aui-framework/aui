@@ -20,6 +20,7 @@
 #include <AUI/Util/UIBuildingHelpers.h>
 
 #include "ALabel.h"
+#include "AScrollArea.h"
 
 class AListViewContainer : public AViewContainer {
    private:
@@ -85,26 +86,46 @@ class AListItem : public ALabel, public ass::ISelectable {
     void onPointerPressed(const APointerPressedEvent& event) override {
         AView::onPointerPressed(event);
 
-        dynamic_cast<AListView*>(getParent()->getParent()->getParent()->getParent())->handleMousePressed(this);
+        if (auto list = owner()) {
+            list->handleMousePressed(this);
+        }
     }
 
     void onPointerDoubleClicked(const APointerPressedEvent& event) override {
         AView::onPointerDoubleClicked(event);
 
-        dynamic_cast<AListView*>(getParent()->getParent()->getParent()->getParent())->handleMouseDoubleClicked(this);
+        if (auto list = owner()) {
+            list->handleMouseDoubleClicked(this);
+        }
     }
+
+private:
+    AListView* owner() {
+        for (auto parent = getParent(); parent; parent = parent->getParent()) {
+            if (auto list = dynamic_cast<AListView*>(parent)) {
+                return list;
+            }
+        }
+        return nullptr;
+    }
+
 };
 
 AListView::~AListView() {}
 
 AListView::AListView(_<IListModel<AString>> model) {
+    setExpanding();
     mObserver = _new<AListModelObserver<AString>>(this);
     setModel(std::move(model));
 }
 
 void AListView::setModel(_<IListModel<AString>> model) {
-    horizontalScrollbar()->setAppearance(ass::ScrollbarAppearance::NEVER);
-    setContents(mContent = _new<AListViewContainer>());
+    mContent = _new<AListViewContainer>();
+    aui::setContent(*this, aui::ScrollArea {
+        .scrollbarAppearance = { ass::ScrollbarAppearance::ON_DEMAND, ass::ScrollbarAppearance::NEVER },
+    } += {
+        mContent,
+    });
 
     mContent->setLayout(std::make_unique<AVerticalLayout>());
     mContent->setExpanding();

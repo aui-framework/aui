@@ -113,35 +113,36 @@
  * });
  * ```
  *
- * ## Using AUI_OVERRIDE_STYLE
- * The code below draws "Hello" label with red background and centered alignment, and "World" label with blue
- * background, using AUI_OVERRIDE_STYLE:
+ * ## Styling a component
+ *
+ * Pass a modifier chain to the component. Each label can have its own background.
  *
  * ```cpp
+ * #include <AUI/ASS/Property/BackgroundSolidV2.h>
+ * #include <AUI/ASS/Property/TextAlign.h>
+ * #include <AUI/Util/Declarative/Containers.h>
+ * #include <AUI/View/ALabel.h>
+ *
+ * using namespace aui;
  * using namespace ass;
- * setContents(Centered{
- *   Label { "Hello" } AUI_OVERRIDE_STYLE {
- *     BackgroundSolid { AColor::RED },
- *     TextAlign::CENTER,
- *   },
- *   Label { "World" } AUI_OVERRIDE_STYLE {
- *     BackgroundSolid { 0x0000ff_rgb },
- *   },
- * })
+ *
+ * auto content = Centered {} += {
+ *     Label {
+ *         .modifier = Modifier {} | BackgroundSolidV2 { AColor::RED } | ATextAlign::CENTER,
+ *         .text = "Hello",
+ *     },
+ *     Label {
+ *         .modifier = BackgroundSolidV2 { 0x0000ff_rgb },
+ *         .text = "World",
+ *     },
+ * };
  * ```
  *
- * ## Using setCustomStyle
- * In case AUI_OVERRIDE_STYLE is not applicable, you may use setCustomStyle instead.
+ * Use `setModifier` when you already have a view.
  *
  * ```cpp
- * using namespace ass;
- *
- * auto l = _new<ALabel>("Hello world");
- * l->setCustomStyle({
- *   BackgroundSolid { AColor::RED },
- *   TextAlign::CENTER,
- * }),
- * setContents(Centered{ l });
+ * auto label = aui::makeView(aui::Label { .text = "Hello world" });
+ * label->setModifier(aui::Modifier {} | ass::BackgroundSolidV2 { AColor::RED } | ATextAlign::CENTER);
  * ```
  *
  * ## Selectors
@@ -161,6 +162,7 @@
  *
  * ### Select all ASS name
  * ```cpp
+ * using namespace aui;
  * using namespace ass;
  * AStylesheet::global().addRules({
  *   {
@@ -172,9 +174,9 @@
  * // ...
  * auto v = _new<AView>();
  * v->addAssName(".highlight");
- * setContents(Centered { v });
+ * setContents(Centered {} += {} += { v });
  * // or
- * setContents(Centered {
+ * setContents(Centered {} += {
  *     _new<AView>() << ".highlight",
  * });
  * ```
@@ -193,6 +195,7 @@
  *
  * ### Select all labels with ASS name
  * ```cpp
+ * using namespace aui;
  * using namespace ass;
  * AStylesheet::global().addRules({
  *   {
@@ -201,15 +204,18 @@
  *   },
  * });
  * // ...
- * setContents(Centered {
- *     Label { "Highlighted" } << ".highlight",
- *     Label { "Not highlighted" },
- *     Button { Label { "Not highlighted either" } },
+ * setContents(Centered {} += {
+ *     Label { .text = "Highlighted" } << ".highlight",
+ *     Label { .text = "Not highlighted" },
+ *     Button {} += {
+ *         Label { .text = "Not highlighted either" },
+ *     },
  * });
  * ```
  *
  * ### Select indirect child
  * ```cpp
+ * using namespace aui;
  * using namespace ass;
  * AStylesheet::global().addRules({
  *   {
@@ -219,13 +225,15 @@
  *   },
  * });
  * // ...
- * setContents(Centered {
- *     Vertical {
- *         Label { "Highlighted" },
- *         Centered { Label { "Highlighted" } },
- *     } << ".highlight_container",
- *     Vertical {
- *         Label { "Not highlighted" },
+ * setContents(Centered {} += {
+ *     (Vertical {} += {
+ *         Label { .text = "Highlighted" },
+ *         Centered {} += {
+ *             Label { .text = "Highlighted" },
+ *         },
+ *     }) << ".highlight_container",
+ *     Vertical {} += {
+ *         Label { .text = "Not highlighted" },
  *     },
  * });
  * ```
@@ -233,6 +241,7 @@
  * ### Select direct child
  * Works faster than selecting indirect child
  * ```cpp
+ * using namespace aui;
  * using namespace ass;
  * AStylesheet::global().addRules({
  *   {
@@ -242,15 +251,17 @@
  *   },
  * });
  * // ...
- * setContents(Centered {
- *     Vertical {
- *         Label { "Highlighted" },
- *         Centered { Label { "Not highlighted" } },
- *     } << ".highlight_container",
- *     Vertical {
- *         Label { "Not highlighted" },
+ * setContents(Centered {} += {
+ *     (Vertical {} += {
+ *         Label { .text = "Highlighted" },
+ *         Centered {} += {
+ *             Label { .text = "Not highlighted" },
+ *         },
+ *     }) << ".highlight_container",
+ *     Vertical {} += {
+ *         Label { .text = "Not highlighted" },
  *     },
- * } << ".highlight_container");
+ * });
  * ```
  *
  * ## Sub selectors
@@ -329,7 +340,18 @@
 * @defgroup ass_properties ASS properties
 * @ingroup ass
 * @details
-* AUI Style Sheets property customizes view's appearance and behavior.
+* Combine properties into a modifier and pass it to a component.
+*
+* ```cpp
+* #include <AUI/ASS/Property/Padding.h>
+* #include <AUI/ASS/Property/BackgroundSolidV2.h>
+* #include <AUI/View/ALabel.h>
+*
+* auto badge = aui::Label {
+*     .modifier = aui::Modifier {} | ass::Padding { 4_dp } | ass::BackgroundSolidV2 { 0x86cfb7_rgb },
+*     .text = "Ready",
+* };
+* ```
 */
 
 // Declarations

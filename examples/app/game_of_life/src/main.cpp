@@ -14,11 +14,12 @@
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Platform/Entry.h>
 #include <AUI/Util/UIBuildingHelpers.h>
+#include <AUI/Util/Declarative/Component.h>
 #include <AUI/View/AButton.h>
 #include <AUI/View/AScrollArea.h>
 #include <AUI/View/ATextArea.h>
 
-using namespace declarative;
+using namespace aui;
 using namespace ass;
 using namespace std::chrono_literals;
 
@@ -27,9 +28,7 @@ enum class CellState : std::uint8_t {
     ALIVE,
 };
 
-constexpr CellState operator!(CellState s) {
-    return s == CellState::ALIVE ? CellState::DEAD : CellState::ALIVE;
-}
+constexpr CellState operator!(CellState s) { return s == CellState::ALIVE ? CellState::DEAD : CellState::ALIVE; }
 
 using CellsImage = AFormattedImage<APixelFormat::RGBA_BYTE>;
 
@@ -117,7 +116,7 @@ private:
         }
         return accumulator;
     }
-}; /// end
+};   /// end
 
 class CellsView : public AView {
 public:
@@ -169,45 +168,45 @@ private:
                 image.set(
                     { x, y },
                     AFormattedColorConverter(
-                        (*mCells)[glm::ivec2(x, y)] == CellState::ALIVE
-                            ? AColor::WHITE
-                            : AColor::TRANSPARENT_BLACK));
+                        (*mCells)[glm::ivec2(x, y)] == CellState::ALIVE ? AColor::WHITE : AColor::TRANSPARENT_BLACK));
             }
         }
         mTexture->setImage(image);
         redraw();
     }
-}; /// end
+};   /// end
 
 class GameOfLifeWindow : public AWindow {
 public:
     GameOfLifeWindow() : AWindow("Game of Life") {
-        setContents(Vertical {
-          Centered {
-            Horizontal {
-              _new<AButton>("Randomize") AUI_LET {
-                      connect(it->clicked, AUI_SLOT(mCells)::randomize);
-                  },
-              _new<AButton>() AUI_LET {
-                      it & mCells.isRunning > [](AButton& b, bool isRunning) {
-                          b.setText(isRunning ? "Pause" : "Run");
-                      };
-                      connect(it->clicked, [&] { mCells.isRunning = !mCells.isRunning; });
-                  },
-            } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
-          },
-          Centered {
-            _new<CellsView>(aui::ptr::fake_shared(&mCells)) AUI_OVERRIDE_STYLE {
-                  Expanding(),
-                  BackgroundSolid(AColor::BLACK),
+        setContent(
+            *this,
+            Vertical { .modifier = LayoutSpacing { 4_dp } } += {
+              Centered {} +=
+              {
+                Horizontal { .modifier = LayoutSpacing { 4_dp } } += {
+                  _new<AButton>("Randomize") AUI_LET { connect(it->clicked, AUI_SLOT(mCells)::randomize); },
+                  _new<AButton>() AUI_LET {
+                          it & mCells.isRunning > [](AButton& b, bool isRunning) {
+                              b.setText(isRunning ? "Pause" : "Run");
+                          };
+                          connect(it->clicked, [&] { mCells.isRunning = !mCells.isRunning; });
+                      },
                 },
-          },
-        } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } });
+              },
+              Centered {} +=
+              {
+                _new<CellsView>(aui::ptr::fake_shared(&mCells)) AUI_OVERRIDE_STYLE {
+                      Expanding(),
+                      BackgroundSolid(AColor::BLACK),
+                    },
+              },
+            });
     }
 
 private:
     Cells mCells { { 64, 64 } };
-}; /// end
+};   /// end
 
 AUI_ENTRY {
     auto w = _new<GameOfLifeWindow>();

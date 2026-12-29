@@ -27,3 +27,13 @@ and tablets is Windows 11, while certain older versions are still supported and 
   launching your executables a lot harder
 
 ## AUI implementation specifics
+
+## Build the examples on Windows
+
+Run these commands from an AUI checkout with MSVC and the Windows SDK installed.
+The build uses CMake's default generator.
+
+```powershell
+cmake -S . -B build-windows -DAUI_BUILD_EXAMPLES=TRUE
+cmake --build build-windows --config Release --target aui.example.button1
+```

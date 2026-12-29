@@ -42,3 +42,16 @@ bool ass::legacy::Property<ass::Border>::isNone() {
 ass::legacy::PropertySlot ass::legacy::Property<ass::Border>::getPropertySlot() const {
     return ass::legacy::PropertySlot::BORDER;
 }
+
+namespace ass {
+Modifier operator|(Modifier modifier, Border border) {
+    return modifier.renderBehind([border](Modifier::RenderCtx ctx) {
+        const auto width = border.width.getValuePx();
+        if (width <= 0.001f) {
+            return;
+        }
+        ctx.render.roundedRectangleBorder(
+            ASolidBrush { border.color }, {}, ctx.size, ctx.view ? ctx.view->getBorderRadius() : 0.f, width);
+    });
+}
+}   // namespace ass

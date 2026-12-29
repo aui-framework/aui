@@ -22,7 +22,8 @@
 #include <AUI/Util/UIBuildingHelpers.h>
 #include <AUI/View/ALabel.h>
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 using namespace std::chrono_literals;
 
 class AMenuContainer : public AViewContainerBase {
@@ -64,15 +65,23 @@ class AMenuContainer : public AViewContainerBase {
             switch (i.type) {
                 case AMenu::SINGLE: {
                     if (i.shortcut.empty()) {
-                        addView(view = Horizontal {
-                            _new<ALabel>(i.name) << ".menu-item-name",
-                        } << ".menu-item");
+                        addView(
+                            view =
+                                (Horizontal {} +=
+                                 {
+                                   _new<ALabel>(i.name) << ".menu-item-name",
+                                 })
+                                << ".menu-item");
                     } else {
-                        addView(view = Horizontal {
-                            _new<ALabel>(i.name) << ".menu-item-name",
-                            _new<ASpacerExpanding>(),
-                            _new<ALabel>(i.shortcut) << ".menu-item-shortcut"
-                        } << ".menu-item");
+                        addView(
+                            view =
+                                (Horizontal {} +=
+                                 {
+                                   _new<ALabel>(i.name) << ".menu-item-name",
+                                   _new<ASpacerExpanding>(),
+                                   _new<ALabel>(i.shortcut) << ".menu-item-shortcut",
+                                 })
+                                << ".menu-item");
                     }
 
                     if (i.enabled) {
@@ -95,11 +104,15 @@ class AMenuContainer : public AViewContainerBase {
                 }
 
                 case AMenu::SUBLIST: {
-                    addView(view = Horizontal {
-                        _new<ALabel>(i.name) << ".menu-item-name",
-                        _new<ASpacerExpanding>(),
-                        _new<ALabel>(">")
-                    } << ".menu-item");
+                    addView(
+                        view =
+                            (Horizontal {} +=
+                             {
+                               _new<ALabel>(i.name) << ".menu-item-name",
+                               _new<ASpacerExpanding>(),
+                               _new<ALabel>(">"),
+                             })
+                            << ".menu-item");
 
                     auto items = i.subItems;
                     if (i.enabled) {

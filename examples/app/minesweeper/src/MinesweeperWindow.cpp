@@ -12,24 +12,31 @@
 #include "MinesweeperWindow.h"
 
 #include <AUI/Util/UIBuildingHelpers.h>
+#include <AUI/Util/Declarative/Component.h>
 #include "CellView.h"
 #include "NewGameWindow.h"
 #include "AUI/Platform/AMessageBox.h"
 #include "AUI/Util/ARandom.h"
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 
 MinesweeperWindow::MinesweeperWindow() : AWindow("Minesweeper", 100_dp, 100_dp) {
-    setContents(Vertical {
-      Horizontal {
-        Centered::Expanding {
-          _new<AButton>("New game...").connect(&AButton::clicked, me::newGame),
-        },
-      },
-      _container<AStackedLayout>(
-          { // also assign ".frame" ASS class in place
-            mGrid = _new<AViewContainer>() << ".frame" }),
-    } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } });
+    setContent(
+        *this,
+        Vertical { .modifier = LayoutSpacing { 4_dp } } += {
+          Horizontal {} +=
+          {
+            Centered { .modifier = Expanding {} } +=
+            {
+              _new<AButton>("New game...").connect(&AButton::clicked, me::newGame),
+            },
+          },
+          Stacked {} +=
+          {
+            mGrid = _new<AViewContainer>() << ".frame",
+          },
+        });
 
     beginGame(10, 10, 20);
 }
@@ -128,7 +135,6 @@ int MinesweeperWindow::countBombsAround(int x, int y) {
 
 void MinesweeperWindow::newGame() { _new<NewGameWindow>(this)->show(); }
 
-
 /// [beginGame]
 void MinesweeperWindow::beginGame(int columns, int rows, int bombs) {
     mOpenedCells = 0;
@@ -176,5 +182,4 @@ void MinesweeperWindow::setupEventHandlers(int x, int y, const _<CellView>& cell
         }
     });
     /// [clickedRight]
-
 }

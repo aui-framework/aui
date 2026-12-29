@@ -33,7 +33,10 @@ static void OpenGLRendering(benchmark::State& state) {
         return;
     }
 
-    window->setContents(declarative::Centered { uiBenchmarkScene() });
+    window->setContents(
+        aui::Centered {} += {
+          uiBenchmarkScene(),
+        });
     window->pack();
 
     AUI_ASSERT(dynamic_cast<OpenGLRenderer*>(&AWindow::current()->getRenderingContext()->renderer()));

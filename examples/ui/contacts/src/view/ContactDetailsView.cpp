@@ -14,31 +14,33 @@
 #include "common.h"
 #include "AUI/Platform/AMessageBox.h"
 #include <AUI/Util/UIBuildingHelpers.h>
+#include <AUI/Util/Declarative/Component.h>
 #include <AUI/View/AButton.h>
 #include <AUI/View/AScrollArea.h>
 #include <AUI/View/ATextArea.h>
 
 using namespace ass;
-using namespace declarative;
+using namespace aui;
 
 static constexpr auto EDITOR_CONTENT_MAX_WIDTH = 400_dp;
 
 namespace {
 _<AView> profilePhoto(const _<Contact>& contact) {
     return Centered {
+        .modifier = Modifier {} | FixedSize { 64_dp } | BorderRadius { 32_dp } |
+                    BackgroundGradient { AColor::GRAY.lighter(0.5f), AColor::GRAY, 163_deg },
+    } += {
         Label {
-          AUI_REACT(contact->displayName->empty() ? "?" : AString(1, contact->displayName->first()).uppercase())
-        } AUI_OVERRIDE_STYLE { Opacity(0.5f), FontSize { 32_dp } },
-    } AUI_OVERRIDE_STYLE {
-        FixedSize { 64_dp },
-        BorderRadius { 32_dp },
-        BackgroundGradient { AColor::GRAY.lighter(0.5f), AColor::GRAY, 163_deg },
+          .modifier = Modifier {} | Opacity { 0.5f } | FontSize { 32_dp },
+          .text =
+              AUI_REACT(contact->displayName->empty() ? "?" : AString(1, contact->displayName->first()).uppercase()),
+        },
     };
 }
 
 template <typename T>
 _<AView> viewer(AProperty<T>& property) {
-    return Label { AUI_REACT("{}"_format(*property)) };
+    return Label { .text = AUI_REACT("{}"_format(*property)) };
 }
 
 template <typename T>
@@ -67,44 +69,67 @@ ContactDetailsView::ContactDetailsView(_<Contact> contact) : mContact(std::move(
       },
     });
     connect(mEditorMode, [this] {
-        setContents(Vertical::Expanding {
-          AScrollArea::Builder().withContents(Centered {
-            Vertical::Expanding {
-              Horizontal {
-                profilePhoto(mContact),
-                Centered::Expanding {
-                  presentation(mContact->displayName) AUI_OVERRIDE_STYLE { FontSize { 12_pt } },
-                },
-              } AUI_OVERRIDE_STYLE { Margin { 8_dp, {} }, LayoutSpacing { 4_dp } },
-              row("Phone", mContact->phone),
-              row("Address", mContact->address),
-              row("Email", mContact->email),
-              row("Homepage", mContact->homepage),
-              Horizontal::Expanding {
-                Vertical {
-                  Label { "Note" } AUI_OVERRIDE_STYLE { FixedSize { 100_dp, {} }, Opacity { 0.5f }, ATextAlign::RIGHT },
+        auto profile = Horizontal { .modifier = Modifier {} | Margin { 8_dp, {} } | LayoutSpacing { 4_dp } } += {
+            profilePhoto(mContact),
+            Centered { .modifier = Expanding {} } +=
+            {
+              presentation(mContact->displayName) AUI_OVERRIDE_STYLE { FontSize { 12_pt } },
+            },
+        };
+        auto note =
+            Horizontal {
+                .modifier = Modifier {} | Expanding {} | MinSize { {}, 100_dp } | LayoutSpacing { 4_dp },
+            } += {
+                Vertical {} +=
+                {
+                  Label {
+                    .modifier = Modifier {} | FixedSize { 100_dp, {} } | Opacity { 0.5f } | ATextAlign::RIGHT,
+                    .text = "Note",
+                  },
                 },
                 _new<ATextArea>() && mContact->note,
-              } AUI_OVERRIDE_STYLE {
-                    MinSize { {}, 100_dp },
-                    LayoutSpacing { 4_dp },
-                  },
-            } AUI_OVERRIDE_STYLE { MaxSize(EDITOR_CONTENT_MAX_WIDTH, {}), Padding(8_dp), LayoutSpacing { 4_dp } },
-          }),
-          Centered {
-            Horizontal::Expanding {
-              SpacerExpanding(),
-              Button {
-                  .content = Label { mEditorMode ? "Discard" : "Delete" },
-                  .onClick = [this] { drop(); },
+            };
+        auto fields =
+            Vertical {
+                .modifier = Modifier {} | Expanding {} | MaxSize { EDITOR_CONTENT_MAX_WIDTH, {} } | Padding { 8_dp } |
+                            LayoutSpacing { 4_dp },
+            } += {
+                profile,
+                row("Phone", mContact->phone),
+                row("Address", mContact->address),
+                row("Email", mContact->email),
+                row("Homepage", mContact->homepage),
+                note,
+            };
+        auto actions =
+            Horizontal {
+                .modifier = Modifier {} | Expanding {} | MaxSize { EDITOR_CONTENT_MAX_WIDTH, {} } | Padding { 4_dp } |
+                            LayoutSpacing { 4_dp },
+            } += {
+                SpacerExpanding {},
+                Button { .onClick = [this] { drop(); } } +=
+                {
+                  Label { .text = mEditorMode ? "Discard" : "Delete" },
+                },
+                Button { .onClick = [this] { toggleEdit(); } } +=
+                {
+                  Label { .text = mEditorMode ? "Done" : "Edit" },
+                },
+            };
+        setContents(
+            Vertical {} += {
+              ScrollArea {} +=
+              {
+                Centered {} +=
+                {
+                  fields,
+                },
               },
-              Button {
-                  .content = Label { mEditorMode ? "Done" : "Edit" },
-                  .onClick = [this] {  toggleEdit(); },
+              Centered {} +=
+              {
+                actions,
               },
-            } AUI_OVERRIDE_STYLE { MaxSize(EDITOR_CONTENT_MAX_WIDTH, {}), Padding(4_dp), LayoutSpacing { 4_dp } },
-          },
-        });
+            });
     });
 }
 
@@ -116,7 +141,10 @@ void ContactDetailsView::drop() {
     }
 
     // discard
-    if (AMessageBox::show(dynamic_cast<AWindow*>(AWindow::current()), "Do you really want to discard?", "This action is irreversible!", AMessageBox::Icon::NONE, AMessageBox::Button::YES_NO) != AMessageBox::ResultButton::YES) {
+    if (AMessageBox::show(
+            dynamic_cast<AWindow*>(AWindow::current()), "Do you really want to discard?",
+            "This action is irreversible!", AMessageBox::Icon::NONE, AMessageBox::Button::YES_NO) !=
+        AMessageBox::ResultButton::YES) {
         return;
     }
     mContact = mOriginalContact;
@@ -142,11 +170,15 @@ _<AView> ContactDetailsView::row(AString title, AProperty<T>& property) {
             return nullptr;
         }
     }
-    return Vertical {
-        Horizontal {
-          Label { std::move(title) } AUI_OVERRIDE_STYLE { FixedSize { 100_dp, {} }, Opacity { 0.5f }, ATextAlign::RIGHT },
+    return Vertical { .modifier = LayoutSpacing(4_dp) } += {
+        Horizontal { .modifier = LayoutSpacing { 4_dp } } +=
+        {
+          Label {
+            .modifier = Modifier {} | FixedSize { 100_dp, {} } | Opacity { 0.5f } | ATextAlign::RIGHT,
+            .text = std::move(title),
+          },
           presentation(property),
-        } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
+        },
         common_views::divider(),
-    } AUI_OVERRIDE_STYLE { LayoutSpacing(4_dp) };
+    };
 }

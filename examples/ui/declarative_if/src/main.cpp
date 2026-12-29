@@ -14,10 +14,11 @@
 #include <AUI/Platform/Entry.h>
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Util/UIBuildingHelpers.h>
+#include <AUI/Util/Declarative/Component.h>
 #include <AUI/View/ACheckBox.h>
 
 using namespace ass;
-using namespace declarative;
+using namespace aui;
 
 struct State {
     AProperty<bool> showSpoiler = false;
@@ -25,9 +26,9 @@ struct State {
 
 _<AView> minimalCheckBox(_<AProperty<bool>> state) {
     return CheckBox {
-        .checked = AUI_REACT(*state),
-        .onCheckedChange = [state](bool checked) { *state = checked; },
-        .content = Label { "Show spoiler" },
+        .checked = AUI_REACT(*state), .onCheckedChange = [state](bool checked) { *state = checked; }
+    } += {
+        Label { .text = "Show spoiler" },
     };
 }
 
@@ -35,12 +36,10 @@ AUI_ENTRY {
     auto window = _new<AWindow>("Declarative if", 300_dp, 100_dp);
     auto state = _new<State>();
     window->setContents(
-        Vertical {
-            minimalCheckBox(AUI_PTR_ALIAS(state, showSpoiler)),
-            experimental::Dynamic { AUI_REACT(state->showSpoiler ? Label { "UwU" } : _<AView>(nullptr)) }
-        }
-    );
+        Vertical {} += {
+          minimalCheckBox(AUI_PTR_ALIAS(state, showSpoiler)),
+          Dynamic { .content = AUI_REACT(state->showSpoiler ? Label { .text = "UwU" } : _<AView>(nullptr)) },
+        });
     window->show();
     return 0;
 }
-

@@ -21,8 +21,8 @@
 #include <AUI/ASS/ASS.h>
 #include <AUI/Util/Declarative/Containers.h>
 
+using namespace aui;
 using namespace ass;
-using namespace declarative;
 
 class WrapperContainer: public AViewContainerBase {
 private:
@@ -40,20 +40,22 @@ ARulerArea::ARulerArea(const _<AView>& wrappedView) : mWrappedView(wrappedView) 
     auto wrapper = _new<WrapperContainer>(mWrappedView) << ".arulerarea-content" AUI_OVERRIDE_STYLE { Expanding { 2, 2 } };
 
     setContents(
-        Horizontal {
-            Vertical {
-                _container<AAdvancedGridLayout>({
-                    _new<ALabel>("dp") << ".arulerarea-unit",
-                    mHorizontalRuler = _new<ARulerView>(ALayoutDirection::HORIZONTAL),
-                    mVerticalRuler = _new<ARulerView>(ALayoutDirection::VERTICAL),
-                    wrapper AUI_OVERRIDE_STYLE {AOverflow::HIDDEN },
-                }, 2, 2) AUI_OVERRIDE_STYLE { Expanding { 2, 2 } },
-                _new<AScrollbar>(ALayoutDirection::HORIZONTAL),
+        Horizontal {} += {
+          (Vertical {} +=
+           {
+             aui::makeContainer<AAdvancedGridLayout>(
+                 {
+                   _new<ALabel>("dp") << ".arulerarea-unit",
+                   mHorizontalRuler = _new<ARulerView>(ALayoutDirection::HORIZONTAL),
+                   mVerticalRuler = _new<ARulerView>(ALayoutDirection::VERTICAL),
+                   wrapper AUI_OVERRIDE_STYLE { AOverflow::HIDDEN },
+                 },
+                 2, 2) AUI_OVERRIDE_STYLE { Expanding { 2, 2 } },
+             _new<AScrollbar>(ALayoutDirection::HORIZONTAL),
 
-            } AUI_OVERRIDE_STYLE { Expanding { 2, 2 } },
-            _new<AScrollbar>(),
-        }
-    );
+           }) AUI_OVERRIDE_STYLE { Expanding { 2, 2 } },
+          _new<AScrollbar>(),
+        });
 
     setExpanding({10, 10});
 

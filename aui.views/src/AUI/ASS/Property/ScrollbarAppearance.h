@@ -25,7 +25,7 @@
 namespace ass {
 
     /**
-     * @brief Controls how do scrollbars and content appear in AScrollArea. This rule is applicable to AScrollArea only.
+     * @brief Controls how stock scrollbars appear in an [aui::ScrollArea].
      * @ingroup ass_properties
      */
     struct ScrollbarAppearance {

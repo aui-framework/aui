@@ -18,12 +18,12 @@
 
 
 /**
- * @brief Inner component of AScrollArea that manages rendering and event handling with custom offset (scroll).
+ * @brief Inner component of a scroll area that manages rendering and event handling with custom offset (scroll).
  * @ingroup views_containment
  * @details
  * This view is intended to store only one single view with setContents()/contents() methods.
  *
- * This view does not handle scroll events and touch events related to scroll. Use AScrollArea for such case.
+ * This view does not handle scroll events and touch events related to scroll. Use [aui::ScrollArea] for wheel and touch scrolling.
  */
 class API_AUI_VIEWS AScrollAreaViewport: public AViewContainerBase {
 public:

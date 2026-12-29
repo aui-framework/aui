@@ -15,9 +15,8 @@
 #include <AUI/View/AScrollArea.h>
 #include <gmock/gmock.h>
 
+using namespace aui;
 using namespace ass;
-using namespace declarative;
-
 
 class UIText: public testing::UITest {
 public:
@@ -29,9 +28,10 @@ public:
 TEST_F(UIText, Contents) {
     auto window = _new<AWindow>();
     auto text = AText::fromString("Привет мир\nвторая строка");
-    window->setContents(Centered {
-        text
-    });
+    window->setContents(
+        Centered {} += {
+          text,
+        });
     window->pack();
     window->show();
     auto& entries = text->mEngine.entries();
@@ -72,20 +72,17 @@ TEST_F(UIText, Basic) {
         *mock,
         setPosition2(testing::AllOf(testing::Ge(25), testing::Le(35)), testing::AllOf(testing::Ge(0), testing::Le(5)))).Times(1);
 
-    w->setContents(Centered {
-        AText::fromItems({
-            "Hello", mock, "World", "Test"
-        }) AUI_OVERRIDE_STYLE {
-            FixedSize { 200_dp }
-        },
-    });
+    w->setContents(
+        Centered {} += {
+          AText::fromItems({ "Hello", mock, "World", "Test" }) AUI_OVERRIDE_STYLE { FixedSize { 200_dp } },
+        });
     w->pack();
     w->show();
 }
 
 TEST_F(UIText, Visibility) {
     auto w = _new<AWindow>();
-    _<AView> label = Label { "Hello" };
+    _<AView> label = Label { .text = "Hello" };
     auto mock = _new<ViewMock>();
 
     testing::InSequence s;
@@ -94,13 +91,13 @@ TEST_F(UIText, Visibility) {
         *mock,
         setPosition2(testing::AllOf(testing::Ge(25), testing::Le(35)), testing::AllOf(testing::Ge(0), testing::Le(5)))).Times(1);
 
-    w->setContents(Centered {
-        AText::fromItems({
-            label, mock,
-        }) AUI_OVERRIDE_STYLE {
-            FixedSize { 200_dp }
-        },
-    });
+    w->setContents(
+        Centered {} += {
+          AText::fromItems({
+            label,
+            mock,
+          }) AUI_OVERRIDE_STYLE { FixedSize { 200_dp } },
+        });
     w->pack();
     w->show();
 

@@ -21,7 +21,8 @@
 #include <AUI/Util/UIBuildingHelpers.h>
 #include "AEmbedMenuProvider.h"
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 using namespace std::chrono_literals;
 
 class AEmbedMenuProvider::MenuContainer: public AViewContainerBase {
@@ -45,11 +46,15 @@ public:
                     if (i.shortcut.empty()) {
                         addView(view = _new<ALabel>(i.name) << ".menu-item" << ".menu-item-name");
                     } else {
-                        addView(view = Horizontal {
-                                _new<ALabel>(i.name) << ".menu-item-name",
-                                _new<ASpacerExpanding>(),
-                                _new<ALabel>(i.shortcut) << ".menu-item-shortcut"
-                        } << ".menu-item");
+                        addView(
+                            view =
+                                (Horizontal {} +=
+                                 {
+                                   _new<ALabel>(i.name) << ".menu-item-name",
+                                   _new<ASpacerExpanding>(),
+                                   _new<ALabel>(i.shortcut) << ".menu-item-shortcut",
+                                 })
+                                << ".menu-item");
                     }
 
                     if (i.enabled) {
@@ -72,11 +77,15 @@ public:
                 }
 
                 case AMenu::SUBLIST: {
-                    addView(view = Horizontal {
-                            _new<ALabel>(i.name) << ".menu-item-name",
-                            _new<ASpacerExpanding>(),
-                            _new<ALabel>(">")
-                    } << ".menu-item");
+                    addView(
+                        view =
+                            (Horizontal {} +=
+                             {
+                               _new<ALabel>(i.name) << ".menu-item-name",
+                               _new<ASpacerExpanding>(),
+                               _new<ALabel>(">"),
+                             })
+                            << ".menu-item");
 
                     auto items = i.subItems;
                     if (i.enabled) {

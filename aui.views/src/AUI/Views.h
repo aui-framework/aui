@@ -26,6 +26,8 @@
  * @defgroup views aui::views
  * @brief Graphical User Interface library.
  * @details
- * AUI's flagman module which provides modern declarative ways to create graphical user interfaces.
+ * Build a window with a clickable button.
+ *
+ * <!-- aui:snippet examples/ui/button1/src/main.cpp AButton_example -->
  */
 

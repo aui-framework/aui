@@ -14,7 +14,7 @@
 #include "DevtoolsThreadsTab.h"
 #include <AUI/View/AScrollArea.h>
 
-using namespace declarative;
+using namespace aui;
 using namespace ass;
 using namespace std::chrono_literals;
 
@@ -82,13 +82,13 @@ private:
 DevtoolsThreadsTab::DevtoolsThreadsTab(AThreadPool& targetThreadPool) {
     mUpdateTimer = _new<ATimer>(100ms);
 
-    auto views = _form({
+    auto views = aui::form({
       {
-        Label { "Thread" } AUI_OVERRIDE_STYLE {
+        Label { .text = "Thread" } AUI_OVERRIDE_STYLE {
           FontSize { 10_pt },
           Expanding {},
         },
-        Label { "Task Count" } AUI_OVERRIDE_STYLE {
+        Label { .text = "Task Count" } AUI_OVERRIDE_STYLE {
           FontSize { 10_pt },
           FixedSize { 100_dp, {} },
         },
@@ -114,9 +114,9 @@ DevtoolsThreadsTab::DevtoolsThreadsTab(AThreadPool& targetThreadPool) {
       }) AUI_LET { connect(mUpdateTimer->fired, AUI_SLOT(it)::update); },
     });
 
-    setContents(Stacked { AScrollArea::Builder().withContents(Vertical {
-      std::move(views),
-    }) });
+    setContents(Stacked {} += {
+        ScrollArea {} += { std::move(views) },
+    });
 
     mUpdateTimer->start();
 }

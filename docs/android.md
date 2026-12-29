@@ -32,3 +32,13 @@ Android shares its kernel with [linux], but is not treated by AUI exactly as Lin
 
 
 ## AUI implementation specifics
+
+## Build the example APK
+
+From an AUI checkout on Linux with Ninja and a Java 17 toolchain installed, build the
+`apps` target. It puts the release APK in `build-android/app_project/app/build/outputs/apk/release`.
+
+```sh
+cmake -S . -B build-android -G Ninja -DAUI_BUILD_FOR=android -DAUI_BUILD_EXAMPLES=TRUE
+cmake --build build-android --target apps
+```

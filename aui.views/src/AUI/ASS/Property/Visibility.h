@@ -34,5 +34,8 @@ namespace ass::legacy {
         }
     };
 
+    }   // namespace ass::legacy
+
+    namespace ass {
     API_AUI_VIEWS Modifier operator|(Modifier thiz, Visibility value);
-}
+    }

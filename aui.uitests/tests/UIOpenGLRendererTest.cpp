@@ -14,8 +14,8 @@
 #include "AUI/GL/OpenGLRenderer.h"
 #include "AUI/Util/UIBuildingHelpers.h"
 
+using namespace aui;
 using namespace ass;
-using namespace declarative;
 
 class UIOpenGLRendererTest : public testing::Test {
 public:
@@ -50,11 +50,12 @@ protected:
 
 TEST_F(UIOpenGLRendererTest, CheckRenderer) {
     EXPECT_TRUE(dynamic_cast<OpenGLRenderer*>(&AWindow::current()->getRenderingContext()->renderer()));
-    mWindow->setContents(Centered {
-      _new<AView>() << ".test" AUI_OVERRIDE_STYLE {
+    auto square = _new<AView>() << ".test" AUI_OVERRIDE_STYLE {
         BackgroundSolid { AColor::RED },
         FixedSize { 32_dp },
-      },
+    };
+    mWindow->setContents(Centered {} += {
+        square,
     });
     By::name(".test").check(averageColor(AColor::RED));
 }

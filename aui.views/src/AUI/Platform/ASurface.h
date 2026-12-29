@@ -228,20 +228,23 @@ public:
      * @return a new surface.
      * @details
      * ```cpp
-     * auto surfaceContainer = AWindow::current()->createOverlappingSurface({0, 0}, {100, 100});
+     * using namespace aui;
      *
-     * ALayoutInflater::inflate(surfaceContainer, Vertical {
-     *     Button { Label { "Item1" } },
-     *     Button { Label "Item2" } },
-     *     Button { Label { "Item3" } },
+     * auto surfaceContainer = AWindow::current()->createOverlappingSurface({ 0, 0 }, { 100, 100 });
+     *
+     * ALayoutInflater::inflate(surfaceContainer, Vertical {} += {
+     *     Button {} += { Label { .text = "Item 1" }, },
+     *     Button {} += { Label { .text = "Item 2" }, },
+     *     Button {} += { Label { .text = "Item 3" }, },
      * });
      *
      * surfaceContainer->pack();
      * ```
      *
-     * To create overlapping surface below some `view`, use AView::getPositionInWindow:
+     * To create an overlapping surface below a view, add its height to its position in the window.
      * ```cpp
-     * auto surfaceContainer = AWindow::current()->createOverlappingSurface(view->getPositionInWindow() + view->getSize(), {100, 100});
+     * auto position = view->getPositionInWindow() + glm::ivec2 { 0, view->getHeight() };
+     * auto surfaceContainer = AWindow::current()->createOverlappingSurface(position, { 100, 100 });
      * ```
      */
     _<AOverlappingSurface> createOverlappingSurface(const glm::ivec2& position,

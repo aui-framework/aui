@@ -15,7 +15,9 @@
 
 #pragma once
 
+#include <AUI/Common/AOptional.h>
 #include <AUI/Image/IDrawable.h>
+#include <AUI/Url/AUrl.h>
 #include <AUI/Util/Declarative/Containers.h>
 #include "AView.h"
 
@@ -47,9 +49,11 @@
  * When applying ass::BackgroundImage, do not pass url to it, it's redundant for ADrawableView and would cause a debug
  * error.
  *
- * ## API surface
+ * ## Build an icon for your UI kit
  *
- * <!-- aui:steal_documentation declarative::Icon -->
+ * Copy `aui::Icon` to implement a project-specific resource lookup or to select an image from reactive state.
+ *
+ * <!-- aui:component aui.views/src/AUI/View/ADrawableView.h Icon_component -->
  */
 class API_AUI_VIEWS ADrawableView : public AView {
 public:
@@ -120,3 +124,22 @@ struct Icon : aui::ui_building::view<ADrawableIconView> {
     using aui::ui_building::view<ADrawableIconView>::view;
 };
 }   // namespace declarative
+
+namespace aui {
+/**
+ * @brief An icon loaded from a URL or drawn from a provided drawable.
+ */
+/// [Icon_component]
+struct Icon {
+    ModifierArg modifier;
+    AOptional<AUrl> url;
+    _<IDrawable> drawable;
+
+    static _<ADrawableIconView> render(Icon p) {
+        auto view = p.url ? _new<ADrawableIconView>(*p.url) : _new<ADrawableIconView>(std::move(p.drawable));
+        std::move(p.modifier).bindTo(AUI_SLOT(view)::setModifier);
+        return view;
+    }
+};
+/// [Icon_component]
+}   // namespace aui

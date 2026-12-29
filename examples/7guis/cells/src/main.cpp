@@ -12,17 +12,18 @@
 #include <AUI/Platform/Entry.h>
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Util/UIBuildingHelpers.h>
+#include <AUI/Util/Declarative/Component.h>
 #include <AUI/View/AButton.h>
 #include "AUI/View/ATextField.h"
 #include "AUI/View/AScrollArea.h"
 #include "AUI/View/AGridSplitter.h"
 #include "Spreadsheet.h"
 
-using namespace declarative;
+using namespace aui;
 using namespace ass;
 
 struct State {
-    Spreadsheet spreadsheet{glm::uvec2 { 'Z' - 'A' + 1, 100 }};
+    Spreadsheet spreadsheet { glm::uvec2 { 'Z' - 'A' + 1, 100 } };
     AProperty<AString> currentExpression;
 };
 
@@ -51,9 +52,11 @@ private:
                 std::visit(
                     aui::lambda_overloaded {
                       [](std::nullopt_t) -> _<AView> { return _new<AView>(); },
-                      [](double v) -> _<AView> { return Label { "{}"_format(v) } AUI_OVERRIDE_STYLE { ATextAlign::RIGHT }; },
-                      [](const AString& v) -> _<AView> { return Label { "{}"_format(v) }; },
-                      [](const formula::Range& v) -> _<AView> { return Label { "#RANGE?" }; },
+                      [](double v) -> _<AView> {
+                          return Label { .text = "{}"_format(v) } AUI_OVERRIDE_STYLE { ATextAlign::RIGHT };
+                      },
+                      [](const AString& v) -> _<AView> { return Label { .text = "{}"_format(v) }; },
+                      [](const formula::Range& v) -> _<AView> { return Label { .text = "#RANGE?" }; },
                     },
                     v));
             connect(getViews().first()->clicked, me::inflateEditor);
@@ -97,12 +100,17 @@ public:
 
                         views[0][0] = _new<AView>();   // blank
                         for (unsigned i = 0; i < mState->spreadsheet.size().x; ++i) {
-                            views[0][i + 1] = Centered{ labelTitle(Cell::columnName(i)) } AUI_OVERRIDE_STYLE { Expanding(1, 0) };
+                            views[0][i + 1] = Centered { .modifier = Expanding(1, 0) } += {
+                                labelTitle(Cell::columnName(i)),
+                            };
                         }
                         for (unsigned row = 0; row < mState->spreadsheet.size().y; ++row) {
                             views[row + 1][0] = labelTitle("{}"_format(Cell::rowName(row)));
                             for (unsigned column = 0; column < mState->spreadsheet.size().x; ++column) {
-                                views[row + 1][column + 1] = _new<CellView>(mState, mState->spreadsheet[{ column, row }]) AUI_OVERRIDE_STYLE {
+                                views[row +
+                                      1][column +
+                                         1] = _new<CellView>(mState, mState->spreadsheet[{ column, row }])
+                                              AUI_OVERRIDE_STYLE {
                                     BackgroundSolid { AColor::WHITE },
                                     MinSize { {}, 20_dp },
                                 };
@@ -110,7 +118,8 @@ public:
                         }
                         return views;
                     }())
-                    .build() AUI_OVERRIDE_STYLE { Expanding(), LayoutSpacing { 1_dp }, MinSize { 80_dp * float(mState->spreadsheet.size().x), {} } });
+                    .build() AUI_OVERRIDE_STYLE {
+                  Expanding(), LayoutSpacing { 1_dp }, MinSize { 80_dp * float(mState->spreadsheet.size().x), {} } });
     }
 
 private:
@@ -120,14 +129,17 @@ private:
 class CellsWindow : public AWindow {
 public:
     CellsWindow() : AWindow("AUI - 7GUIs - Cells", 500_dp, 400_dp) {
-        setContents(Centered {
-          AScrollArea::Builder()
-                  .withContents(Horizontal { _new<CellsView>(_new<State>()) })
-                  .build() AUI_OVERRIDE_STYLE {
-                Expanding(),
-                ScrollbarAppearance(ScrollbarAppearance::ALWAYS, ScrollbarAppearance::ALWAYS),
+        setContent(
+            *this,
+            Centered { .modifier = Padding { 0 } } += {
+              ScrollArea { .scrollbarAppearance = ScrollbarAppearance { ScrollbarAppearance::ALWAYS } } +=
+              {
+                Horizontal {} +=
+                {
+                  _new<CellsView>(_new<State>()),
+                },
               },
-        } AUI_OVERRIDE_STYLE { Padding(0) });
+            });
     }
 };
 

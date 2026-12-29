@@ -35,8 +35,8 @@
 #include <AUI/Platform/linux/IPlatformAbstraction.h>
 #endif
 
-
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 
 bool AWindow::consumesClick(const glm::ivec2& pos) {
     return AViewContainer::consumesClick(pos);
@@ -149,9 +149,10 @@ _<AWindow> AWindow::wrapViewToWindow(const _<AView>& view, const AString& title,
     view->setExpanding();
 
     auto window = _new<AWindow>(title, width, height, parent, ws);
-    window->setContents(Stacked {
-            view
-    });
+    window->setContents(
+        Stacked {} += {
+          view,
+        });
     return window;
 }
 

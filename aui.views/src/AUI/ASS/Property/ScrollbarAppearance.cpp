@@ -17,17 +17,13 @@
 #include <AUI/View/AScrollArea.h>
 
 void ass::legacy::Property<ass::ScrollbarAppearance>::applyFor(AView* view) {
-    if (auto scrollArea = _cast<AScrollArea>(aui::ptr::shared_from_this(view))) {
-        scrollArea->setScrollbarAppearance(mInfo);
-    }
+    aui::detail::setScrollAreaScrollbarAppearance(*view, mInfo);
 }
 
 namespace ass {
 Modifier operator|(Modifier thiz, ScrollbarAppearance value) {
     return thiz.then([value](AView& view) {
-        if (auto scrollArea = _cast<AScrollArea>(aui::ptr::shared_from_this(&view))) {
-            scrollArea->setScrollbarAppearance(value);
-        }
+        aui::detail::setScrollAreaScrollbarAppearance(view, value);
     });
 }
 }   // namespace ass

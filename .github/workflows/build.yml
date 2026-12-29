@@ -194,7 +194,7 @@ jobs:
             shared_or_static: shared
             arch: x86_64
             generator: "Visual Studio 17 2022"
-            additional_cmake_flags: '-A x64 -DCMAKE_GENERATOR_TOOLSET=v142'
+            additional_cmake_flags: '-A x64 -T v143'
 
           - os: windows-latest
             compiler: "Default"
@@ -202,7 +202,7 @@ jobs:
             shared_or_static: static
             arch: x86_64
             generator: "Visual Studio 17 2022"
-            additional_cmake_flags: '-A x64 -DCMAKE_GENERATOR_TOOLSET=v142'
+            additional_cmake_flags: '-A x64 -T v143'
 
           - os: windows-latest
             compiler: "MinGW"

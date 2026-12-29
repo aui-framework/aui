@@ -14,42 +14,49 @@
 #include <AUI/Platform/Entry.h>
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Util/UIBuildingHelpers.h>
+#include <AUI/Util/Declarative/Component.h>
 #include "AUI/View/AProgressBar.h"
 #include "AUI/View/ASlider.h"
 
 using namespace ass;
-using namespace declarative;
+using namespace aui;
 
 struct State {
-    AProperty<float> degress = 0;   // 0-360
+    AProperty<float> degrees = 0;   // 0-360
 };
 
 // This example shows two ways of defining custom views: through function or through struct
 
-_<AView> sliderMinMax(contract::In<float> value, std::function<void(float)> onValueChanged, contract::In<float> min = 0.f, contract::In<float> max = 100.f) {
+_<AView> sliderMinMax(
+    contract::In<float> value, std::function<void(float)> onValueChanged, contract::In<float> min = 0.f,
+    contract::In<float> max = 100.f) {
     return Slider {
         .value = AUI_REACT((*value - *min) / (*max - *min)),
-        .onValueChanged = [onValueChanged = std::move(onValueChanged), min, max](float value) {
-            onValueChanged(glm::mix(*min, *max, value));
-        }
+        .onValueChanged =
+            [onValueChanged = std::move(onValueChanged), min, max](float value) {
+                onValueChanged(glm::mix(*min, *max, value));
+            }
     };
 }
 
 struct SliderMinMax {
+    ModifierArg modifier;
     contract::In<float> value;
     std::function<void(float)> onValueChanged;
     contract::In<float> min = 0.f;
     contract::In<float> max = 100.f;
 
-    _<AView> operator()() {
-        auto value = std::move(this->value);
-        auto min = std::move(this->min);
-        auto max = std::move(this->max);
+    static _<AView> render(SliderMinMax p) {
+        auto value = std::move(p.value);
+        auto min = std::move(p.min);
+        auto max = std::move(p.max);
         return Slider {
+            .modifier = std::move(p.modifier),
             .value = AUI_REACT((*value - *min) / (*max - *min)),
-            .onValueChanged = [onValueChanged = std::move(onValueChanged), min, max](float value) {
-                onValueChanged(glm::mix(*min, *max, value));
-            }
+            .onValueChanged =
+                [onValueChanged = std::move(p.onValueChanged), min, max](float value) {
+                    onValueChanged(glm::mix(*min, *max, value));
+                }
         };
     }
 };
@@ -57,16 +64,18 @@ struct SliderMinMax {
 AUI_ENTRY {
     auto window = _new<AWindow>("ui_struct_or_func", 300_dp, 100_dp);
     auto state = _new<State>();
-    window->setContents(Vertical {
-      sliderMinMax(AUI_REACT(state->degress), [state](float v){ state->degress = v; }, 0.f, 360.f),
-      SliderMinMax {
-          .value = AUI_REACT(state->degress),
-          .onValueChanged = [state](float v){ state->degress = v; },
-          .min = 0.f,
-          .max = 360.f,
-      },
-      Label { AUI_REACT("Value: {}°"_format(int(state->degress))) },
-    });
+    window->setContents(
+        Vertical {} += {
+          sliderMinMax(
+              AUI_REACT(state->degrees), [state](float v) { state->degrees = v; }, 0.f, 360.f),
+          SliderMinMax {
+            .value = AUI_REACT(state->degrees),
+            .onValueChanged = [state](float v) { state->degrees = v; },
+            .min = 0.f,
+            .max = 360.f,
+          },
+          Label { .text = AUI_REACT("Value: {}°"_format(int(state->degrees))) },
+        });
     window->show();
     return 0;
 }

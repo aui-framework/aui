@@ -11,6 +11,8 @@
 
 #pragma once
 
+#include <AUI/Util/Declarative/Component.h>
+
 #include <AUI/View/AViewContainer.h>
 #include <AUI/Traits/values.h>
 #include <AUI/Util/ADataBinding.h>
@@ -26,7 +28,10 @@
  * A progress bar is used to express a long operation (i.e. file copy) with known progress and reassure the user that
  * application is still running.
  *
- * Unlike AProgressBar, this one is circle shaped; thus occupies less space.
+ * Use `aui::CircleProgressBar` for circular progress. Copy this component into your own UI kit to change
+ * how the indicator reads or presents the progress.
+ *
+ * <!-- aui:component aui.views/src/AUI/View/ACircleProgressBar.h CircleProgressBar_component -->
  */
 class API_AUI_VIEWS ACircleProgressBar: public AViewContainerBase {
 public:
@@ -92,6 +97,21 @@ struct CircleProgressBar {
 };
 }
 
+namespace aui {
+/**
+ * @brief A circular indicator for progress in the range from zero to one.
+ */
+/// [CircleProgressBar_component]
+struct CircleProgressBar {
+    ModifierArg modifier;
+    contract::In<float_within_0_1> progress = 0.f;
 
-
-
+    static _<ACircleProgressBar> render(CircleProgressBar p) {
+        auto view = _new<ACircleProgressBar>();
+        std::move(p.progress).bindTo(AUI_SLOT(view)::setValue);
+        std::move(p.modifier).bindTo(AUI_SLOT(view)::setModifier);
+        return view;
+    }
+};
+/// [CircleProgressBar_component]
+}   // namespace aui

@@ -113,21 +113,32 @@ public:
 };
 
 DevtoolsLayoutTab::DevtoolsLayoutTab(ASurface* targetWindow) : mTargetWindow(targetWindow) {
-    using namespace declarative;
+    using namespace aui;
+    using namespace ass;
 
-    setContents(Vertical {
-      Horizontal {
-        Button { Label { "Force layout update" }, [this]{ forceLayoutUpdate(); } },
-        SpacerExpanding {},
-        Label { "Use CTRL to hit test views" },
-      },
-      ASplitter::Horizontal()
-          .withItems({
-            mViewHierarchyTree = _new<ATreeView>() AUI_OVERRIDE_STYLE { MinSize { 300_dp }, Expanding {} },
-            Centered { mViewPropertiesView = _new<ViewPropertiesView>(nullptr) },
-          })
-          .withExpanding().build() AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
-    } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } });
+    setContents(
+        (Vertical {} +=
+         {
+           Horizontal {} +=
+           {
+             Button { .onClick = [this] { forceLayoutUpdate(); } } +=
+             {
+               Label { .text = "Force layout update" },
+             },
+             SpacerExpanding {},
+             Label { .text = "Use CTRL to hit test views" },
+           },
+           ASplitter::Horizontal()
+                   .withItems({
+                     mViewHierarchyTree = _new<ATreeView>() AUI_OVERRIDE_STYLE { MinSize { 300_dp }, Expanding {} },
+                     Centered {} +=
+                     {
+                       mViewPropertiesView = _new<ViewPropertiesView>(nullptr),
+                     },
+                   })
+                   .withExpanding()
+                   .build() AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
+         }) AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } });
 
     auto model = _new<ViewHierarchyTreeModel>(aui::ptr::fake_shared(targetWindow));
     mViewHierarchyTree->setModel(model);

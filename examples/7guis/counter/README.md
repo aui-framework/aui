@@ -60,8 +60,8 @@ fun Counter() {
 | State     | Inside class                                                                    | Local variable (`remember`)       |
 |           | `Vertical`                                                                      | `Column`                          |
 |           | `Horizontal`                                                                    | `Row`                             |
-| Display   | `Label { AUI_REACT("{}"_format(mCounter)) }`                                    | `Text(text = "Counter $counter")` |
-| Increment | `Button { .content = Label { "Count" }, .onClick = [this] { mCounter += 1; } }` | `Button(onClick = { counter++ })` |
+| Display   | `Label { .text = AUI_REACT("Count: {}"_format(state->counter)) }`                                    | `Text(text = "Counter $counter")` |
+| Increment | `Button { .onClick = [state] { state->counter += 1; } } += { Label { .text = "Count" }, }` | `Button(onClick = { counter++ })` |
 
 
 AUI tends to have longer expressions but does not differ that much. Jetpack Compose is an immediate mode UI, whereas AUI

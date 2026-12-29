@@ -13,11 +13,12 @@
 #include <AUI/Platform/Entry.h>
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Util/UIBuildingHelpers.h>
+#include <AUI/Util/Declarative/Component.h>
 #include <AUI/View/AForEachUI.h>
 #include "AUI/View/ARadioButton.h"
 
 using namespace ass;
-using namespace declarative;
+using namespace aui;
 
 struct State {
     AProperty<int> selection = 0;
@@ -33,9 +34,9 @@ _<AView> radioButtons(_<State> state) {
     return AUI_DECLARATIVE_FOR(i, options, AVerticalLayout) {
         const auto& [index, text] = i;
         return RadioButton {
-            .checked = AUI_REACT(state->selection == index),
-            .onClick = [state, index] { state->selection = index; },
-            .content = Label { text },
+            .checked = AUI_REACT(state->selection == index), .onClick = [state, index] { state->selection = index; }
+        } += {
+            Label { .text = text },
         };
     };
 }
@@ -44,13 +45,11 @@ AUI_ENTRY {
     auto window = _new<AWindow>("Radiobutton", 600_dp, 300_dp);
     auto state = _new<State>();
     window->setContents(
-      Vertical {
-        radioButtons(state),
-        Label { AUI_REACT("Selected option: {}"_format(state->selection)) },
-      }
-    );
+        Vertical {} += {
+          radioButtons(state),
+          Label { .text = AUI_REACT("Selected option: {}"_format(state->selection)) },
+        });
     window->show();
     return 0;
 }
 /// [ARadioButton_example]
-

@@ -32,3 +32,12 @@ development for all supported platforms at once:
 - Apple laptops include high quality touchpads with high resolution scroll and possibility for multitouch gestures
 
 ## AUI implementation specifics
+
+## Build the examples on macOS
+
+Install Xcode and Ninja, then run CMake from an AUI checkout.
+
+```sh
+cmake -S . -B build-macos -G Ninja -DCMAKE_BUILD_TYPE=Release -DAUI_BUILD_EXAMPLES=TRUE
+cmake --build build-macos --target aui.example.button1
+```

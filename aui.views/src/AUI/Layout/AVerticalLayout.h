@@ -21,18 +21,17 @@
  *
  * |             |                               |
  * |-------------|-------------------------------|
- * | Declarative notation | `Vertical { }` |
+ * | Declarative notation | `aui::Vertical {} += { ... }` |
  *
  * Vertical layout manager places views in a column, fitting their width to the container's height.
- * Has a `Vertical` shortcut that allows easy usage in UI building:
+ * Use `aui::Vertical` to place children in a declarative tree.
  * ```cpp
- * setContents(
- *   Vertical {
- *     _new<AButton>("1"),
- *     _new<AButton>("2"),
- *     _new<AButton>("3"),
- *   }
- * );
+ * using namespace aui;
+ * setContents(Vertical {} += {
+ *     Button {} += { Label { .text = "1" }, },
+ *     Button {} += { Label { .text = "2" }, },
+ *     Button {} += { Label { .text = "3" }, },
+ * });
  * ```
  *
  * <img src="https://github.com/aui-framework/aui/raw/master/docs/imgs/Screenshot_20210714_040046.png">

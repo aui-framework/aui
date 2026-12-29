@@ -13,8 +13,8 @@
 #include <AUI/Util/UIBuildingHelpers.h>
 #include <AUI/View/ATextField.h>
 
+using namespace aui;
 using namespace ass;
-using namespace declarative;
 using std::operator""sv;
 
 namespace {
@@ -47,11 +47,11 @@ protected:
         class TestWindow: public AWindow {
         public:
             TestWindow() {
-                setContents(Centered {
-                        _new<ATextField>() AUI_OVERRIDE_STYLE { FixedSize { 300_dp, {} } } AUI_LET {
-                            it->setText("hello world!");
-                        }
-                });
+                setContents(
+                    Centered {} += {
+                      _new<ATextField>()
+                          AUI_OVERRIDE_STYLE { FixedSize { 300_dp, {} } } AUI_LET { it->setText("hello world!"); },
+                    });
                 pack();
             }
         };

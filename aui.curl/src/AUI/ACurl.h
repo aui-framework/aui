@@ -17,4 +17,15 @@
 /**
  * @defgroup curl aui::curl
  * @brief aui::curl is a http(s)/ftp driver based on cURL.
+ * @details
+ *
+ * Fetch a URL from a worker thread and return the response for inspection.
+ *
+ * ```cpp
+ * #include <AUI/Curl/ACurl.h>
+ *
+ * ACurl::Response fetchPage(AString url) {
+ *     return ACurl::Builder(std::move(url)).runBlocking();
+ * }
+ * ```
  */

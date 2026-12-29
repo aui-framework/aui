@@ -89,6 +89,15 @@ class AViewContainer;
  *
  * ## Layout Examples
  *
+ * Use these examples in an `AWindow` method. Include the layout and component headers in the source file.
+ *
+ * ```cpp
+ * #include <AUI/ASS/Property/BackgroundSolidV2.h>
+ * #include <AUI/Util/UIBuildingHelpers.h>
+ * #include <AUI/View/AButton.h>
+ * #include <AUI/View/ASpacerExpanding.h>
+ * ```
+ *
  * [Horizontal](ahorizontallayout.md) layout:
  * <table>
  *   <tr>
@@ -98,11 +107,12 @@ class AViewContainer;
  *   <tr>
  *     <td>
  *       ```cpp
+ *       using namespace aui;
  *       setContents(
- *         Horizontal {
- *           _new<AButton>("1"),
- *           _new<AButton>("2"),
- *           _new<AButton>("3"),
+ *         Horizontal {} += {
+ *           Button {} += { Label { .text = "1" }, },
+ *           Button {} += { Label { .text = "2" }, },
+ *           Button {} += { Label { .text = "3" }, },
  *         }
  *       );
  *       ```
@@ -120,11 +130,12 @@ class AViewContainer;
  *   <tr>
  *     <td>
  *       ```cpp
+ *       using namespace aui;
  *       setContents(
- *         Vertical {
- *           _new<AButton>("1"),
- *           _new<AButton>("2"),
- *           _new<AButton>("3"),
+ *         Vertical {} += {
+ *           Button {} += { Label { .text = "1" }, },
+ *           Button {} += { Label { .text = "2" }, },
+ *           Button {} += { Label { .text = "3" }, },
  *         }
  *       );
  *       ```
@@ -142,14 +153,15 @@ class AViewContainer;
  *   <tr>
  *     <td>
  *       ```cpp
+ *       using namespace aui;
  *       setContents(
- *         Vertical {
- *           _new<AButton>("Up"),
- *           Horizontal {
- *               _new<AButton>("Left"),
- *               _new<AButton>("Right"),
+ *         Vertical {} += {
+ *           Button {} += { Label { .text = "Up" }, },
+ *           Horizontal {} += {
+ *               Button {} += { Label { .text = "Left" }, },
+ *               Button {} += { Label { .text = "Right" }, },
  *           },
- *           _new<AButton>("Down"),
+ *           Button {} += { Label { .text = "Down" }, },
  *         }
  *       );
  *       ```
@@ -167,10 +179,11 @@ class AViewContainer;
  *   <tr>
  *     <td>
  *       ```cpp
+ *       using namespace aui;
  *       setContents(
- *         Stacked {
- *           _new<AView>() AUI_OVERRIDE_STYLE { BackgroundSolid(0xff0000_rgb), Expanding() },
- *           Label { "Test" },
+ *         Stacked {} += {
+ *           Stacked { .modifier = Modifier {} | ass::BackgroundSolidV2 { 0xff0000_rgb } | ass::Expanding {} },
+ *           Label { .text = "Test" },
  *         }
  *       );
  *       ```
@@ -195,9 +208,7 @@ class AViewContainer;
  * of space in accordance with their expanding or their minimum size whichever gives more space to them. Expanding is
  * used to change how much space views are given in proportion to one another.
  *
- * Expanding view does not affect parent's size or parent's expanding property. Use AView::setExpanding() on parent, or
- * `Expanding` variant of declarative container notation (`Vertical::Expanding`, `Horizontal::Expanding`,
- * `Stacked::Expanding`) for such case.
+ * Set `.modifier = ass::Expanding {}` on the parent if it should also fill the available space in its own layout.
  *
  * Expanding views use free space of their container to grow.
  *
@@ -206,7 +217,8 @@ class AViewContainer;
  * order to make container larger than minimum possible size, you can specify FixedSize or MinSize or Expanding to the
  * container.
  *
- * You can use ass::Expanding [ASS](ass.md) property, or AView::setExpanding method to specify Expanding:
+ * Set the expanding factor with the [ass::Expanding] modifier. Use `aui::setContent` when the window
+ * needs to keep the root component's modifier.
  * <table>
  *   <tr>
  *     <th>Code</th>
@@ -215,17 +227,18 @@ class AViewContainer;
  *   <tr>
  *     <td>
  *       ```cpp
- *       setContents(
- *         Vertical {
- *           _new<AButton>("Up"),
- *           Horizontal {
- *             _new<AButton>("Left"),
- *             _new<AButton>("Center"),
- *             _new<AButton>("Right") AUI_LET { it->setExpanding(); },
- *                  // alias to it->setExpanding(2) ^^^^^^
+ *       using namespace aui;
+ *       aui::setContent(
+ *         *this,
+ *         Vertical { .modifier = ass::MinSize { 300_dp, {} } } += {
+ *           Button {} += { Label { .text = "Up" }, },
+ *           Horizontal {} += {
+ *             Button {} += { Label { .text = "Left" }, },
+ *             Button {} += { Label { .text = "Center" }, },
+ *             Button { .modifier = ass::Expanding {} } += { Label { .text = "Right" }, },
  *           },
- *           _new<AButton>("Down"),
- *         } AUI_OVERRIDE_STYLE { MinSize { 300_dp, {} } },
+ *           Button {} += { Label { .text = "Down" }, },
+ *         }
  *       );
  *       ```
  *     </td>
@@ -242,16 +255,18 @@ class AViewContainer;
  *   <tr>
  *     <td>
  *       ```cpp
- *       setContents(
- *         Vertical {
- *           _new<AButton>("Up"),
- *           Horizontal {
- *               _new<AButton>("Left"),
- *               _new<AButton>("Center") AUI_LET { it->setExpanding(); },
- *               _new<AButton>("Right"),
+ *       using namespace aui;
+ *       aui::setContent(
+ *         *this,
+ *         Vertical { .modifier = ass::MinSize { 300_dp, {} } } += {
+ *           Button {} += { Label { .text = "Up" }, },
+ *           Horizontal {} += {
+ *               Button {} += { Label { .text = "Left" }, },
+ *               Button { .modifier = ass::Expanding {} } += { Label { .text = "Center" }, },
+ *               Button {} += { Label { .text = "Right" }, },
  *           },
- *           _new<AButton>("Down"),
- *         } AUI_OVERRIDE_STYLE { MinSize { 300_dp, {} } },
+ *           Button {} += { Label { .text = "Down" }, },
+ *         }
  *       );
  *       ```
  *     </td>
@@ -264,24 +279,32 @@ class AViewContainer;
  * another view with expanding equal to 2 the first view would occupy one third of free space, the second view would
  * occupy two thirds of free space:
  * ```cpp
- * Vertical {
- *   _new<AButton>("Left") AUI_LET { it->setExpanding(1); },
- *   _new<AButton>("Right") AUI_LET { it->setExpanding(2); }, // will be twice as big as "Left"
- * }
+ * using namespace aui;
+ * Horizontal {} += {
+ *   Button { .modifier = ass::Expanding { 1 } } += { Label { .text = "Left" }, },
+ *   Button { .modifier = ass::Expanding { 2 } } += { Label { .text = "Right" }, },
+ * };
  * ```
  *
- * You can use ASpacerExpanding as blank expanding view:
+ * Use `aui::SpacerExpanding` as a blank expanding view.
  * ```cpp
- * Vertical {
- *   _new<AButton>("Left"),
- *   SpacerExpanding(),
- *   _new<AButton>("Right"),
- * }
+ * using namespace aui;
+ * Horizontal {} += {
+ *   Button {} += { Label { .text = "Left" }, },
+ *   SpacerExpanding {},
+ *   Button {} += { Label { .text = "Right" }, },
+ * };
  * ```
  *
  * !!! note
  *
  *     FixedSize nullifies Expanding's action (on per axis basic).
+ *
+ * ## Define a layout component
+ *
+ * Copy this declaration into your project's UI kit and select a layout manager for it.
+ *
+ * <!-- aui:component aui.views/src/AUI/Util/Declarative/Containers.h LayoutView_component -->
  *
  * ## Implementation details
  *
@@ -332,7 +355,7 @@ class AViewContainer;
  *
  * ### Special cases
  *
- * - **[AScrollArea]**: requires special handling for viewport positioning and size compensation
+ * - **[aui::ScrollArea]**: requires special handling for viewport positioning and size compensation
  * - **[AForEachUI]**: manages view inflation/deflation based on visibility
  * - **Performance Optimizations**: Views outside viewport may be left unupdated to improve performance
  */

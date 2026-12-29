@@ -9,6 +9,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
+#include <AUI/View/AScrollArea.h>
 #include <AUI/View/ASlider.h>
 #include "DevtoolsProfilingOptions.h"
 #include "AUI/Util/UIBuildingHelpers.h"
@@ -17,11 +18,11 @@
 #include "AUI/Platform/APlatform.h"
 
 using namespace ass;
-using namespace declarative;
+using namespace aui;
 
 namespace {
 _<AView> coloredRect(AColor c) {
-    return Centered {
+    return Centered {} += {
         _new<AView>() AUI_OVERRIDE_STYLE {
           BackgroundSolid { c },
           FixedSize { 10_pt },
@@ -30,32 +31,33 @@ _<AView> coloredRect(AColor c) {
 }
 
 _<AView> makeLink(AString text, AUrl destination) {
-    _<AView> l = Label { std::move(text) };
+    _<AView> l = Label { .text = std::move(text) };
     AObject::connect(l->clicked, l, [destination = std::move(destination)] { APlatform::openUrl(destination); });
     l->setCustomStyle({ ACursor::POINTER, Margin { 0 }, Padding { 0 }, BorderBottom { 1_px, AColor::BLACK } });
     return l;
 }
 
 _<ALabel> header(AString title) {
-    return Label { std::move(title) } AUI_OVERRIDE_STYLE { FontSize{16_pt}, Padding{0}, Margin { 4_dp, 24_dp, 8_dp } };
+    return Label { .modifier = Modifier {} | FontSize { 16_pt } | Padding { 0 } | Margin { 4_dp, 24_dp, 8_dp },
+                   .text = std::move(title) };
 }
 }   // namespace
 
 DevtoolsProfilingOptions::DevtoolsProfilingOptions(ASurface* targetWindow) {
     auto scalingParams = _new<AProperty<aui::float_within_0_1>>(1.f / 3.f);
-    setContents(Centered { AScrollArea::Builder().withContents(
-        Vertical::Expanding {
+    auto content = Vertical { .modifier = Modifier {} | Expanding {} | MaxSize { 700_dp, {} } } += {
           header("Profiling"),
           /// [fromItems]
           AText::fromItems(
               { "These settings are applicable for render-to-texture optimizations.",
                 makeLink("Learn more", "https://aui-framework.github.io/master/render-to-texture/") }),
           CheckBox {
-            AUI_REACT(*targetWindow->profiling()->highlightRedrawRequests),
-            [targetWindow](bool checked) {
+              .checked = AUI_REACT(*targetWindow->profiling()->highlightRedrawRequests),
+              .onCheckedChange = [targetWindow](bool checked) {
                 targetWindow->profiling()->highlightRedrawRequests = checked;
             },
-            Label { "Highlight redraw requests" },
+          } += {
+              Label { .text = "Highlight redraw requests" },
           },
           AText::fromItems(
               { "Draws purple rect ", coloredRect(0xff00ff_rgb),
@@ -63,11 +65,12 @@ DevtoolsProfilingOptions::DevtoolsProfilingOptions(ASurface* targetWindow) {
                 "(AView::redraw). This can help to find views that causes window to repaint which "
                 "affects application performance and device's battery life." }),
           CheckBox {
-            AUI_REACT(targetWindow->profiling()->renderToTextureDecay),
-            [targetWindow](bool checked) {
+              .checked = AUI_REACT(targetWindow->profiling()->renderToTextureDecay),
+              .onCheckedChange = [targetWindow](bool checked) {
                 targetWindow->profiling()->renderToTextureDecay = checked;
             },
-            Label { "Render to texture decay" },
+          } += {
+              Label { .text = "Render to texture decay" },
           },
           AText::fromItems(
               { "Visually displays render to texture optimization by gradually transforming old pixel ",
@@ -77,11 +80,12 @@ DevtoolsProfilingOptions::DevtoolsProfilingOptions(ASurface* targetWindow) {
                 "color. From perspective of performance it's good that whole screen transformed to gray "
                 "color and thus no redraw is performed." }),
           CheckBox {
-            AUI_REACT(targetWindow->profiling()->breakpointOnMarkMinContentSizeInvalid),
-            [targetWindow](bool checked) {
+              .checked = AUI_REACT(targetWindow->profiling()->breakpointOnMarkMinContentSizeInvalid),
+              .onCheckedChange = [targetWindow](bool checked) {
                 targetWindow->profiling()->breakpointOnMarkMinContentSizeInvalid = checked;
             },
-            Label { "Breakpoint on AWindow update layout flag" },
+          } += {
+              Label { .text = "Breakpoint on AWindow update layout flag" },
           },
           AText::fromItems(
               { "Stops the attached debugger at the point when window's update layout flag is set. This "
@@ -91,7 +95,7 @@ DevtoolsProfilingOptions::DevtoolsProfilingOptions(ASurface* targetWindow) {
           /// [fromItems]
 
           header("Scale"),
-          Vertical {
+          Vertical {} += {
             Slider {
               .value = AUI_REACT(*scalingParams),
               .onValueChanged = [scalingParams, targetWindow](aui::float_within_0_1 newValue) {
@@ -102,23 +106,23 @@ DevtoolsProfilingOptions::DevtoolsProfilingOptions(ASurface* targetWindow) {
                   });
               },
             },
-            Horizontal {
-              Label { "|" },
+            Horizontal {} += {
+              Label { .text = "|" },
               SpacerExpanding{},
-              Label { "|" },
+              Label { .text = "|" },
               SpacerExpanding{},
-              Label { "|" },
+              Label { .text = "|" },
               SpacerExpanding{},
-              Label { "|" },
+              Label { .text = "|" },
             },
-            Horizontal {
-              Label { "50%" },
+            Horizontal {} += {
+              Label { .text = "50%" },
               SpacerExpanding{},
-              Label { "100%" },
+              Label { .text = "100%" },
               SpacerExpanding{},
-              Label { "150%" },
+              Label { .text = "150%" },
               SpacerExpanding{},
-              Label { "200%" },
+              Label { .text = "200%" },
             },
           },
           AText::fromItems(
@@ -127,20 +131,21 @@ DevtoolsProfilingOptions::DevtoolsProfilingOptions(ASurface* targetWindow) {
           header("Typography"),
           /// [fromItems]
           CheckBox {
-            AUI_REACT(targetWindow->profiling()->showBaseline),
-            [targetWindow](bool checked) {
+              .checked = AUI_REACT(targetWindow->profiling()->showBaseline),
+              .onCheckedChange = [targetWindow](bool checked) {
                 targetWindow->profiling()->showBaseline = checked;
                 targetWindow->redraw();
             },
-            Label { "Show baseline" },
+          } += {
+              Label { .text = "Show baseline" },
           },
           AText::fromItems(
               { "Displays a horizontal line indicating the text baseline. When multiple text views are placed in a row, "
                 "their baselines should align for proper visual appearance." }),
-        }
-        << ".items" AUI_OVERRIDE_STYLE {
-                      MaxSize { 700_dp, {} },
-                    }) });
+    };
+    setContents(Stacked {} += {
+        ScrollArea {} += { content << ".items" },
+    });
     setExtraStylesheet(
         { {
             { (c(".items") > t<AView>()) && !t<ALabel>() },

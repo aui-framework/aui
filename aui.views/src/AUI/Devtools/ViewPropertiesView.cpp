@@ -26,7 +26,6 @@
 #include <AUI/View/ACheckBox.h>
 #include <AUI/View/AHDividerView.h>
 #include <AUI/View/ALabel.h>
-#include <AUI/View/AButton.h>
 #include <AUI/Model/AListModel.h>
 
 #include "AUI/View/AText.h"
@@ -38,7 +37,7 @@
 #include "AUI/View/AForEachUI.h"
 
 using namespace ass;
-using namespace declarative;
+using namespace aui;
 
 ViewPropertiesView::ViewPropertiesView(const _<AView>& targetView) {
     setCustomStyle({
@@ -48,8 +47,13 @@ ViewPropertiesView::ViewPropertiesView(const _<AView>& targetView) {
       },
       Padding { 1_px },
       MinSize { 200_dp },
-      ScrollbarAppearance(ScrollbarAppearance::ALWAYS, ScrollbarAppearance::ON_DEMAND),
       Expanding(),
+    });
+    mScrollContents = aui::makeView(aui::Stacked { .modifier = Expanding {} });
+    aui::setContent(*this, aui::ScrollArea {
+        .scrollbarAppearance = { ScrollbarAppearance::ALWAYS, ScrollbarAppearance::ON_DEMAND },
+    } += {
+        mScrollContents,
     });
     setTargetView(targetView);
 }
@@ -68,55 +72,55 @@ void ViewPropertiesView::setTargetView(const _<AView>& targetView) {
     ADeque<ass::legacy::IPropertyBase*> applicableDeclarations;
 
     auto addressStr = "{}"_format((void*) targetView.get());
-    _<AViewContainer> dst = Vertical {
-        _new<ALabel>(Devtools::prettyViewName(targetView.get())) AUI_OVERRIDE_STYLE { FontSize { 14_pt } },
-        Horizontal {
-          Label { addressStr },
-          Button { Label { "Copy" }, [addressStr] { AClipboard::copyToClipboard(addressStr); } },
-        } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
-
-        Label { AUI_REACT("Min size = {}px"_format(targetView->getMinimumSize())) },
-        Label { AUI_REACT("Size = {}px"_format(targetView->size())) },
-
-        Vertical {
-          CheckBox {
-            AUI_REACT(targetView->enabled()),
-            [targetView](bool enabled) { targetView->enabled() = enabled; },
-            Label { "Enabled" },
-          },
-          CheckBox {
-            AUI_REACT(targetView->expanding() != glm::ivec2(0)),
-
-            [this, targetView](bool expanding) { targetView->expanding() = expanding ? glm::ivec2(1) : glm::ivec2(0); },
-            Label { "Expanding" },
-          },
+    _<AViewContainer> dst = Vertical { .modifier = Modifier {} | LayoutSpacing { 4_dp } | Padding { 4_dp } } += {
+        Label { .modifier = FontSize { 14_pt }, .text = Devtools::prettyViewName(targetView.get()) },
+        Horizontal { .modifier = LayoutSpacing { 4_dp } } += {
+            Label { .text = addressStr },
+            Button { .onClick = [addressStr] { AClipboard::copyToClipboard(addressStr); } } += {
+                Label { .text = "Copy" },
+            },
         },
-
+        Label { .text = AUI_REACT("Min size = {}px"_format(targetView->getMinimumSize())) },
+        Label { .text = AUI_REACT("Size = {}px"_format(targetView->size())) },
+        Vertical {} += {
+            CheckBox {
+                .checked = AUI_REACT(targetView->enabled()),
+                .onCheckedChange = [targetView](bool enabled) { targetView->enabled() = enabled; },
+            } += {
+                Label { .text = "Enabled" },
+            },
+            CheckBox {
+                .checked = AUI_REACT(targetView->expanding() != glm::ivec2(0)),
+                .onCheckedChange = [targetView](bool expanding) {
+                    targetView->expanding() = glm::ivec2(expanding ? 1 : 0);
+                },
+            } += {
+                Label { .text = "Expanding" },
+            },
+        },
         AText::fromString((targetView->getAssNames() | ranges::to<AStringVector>()).join(", ")),
-
         Button {
-          Label { "Add \"DevtoolsTest\" stylesheet name" },
-
-          [this, targetView] {
-              setTargetView(targetView);
-              targetView->addAssName("DevtoolsTest");
-          },
-        } AUI_LET { it->setEnabled(!targetView->getAssNames().contains("DevtoolsTest")); },
-
-        GroupBox {
-          Label { "Visibility" },
-          AUI_DECLARATIVE_FOR(i, aui::enumerate::ALL_VALUES<Visibility>, AVerticalLayout) {
-              return RadioButton {
-                  AUI_REACT(targetView->visibility() == i),
-                  [=] { targetView->visibility() = i;  },
-                  Label { "{}"_format(i) },
-              };
-          },
+            .modifier = Enabled { !targetView->getAssNames().contains("DevtoolsTest") },
+            .onClick = [this, targetView] {
+                setTargetView(targetView);
+                targetView->addAssName("DevtoolsTest");
+            },
+        } += {
+            Label { .text = "Add \"DevtoolsTest\" stylesheet name" },
         },
-
-        Label { "view's custom style" },
-        Label { "{" } << ".declaration_br",
-    } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp }, Padding { 4_dp } };
+        GroupBox { .title = Label { .text = "Visibility" } } += {
+            AUI_DECLARATIVE_FOR(i, aui::enumerate::ALL_VALUES<Visibility>, AVerticalLayout) {
+                return RadioButton {
+                    .checked = AUI_REACT(targetView->visibility() == i),
+                    .onClick = [=] { targetView->visibility() = i; },
+                } += {
+                    Label { .text = "{}"_format(i) },
+                };
+            },
+        },
+        Label { .text = "view's custom style" },
+        Label { .text = "{" } << ".declaration_br",
+    };
 
     displayApplicableRule(dst, applicableDeclarations, &targetView->getCustomAss());
 
@@ -139,7 +143,7 @@ void ViewPropertiesView::setTargetView(const _<AView>& targetView) {
         }
     }
     dst->addView(_new<ALabel>("}") << ".declaration_br");
-    AScrollArea::setContents(dst);
+    aui::setContent(*mScrollContents, std::move(dst));
 
     applyGeometryToChildrenIfNecessary();
     redraw();
@@ -152,7 +156,7 @@ void ViewPropertiesView::displayApplicableRule(
         applicableDeclarations.push_front(decl.get());
         dst->addView(_new<ALabel>(IStringable::toString(decl)) AUI_OVERRIDE_STYLE { Opacity { 0.7f } });
     }
-    dst->addView(Horizontal {
+    dst->addView(Horizontal {} += {
       _new<ALabel>("},") << ".declaration_br",
     });
     dst->addView(

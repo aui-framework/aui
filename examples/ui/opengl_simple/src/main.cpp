@@ -15,9 +15,10 @@
 #include <AUI/Platform/Entry.h>
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Util/UIBuildingHelpers.h>
+#include <AUI/Util/Declarative/Component.h>
 
 using namespace ass;
-using namespace declarative;
+using namespace aui;
 
 namespace {
 
@@ -142,20 +143,20 @@ AUI_ENTRY {
     auto window = _new<AWindow>("OpenGL Demo", 600_dp, 300_dp);
     auto state = _new<State>();
     window->setContents(
-        Stacked {
+        (Stacked {} += {
           _new<MyRenderer>(state) AUI_OVERRIDE_STYLE { Expanding() },
-          Horizontal::Expanding {
-            Vertical {
-              Vertical {
-                Label { AUI_REACT(fmt::format("FPS: {:.1f}", *state->fps)) },
-              } AUI_OVERRIDE_STYLE {
+          Horizontal { .modifier = Expanding {} } += {
+            Vertical {} += {
+              (Vertical {} += {
+                Label { .text = AUI_REACT(fmt::format("FPS: {:.1f}", *state->fps)) },
+              }) AUI_OVERRIDE_STYLE {
                     Padding(16_dp),
                     BackgroundSolid { AColor::WHITE.transparentize(0.5f) },
                     MinSize { 150_dp, {} },
                   },
             },
           },
-        } AUI_OVERRIDE_STYLE { Padding(0) });
+        }) AUI_OVERRIDE_STYLE { Padding(0) });
     window->show();
     return 0;
 }

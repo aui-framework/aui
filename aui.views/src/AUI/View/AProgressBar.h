@@ -11,6 +11,8 @@
 
 #pragma once
 
+#include <AUI/Util/Declarative/Component.h>
+
 #include <AUI/View/AViewContainer.h>
 #include <AUI/Traits/values.h>
 #include <AUI/Util/ADataBinding.h>
@@ -49,15 +51,17 @@
  *
  * - `struct State` holds a reactive property `progress` representing the progress bar's value. When `progress` changes,
  *    the UI updates reactively.
- * - The `ProgressBar` view binds `.value` to the state's property, so the progress is kept in sync with the data.
+ * - The `ProgressBar` component binds `.progress` to the state's property, so the progress is kept in sync with the
+ * data.
  * - Value ranges from `0.0f` (0%) to `1.0f` (100%).
  * - The UI updates automatically based on the state because of AUI's reactive system.
  *
- * ## Styling
+ * ## Build a progress indicator for your UI kit
  *
- * Both `AProgressBar` and `AProgressBar::Inner` are exposed for styling purposes.
+ * Copy the component and use your own state, text or animation. The underlying view sizes its fill from the
+ * bound progress value.
  *
- * <!-- aui:snippet aui.views/src/AUI/ASS/AStylesheet.cpp AProgressBar -->
+ * <!-- aui:component aui.views/src/AUI/View/AProgressBar.h ProgressBar_component -->
  */
 class API_AUI_VIEWS AProgressBar : public AViewContainerBase {
 public:
@@ -168,3 +172,21 @@ public:
     static void setup(const _<AProgressBar>& view) {}
 };
 
+namespace aui {
+/**
+ * @brief A horizontal indicator for progress in the range from zero to one.
+ */
+/// [ProgressBar_component]
+struct ProgressBar {
+    ModifierArg modifier;
+    contract::In<float_within_0_1> progress = 0.f;
+
+    static _<AProgressBar> render(ProgressBar p) {
+        auto view = _new<AProgressBar>();
+        std::move(p.progress).bindTo(AUI_SLOT(view)::setValue);
+        std::move(p.modifier).bindTo(AUI_SLOT(view)::setModifier);
+        return view;
+    }
+};
+/// [ProgressBar_component]
+}   // namespace aui

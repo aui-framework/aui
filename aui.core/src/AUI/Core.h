@@ -41,6 +41,16 @@
  * - data models
  * - trait classes
  * - [urls](aurl.md)
+ *
+ * Report a startup event through the application logger.
+ *
+ * ```cpp
+ * #include <AUI/Logging/ALogger.h>
+ *
+ * void reportStartup() {
+ *     ALogger::info("Startup") << "Application ready";
+ * }
+ * ```
  */
 
 

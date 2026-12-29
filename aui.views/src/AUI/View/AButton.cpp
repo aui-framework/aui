@@ -12,13 +12,17 @@
 #include "AButton.h"
 #include <AUI/Platform/AWindow.h>
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 
 AButton::AButton() {
 }
 
 void AButton::setText(AString text) {
-    setContents(Centered { Label { std::move(text) } });
+    setContents(
+        Centered {} += {
+          Label { .text = std::move(text) },
+        });
 }
 
 void AButton::setDefault(bool isDefault) {

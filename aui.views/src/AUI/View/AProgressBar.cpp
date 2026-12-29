@@ -46,8 +46,7 @@ _<AView> declarative::ProgressBar::defaultInner() {
 }
 
 _<AView> declarative::ProgressBar::operator()() {
-    auto view = _new<AProgressBar>();
-    progress.bindTo(AUI_SLOT(view)::setValue);
+    auto view = aui::ProgressBar::render({ .progress = std::move(progress) });
     if (inner) {
         view->setInnerView(std::move(inner));
     }

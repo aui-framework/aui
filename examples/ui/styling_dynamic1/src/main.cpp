@@ -13,36 +13,33 @@
 #include <AUI/Platform/Entry.h>
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Util/UIBuildingHelpers.h>
+#include <AUI/Util/Declarative/Component.h>
 #include <AUI/View/ACheckBox.h>
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 
 struct State {
     AProperty<bool> checked = false;
 };
 
 _<AView> minimalCheckBox(contract::In<bool> checked, std::function<void(bool)> onCheckedChange) {
-    return CheckBox {
-        .checked = std::move(checked),
-        .onCheckedChange = std::move(onCheckedChange),
-        .content = Label { "Green" },
+    return CheckBox { .checked = std::move(checked), .onCheckedChange = std::move(onCheckedChange) } += {
+        Label { .text = "Green" },
     };
 }
 
 AUI_ENTRY {
     auto window = _new<AWindow>("Checkbox", 300_dp, 100_dp);
     auto state = _new<State>();
-    window->setContents(Vertical {
-      minimalCheckBox(AUI_REACT(state->checked), [=](bool checked) { state->checked = checked; }),
-      Label {
-        .text = "This label reflects checkbox state.",
-        .modifier = AUI_REACT(Modifier {} | TextColor { state->checked ? AColor::GREEN : AColor::RED }),
-      },
-    });
+    window->setContents(
+        Vertical {} += {
+          minimalCheckBox(AUI_REACT(state->checked), [=](bool checked) { state->checked = checked; }),
+          Label { .modifier = AUI_REACT(Modifier {} | TextColor { state->checked ? AColor::GREEN : AColor::RED }),
+                  .text = "This label reflects checkbox state." },
+        });
     window->show();
     return 0;
 }
-
-
 
 /// [ACheckBox_example]

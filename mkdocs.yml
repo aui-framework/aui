@@ -141,6 +141,7 @@ nav:
     - 'Check box': acheckbox.md
     - 'Label': alabel.md
     - 'List': aforeachui.md
+    - 'Scroll area': aui_scrollarea.md
     - 'Radio button': aradiobutton.md
 
   - 'Styling':

@@ -24,9 +24,7 @@ public:
         return mImage.averageColor();
     }
 
-    ScreenshotAnalyzer clip(const _<AView>& view) const {
-        return clip(view->getPositionInWindow(), view->getSize());
-    }
+    ScreenshotAnalyzer clip(const _<AView>& view) const;
     ScreenshotAnalyzer clip(glm::uvec2 position, glm::uvec2 size) const {
         position = glm::max(position, {0, 0});
         return mImage.cropped(position, glm::clamp(size, {0, 0}, mImage.size() - position));

@@ -28,13 +28,21 @@
  *
  * Example usage:
  * ```cpp
- * Horizontal {
- *   Label { "Hello" },
- *   SpacerFixed(100_dp),
- *   Label { "world" },
- * }
+ * #include <AUI/View/ALabel.h>
+ * #include <AUI/View/ASpacerFixed.h>
+ *
+ * using namespace aui;
+ * auto row = Horizontal {} += {
+ *     Label { .text = "Hello" },
+ *     SpacerFixed { .space = 100_dp },
+ *     Label { .text = "world" },
+ * };
  * ```
- * In this case, SpacerFixed occupies `100_dp` in horizontal but nothing in vertical.
+ * In this case, SpacerFixed occupies `100_dp` of horizontal space.
+ *
+ * Copy the component to give your UI kit standard spacing values.
+ *
+ * <!-- aui:component aui.views/src/AUI/View/ASpacerFixed.h SpacerFixed_component -->
  */
 class API_AUI_VIEWS ASpacerFixed : public AView {
 public:
@@ -56,3 +64,21 @@ struct SpacerFixed : aui::ui_building::view<ASpacerFixed> {
     using aui::ui_building::view<ASpacerFixed>::view;
 };
 }   // namespace declarative
+
+namespace aui {
+/**
+ * @brief Blank space along the axis of the parent layout.
+ */
+/// [SpacerFixed_component]
+struct SpacerFixed {
+    ModifierArg modifier;
+    AMetric space = 0_dp;
+
+    static _<ASpacerFixed> render(SpacerFixed p) {
+        auto view = _new<ASpacerFixed>(p.space);
+        std::move(p.modifier).bindTo(AUI_SLOT(view)::setModifier);
+        return view;
+    }
+};
+/// [SpacerFixed_component]
+}   // namespace aui

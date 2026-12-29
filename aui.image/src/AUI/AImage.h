@@ -19,4 +19,16 @@
 /**
  * @defgroup image aui::image
  * @brief aui::image is image processing library.
+ * @details
+ *
+ * Load an image from disk and read its pixel dimensions.
+ *
+ * ```cpp
+ * #include <AUI/AImage.h>
+ *
+ * glm::uvec2 imageDimensions(const APath& path) {
+ *     auto image = AImage::fromFile(path);
+ *     return image ? image->size() : glm::uvec2 {};
+ * }
+ * ```
  */

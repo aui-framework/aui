@@ -14,12 +14,16 @@
 #include <AUI/Platform/Entry.h>
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Util/UIBuildingHelpers.h>
+#include <AUI/Util/Declarative/Component.h>
 #include <AUI/View/AForEachUI.h>
+#include <AUI/ASS/Property/BackgroundSolidV2.h>
+#include <AUI/View/AScrollArea.h>
 #include <AUI/View/AButton.h>
 #include "AUI/View/ATextField.h"
 #include "AUI/View/AListView.h"
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 
 struct User {
     AProperty<AString> name;
@@ -63,60 +67,70 @@ public:
 
         auto state = _new<CRUDState>();
 
-        auto FILTER_VIEW = ranges::views::filter([state](const _<User>& user) {
+        auto matchingUsers = ranges::views::filter([state](const _<User>& user) {
             return user->displayName->startsWith(*state->filterPrefix);
         });
+        auto users = AUI_DECLARATIVE_FOR(i, *state->users | matchingUsers, AVerticalLayout) {
+            _<AView> view = Label { .text = AUI_REACT(*i->displayName) };
+            connect(state->selectedUser, view, [state, &view = *view, i] {
+                view.setAssName("selected", state->selectedUser == i);
+            });
+            connect(view->clicked, [state, i] {
+                state->selectedUser = i;
+                state->editedUser.name = i->name;
+                state->editedUser.surname = i->surname;
+            });
+            return view;
+        };
+        auto browser = Vertical { .modifier = Modifier {} | Expanding {} | LayoutSpacing { 4_dp } } += {
+            Horizontal { .modifier = LayoutSpacing { 4_dp } } +=
+            {
+              Label { .text = "Filter prefix:" },
+              TextField {
+                .modifier = Expanding { 1, 0 },
+                .text = AUI_REACT(state->filterPrefix),
+                .onTextChanged = [state](AString text) { state->filterPrefix = std::move(text); },
+              },
+            },
+            ScrollArea { .modifier = BackgroundSolidV2 { AColor::WHITE } } +=
+            {
+              users,
+            },
+        };
 
-        setContents(
-            Vertical {
-              Horizontal::Expanding {
-                Vertical::Expanding {
-                  Horizontal {
-                    Label { "Filter prefix:" },
-                    _new<ATextField>() AUI_OVERRIDE_STYLE { Expanding(1, 0) } && state->filterPrefix,
-                  } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
-                  AScrollArea::Builder()
-                          .withExpanding()
-                          .withContents(
-                          AUI_DECLARATIVE_FOR(i, *state->users | FILTER_VIEW, AVerticalLayout) {
-                              _<AView> view = Label { AUI_REACT(*i->displayName) };
-                              connect(state->selectedUser, view, [state, &view = *view, i] {
-                                  view.setAssName("selected", state->selectedUser == i);
-                              });
-                              connect(view->clicked, [state, i] {
-                                  state->selectedUser = i;
-                                  state->editedUser.name = i->name;
-                                  state->editedUser.surname = i->surname;
-                              });
-                              return view;
-                          })
-                          .build() AUI_OVERRIDE_STYLE { BackgroundSolid { AColor::WHITE } },
-                } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
-                Centered::Expanding {
-                  _form({
+        setContent(
+            *this,
+            Vertical { .modifier = LayoutSpacing { 4_dp } } += {
+              Horizontal { .modifier = Modifier {} | Expanding {} | LayoutSpacing { 4_dp } } +=
+              {
+                browser,
+                Centered { .modifier = Expanding {} } +=
+                {
+                  aui::form({
                     { "Name:", _new<ATextField>() && state->editedUser.name },
                     { "Surname:", _new<ATextField>() && state->editedUser.surname },
                   }) AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
                 },
-              } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
-              Horizontal {
-                Button {
-                  .content = Label { "Create" },
-                  .onClick = [state] { state->createClicked(); },
-                  .modifier = AUI_REACT(Modifier{} | Enabled(state->isCreateAvailable()))
+              },
+              Horizontal { .modifier = LayoutSpacing { 4_dp } } +=
+              {
+                Button { .modifier = AUI_REACT(Modifier {} | Enabled(state->isCreateAvailable())),
+                         .onClick = [state] { state->createClicked(); } } +=
+                {
+                  Label { .text = "Create" },
                 },
-                Button {
-                  .content = Label { "Update" },
-                  .onClick = [state] { state->updateClicked(); },
-                  .modifier = AUI_REACT(Modifier{} | Enabled(state->isUpdateAvailable()))
+                Button { .modifier = AUI_REACT(Modifier {} | Enabled(state->isUpdateAvailable())),
+                         .onClick = [state] { state->updateClicked(); } } +=
+                {
+                  Label { .text = "Update" },
                 },
-                Button {
-                  .content = Label { "Delete" },
-                  .onClick = [state] { state->deleteClicked(); },
-                  .modifier = AUI_REACT(Modifier{} | Enabled(state->isDeleteAvailable()))
+                Button { .modifier = AUI_REACT(Modifier {} | Enabled(state->isDeleteAvailable())),
+                         .onClick = [state] { state->deleteClicked(); } } +=
+                {
+                  Label { .text = "Delete" },
                 },
-              } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
-            } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } });
+              },
+            });
     }
 };
 

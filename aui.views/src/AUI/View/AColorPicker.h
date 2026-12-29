@@ -9,136 +9,112 @@
 
 #pragma once
 
+#include <AUI/Render/ABrush.h>
+#include <AUI/Util/AAngleRadians.h>
+#include <AUI/ASS/Property/BackgroundGradient.h>
+#include <AUI/ASS/Property/BackgroundSolidV2.h>
+#include <AUI/ASS/Property/Border.h>
+#include <AUI/ASS/Property/Expanding.h>
+#include <AUI/ASS/Property/Margin.h>
 #include <AUI/View/AGroupBox.h>
 #include <AUI/View/ASlider.h>
 
-namespace declarative::color_picker {
+namespace aui::color_picker {
 
 /**
- * @brief View that displays a single color.
+ * @brief A view showing a solid color from a reactive input.
+ *
+ * Copy this component to use your own UI kit's presentation.
+ *
+ * <!-- aui:component aui.views/src/AUI/View/AColorPicker.h ColorView_component -->
  * @ingroup views_indication
- * @details
- * The `ColorView` simply renders a solid rectangle matching the provided color contract. It is intended to be used as a
- * visual preview of a color value.
  *
  * <!-- aui:snippet examples/ui/color_picker1/src/main.cpp colorpicker_example -->
  */
+/// [ColorView_component]
 struct ColorView {
-    /**
-     * @brief The color to display.
-     */
-    contract::In<AColor> color;
+    ModifierArg modifier;
+    contract::In<AColor> color = AColor::BLACK;
 
-    _<AView> operator()() {
-        auto color = this->color;
-        return Centered {
-            _new<AView>() AUI_LET {
-                    AObject::connect(
-                        AUI_REACT(ass::PropertyListRecursive {
-                          BackgroundSolid {
-                            color.value(),
-                          },
-                          Expanding {},
-                        }),
-                        AUI_SLOT(it)::setCustomStyle);
-                },
+    static _<AView> render(ColorView p) {
+        auto swatch = _new<AView>();
+        auto color = std::move(p.color);
+        ModifierArg fill = AUI_REACT(Modifier {} | ass::BackgroundSolidV2 { *color } | ass::Expanding {});
+        std::move(fill).bindTo(AUI_SLOT(swatch)::setModifier);
+        return Centered { .modifier = std::move(p.modifier) } += {
+            std::move(swatch),
         };
     }
 };
+/// [ColorView_component]
 
 /**
- * @brief RGB sliders for editing a color.
+ * @brief Three sliders for editing the channels of a color.
+ *
+ * Copy this component to use your own UI kit's presentation.
+ *
+ * <!-- aui:component aui.views/src/AUI/View/AColorPicker.h SlidersRGB_component -->
  * @ingroup views_input
- * @details
- * `SlidersRGB` exposes three sliders, one for each channel (red, green,
- * blue). The sliders are bound to a shared `AColor` contract and notify a
- * callback when the color changes.
  *
  * <!-- aui:snippet examples/ui/color_picker1/src/main.cpp colorpicker_example -->
  */
+/// [SlidersRGB_component]
 struct SlidersRGB {
-    /**
-     * @brief Pointer to a color channel.
-     */
-    using Channel = float(AColor::*);
+    using Channel = float AColor::*;
 
-    /**
-     * @brief The color contract to edit.
-     */
-    contract::In<AColor> color;
-
-    /**
-     * @brief Callback invoked when the color changes.
-     */
+    ModifierArg modifier;
+    contract::In<AColor> color = AColor::BLACK;
     std::function<void(AColor)> onColorChanged;
 
-    /**
-     * @brief Factory used to create individual sliders.
-     */
-    std::function<_<AView>(contract::In<AColor> color, std::function<void(AColor)> onColorChanged, Channel channel)>
-        sliderFactory = defaultSlider;
-
-    /**
-     * @brief Creates a slider for a single channel.
-     * @param color The color contract.
-     * @param onColorChanged Callback when the color changes.
-     * @param channel Pointer to the channel member.
-     * @return A view containing the slider.
-     */
-    static _<AView>
-    defaultSlider(contract::In<AColor> color, std::function<void(AColor)> onColorChanged, Channel channel) {
-        return Slider {
-            .value = AUI_REACT(std::invoke(channel, color)),
-            .onValueChanged =
-                [color, onColorChanged = std::move(onColorChanged), channel](aui::float_within_0_1 v) {
-                    auto copy = *color;
-                    std::invoke(channel, copy) = v;
-                    onColorChanged(copy);
-                },
-            .track =
-                _new<AView>() AUI_LET {
-                    AObject::connect(
-                        AUI_REACT(ass::PropertyListRecursive {
-                          Expanding {},
-                          BackgroundGradient {
-                            adjustChannel(color.value(), channel, 0.0f),
-                            adjustChannel(color.value(), channel, 1.0f),
-                            90_deg,
-                          },
-                          MinSize { 20_dp },
-                        }),
-                        AUI_SLOT(it)::setCustomStyle);
-                },
-            .handle =
-                _new<AView>() AUI_OVERRIDE_STYLE {
-                  FixedSize { 3_px, {} },
-                  Expanding {},
-                  BackgroundSolid { AColor::WHITE },
-                  Border { 1_px, AColor::BLACK },
-                  Margin { 4_px, 0 },
-                },
+    static _<AViewContainer> render(SlidersRGB p) {
+        auto sliders = Vertical {} += {
+            channelSlider(p.color, p.onColorChanged, &AColor::r),
+            channelSlider(p.color, p.onColorChanged, &AColor::g),
+            channelSlider(std::move(p.color), std::move(p.onColorChanged), &AColor::b),
         };
-    }
-
-    _<AView> operator()() {
-        return Vertical {
-            sliderFactory(color, onColorChanged, &AColor::r),
-            sliderFactory(color, onColorChanged, &AColor::g),
-            sliderFactory(color, onColorChanged, &AColor::b),
-        } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } };
+        sliders->getLayout()->setSpacing(4_dp);
+        std::move(p.modifier).bindTo(AUI_SLOT(sliders)::setModifier);
+        return sliders;
     }
 
 private:
-    /**
-     * @brief Adjusts a single channel of a color.
-     * @param src The source color.
-     * @param channel Pointer to the channel member.
-     * @param newValue The new channel value.
-     * @return The color with the channel updated.
-     */
-    static AColor adjustChannel(AColor src, float(AColor::* channel), float newValue) {
-        std::invoke(channel, src) = newValue;
+    static _<AView>
+    channelSlider(contract::In<AColor> color, std::function<void(AColor)> onColorChanged, Channel channel) {
+        auto track = _new<AView>();
+        ModifierArg trackStyle = AUI_REACT(
+            Modifier {} | ass::Expanding {} |
+            ass::BackgroundGradient {
+              adjustChannel(*color, channel, 0.f),
+              adjustChannel(*color, channel, 1.f),
+              90_deg,
+            } |
+            ass::MinSize { 20_dp });
+        std::move(trackStyle).bindTo(AUI_SLOT(track)::setModifier);
+
+        auto handle = _new<AView>();
+        handle->setModifier(
+            Modifier {} | ass::FixedSize { 3_px, {} } | ass::Expanding {} | ass::BackgroundSolidV2 { AColor::WHITE } |
+            ass::Border { 1_px, AColor::BLACK } | ass::Margin { 4_px, 0 });
+
+        return makeSlider(
+            AUI_REACT(std::invoke(channel, *color)),
+            [color, onColorChanged = std::move(onColorChanged), channel](float_within_0_1 value) {
+                if (onColorChanged) {
+                    onColorChanged(adjustChannel(*color, channel, value));
+                }
+            },
+            std::move(track), std::move(handle));
+    }
+
+    static AColor adjustChannel(AColor src, Channel channel, float value) {
+        std::invoke(channel, src) = value;
         return src;
     }
 };
+/// [SlidersRGB_component]
+}   // namespace aui::color_picker
+
+namespace declarative::color_picker {
+using aui::color_picker::ColorView;
+using aui::color_picker::SlidersRGB;
 }   // namespace declarative::color_picker

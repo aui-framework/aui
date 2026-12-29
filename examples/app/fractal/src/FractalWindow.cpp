@@ -20,10 +20,11 @@
 #include "FractalView.h"
 #include "JumpToCoordsWindow.h"
 #include <AUI/Util/UIBuildingHelpers.h>
+#include <AUI/Util/Declarative/Component.h>
 #include <AUI/ASS/ASS.h>
 
 using namespace ass;
-using namespace declarative;
+using namespace aui;
 
 FractalWindow::FractalWindow() : AWindow("Mandelbrot set") {
     setLayout(std::make_unique<AHorizontalLayout>());
@@ -43,29 +44,35 @@ FractalWindow::FractalWindow() : AWindow("Mandelbrot set") {
         centerPosDisplay->setText("Center position: {} {}, scale: {}"_format(newPos.x, -newPos.y, scale));
     });
 
-    setContents(Horizontal {
-      Stacked::Expanding {
-        fractal,
-        Vertical::Expanding {
-          SpacerExpanding {},
-          Horizontal {
-            SpacerExpanding {},
-            centerPosDisplay,
-          },
-        },
-      },
-      Vertical {
-        _new<AButton>("Identity").connect(&AButton::clicked, AUI_SLOT(fractal)::reset),
-        _new<AButton>("Jump to coords...")
-            .connect(&AButton::clicked, this, [&, fractal]() { _new<JumpToCoordsWindow>(fractal, this)->show(); }),
-        _new<ALabel>("Iterations:"),
-        _new<ANumberPicker>().connect(
-            &ANumberPicker::valueChanged, this, [fractal](int v) { fractal->setIterations(v); }) AUI_LET {
-                it->setMax(1000);
-                it->setValue(350);
+    setContent(
+        *this,
+        Horizontal { .modifier = LayoutSpacing { 4_dp } } += {
+          Stacked { .modifier = Expanding {} } +=
+          {
+            fractal,
+            Vertical { .modifier = Expanding {} } +=
+            {
+              SpacerExpanding {},
+              Horizontal {} +=
+              {
+                SpacerExpanding {},
+                centerPosDisplay,
+              },
             },
-      } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
-    } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } });
+          },
+          Vertical { .modifier = LayoutSpacing { 4_dp } } +=
+          {
+            _new<AButton>("Identity").connect(&AButton::clicked, AUI_SLOT(fractal)::reset),
+            _new<AButton>("Jump to coords...")
+                .connect(&AButton::clicked, this, [&, fractal]() { _new<JumpToCoordsWindow>(fractal, this)->show(); }),
+            _new<ALabel>("Iterations:"),
+            _new<ANumberPicker>().connect(
+                &ANumberPicker::valueChanged, this, [fractal](int v) { fractal->setIterations(v); }) AUI_LET {
+                    it->setMax(1000);
+                    it->setValue(350);
+                },
+          },
+        });
 
     fractal->focus();
 }

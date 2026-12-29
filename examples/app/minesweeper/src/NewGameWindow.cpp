@@ -17,9 +17,11 @@
 #include "AUI/View/AButton.h"
 #include "AUI/View/ALabel.h"
 #include "AUI/View/ANumberPicker.h"
-#include "AUI/Util/UIBuildingHelpers.h"
+#include <AUI/Util/UIBuildingHelpers.h>
+#include <AUI/Util/Declarative/Component.h>
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 
 int gWidth = 10;
 int gHeight = 10;
@@ -60,38 +62,40 @@ NewGameWindow::NewGameWindow(MinesweeperWindow* minesweeper)
     setWindowStyle(WindowStyle::MODAL);
 
     setLayout(std::make_unique<AVerticalLayout>());
-    setContents(Vertical {
-      _form({
-        {
-          "Cells by width:"_as,
-          mWidth = _new<ANumberPicker>() AUI_LET {
-                       it->setMin(8);
-                       it->setMax(25);
-                   },
-        },
-        {
-          "Cells by height:"_as,
-          mHeight =
-              _new<ANumberPicker>() AUI_LET {
-                  it->setMin(8);
-                  it->setMax(25);
-              },
-        },
-        {
-          "Mines count:"_as,
-          mMines = _new<ANumberPicker>() AUI_LET { it->setMin(8); },
-        },
-      }) AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
-      mDifficultyLabel = _new<ALabel>(),
-      Horizontal {
-        _new<ASpacerExpanding>(),
-        _new<AButton>("Start game") AUI_LET {
-                it->setDefault();
-                connect(it->clicked, me::begin);
+    setContent(
+        *this,
+        Vertical { .modifier = LayoutSpacing { 4_dp } } += {
+          aui::form({
+            {
+              "Cells by width:"_as,
+              mWidth = _new<ANumberPicker>() AUI_LET {
+                           it->setMin(8);
+                           it->setMax(25);
+                       },
             },
-        _new<AButton>("Cancel").connect(&AButton::clicked, me::close),
-      } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
-    } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } });
+            {
+              "Cells by height:"_as,
+              mHeight = _new<ANumberPicker>() AUI_LET {
+                            it->setMin(8);
+                            it->setMax(25);
+                        },
+            },
+            {
+              "Mines count:"_as,
+              mMines = _new<ANumberPicker>() AUI_LET { it->setMin(8); },
+            },
+          }) AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
+          mDifficultyLabel = _new<ALabel>(),
+          Horizontal { .modifier = LayoutSpacing { 4_dp } } +=
+          {
+            _new<ASpacerExpanding>(),
+            _new<AButton>("Start game") AUI_LET {
+                    it->setDefault();
+                    connect(it->clicked, me::begin);
+                },
+            _new<AButton>("Cancel").connect(&AButton::clicked, me::close),
+          },
+        });
 
     mWidth->setValue(gWidth);
     mHeight->setValue(gHeight);

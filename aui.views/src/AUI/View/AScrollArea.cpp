@@ -9,131 +9,192 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-//
-// Created by alex2772 on 12/6/20.
-//
-
 #include "AScrollArea.h"
-#include "AUI/Common/SharedPtrTypes.h"
-#include "AUI/Logging/ALogger.h"
-#include "AUI/View/AScrollAreaViewport.h"
-#include "AUI/View/AView.h"
-#include "AUI/View/AViewContainer.h"
-#include "glm/fwd.hpp"
-#include <AUI/Layout/AAdvancedGridLayout.h>
+
+#include <AUI/Layout/AStackedLayout.h>
 #include <AUI/Platform/AWindow.h>
-#include <AUI/Util/AMetric.h>
-#include <AUI/Util/kAUI.h>
-#include <AUI/Util/UIBuildingHelpers.h>
+#include <AUI/View/AScrollAreaViewport.h>
 
-AScrollArea::AScrollArea() : AScrollArea(Builder {}) { addAssName("AScrollArea"); }
-
-AScrollArea::AScrollArea(const AScrollArea::Builder& builder) {
-    addAssName("AScrollArea");
-    setLayout(std::make_unique<AAdvancedGridLayout>(2, 2));
-
-    addView(mInner = _new<AScrollAreaViewport>());
-    if (!builder.mExternalVerticalScrollbar) {
-        addView(mVerticalScrollbar = _new<AScrollbar>(ALayoutDirection::VERTICAL));
-    } else {
-        mVerticalScrollbar = builder.mExternalVerticalScrollbar;
+namespace aui {
+struct detail::ScrollAreaAccess {
+    static bool update(AScrollAxis& axis, int viewportSize, int contentSize, bool stickToEnd) {
+        auto old = *axis.mMetrics;
+        ScrollMetrics metrics {
+            .position = old.position,
+            .viewportSize = viewportSize,
+            .contentSize = contentSize,
+        };
+        metrics.position =
+            stickToEnd && old.position == old.maximum()
+                ? metrics.maximum()
+                : std::min(metrics.position, metrics.maximum());
+        if (old != metrics) {
+            axis.mMetrics = metrics;
+        }
+        return old.viewportSize != viewportSize || old.contentSize != contentSize;
     }
 
-    if (!builder.mExternalHorizontalScrollbar) {
-        addView(mHorizontalScrollbar = _new<AScrollbar>(ALayoutDirection::HORIZONTAL));
-    } else {
-        mHorizontalScrollbar = builder.mExternalHorizontalScrollbar;
-    }
+    static void attach(AScrollAreaState& state, const _<AView>& viewport) { state.mViewport = viewport; }
+};
 
-    if (builder.mContents) {
-        setContents(builder.mContents);
-    }
-
-    setExpanding();
-
-    connect(mVerticalScrollbar->scrolled, AUI_SLOT(mInner)::setScrollY);
-    connect(mHorizontalScrollbar->scrolled, AUI_SLOT(mInner)::setScrollX);
-    connect(mInner->scroll().changed, [&](glm::ivec2 scroll) {
-        mHorizontalScrollbar->setScroll(scroll.x);
-        mVerticalScrollbar->setScroll(scroll.y);
-    });
-}
-
-int AScrollArea::getContentMinimumWidth() {
-    if (getExpandingHorizontal() != 0)
-        return 0;
-    return AViewContainerBase::getContentMinimumWidth() + (contents() ? contents()->getMinimumSizePlusMargin().x : 0);
-}
-int AScrollArea::getContentMinimumHeight() {
-    if (getExpandingVertical() != 0)
-        return 0;
-    return AViewContainerBase::getContentMinimumHeight() + (contents() ? contents()->getMinimumSizePlusMargin().y : 0);
-}
-void AScrollArea::setSize(glm::ivec2 size) {
-    AViewContainerBase::setSize(size);
-    mInner->applyGeometryToChildrenIfNecessary();
-    if (contents()) {
-        mVerticalScrollbar->setScrollDimensions(mInner->getHeight(), contents()->getMinimumSizePlusMargin().y);
-
-        mHorizontalScrollbar->setScrollDimensions(mInner->getWidth(), contents()->getMinimumSizePlusMargin().x);
+void AScrollAxis::scrollTo(int position) {
+    auto metrics = *mMetrics;
+    metrics.position = std::clamp(position, 0, metrics.maximum());
+    if (metrics != *mMetrics) {
+        mMetrics = metrics;
     }
 }
 
-void AScrollArea::onScroll(const AScrollEvent& event) {
-    AViewContainerBase::onScroll(event);
-    if (!mIsWheelScrollable) {
+void AScrollAreaState::scrollTo(const _<AView>& target, bool nearestBorder) {
+    if (target) {
+        scrollTo(
+            ARect<int>::fromTopLeftPositionAndSize(target->getPositionInWindow(), target->getSize()), nearestBorder);
+    }
+}
+
+void AScrollAreaState::scrollTo(ARect<int> target, bool nearestBorder) {
+    auto viewport = mViewport.lock();
+    if (!viewport) {
         return;
     }
+    const auto offset = target.leftTop() - viewport->getPositionInWindow();
+    const auto size = viewport->getSize();
+    const auto delta = [&](int start, int end) {
+        if (!nearestBorder || start < 0) {
+            return start;
+        }
+        return std::max(end, 0);
+    };
+    horizontal.scrollTo(horizontal.metrics()->position + delta(offset.x, offset.x + target.size().x - size.x));
+    vertical.scrollTo(vertical.metrics()->position + delta(offset.y, offset.y + target.size().y - size.y));
+}
 
-    // Checking visibility here for both scrollbars:
-    // The logic behind this check is user would not probably intend scroll a scroll area without visible scrollbars.
-    // Scroll bar visibility is determined primarily by ass::ScrollbarAppearance.
+namespace {
+class ScrollAreaView final : public AViewContainer {
+public:
+    ScrollAreaView(
+        _<AView> content, ScrollAreaOptions options,
+        const std::function<_<AView>(_<AView>, const _<AScrollAreaState>&)>& frame)
+      : mState(options.state ? std::move(options.state) : _new<AScrollAreaState>())
+      , mViewport(_new<AScrollAreaViewport>())
+      , mOptions(std::move(options)) {
+        addAssName(".scroll-area");
+        addAssName("AScrollArea");
+        mViewport->addAssName(".scroll-viewport");
+        mViewport->setExpanding();
+        mViewport->setContents(std::move(content));
+        detail::ScrollAreaAccess::attach(*mState, mViewport);
+        setLayout(std::make_unique<AStackedLayout>());
+        setExpanding();
+        addView(frame(mViewport, mState));
 
-    if (bool(mVerticalScrollbar->getVisibility() & Visibility::FLAG_RENDER_NEEDED)) {
-        auto prevScroll = mVerticalScrollbar->getCurrentScroll();
-        mVerticalScrollbar->onScroll(event.delta.y);
-        if (prevScroll != mVerticalScrollbar->getCurrentScroll()) {
-            AWindow::current()->preventClickOnPointerRelease();
+        connect(mState->horizontal.metrics().changed, this, [this](const ScrollMetrics& metrics) {
+            mViewport->setScrollX(metrics.position);
+        });
+        connect(mState->vertical.metrics().changed, this, [this](const ScrollMetrics& metrics) {
+            mViewport->setScrollY(metrics.position);
+        });
+        connect(mViewport->scroll().changed, this, [this](glm::uvec2 scroll) {
+            mState->horizontal.scrollTo(scroll.x);
+            mState->vertical.scrollTo(scroll.y);
+        });
+    }
+
+    int getContentMinimumWidth() override {
+        const auto& content = mViewport->contents();
+        return getExpandingHorizontal()
+                   ? 0
+                   : AViewContainer::getContentMinimumWidth() + (content ? content->getMinimumSizePlusMargin().x : 0);
+    }
+
+    int getContentMinimumHeight() override {
+        const auto& content = mViewport->contents();
+        return getExpandingVertical()
+                   ? 0
+                   : AViewContainer::getContentMinimumHeight() + (content ? content->getMinimumSizePlusMargin().y : 0);
+    }
+
+    void applyGeometryToChildren() override {
+        AViewContainer::applyGeometryToChildren();
+        mViewport->applyGeometryToChildrenIfNecessary();
+        const auto& content = mViewport->contents();
+        const auto contentSize = content ? content->getMinimumSizePlusMargin() : glm::ivec2(0);
+        const auto viewportSize = mViewport->getSize();
+        const auto horizontal =
+            detail::ScrollAreaAccess::update(mState->horizontal, viewportSize.x, contentSize.x, mOptions.stickToEnd);
+        const auto vertical =
+            detail::ScrollAreaAccess::update(mState->vertical, viewportSize.y, contentSize.y, mOptions.stickToEnd);
+        if (horizontal || vertical) {
+            emit mState->dimensionsChanged;
         }
     }
-    if (bool(mHorizontalScrollbar->getVisibility() & Visibility::FLAG_RENDER_NEEDED)) {
-        auto prevScroll = mHorizontalScrollbar->getCurrentScroll();
-        mHorizontalScrollbar->onScroll(event.delta.x);
-        if (prevScroll != mHorizontalScrollbar->getCurrentScroll()) {
-            AWindow::current()->preventClickOnPointerRelease();
+
+    void onScroll(const AScrollEvent& event) override {
+        AViewContainer::onScroll(event);
+        if (!mOptions.wheelScrollable) {
+            return;
+        }
+        auto scroll = [](AScrollAxis& axis, float& delta, ass::ScrollbarAppearance::AxisValue appearance) {
+            if (appearance == ass::ScrollbarAppearance::NEVER || delta == 0.f) {
+                return false;
+            }
+            const auto prior = *axis.metrics();
+            const auto next = std::clamp(double(prior.position) + delta, 0., double(prior.maximum()));
+            axis.scrollTo(int(next));
+            const auto consumed = axis.metrics()->position - prior.position;
+            delta -= float(consumed);
+            return consumed != 0;
+        };
+        const auto horizontal = scroll(mState->horizontal, event.delta.x, mOptions.scrollbarAppearance.getHorizontal());
+        const auto vertical = scroll(mState->vertical, event.delta.y, mOptions.scrollbarAppearance.getVertical());
+        if (horizontal || vertical) {
+            if (auto window = AWindow::current()) {
+                window->preventClickOnPointerRelease();
+            }
         }
     }
-}
 
-bool AScrollArea::onGesture(const glm::ivec2& origin, const AGestureEvent& event) {
-    return AViewContainerBase::onGesture(origin, event);
-}
-
-void AScrollArea::onPointerPressed(const APointerPressedEvent& event) { AViewContainerBase::onPointerPressed(event); }
-
-void AScrollArea::onPointerReleased(const APointerReleasedEvent& event) {
-    AViewContainerBase::onPointerReleased(event);
-}
-
-void AScrollArea::scrollTo(ARect<int> target, bool nearestBorder) {
-    const auto targetBegin = target.leftTop();
-    const auto targetSize = target.size();
-    const auto myBegin = getPositionInWindow();
-
-    const auto toBeginPoint = targetBegin - myBegin;
-    if (!nearestBorder) {
-        scroll(toBeginPoint);
-        return;
+    void setScrollbarAppearance(ass::ScrollbarAppearance appearance) {
+        mOptions.scrollbarAppearance = appearance;
+        const auto& frame = getViews().front();
+        if (auto container = _cast<AViewContainerBase>(frame)) {
+            for (const auto& child : container->getViews()) {
+                if (auto bar = _cast<AScrollbar>(child)) {
+                    bar->setAppearance(
+                        bar->direction() == ALayoutDirection::VERTICAL
+                            ? appearance.getVertical()
+                            : appearance.getHorizontal());
+                }
+            }
+        }
     }
 
-    const auto targetEnd = targetBegin + targetSize * 2;
-    const auto myEnd = myBegin + getSize();
+    const _<AScrollAreaState>& state() const noexcept { return mState; }
 
-    const auto toEndPoint = targetEnd - myEnd;
+private:
+    _<AScrollAreaState> mState;
+    _<AScrollAreaViewport> mViewport;
+    ScrollAreaOptions mOptions;
+};
+}   // namespace
 
-    auto delta = (targetBegin + targetSize / 2) - (myBegin + getSize() / 2);
-    auto direction = glm::greaterThan(delta, glm::ivec2(0));
-    const auto toBeginPointConditional = toBeginPoint * glm::ivec2(glm::greaterThan(myBegin, targetBegin));
-    const auto toEndPointConditional = toEndPoint * glm::ivec2(glm::greaterThan(targetEnd, myEnd));
-    scroll(glm::mix(toBeginPointConditional, toEndPointConditional, direction));
+_<AViewContainer> makeScrollArea(
+    _<AView> content, ScrollAreaOptions options, std::function<_<AView>(_<AView>, const _<AScrollAreaState>&)> frame) {
+    return _new<ScrollAreaView>(std::move(content), std::move(options), frame);
 }
+
+_<AScrollAreaState> detail::findScrollAreaState(const AView& descendant) {
+    for (auto parent = descendant.getParent(); parent; parent = parent->getParent()) {
+        if (auto area = dynamic_cast<const ScrollAreaView*>(parent)) {
+            return area->state();
+        }
+    }
+    return {};
+}
+
+void detail::setScrollAreaScrollbarAppearance(AView& view, ass::ScrollbarAppearance appearance) {
+    if (auto area = dynamic_cast<ScrollAreaView*>(&view)) {
+        area->setScrollbarAppearance(appearance);
+    }
+}
+}   // namespace aui

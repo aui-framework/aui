@@ -21,6 +21,17 @@
 /**
  * @defgroup crypt aui::crypt
  * @brief Cryptography
+ * @details
+ *
+ * Compute the SHA-256 digest of a byte buffer.
+ *
+ * ```cpp
+ * #include <AUI/Crypt/AHash.h>
+ *
+ * AString hexDigest(AByteBufferView bytes) {
+ *     return AHash::sha256(bytes).toHexString();
+ * }
+ * ```
  */
 
 /**

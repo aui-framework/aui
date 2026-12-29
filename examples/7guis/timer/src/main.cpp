@@ -12,11 +12,13 @@
 #include <AUI/Platform/Entry.h>
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Util/UIBuildingHelpers.h>
+#include <AUI/Util/Declarative/Component.h>
 #include "AUI/View/AProgressBar.h"
 #include "AUI/View/ASlider.h"
 #include "AUI/View/AButton.h"
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 
 using namespace std::chrono;
 using namespace std::chrono_literals;
@@ -42,33 +44,42 @@ class TimerWindow : public AWindow {
 public:
     TimerWindow() : AWindow("AUI - 7GUIs - Timer", 300_dp, 50_dp) {
         auto state = _new<TimerState>();
-        setContents(Centered {
-          Vertical::Expanding {
-            Horizontal {
-              Label { "Elapsed Time:" },
-              Centered::Expanding {
-                ProgressBar {
-                    .progress = AUI_REACT(*state->elapsedTimeRatio),
-                } AUI_OVERRIDE_STYLE { Expanding { 1, 0 } },
+        setContents(
+            Centered {} += {
+              Vertical { .modifier = Modifier {} | Expanding {} | LayoutSpacing { 4_dp } } +=
+              {
+                Horizontal { .modifier = LayoutSpacing { 4_dp } } +=
+                {
+                  Label { .text = "Elapsed Time:" },
+                  Centered { .modifier = Expanding {} } +=
+                  {
+                    ProgressBar { .modifier = Expanding { 1, 0 }, .progress = AUI_REACT(*state->elapsedTimeRatio) },
+                  },
+                },
+                Label { .text = AUI_REACT(
+                            "{:.1f}s"_format(duration_cast<milliseconds>(*state->elapsedTime).count() / 1000.f)) },
+                Horizontal { .modifier = LayoutSpacing { 4_dp } } +=
+                {
+                  Label { .text = "Duration:" },
+                  Slider {
+                    .modifier = Expanding { 1, 0 },
+                    .value = AUI_REACT(float(state->duration->count()) / float(MAX_DURATION.count())),
+                    .onValueChanged =
+                        [state](aui::float_within_0_1 newValue) {
+                            state->duration =
+                                high_resolution_clock::duration(long(float(MAX_DURATION.count()) * float(newValue)));
+                        },
+                  },
+                },
+                Button {
+                  .modifier = Expanding { 1, 0 },
+                  .onClick = [state] { state->startTime = high_resolution_clock::now(); },
+                } +=
+                {
+                  Label { .text = "Reset Timer" },
+                },
               },
-            } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
-            Label { AUI_REACT("{:.1f}s"_format(duration_cast<milliseconds>(*state->elapsedTime).count() / 1000.f)) },
-            Horizontal {
-              Label { "Duration:" },
-              Slider {
-                .value = AUI_REACT(float(state->duration->count()) / float(MAX_DURATION.count())),
-                .onValueChanged =
-                    [state](aui::float_within_0_1 newValue) {
-                        state->duration =
-                            high_resolution_clock::duration(long(float(MAX_DURATION.count()) * float(newValue)));
-                    },
-              } AUI_OVERRIDE_STYLE { Expanding { 1, 0 } },
-            } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
-            _new<AButton>("Reset Timer") AUI_OVERRIDE_STYLE {
-                  Expanding { 1, 0 },
-                } AUI_LET { connect(it->clicked, [state] { state->startTime = high_resolution_clock::now(); }); },
-          } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
-        });
+            });
 
         mTimer = _new<ATimer>(100ms);
         connect(mTimer->fired, [state] { state->currentTime = high_resolution_clock::now(); });

@@ -18,6 +18,7 @@
 #include <AUI/ASS/ASS.h>
 #include <AUI/Util/UIBuildingHelpers.h>
 #include <AUI/View/AButton.h>
+#include <AUI/View/AScrollArea.h>
 #include <chrono>
 #include <variant>
 
@@ -51,7 +52,7 @@
 using namespace std::chrono;
 using namespace std::chrono_literals;
 using namespace ass;
-using namespace declarative;
+using namespace aui;
 
 namespace {
 #if AUI_PROFILING
@@ -247,7 +248,7 @@ namespace {
         void onPerformanceFrame(const APerformanceSection::Datas& sections) {
             _<AViewContainer> root = Vertical{};
             populate(*root, sections);
-            setContents(Horizontal { root });
+            setContents(Horizontal {} += { root });
         }
 
         void setVerboseMode(bool verboseMode) {
@@ -258,11 +259,11 @@ namespace {
         bool mVerboseMode  = false;
 
         _<AView> makeChip(const APerformanceSection::Data& i) {
-            return Horizontal {
-                Label { i.name } AUI_OVERRIDE_STYLE {
+            return (Horizontal {} += {
+                Label { .text = i.name } AUI_OVERRIDE_STYLE {
                     TextColor { i.color.readableBlackOrWhite() },
                 },
-                Label { "{}μs"_format(duration_cast<microseconds>(i.duration).count()) } AUI_OVERRIDE_STYLE {
+                Label { .text = "{}μs"_format(duration_cast<microseconds>(i.duration).count()) } AUI_OVERRIDE_STYLE {
                     TextColor { AColor::WHITE.transparentize(0.3f) },
                     BackgroundSolid { AColor::BLACK },
                 },
@@ -270,7 +271,7 @@ namespace {
                     TextColor { AColor::WHITE.transparentize(0.3f) },
                     BackgroundSolid { AColor::BLACK },
                 } : nullptr,
-            } AUI_OVERRIDE_STYLE {
+            }) AUI_OVERRIDE_STYLE {
                 BackgroundSolid { i.color },
                 BorderRadius { 6_pt },
                 Margin { 2_dp, 4_dp },
@@ -295,7 +296,7 @@ namespace {
                     Padding { {}, {}, {}, 8_dp },
                 };
                 populate(*root, section.children, remainingDepth - 1);
-                v->addView(Horizontal { root });
+                v->addView(Horizontal {} += { root });
             }
         }
     };
@@ -305,8 +306,6 @@ namespace {
 
 
 DevtoolsPerformanceTab::DevtoolsPerformanceTab(ASurface* targetWindow) : mTargetWindow(targetWindow) {
-    using namespace declarative;
-
 #if AUI_PROFILING
     connect(targetWindow->performanceFrameComplete, [this](const APerformanceSection::Datas& frame) {
         if (!std::holds_alternative<Running>(*mState)) {
@@ -346,14 +345,12 @@ DevtoolsPerformanceTab::DevtoolsPerformanceTab(ASurface* targetWindow) : mTarget
 
     using ScrollPassthrough = aui::ui_building::view_container_layout<AStackedLayout, ScrollPassthroughImpl>;
 
-    setContents(Centered {
+    setContents(Centered {} += {
         ScrollPassthrough::Expanding {
             graphView,
-            AScrollArea::Builder().withContents(
-                Vertical::Expanding {
-                    treeView,
-                }
-            ).build() AUI_OVERRIDE_STYLE { Visibility::UNREACHABLE },
+            ScrollArea { .modifier = Visibility::UNREACHABLE } += {
+                treeView,
+            },
         } AUI_LET {
             connect(mState, [=](const State& state) {
                 using namespace ass;
@@ -371,8 +368,8 @@ DevtoolsPerformanceTab::DevtoolsPerformanceTab(ASurface* targetWindow) : mTarget
                 }
             });
         },
-        Vertical::Expanding {
-            Centered {
+        Vertical { .modifier = Expanding {} } += {
+            Centered {} += {
                 _new<AButton>(/* pause */) AUI_LET {
                     connect(mState, [=](const State& state) {
                       if (std::holds_alternative<Running>(state)) {
@@ -387,8 +384,8 @@ DevtoolsPerformanceTab::DevtoolsPerformanceTab(ASurface* targetWindow) : mTarget
         },
     });  
 #else
-    setContents(Centered {
-        Label { "Please set -DAUI_PROFILING=TRUE in CMake configure." }
+    setContents(Centered {} += {
+        Label { .text = "Please set -DAUI_PROFILING=TRUE in CMake configure." },
     });
 #endif
 }

@@ -64,7 +64,7 @@ public:
     void popMaskAfter() override {}
     void setBlending(Blending blending) override {}
     [[nodiscard]] _unique<IRenderViewToTexture> newRenderViewToTexture() noexcept override { return nullptr; }
-    void setWindow(AWindowBase* window) override {}
+    void setWindow(ASurface* window) override {}
     glm::mat4 getProjectionMatrix() const override { return glm::mat4(1.0f); }
 
 protected:
@@ -103,8 +103,11 @@ static void UIStyleLegacy(benchmark::State& state) {
     });
 
     auto window = _new<AWindow>();
-    _<AView> button = declarative::Button {};
-    window->setContents(declarative::Centered { button });
+    _<AView> button = aui::Button {};
+    window->setContents(
+        aui::Centered {} += {
+          button,
+        });
     window->pack();
     window->show();
 

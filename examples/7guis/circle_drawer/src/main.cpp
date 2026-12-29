@@ -12,11 +12,13 @@
 #include <AUI/Platform/Entry.h>
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Util/UIBuildingHelpers.h>
+#include <AUI/Util/Declarative/Component.h>
 #include "AUI/View/AProgressBar.h"
 #include "AUI/View/ASlider.h"
 #include "AUI/View/AButton.h"
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 
 struct Circle {
     glm::vec2 position;
@@ -137,17 +139,17 @@ protected:
                   [this, circle] {
                       auto radiusPopup = _new<AWindow>(
                           "", 200_dp, 50_dp, dynamic_cast<AWindow*>(AWindow::current()), WindowStyle::MODAL);
-                      radiusPopup->setContents(Vertical {
-                        Label { "Adjust diameter of circle at {}."_format(circle->position) },
-                        Slider {
-                          .value = AUI_REACT(circle->radius / MAX_RADIUS),
-                          .onValueChanged =
-                              [this, circle](aui::float_within_0_1 s) {
-                                  circle->radius = s * MAX_RADIUS;
-                                  mState->circles.notify();
-                              },
-                        },
-                      });
+                      radiusPopup->setContents(
+                          Vertical {} += {
+                            Label { .text = "Adjust diameter of circle at {}."_format(circle->position) },
+                            Slider {
+                              .value = AUI_REACT(circle->radius / MAX_RADIUS),
+                              .onValueChanged =
+                                  [this, circle](aui::float_within_0_1 s) {
+                                      circle->radius = s * MAX_RADIUS;
+                                      mState->circles.notify();
+                                  } },
+                          });
                       connect(radiusPopup->closed, [this, circle, oldRadius = circle->radius] {
                           if (oldRadius == circle->radius) {
                               return;
@@ -205,22 +207,30 @@ class CircleDrawerWindow : public AWindow {
 public:
     CircleDrawerWindow() : AWindow("AUI - 7GUIs - Circle Drawer", 300_dp, 250_dp) {
         auto state = _new<State>();
-        setContents(
-            Vertical {
-              Centered {
-                Horizontal {
-                  Button { .content = Label { "Undo" }, .onClick = [state] { state->history.undo(); } } AUI_LET {
+        setContent(
+            *this,
+            Vertical { .modifier = LayoutSpacing { 4_dp } } += {
+              Centered {} +=
+              {
+                Horizontal {} += {
+                  (Button { .onClick = [state] { state->history.undo(); } } +=
+                   {
+                     Label { .text = "Undo" },
+                   }) AUI_LET {
                           connect(
                               AUI_REACT(state->history.nextAction != state->history.begin()), AUI_SLOT(it)::setEnabled);
                       },
-                  Button { .content = Label { "Redo" }, .onClick = [state] { state->history.redo(); } } AUI_LET {
+                  (Button { .onClick = [state] { state->history.redo(); } } +=
+                   {
+                     Label { .text = "Redo" },
+                   }) AUI_LET {
                           connect(
                               AUI_REACT(state->history.nextAction != state->history.end()), AUI_SLOT(it)::setEnabled);
                       },
                 },
               },
               _new<CircleDrawArea>(state),
-            } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } });
+            });
     }
 };
 

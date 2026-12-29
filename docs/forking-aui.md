@@ -30,3 +30,14 @@ You can fork AUI to whatever source hosting provider you want, but in general, i
 4. Don't forget to update URL to AUI.Boot and `auib_import` boilerplate in your project.
 
 Once done, you don't depend on 3rd parties anymore. It is now up to you when and how change AUI's code.
+
+## Clone your fork
+
+Replace the repository below with your fork's URL. Keep the upstream remote to fetch future changes.
+
+```sh
+git clone https://github.com/your-org/aui.git
+cd aui
+git remote add upstream https://github.com/aui-framework/aui.git
+git fetch upstream
+```

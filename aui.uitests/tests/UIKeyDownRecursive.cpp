@@ -15,8 +15,8 @@
 #include <AUI/View/AButton.h>
 #include <AUI/View/ATextField.h>
 
-
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 
 namespace {
     class InnerDialogBox : public AViewContainerBase {
@@ -34,14 +34,18 @@ namespace {
         _<InnerDialogBox> mInnerDialogBox;
 
         TestWindow() {
-            setContents(Centered{
-                    mInnerDialogBox = _new<InnerDialogBox>(Vertical{
-                            Horizontal{
-                                    mTextField = _new<ATextField>() << "#username",
-                                    _new<AButton>("Say hello"),
-                            },
-                    })
-            });
+            setContents(
+                Centered {} += {
+                  mInnerDialogBox = _new<InnerDialogBox>(
+                      Vertical {} +=
+                      {
+                        Horizontal {} +=
+                        {
+                          mTextField = _new<ATextField>() << "#username",
+                          _new<AButton>("Say hello"),
+                        },
+                      }),
+                });
 
             pack();
         }

@@ -13,12 +13,14 @@
 #include <AUI/Platform/Entry.h>
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Util/UIBuildingHelpers.h>
+#include <AUI/Util/Declarative/Component.h>
 #include "AUI/View/ADropdownList.h"
 #include "AUI/Model/AListModel.h"
 #include "AUI/View/ATextField.h"
 #include "AUI/Platform/AMessageBox.h"
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 using namespace std::chrono;
 
 constexpr auto REGEX_DATE = ctre::match<"([0-9]+)\\.([0-9]+)\\.([0-9]{4})">;
@@ -54,7 +56,7 @@ AOptional<system_clock::time_point> parseDate(AStringView s) {
 //     using type = _<ass::prop::IPropertyBase>;
 // };
 
-template<>
+template <>
 struct std::common_type<ass::BackgroundSolid, std::nullptr_t> {
     using type = _<ass::legacy::IPropertyBase>;
 };
@@ -110,32 +112,34 @@ AUI_ENTRY {
     auto window = _new<AWindow>("AUI - 7GUIs - Book Flight", 150_dp, 50_dp);
 
     // Set contents
-    window->setContents(Centered {
-      Vertical {
-        _new<ADropdownList>(AListModel<AString>::make({ "one-way flight", "return flight" })) AUI_LET {
-                AObject::connect(AUI_REACT(state->isReturnFlight ? 1 : 0), it, [&it = *it](int newSelection) {
-                    it.selectionId() = newSelection;
-                });
-                AObject::connect(it->selectionId().changed, AObject::GENERIC_OBSERVER, [=](int newSelection) {
-                    state->isReturnFlight = newSelection == 1;
-                });
-            },
-        dateTextField(AUI_PTR_ALIAS(state, departureDate)),
-        dateTextField(AUI_PTR_ALIAS(state, returnDate))
-            AUI_LET { AObject::connect(state->isReturnFlight, AUI_SLOT(it)::setEnabled); },
-        Button {
-          .content = Label { "Book" },
-          .onClick =
-              [=] {
-                  AString msg = "Departure - {}"_format(formatDate(state->departureDate.parsed->value()));
-                  if (state->isReturnFlight) {
-                      msg += "\nReturn - {}"_format(formatDate(state->returnDate.parsed->value()));
-                  }
-                  AMessageBox::show(window.get(), "You've booked the flight", msg);
-              },
-        } AUI_LET { AObject::connect(AUI_REACT(state->isValid()), AUI_SLOT(it)::setEnabled); },
-      } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
-    });
+    window->setContents(
+        Centered {} += {
+          Vertical { .modifier = LayoutSpacing { 4_dp } } += {
+            _new<ADropdownList>(AListModel<AString>::make({ "one-way flight", "return flight" })) AUI_LET {
+                    AObject::connect(AUI_REACT(state->isReturnFlight ? 1 : 0), it, [&it = *it](int newSelection) {
+                        it.selectionId() = newSelection;
+                    });
+                    AObject::connect(it->selectionId().changed, AObject::GENERIC_OBSERVER, [=](int newSelection) {
+                        state->isReturnFlight = newSelection == 1;
+                    });
+                },
+            dateTextField(AUI_PTR_ALIAS(state, departureDate)),
+            dateTextField(AUI_PTR_ALIAS(state, returnDate))
+                AUI_LET { AObject::connect(state->isReturnFlight, AUI_SLOT(it)::setEnabled); },
+            (Button {
+               .onClick =
+                   [=] {
+                       AString msg = "Departure - {}"_format(formatDate(state->departureDate.parsed->value()));
+                       if (state->isReturnFlight) {
+                           msg += "\nReturn - {}"_format(formatDate(state->returnDate.parsed->value()));
+                       }
+                       AMessageBox::show(window.get(), "You've booked the flight", msg);
+                   } } +=
+             {
+               Label { .text = "Book" },
+             }) AUI_LET { AObject::connect(AUI_REACT(state->isValid()), AUI_SLOT(it)::setEnabled); },
+          },
+        });
 
     window->show();
     return 0;

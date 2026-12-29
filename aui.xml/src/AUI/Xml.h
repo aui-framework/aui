@@ -17,4 +17,23 @@
 /**
 * @defgroup xml aui::xml
 * @brief XML parser library.
+ * @details
+ *
+ * Read an XML file and log the name of its root element.
+ *
+ * ```cpp
+ * #include <AUI/IO/AFileInputStream.h>
+ * #include <AUI/Logging/ALogger.h>
+ * #include <AUI/Xml/AXml.h>
+ *
+ * void logRootElement(const APath& path) {
+ *     struct Visitor : IXmlDocumentVisitor {
+ *         _<IXmlEntityVisitor> visitEntity(AString name) override {
+ *             ALogger::info("XML") << name;
+ *             return nullptr;
+ *         }
+ *     };
+ *     AXml::read(_new<AFileInputStream>(path), _new<Visitor>());
+ * }
+ * ```
 */

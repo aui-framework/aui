@@ -17,8 +17,6 @@
 #include "AUI/Util/UIBuildingHelpers.h"
 #include "ACheckBox.h"
 
-using namespace declarative;
-
 namespace {
     class Inner: public AViewContainerBase {
     friend class AGroupBox;
@@ -51,24 +49,25 @@ AGroupBox::AGroupBox(_<AView> titleView, _<AView> contentView):
 
     setLayout(std::make_unique<AVerticalLayout>());
 
-    using namespace declarative;
-    setContents(Vertical {
-        Horizontal { mTitle } << ".agroupbox-title",
-        mFrame = _new<Inner>(mTitle,
-                            /*
-                             * Using two nested container because view's masking does not affect it's background (style), but does for
-                             * its children.
-                             */
-                             Vertical {
-                                 Vertical::Expanding {
-                                     mContent AUI_LET { it->setExpanding(); }
-                                 }  << ".agroupbox-inner"
-                             } AUI_OVERRIDE_STYLE {
-                                     Expanding {},
-                                     AOverflow::HIDDEN, // forces to call drawStencilMask
-                             }) AUI_LET {
-        },
-    });
+    using namespace aui;
+    using namespace ass;
+    auto title = (Horizontal {} += { mTitle }) << ".agroupbox-title";
+    // The mask clips children. Keep the frame background in a child container.
+    mContent->setExpanding();
+    auto frameBackground = Vertical { .modifier = Expanding {} } += {
+        mContent,
+    };
+    frameBackground->addAssName(".agroupbox-inner");
+    auto frame = Vertical {} += {
+        std::move(frameBackground),
+    };
+    mFrame = _new<Inner>(mTitle, frame);
+    mFrame->setModifier(Modifier {} | Expanding {} | AOverflow::HIDDEN);
+    setContents(
+        Vertical {} += {
+          std::move(title),
+          mFrame,
+        });
 
     if (auto asCheckbox = _cast<ACheckBox>(mTitle)) {
         connect(asCheckbox->checked(), me::updateCheckboxState);

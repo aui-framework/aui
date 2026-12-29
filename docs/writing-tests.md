@@ -180,8 +180,8 @@ protected:
     class TestWindow: public AWindow {
     public:
         TestWindow(): AWindow("Test window", 200_dp, 100_dp) {
-            setContents(Vertical {
-                    AScrollArea::Builder().withContents(_new<MockedViewContainer>()).withExpanding().build()
+            aui::setContent(*this, aui::ScrollArea {} += {
+                _new<MockedViewContainer>(),
             });
         }
     };

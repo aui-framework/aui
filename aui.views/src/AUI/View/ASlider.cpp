@@ -14,20 +14,13 @@
 //
 
 #include "ASlider.h"
+#include <AUI/Util/Declarative/Containers.h>
 #include "AUI/Common/AObject.h"
-#include "AUI/Util/UIBuildingHelpers.h"
-#include "AProgressBar.h"
-
-using namespace ass;
-using namespace declarative;
-
 
 namespace {
 class SliderHandleWrapper: public AViewContainerBase {
 public:
-    SliderHandleWrapper(_<AView> handle): mHandle(Centered { std::move(handle) }) {
-        addView(mHandle);
-    }
+    SliderHandleWrapper(_<AView> handle) : mHandle(aui::Centered {} += { std::move(handle) }) { addView(mHandle); }
 
     void onPointerMove(glm::vec2 pos, const APointerMoveEvent& event) override {
         AViewContainerBase::onPointerMove(pos, event);
@@ -74,34 +67,28 @@ private:
 
 }
 
-/// [defaultTrack]
-_<AView> Slider::defaultTrack(const contract::In<aui::float_within_0_1>& value) {
-    return ProgressBar { .progress = value } AUI_OVERRIDE_STYLE {
-        FixedSize { {}, 4_dp },
-        MinSize { 150_dp, {} },
-    };
-}
-/// [defaultTrack]
-
-/// [defaultHandle]
-_<AView> Slider::defaultHandle() {
-    return _new<AView>() AUI_OVERRIDE_STYLE {
-        BackgroundSolid { AStylesheet::getOsThemeColor() },
-        FixedSize { 8_dp },
-        BorderRadius { 4_dp },
-    };
-}
-/// [defaultHandle]
-
-API_AUI_VIEWS _<AView> Slider::operator()() {
+_<AViewContainer> aui::makeSlider(
+    contract::In<float_within_0_1> value, std::function<void(float_within_0_1)> onValueChanged, _<AView> track,
+    _<AView> handle) {
     auto handleWrapper = _new<SliderHandleWrapper>(std::move(handle));
-    std::move(value).bindTo(AUI_SLOT(handleWrapper.get())::setValue);
+    std::move(value).bindTo(AUI_SLOT(handleWrapper)::setValue);
     if (onValueChanged) {
         AObject::connect(handleWrapper->valueChanged, AObject::GENERIC_OBSERVER, std::move(onValueChanged));
     }
-    track->setExpanding({1, 0});
-    return Stacked {
+    handleWrapper->setExpanding({ 2, 2 });
+    return Stacked {} += {
         std::move(track),
-        std::move(handleWrapper) AUI_OVERRIDE_STYLE { Expanding{} },
+        std::move(handleWrapper),
     };
+}
+
+_<AView> declarative::Slider::defaultTrack(const contract::In<aui::float_within_0_1>& value) {
+    return aui::Slider::defaultTrack(value);
+}
+
+_<AView> declarative::Slider::defaultHandle() { return aui::Slider::defaultHandle(); }
+
+_<AView> declarative::Slider::operator()() {
+    track->setExpanding({ 1, 0 });
+    return aui::makeSlider(std::move(value), std::move(onValueChanged), std::move(track), std::move(handle));
 }

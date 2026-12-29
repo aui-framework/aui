@@ -33,6 +33,19 @@
  *
  * @ingroup views_actions
  * @details
+ * ## Build your own Button
+ *
+ * Start with `aui::Button`. Copy this implementation into your UI kit when you need project-specific
+ * attributes or behavior. Change the namespace and keep using the other AUI components alongside it.
+ *
+ * <!-- aui:component aui.views/src/AUI/View/AButton.h Button_component -->
+ *
+ * This version adds an accent color and moves the content briefly on click.
+ *
+ * <!-- aui:snippet examples/ui/design_system/Button.h projectButton -->
+ *
+ * <!-- aui:snippet examples/ui/design_system/src/main.cpp projectButtonUse -->
+ *
  * Button is a fundamental view which can be pushed to make some action.
  *
  * <figure markdown="span">
@@ -57,7 +70,8 @@
  *
  * ## API surface
  *
- * <!-- aui:steal_documentation declarative::Button -->
+ * <!-- aui:index_alias declarative::Button -->
+ * Use `aui::Button` for new code. The component fields above form its public contract.
  *
  * ## Button with a lambda handler
  *
@@ -225,3 +239,28 @@ private:
         }
     };
 }
+
+namespace aui {
+/// [Button_component]
+struct Button {
+    ModifierArg modifier;
+    std::function<void()> onClick;
+    bool isDefault = false;
+
+    static _<AButton> render(Button p, Children content = {}) {
+        auto button = _new<AButton>();
+        if (p.onClick) {
+            AObject::connect(button->clicked, AObject::GENERIC_OBSERVER, std::move(p.onClick));
+        }
+        if (p.isDefault) {
+            button->setDefault();
+        }
+        button->setContents(Centered {} += {
+            singleContent(std::move(content)),
+        });
+        std::move(p.modifier).bindTo(AUI_SLOT(button)::setModifier);
+        return button;
+    }
+};
+/// [Button_component]
+}   // namespace aui

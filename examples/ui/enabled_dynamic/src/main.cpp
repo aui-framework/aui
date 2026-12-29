@@ -15,11 +15,13 @@
 #include <AUI/Platform/Entry.h>
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Util/UIBuildingHelpers.h>
+#include <AUI/Util/Declarative/Component.h>
 #include <AUI/View/AButton.h>
 #include <AUI/View/ACheckBox.h>
 #include <AUI/ASS/Property/Enabled.h>
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 
 struct State {
     AProperty<bool> buttonEnabled = true;
@@ -29,22 +31,25 @@ AUI_ENTRY {
     auto window = _new<AWindow>("Dynamic Button Enable/Disable", 400_dp, 150_dp);
     auto state = _new<State>();
 
-    window->setContents(Vertical {
-      CheckBox {
-        .checked = AUI_REACT(state->buttonEnabled),
-        .onCheckedChange = [state](bool checked) { state->buttonEnabled = checked; },
-        .content = Label { "Toggle button state" },
-      },
-      Label {
-        .text = "This button's enabled state is controlled by Enabled modifier.",
-      },
-      Button {
-        .content = Label { "This button does nothing" },
-        .onClick =
-            [] { AMessageBox::show(dynamic_cast<AWindow*>(AWindow::current()), "Dynamic", "No, it actually does"); },
-        .modifier = AUI_REACT(Modifier {} | Enabled { state->buttonEnabled }),
-      },
-    });
+    window->setContents(
+        Vertical {} += {
+          CheckBox {
+            .checked = AUI_REACT(state->buttonEnabled),
+            .onCheckedChange = [state](bool checked) { state->buttonEnabled = checked; } } +=
+          {
+            Label { .text = "Toggle button state" },
+          },
+          Label { .text = "This button's enabled state is controlled by Enabled modifier." },
+          Button {
+            .modifier = AUI_REACT(Modifier {} | Enabled { state->buttonEnabled }),
+            .onClick =
+                [] {
+                    AMessageBox::show(dynamic_cast<AWindow*>(AWindow::current()), "Dynamic", "No, it actually does");
+                } } +=
+          {
+            Label { .text = "This button does nothing" },
+          },
+        });
     window->show();
     return 0;
 }

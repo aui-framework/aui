@@ -9,10 +9,11 @@
 #include <AUI/Updater/AUpdater.h>
 #include "AUI/Util/UIBuildingHelpers.h"
 #include "AUI/View/AButton.h"
+#include "AUI/View/Dynamic.h"
 #include "AUI/View/AProgressBar.h"
 
+using namespace aui;
 using namespace ass;
-using namespace declarative;
 using namespace std::chrono_literals;
 
 class UpdaterStatusTest : public testing::UITest {
@@ -58,31 +59,31 @@ public:
 TEST_F(UpdaterStatusTest, Test1) {
     auto mUpdater = _new<MyUpdater>();
 
-    //
-    // Typical observer of status is a UI projection displaying its value. You can even display controls in it:
-    mTestWindow->setContents(Vertical {
-      // AUI_DOCS_CODE_BEGIN
-      CustomLayout {} & mUpdater->status.readProjected([&updater = mUpdater](const std::any& status) -> _<AView> {
-          if (std::any_cast<AUpdater::StatusIdle>(&status)) {
-              return _new<AButton>("Check for updates").connect(&AView::clicked, AUI_SLOT(updater)::checkForUpdates);
-          }
-          if (std::any_cast<AUpdater::StatusCheckingForUpdates>(&status)) {
-              return Label { "Checking for updates..." };
-          }
-          if (auto downloading = std::any_cast<AUpdater::StatusDownloading>(&status)) {
-              return Vertical {
-                  Label { "Downloading..." },
-                  _new<AProgressBar>() & downloading->progress,
-              };
-          }
-          if (std::any_cast<AUpdater::StatusWaitingForApplyAndRestart>(&status)) {
-              return _new<AButton>("Apply update and restart")
-                  .connect(&AView::clicked, AUI_SLOT(updater)::applyUpdateAndRestart);
-          }
-          return nullptr;
-      }),
-      // AUI_DOCS_CODE_END
-    });
+    // AUI_DOCS_CODE_BEGIN
+    auto project = [updater = mUpdater](const std::any& status) -> _<AView> {
+        if (std::any_cast<AUpdater::StatusIdle>(&status)) {
+            return Button { .onClick = [updater] { updater->checkForUpdates(); } } += {
+                Label { .text = "Check for updates" },
+            };
+        }
+        if (std::any_cast<AUpdater::StatusCheckingForUpdates>(&status)) {
+            return Label { .text = "Checking for updates..." };
+        }
+        if (auto downloading = std::any_cast<AUpdater::StatusDownloading>(&status)) {
+            return Vertical {} += {
+                Label { .text = "Downloading..." },
+                ProgressBar { .progress = *downloading->progress },
+            };
+        }
+        if (std::any_cast<AUpdater::StatusWaitingForApplyAndRestart>(&status)) {
+            return Button { .onClick = [updater] { updater->applyUpdateAndRestart(); } } += {
+                Label { .text = "Apply update and restart" },
+            };
+        }
+        return nullptr;
+    };
+    setContent(*mTestWindow, Dynamic { .content = AUI_REACT(project(*mUpdater->status)) });
+    // AUI_DOCS_CODE_END
     mUpdater->status = AUpdater::StatusIdle {};
 
     EXPECT_CALL(*mUpdater, checkForUpdatesImpl());

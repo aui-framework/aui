@@ -8,6 +8,10 @@ cmake_minimum_required(VERSION 3.16)
 
 project(AUI)
 
+if (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC" AND MSVC_VERSION LESS 1930)
+    message(FATAL_ERROR "AUI requires MSVC v143 (Visual Studio 2022) or newer for C++20 designated initializers.")
+endif()
+
 option(AUI_USE_CCACHE "Enable usage of ccache if available" OFF)
 set(AUI_CCACHE_PROGRAM "" CACHE PATH "Path to ccache wrapper or executable (overrides auto-detection)")
 if(AUI_USE_CCACHE)

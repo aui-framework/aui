@@ -16,7 +16,7 @@
 #include <AUI/Model/AListModelSelection.h>
 #include <AUI/Model/IListModel.h>
 
-#include "AScrollArea.h"
+#include "AViewContainer.h"
 
 class AListItem;
 class AListViewContainer;
@@ -28,7 +28,7 @@ class AListViewContainer;
  *
  * @ingroup views_containment
  */
-class API_AUI_VIEWS AListView : public AScrollArea, public AListModelObserver<AString>::IListModelListener {
+class API_AUI_VIEWS AListView : public AViewContainer, public AListModelObserver<AString>::IListModelListener {
     friend class AListItem;
 
 public:

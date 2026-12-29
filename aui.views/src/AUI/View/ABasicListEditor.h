@@ -62,18 +62,27 @@ public:
         }
 
         _<ABasicListEditor> buildContainer() {
-            using namespace declarative;
+            using namespace aui;
             auto c = _new<ABasicListEditor>();
             auto list = _new<AListView>(mModel);
             list AUI_OVERRIDE_STYLE { ass::MinSize { 200_dp, {} } };
 
-            auto modifyButton = mModifyCallback ? _new<AButton>("Modify...").connect(&AView::clicked, c, [callback = mModifyCallback, list] {
-                callback(list->getSelectionModel().first());
-            }) : nullptr;
+            _<AView> modifyButton;
+            if (mModifyCallback) {
+                modifyButton = Button {} += {
+                    Label { .text = "Modify..." },
+                };
+                AObject::connect(modifyButton->clicked, c, [callback = mModifyCallback, list] {
+                    callback(list->getSelectionModel().first());
+                });
+            }
 
-            _<AButton> removeButton;
+            _<AView> removeButton;
             if (auto model = _cast<IRemovableListModel<AString>>(mModel)) {
-                removeButton = _new<AButton>("Remove").connect(&AView::clicked, c, [list, model] {
+                removeButton = Button {} += {
+                    Label { .text = "Remove" },
+                };
+                AObject::connect(removeButton->clicked, c, [list, model] {
                     model->removeItems(list->getSelectionModel());
                 });
             }
@@ -93,16 +102,23 @@ public:
             connect(mModel->dataRemoved, c, updateEnabledState);
             connect(mModel->dataInserted, c, updateEnabledState);
 
-            c->setContents(Horizontal {
-                list,
-                Vertical {
-                    mNewCallback ? _new<AButton>("New...").connect(&AView::clicked, c, [callback = mNewCallback] {
-                        callback();
-                    }) : nullptr,
-                    modifyButton,
-                    removeButton
-                },
-            });
+            _<AView> newButton;
+            if (mNewCallback) {
+                newButton = Button {} += {
+                    Label { .text = "New..." },
+                };
+                AObject::connect(newButton->clicked, c, mNewCallback);
+            }
+            c->setContents(
+                Horizontal {} += {
+                  list,
+                  Vertical {} +=
+                  {
+                    std::move(newButton),
+                    std::move(modifyButton),
+                    std::move(removeButton),
+                  },
+                });
 
             return c;
         }

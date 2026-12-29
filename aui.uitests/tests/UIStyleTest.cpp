@@ -24,7 +24,8 @@ protected:
     void commitStyle() override { AView::commitStyle(); }
 };
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 
 class UIStyleTest : public testing::UITest {
 public:
@@ -36,9 +37,9 @@ protected:
         mWindow = _new<AWindow>();
         ALayoutInflater::inflate(
             mWindow,
-            Vertical {
+            Vertical {} += {
               mView = _new<View>() AUI_OVERRIDE_STYLE { MinSize { 10_dp } },
-              Label { "Some bullshit to complicate layout" },
+              Label { .text = "Some bullshit to complicate layout" },
             });
         mWindow->show();
     }
@@ -113,7 +114,6 @@ TEST_F(UIStyleTest, MouseMoveWithClick) {
 TEST_F(UIStyleTest, Opacity) {
     setupStateStyles();
     testing::InSequence s;
-    using namespace ass;
 
     mView AUI_OVERRIDE_STYLE {
         FixedSize(50_dp),
@@ -131,7 +131,6 @@ TEST_F(UIStyleTest, Opacity) {
 
 TEST_F(UIStyleTest, AndSelector) {
     testing::InSequence s;
-    using namespace ass;
 
     mWindow->setExtraStylesheet(AStylesheet { {
       ass::c(".one") && ass::c(".two"),
@@ -147,7 +146,6 @@ TEST_F(UIStyleTest, AndSelector) {
 
 TEST_F(UIStyleTest, SetExtraStylesheet) {
     testing::InSequence s;
-    using namespace ass;
 
     mView->addAssName(".one");
     By::type<View>().check(averageColor(AColor::WHITE), "view should be uncolored");
@@ -167,7 +165,6 @@ TEST_F(UIStyleTest, SetExtraStylesheet) {
 
 TEST_F(UIStyleTest, Merge) {
     testing::InSequence s;
-    using namespace ass;
 
     mWindow->setExtraStylesheet(AStylesheet {
       {

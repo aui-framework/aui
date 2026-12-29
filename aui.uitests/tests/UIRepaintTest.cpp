@@ -19,7 +19,8 @@
 #include "AUI/Test/UI/By.h"
 #include "AUI/Util/ALayoutInflater.h"
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 
 namespace {
     class UIRepaintTest : public testing::UITest {
@@ -31,7 +32,8 @@ namespace {
 
         void inflate(_<AView> view) {
             mWindow = _new<AWindow>();
-            using namespace declarative;
+            using namespace aui;
+            using namespace ass;
             ALayoutInflater::inflate(mWindow, std::move(view));
             mWindow->show();
         }
@@ -68,7 +70,10 @@ TEST_F(UIRepaintTest, ContainerRepaint1) {
         EXPECT_CALL(*container, markPixelDataInvalid).Times(BASE_REPAINT_COUNT);
         container->setLayout(std::make_unique<AHorizontalLayout>());
         container->addView(label);
-        inflate(Centered { container });
+        inflate(
+            Centered {} += {
+              container,
+            });
         AUI_REPEAT(10) { uitest::frame(); }
     }
 }
@@ -83,7 +88,10 @@ TEST_F(UIRepaintTest, ContainerRepaint2) {
         EXPECT_CALL(*container, markPixelDataInvalid).Times(BASE_REPAINT_COUNT);
         container->setLayout(std::make_unique<AHorizontalLayout>());
         container->addView(label);
-        inflate(Centered { container });
+        inflate(
+            Centered {} += {
+              container,
+            });
         AUI_REPEAT(10) { uitest::frame(); }
     }
     {
@@ -104,7 +112,10 @@ TEST_F(UIRepaintTest, ContainerRepaint3) {
 
         container->setLayout(std::make_unique<AHorizontalLayout>());
         container->addView(label);
-        inflate(Centered{container});
+        inflate(
+            Centered {} += {
+              container,
+            });
         AUI_REPEAT(10) { uitest::frame(); }
     }
     {
@@ -133,7 +144,10 @@ TEST_F(UIRepaintTest, ContainerRepaint4) {
 
         container->setLayout(std::make_unique<AHorizontalLayout>());
         container->addView(label);
-        inflate(Centered{container});
+        inflate(
+            Centered {} += {
+              container,
+            });
         AUI_REPEAT(10) { uitest::frame(); }
     }
     {
@@ -146,7 +160,7 @@ TEST_F(UIRepaintTest, ContainerRepaint4) {
         testing::InSequence s;
         // adding extra view should trigger an update
         EXPECT_CALL(*container, markPixelDataInvalid).Times(testing::AtLeast(1));
-        container->addView(Label { "another label" });
+        container->addView(Label { .text = "another label" });
         AUI_REPEAT(10) { uitest::frame(); }
     }
 }
@@ -162,7 +176,10 @@ TEST_F(UIRepaintTest, ContainerRepaint5) {
 
         container->setLayout(std::make_unique<AHorizontalLayout>());
         container->addView(label);
-        inflate(Centered{container});
+        inflate(
+            Centered {} += {
+              container,
+            });
         AUI_REPEAT(10) { uitest::frame(); }
     }
     {
@@ -206,8 +223,14 @@ TEST_F(UIRepaintTest, SurroundingRepaint1) {
     {
         testing::InSequence s;
         EXPECT_CALL(*labelRight, renderMock).Times(testing::Between(1, 3));
-        _<AViewContainer> c = Horizontal { labelLeft, labelRight };
-        inflate(Centered{c});
+        _<AViewContainer> c = Horizontal {} += {
+            labelLeft,
+            labelRight,
+        };
+        inflate(
+            Centered {} += {
+              c,
+            });
         AUI_REPEAT(10) { uitest::frame(); }
     }
     {
@@ -226,8 +249,13 @@ TEST_F(UIRepaintTest, SurroundingRepaint2) {
     {
         testing::InSequence s;
         EXPECT_CALL(*labelRight, renderMock).Times(testing::Between(1, 3));
-        _<AViewContainer> c = Horizontal { labelRight };
-        inflate(Centered{c});
+        _<AViewContainer> c = Horizontal {} += {
+            labelRight,
+        };
+        inflate(
+            Centered {} += {
+              c,
+            });
         AUI_REPEAT(10) { uitest::frame(); }
     }
     {

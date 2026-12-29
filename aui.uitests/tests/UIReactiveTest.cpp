@@ -15,7 +15,8 @@
 
 namespace {
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 
 class UIReactiveTest : public testing::UITest {
 public:
@@ -43,16 +44,16 @@ TEST_F(UIReactiveTest, Label) {
     // and binds it to a label using the AUI_REACT macro. It then verifies
     // the initially rendered text and the updated text after changing the
     // property.
-    using namespace ass;
 
     struct State {
         AProperty<AString> name = "Test";
     };
     auto state = _new<State>();
 
-    mWindow->setContents(Vertical {
-        Label { AUI_REACT("{}!"_format(state->name)) }
-    });
+    mWindow->setContents(
+        Vertical {} += {
+          Label { .text = AUI_REACT("{}!"_format(state->name)) },
+        });
 
     // Initially, the property equals to "Test", so the label should display "Test!".
     EXPECT_EQ(*_cast<ALabel>(By::type<ALabel>().one())->text(), "Test!");
@@ -67,19 +68,17 @@ TEST_F(UIReactiveTest, Test2) {
     // and binds it to a label using the AUI_REACT macro. It then verifies
     // the initial rendered text and the updated text after changing the
     // property.
-    using namespace ass;
 
     struct State {
         AProperty<bool> option = false;
     };
     auto state = _new<State>();
 
-    mWindow->setContents(Vertical {
-      Label {
-        .text = "Test",
-        .modifier = AUI_REACT(Modifier {} | TextColor { state->option ? AColor::GREEN : AColor::RED }),
-      },
-    });
+    mWindow->setContents(
+        Vertical {} += {
+          Label { .modifier = AUI_REACT(Modifier {} | TextColor { state->option ? AColor::GREEN : AColor::RED }),
+                  .text = "Test" },
+        });
 
     // Initially, the property equals to `false`, so the label should be red.
     uitest::frame();
@@ -99,19 +98,18 @@ TEST_F(UIReactiveTest, MultipleWithStyle) {
     // background. It then checks that the pixel at the center of the
     // label is green, confirming that the style override on the inner
     // container takes precedence over the outer container.
-    using namespace ass;
 
     auto makeContainer = [](_<AView> view) {
-        return Centered {
+        return (Centered {} += {
             std::move(view),
-        } AUI_OVERRIDE_STYLE {
+        }) AUI_OVERRIDE_STYLE {
             BackgroundSolid { AColor::GREEN },
         };
     };
 
-    mWindow->setContents(Vertical {
-        makeContainer(Label {" "}) AUI_OVERRIDE_STYLE { Expanding() },
-    } AUI_OVERRIDE_STYLE {
+    mWindow->setContents((Vertical {} += {
+        makeContainer(Label { .text = " " }) AUI_OVERRIDE_STYLE { Expanding() },
+    }) AUI_OVERRIDE_STYLE {
         BackgroundSolid { AColor::RED },
     });
 

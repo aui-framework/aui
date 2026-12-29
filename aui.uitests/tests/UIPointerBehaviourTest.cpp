@@ -15,7 +15,8 @@
 #include <AUI/View/AButton.h>
 #include "AUI/Util/ALayoutInflater.h"
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 
 namespace {
 class ViewMock: public AView {
@@ -65,19 +66,27 @@ protected:
         UITest::SetUp();
 
         mWindow = _new<AWindow>();
-        using namespace declarative;
-        ALayoutInflater::inflate(mWindow,
-            Vertical {
-              Centered {
-                mContainer = Vertical {
+        using namespace aui;
+        using namespace ass;
+        ALayoutInflater::inflate(
+            mWindow,
+            Vertical {} += {
+              Centered {} +=
+              {
+                mContainer = Vertical {} +=
+                {
                   mView = _new<ViewMock>(),
-                  Label { "Some bullshit to complicate layout" },
+                  Label { .text = "Some bullshit to complicate layout" },
                 },
-                mOverlay = Vertical::Expanding {
-                  SpacerExpanding{},
-                  Button { Label { "Another bullshit" }, []{} },
+                mOverlay = Vertical { .modifier = ass::Expanding {} } +=
+                {
+                  SpacerExpanding {},
+                  Button { .onClick = [] {} } +=
+                  {
+                    Label { .text = "Another bullshit" },
+                  },
                 },
-              }
+              },
             });
         mWindow->show();
         uitest::frame();

@@ -6,7 +6,8 @@
 #include <AUI/Util/UIBuildingHelpers.h>
 #include <AUI/View/AButton.h>
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 
 class UIViewFocus: public testing::UITest {
 protected:
@@ -15,10 +16,11 @@ protected:
         bool containerFocused = false;
         TestWindow() {
             _<AViewContainer> inner;
-            auto container = Centered {
-                    inner = Vertical {
-                            _new<AButton>("Say hello") AUI_LET { it->setDefault(); }
-                    }
+            auto container = Centered {} += {
+                inner = Vertical {} +=
+                {
+                  _new<AButton>("Say hello") AUI_LET { it->setDefault(); },
+                },
             };
 
             inner.connect(&AView::childFocused, this, [] (_<AView> child) {

@@ -21,7 +21,8 @@
 #include "DevtoolsProfilingOptions.h"
 #include "DevtoolsThreadsTab.h"
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 
 DevtoolsPanel::DevtoolsPanel(ASurface* targetWindow) {
     auto tabs = _new<ATabView>();
@@ -33,5 +34,8 @@ DevtoolsPanel::DevtoolsPanel(ASurface* targetWindow) {
     tabs->addTab(_new<DevtoolsPointerInspect>(targetWindow), "Pointer inspect");
     tabs->addTab(_new<DevtoolsThreadsTab>(AThreadPool::global()), "Task queues");
 
-    setContents(Centered { tabs });
+    setContents(
+        Centered {} += {
+          tabs,
+        });
 }

@@ -21,7 +21,8 @@
 #include "AUI/View/AGroupBox.h"
 #include "AUI/View/ASpacerFixed.h"
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 
 namespace {
 
@@ -33,7 +34,8 @@ protected:
 
     void inflate(_<AView> view) {
         mWindow = _new<AWindow>();
-        using namespace declarative;
+        using namespace aui;
+        using namespace ass;
         ALayoutInflater::inflate(mWindow, std::move(view));
         mWindow->show();
     }
@@ -71,19 +73,24 @@ TEST_F(UILayoutTest, SmallCorner1) {
         BackgroundSolid(0xff00ff_rgb),
     };
     _<AView> box =
-        Horizontal {
-            SpacerExpanding() AUI_OVERRIDE_STYLE { MinSize(0) },
-            Vertical {
+        (Horizontal {} +=
+         {
+           SpacerExpanding() AUI_OVERRIDE_STYLE { MinSize(0) },
+           (Vertical {} +=
+            {
               SpacerExpanding() AUI_OVERRIDE_STYLE { MinSize(0) },
               cornerLabel,
-            } AUI_OVERRIDE_STYLE { MinSize(0) }
-        }
+            }) AUI_OVERRIDE_STYLE { MinSize(0) },
+         })
         << "Box" AUI_OVERRIDE_STYLE {
                FixedSize(22_dp),
                BackgroundSolid(0xffffff_rgb),
            };
 
-    inflate(Centered::Expanding { box });
+    inflate(
+        Centered { .modifier = ass::Expanding {} } += {
+          box,
+        });
 
     (By::value(cornerLabel) | By::value(box))
         .check(areRightAligned(), "box and label are not right aligned")
@@ -91,9 +98,14 @@ TEST_F(UILayoutTest, SmallCorner1) {
 }
 
 TEST_F(UILayoutTest, LayoutSpacing1) {
-    inflate(Horizontal::Expanding {
-      Button { Label { "1" } } AUI_OVERRIDE_STYLE { Expanding {} },
-    } AUI_OVERRIDE_STYLE { LayoutSpacing { 8_dp }, FixedSize(200_dp, {}) });
+    inflate(
+        (Horizontal { .modifier = ass::Expanding {} } +=
+         {
+           (Button {} +=
+            {
+              Label { .text = "1" },
+            }) AUI_OVERRIDE_STYLE { Expanding {} },
+         }) AUI_OVERRIDE_STYLE { LayoutSpacing { 8_dp }, FixedSize(200_dp, {}) });
     auto b = By::type<AButton>().one();
 
     // checks the buttons margins are perfectly equal
@@ -102,30 +114,60 @@ TEST_F(UILayoutTest, LayoutSpacing1) {
 }
 
 TEST_F(UILayoutTest, LayoutSpacing2) {
-    inflate(Horizontal::Expanding {
-      Button { Label { "1" } } AUI_OVERRIDE_STYLE { Expanding {} },
-      Button { Label { "2" } } AUI_OVERRIDE_STYLE { Expanding {} },
-    } AUI_OVERRIDE_STYLE { LayoutSpacing { 8_dp }, FixedSize(200_dp, {}) });
+    inflate(
+        (Horizontal { .modifier = ass::Expanding {} } +=
+         {
+           (Button {} +=
+            {
+              Label { .text = "1" },
+            }) AUI_OVERRIDE_STYLE { Expanding {} },
+           (Button {} +=
+            {
+              Label { .text = "2" },
+            }) AUI_OVERRIDE_STYLE { Expanding {} },
+         }) AUI_OVERRIDE_STYLE { LayoutSpacing { 8_dp }, FixedSize(200_dp, {}) });
 
     By::type<AButton>().check(sameWidth(), "widths of the buttons are not equal");
 }
 
 TEST_F(UILayoutTest, LayoutSpacing3) {
-    inflate(Horizontal::Expanding {
-      Button { Label { "1" } } AUI_OVERRIDE_STYLE { Expanding {} },
-      Button { Label { "2" } } AUI_OVERRIDE_STYLE { Expanding {} },
-      Button { Label { "3" } } AUI_OVERRIDE_STYLE { Expanding {} },
-      Button { Label { "4" } } AUI_OVERRIDE_STYLE { Expanding {} },
-    } AUI_OVERRIDE_STYLE { LayoutSpacing { 8_dp }, FixedSize(200_dp, {}) });
+    inflate(
+        (Horizontal { .modifier = ass::Expanding {} } +=
+         {
+           (Button {} +=
+            {
+              Label { .text = "1" },
+            }) AUI_OVERRIDE_STYLE { Expanding {} },
+           (Button {} +=
+            {
+              Label { .text = "2" },
+            }) AUI_OVERRIDE_STYLE { Expanding {} },
+           (Button {} +=
+            {
+              Label { .text = "3" },
+            }) AUI_OVERRIDE_STYLE { Expanding {} },
+           (Button {} +=
+            {
+              Label { .text = "4" },
+            }) AUI_OVERRIDE_STYLE { Expanding {} },
+         }) AUI_OVERRIDE_STYLE { LayoutSpacing { 8_dp }, FixedSize(200_dp, {}) });
 
     By::type<AButton>().check(sameWidth(), "widths of the buttons are not equal");
 }
 
 TEST_F(UILayoutTest, LayoutSpacing4) {
-    inflate(Vertical::Expanding {
-        Button { Label { "1" } } AUI_OVERRIDE_STYLE {},
-        Button { Label { "2" } } AUI_OVERRIDE_STYLE { Expanding {} },
-    } AUI_OVERRIDE_STYLE { LayoutSpacing { -8_dp }, FixedSize(200_dp, {}) });
+    inflate(
+        (Vertical { .modifier = ass::Expanding {} } +=
+         {
+           (Button {} +=
+            {
+              Label { .text = "1" },
+            }) AUI_OVERRIDE_STYLE {},
+           (Button {} +=
+            {
+              Label { .text = "2" },
+            }) AUI_OVERRIDE_STYLE { Expanding {} },
+         }) AUI_OVERRIDE_STYLE { LayoutSpacing { -8_dp }, FixedSize(200_dp, {}) });
 
     uitest::frame();
     auto i = By::type<AButton>().toVector();
@@ -135,15 +177,18 @@ TEST_F(UILayoutTest, LayoutSpacing4) {
 
 TEST_F(UILayoutTest, LayoutSpacing5) {
     auto groupBox =
-        GroupBox {
-            Label { "Test" },
-            Vertical {
-                Label { "Test" },
-            }
-        } AUI_OVERRIDE_STYLE { Expanding {} };
-    inflate(Centered::Expanding {
-            groupBox
-    } AUI_OVERRIDE_STYLE { FixedSize(200_dp, {}) });
+        (GroupBox { .title = Label { .text = "Test" } } +=
+         {
+           Vertical {} +=
+           {
+             Label { .text = "Test" },
+           },
+         }) AUI_OVERRIDE_STYLE { Expanding {} };
+    inflate(
+        (Centered { .modifier = ass::Expanding {} } +=
+         {
+           groupBox,
+         }) AUI_OVERRIDE_STYLE { FixedSize(200_dp, {}) });
 
     uitest::frame();
     auto title = groupBox->getViews()[0];
@@ -152,40 +197,48 @@ TEST_F(UILayoutTest, LayoutSpacing5) {
 }
 
 TEST_F(UILayoutTest, ExpandingWithMinSize1) {
-    inflate(Horizontal::Expanding {
-      _new<AView>() << ".expanding_minsize" AUI_OVERRIDE_STYLE { Expanding {}, MinSize { 200_dp, {} } },
-      _new<AView>() << ".expanding" AUI_OVERRIDE_STYLE { Expanding {} },
-    } AUI_OVERRIDE_STYLE { FixedSize(300_dp, {}) });
+    inflate(
+        (Horizontal { .modifier = ass::Expanding {} } +=
+         {
+           _new<AView>() << ".expanding_minsize" AUI_OVERRIDE_STYLE { Expanding {}, MinSize { 200_dp, {} } },
+           _new<AView>() << ".expanding" AUI_OVERRIDE_STYLE { Expanding {} },
+         }) AUI_OVERRIDE_STYLE { FixedSize(300_dp, {}) });
 
     By::name(".expanding_minsize").check(width(200_dp), "width of .expanding_minsize is invalid");
     By::name(".expanding").check(width(100_dp), "width of .expanding is invalid");
 }
 
 TEST_F(UILayoutTest, ExpandingWithMinSize2) {
-    inflate(Horizontal::Expanding {
-      _new<AView>() << ".expanding" AUI_OVERRIDE_STYLE { Expanding {} },
-      _new<AView>() << ".expanding_minsize" AUI_OVERRIDE_STYLE { Expanding {}, MinSize { 200_dp, {} } },
-    } AUI_OVERRIDE_STYLE { FixedSize(300_dp, {}) });
+    inflate(
+        (Horizontal { .modifier = ass::Expanding {} } +=
+         {
+           _new<AView>() << ".expanding" AUI_OVERRIDE_STYLE { Expanding {} },
+           _new<AView>() << ".expanding_minsize" AUI_OVERRIDE_STYLE { Expanding {}, MinSize { 200_dp, {} } },
+         }) AUI_OVERRIDE_STYLE { FixedSize(300_dp, {}) });
 
     By::name(".expanding_minsize").check(width(200_dp), "width of .expanding_minsize is invalid");
     By::name(".expanding").check(width(100_dp), "width of .expanding is invalid");
 }
 
 TEST_F(UILayoutTest, ExpandingWithMaxSize1) {
-    inflate(Horizontal::Expanding {
-        _new<AView>() << ".expanding_maxsize" AUI_OVERRIDE_STYLE { Expanding {}, MaxSize { 100_dp, {} } },
-        _new<AView>() << ".expanding" AUI_OVERRIDE_STYLE { Expanding {} },
-    } AUI_OVERRIDE_STYLE { FixedSize(300_dp, {}) });
+    inflate(
+        (Horizontal { .modifier = ass::Expanding {} } +=
+         {
+           _new<AView>() << ".expanding_maxsize" AUI_OVERRIDE_STYLE { Expanding {}, MaxSize { 100_dp, {} } },
+           _new<AView>() << ".expanding" AUI_OVERRIDE_STYLE { Expanding {} },
+         }) AUI_OVERRIDE_STYLE { FixedSize(300_dp, {}) });
 
     By::name(".expanding_maxsize").check(width(100_dp), "width of .expanding_maxsize is invalid");
     By::name(".expanding").check(width(200_dp), "width of .expanding is invalid");
 }
 
 TEST_F(UILayoutTest, ExpandingWithMaxSize2) {
-    inflate(Horizontal::Expanding {
-        _new<AView>() << ".expanding" AUI_OVERRIDE_STYLE { Expanding {} },
-        _new<AView>() << ".expanding_maxsize" AUI_OVERRIDE_STYLE { Expanding {}, MaxSize { 100_dp, {} } },
-    } AUI_OVERRIDE_STYLE { FixedSize(300_dp, {}) });
+    inflate(
+        (Horizontal { .modifier = ass::Expanding {} } +=
+         {
+           _new<AView>() << ".expanding" AUI_OVERRIDE_STYLE { Expanding {} },
+           _new<AView>() << ".expanding_maxsize" AUI_OVERRIDE_STYLE { Expanding {}, MaxSize { 100_dp, {} } },
+         }) AUI_OVERRIDE_STYLE { FixedSize(300_dp, {}) });
 
     By::name(".expanding_maxsize").check(width(100_dp), "width of .expanding_maxsize is invalid");
     By::name(".expanding").check(width(200_dp), "width of .expanding is invalid");
@@ -208,9 +261,13 @@ TEST_F(UILayoutTest, GetContentMinimumWidthPerformance1) {
     testing::InSequence s;
     auto l = _new<LabelMock>("test");
     EXPECT_CALL(*l, getContentMinimumWidth()).Times(1);
-    inflate(Centered { Horizontal {
-      l,
-    } });
+    inflate(
+        Centered {} += {
+          Horizontal {} +=
+          {
+            l,
+          },
+        });
     l->getWindow()->applyGeometryToChildrenIfNecessary();
 
     // extra layout update that should not call LabelMock::getContentMinimumWidth one more time
@@ -225,10 +282,14 @@ TEST_F(UILayoutTest, GetContentMinimumWidthPerformance2) {
     auto l1 = _new<LabelMock>("test");
     auto l2 = _new<ALabel>("test");
     EXPECT_CALL(*l1, getContentMinimumWidth()).Times(2);
-    inflate(Centered { Horizontal {
-      l1,
-      l2,
-    } });
+    inflate(
+        Centered {} += {
+          Horizontal {} +=
+          {
+            l1,
+            l2,
+          },
+        });
     l1->getWindow()->applyGeometryToChildrenIfNecessary();
     auto prevPosX = l2->getPositionInWindow().x;
     l1->text() = "test2";
@@ -255,9 +316,11 @@ TEST_F(UILayoutTest, Padding1) {
 
     EXPECT_CALL(*mock, setGeometry(10, 10, 80, 80)).Times(2);
 
-    inflate(Centered {
-        mock
-    } AUI_OVERRIDE_STYLE { FixedSize(100_dp), Padding { 10_dp } });
+    inflate(
+        (Centered {} +=
+         {
+           mock,
+         }) AUI_OVERRIDE_STYLE { FixedSize(100_dp), Padding { 10_dp } });
 
     AUI_REPEAT(10) {
         uitest::frame();
@@ -270,9 +333,11 @@ TEST_F(UILayoutTest, Padding2) {
 
     EXPECT_CALL(*mock, setGeometry(5, 10, 90, 80)).Times(2);
 
-    inflate(Centered {
-        mock
-    } AUI_OVERRIDE_STYLE { FixedSize(100_dp), Padding { 10_dp, 5_dp } });
+    inflate(
+        (Centered {} +=
+         {
+           mock,
+         }) AUI_OVERRIDE_STYLE { FixedSize(100_dp), Padding { 10_dp, 5_dp } });
 
     AUI_REPEAT(10) {
         uitest::frame();
@@ -285,7 +350,11 @@ TEST_F(UILayoutTest, Padding3) {
 
     EXPECT_CALL(*mock, setGeometry(5, 10, 90, 70)).Times(2);
 
-    inflate(Centered { mock } AUI_OVERRIDE_STYLE { FixedSize(100_dp), Padding { 10_dp, 5_dp, 20_dp } });
+    inflate(
+        (Centered {} +=
+         {
+           mock,
+         }) AUI_OVERRIDE_STYLE { FixedSize(100_dp), Padding { 10_dp, 5_dp, 20_dp } });
 
     AUI_REPEAT(10) { uitest::frame(); }
 }
@@ -296,7 +365,11 @@ TEST_F(UILayoutTest, Padding4) {
 
     EXPECT_CALL(*mock, setGeometry(5, 10, 85, 70)).Times(2);
 
-    inflate(Centered { mock } AUI_OVERRIDE_STYLE { FixedSize(100_dp), Padding { 10_dp, 10_dp, 20_dp, 5_dp } });
+    inflate(
+        (Centered {} +=
+         {
+           mock,
+         }) AUI_OVERRIDE_STYLE { FixedSize(100_dp), Padding { 10_dp, 10_dp, 20_dp, 5_dp } });
 
     AUI_REPEAT(10) { uitest::frame(); }
 }
@@ -307,10 +380,12 @@ TEST_F(UILayoutTest, Padding5) {
 
     EXPECT_CALL(*mock, setGeometry(10, 10, 80, 70)).Times(2);
 
-    inflate(Horizontal {
-        SpacerFixed { 5_dp },
-        mock,
-    } AUI_OVERRIDE_STYLE { FixedSize(100_dp), Padding { 10_dp, 10_dp, 20_dp, 5_dp } });
+    inflate(
+        (Horizontal {} +=
+         {
+           SpacerFixed { .space = 5_dp },
+           mock,
+         }) AUI_OVERRIDE_STYLE { FixedSize(100_dp), Padding { 10_dp, 10_dp, 20_dp, 5_dp } });
 
     AUI_REPEAT(10) { uitest::frame(); }
 }
@@ -321,10 +396,12 @@ TEST_F(UILayoutTest, Padding6) {
 
     EXPECT_CALL(*mock, setGeometry(5, 10, 80, 70)).Times(2);
 
-    inflate(Horizontal {
-        mock,
-        SpacerFixed { 5_dp },
-    } AUI_OVERRIDE_STYLE { FixedSize(100_dp), Padding { 10_dp, 10_dp, 20_dp, 5_dp } });
+    inflate(
+        (Horizontal {} +=
+         {
+           mock,
+           SpacerFixed { .space = 5_dp },
+         }) AUI_OVERRIDE_STYLE { FixedSize(100_dp), Padding { 10_dp, 10_dp, 20_dp, 5_dp } });
 
     AUI_REPEAT(10) { uitest::frame(); }
 }
@@ -337,9 +414,11 @@ TEST_F(UILayoutTest, Margin1) {
 
     EXPECT_CALL(*mock, setGeometry(10, 10, 80, 80)).Times(2);
 
-    inflate(Centered {
-        mock
-    } AUI_OVERRIDE_STYLE { FixedSize(100_dp) });
+    inflate(
+        (Centered {} +=
+         {
+           mock,
+         }) AUI_OVERRIDE_STYLE { FixedSize(100_dp) });
 
     AUI_REPEAT(10) {
         uitest::frame();
@@ -354,7 +433,11 @@ TEST_F(UILayoutTest, Margin2) {
 
     EXPECT_CALL(*mock, setGeometry(5, 10, 90, 80)).Times(2);
 
-    inflate(Centered { mock } AUI_OVERRIDE_STYLE { FixedSize(100_dp) });
+    inflate(
+        (Centered {} +=
+         {
+           mock,
+         }) AUI_OVERRIDE_STYLE { FixedSize(100_dp) });
 
     AUI_REPEAT(10) { uitest::frame(); }
 }
@@ -367,7 +450,11 @@ TEST_F(UILayoutTest, Margin3) {
 
     EXPECT_CALL(*mock, setGeometry(5, 10, 90, 70)).Times(2);
 
-    inflate(Centered { mock } AUI_OVERRIDE_STYLE { FixedSize(100_dp) });
+    inflate(
+        (Centered {} +=
+         {
+           mock,
+         }) AUI_OVERRIDE_STYLE { FixedSize(100_dp) });
 
     AUI_REPEAT(10) { uitest::frame(); }
 }
@@ -380,7 +467,11 @@ TEST_F(UILayoutTest, Margin4) {
 
     EXPECT_CALL(*mock, setGeometry(10, 10, 85, 70)).Times(2);
 
-    inflate(Centered { mock } AUI_OVERRIDE_STYLE { FixedSize(100_dp) });
+    inflate(
+        (Centered {} +=
+         {
+           mock,
+         }) AUI_OVERRIDE_STYLE { FixedSize(100_dp) });
 
     AUI_REPEAT(10) { uitest::frame(); }
 }
@@ -394,10 +485,11 @@ TEST_F(UILayoutTest, Margin5) {
     EXPECT_CALL(*mock, setGeometry(10, 10, 80, 70)).Times(2);
 
     inflate(
-        Horizontal {
-          SpacerFixed { 5_dp },
-          mock,
-        } AUI_OVERRIDE_STYLE { FixedSize(100_dp) });
+        (Horizontal {} +=
+         {
+           SpacerFixed { .space = 5_dp },
+           mock,
+         }) AUI_OVERRIDE_STYLE { FixedSize(100_dp) });
 
     AUI_REPEAT(10) { uitest::frame(); }
 }
@@ -411,10 +503,11 @@ TEST_F(UILayoutTest, Margin6) {
     EXPECT_CALL(*mock, setGeometry(5, 10, 80, 70)).Times(2);
 
     inflate(
-        Horizontal {
-          mock,
-          SpacerFixed { 5_dp },
-        } AUI_OVERRIDE_STYLE { FixedSize(100_dp) });
+        (Horizontal {} +=
+         {
+           mock,
+           SpacerFixed { .space = 5_dp },
+         }) AUI_OVERRIDE_STYLE { FixedSize(100_dp) });
     AUI_REPEAT(10) { uitest::frame(); }
 }
 
@@ -427,10 +520,11 @@ TEST_F(UILayoutTest, Margin7) {
     EXPECT_CALL(*mock, setGeometry(20, 10, 70, 70)).Times(2);
 
     inflate(
-        Horizontal {
-          SpacerFixed { 5_dp } AUI_OVERRIDE_STYLE { Margin { 5_dp } },
-          mock,
-        } AUI_OVERRIDE_STYLE { FixedSize(100_dp) });
+        (Horizontal {} +=
+         {
+           SpacerFixed { .space = 5_dp } AUI_OVERRIDE_STYLE { Margin { 5_dp } },
+           mock,
+         }) AUI_OVERRIDE_STYLE { FixedSize(100_dp) });
 
     AUI_REPEAT(10) { uitest::frame(); }
 }

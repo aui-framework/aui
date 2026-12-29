@@ -1,11 +1,11 @@
 # Custom View: Struct or Function
 
 <!-- aui:example ui -->
-Two ways to define a reusable custom view in AUI: a plain **function** and a **callable struct** with named
+Two ways to define a reusable custom view in AUI: a plain **function** and a **aggregate with a static render function** with named
 (designated-initializer) parameters.
 
 Both build the same `sliderMinMax` component — a `Slider` remapped from an arbitrary `[min, max]` range onto the
-underlying `[0, 1]` slider value. The example wires them to a shared, reactive `State::degress` property so you can see
+underlying `[0, 1]` slider value. The example wires them to a shared, reactive `State::degrees` property so you can see
 that both stay in sync while dragging either slider.
 
 ## Two styles
@@ -27,18 +27,18 @@ _<AView> sliderMinMax(contract::In<float> value,
 
 ```cpp
 struct SliderMinMax {
+    ModifierArg modifier;
     contract::In<float> value;
     std::function<void(float)> onValueChanged;
     contract::In<float> min = 0.f;
     contract::In<float> max = 100.f;
 
-    _<AView> operator()();
+    static _<AView> render(SliderMinMax p);
 };
 ```
 
-- Named / order-independent call site via designated initializers — self-documenting and consistent with the rest of
-  the declarative DSL (`Slider { ... }`, `Label { ... }`).
-- Easy to extend with new optional fields without breaking existing usages.
+- Named arguments use designated initializers in declaration order.
+- The framework calls `SliderMinMax::render` to create the view. The static method has no `this` pointer.
 
 ## The `this`-capture trap (and why it fails to build)
 
@@ -47,7 +47,7 @@ implicitly captures **`this`** and reaches data members through it. Since a cust
 temporary, that `this` dangles at the end of the enclosing full-expression while the precomputed reactive property
 outlives it — silently breaking reactivity.
 
-To make this impossible, `AUI_REACT` promotes the C++20 "implicit `this` capture via `[=]`" deprecation into a hard
+On Clang and GCC 16 or newer, `AUI_REACT` promotes the C++20 "implicit `this` capture via `[=]`" deprecation into a hard
 **compile error**. So this does **not** build:
 
 ```cpp
@@ -59,17 +59,21 @@ _<AView> operator()() {
 }
 ```
 
-The fix is to copy the members into locals first, so `AUI_REACT` captures the copies (each a `contract::In` holding a
-`shared_ptr` to the reactive expression) instead of `this`:
+Use a static render method for components and move the inputs used by `AUI_REACT` into local variables.
+The expression then owns the inputs it needs after the parameter object is destroyed.
 
 ```cpp
-_<AView> operator()() {
-    auto value = std::move(this->value);
-    auto min = std::move(this->min);
-    auto max = std::move(this->max);
+_<AView> SliderMinMax::render(SliderMinMax p) {
+    auto value = std::move(p.value);
+    auto min = std::move(p.min);
+    auto max = std::move(p.max);
     return Slider {
-        .value = AUI_REACT((*value - *min) / (*max - *min)), // ✅ captures local copies
-        ...
+        .modifier = std::move(p.modifier),
+        .value = AUI_REACT((*value - *min) / (*max - *min)),
+        .onValueChanged =
+            [onValueChanged = std::move(p.onValueChanged), min, max](float value) {
+                onValueChanged(glm::mix(*min, *max, value));
+            },
     };
 }
 ```

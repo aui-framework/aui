@@ -14,9 +14,10 @@
 
 #include <AUI/View/AScrollArea.h>
 
-class ViewPropertiesView: public AScrollArea {
+class ViewPropertiesView: public AViewContainer {
 private:
     _weak<AView> mTargetView;
+    _<AViewContainer> mScrollContents;
 
     void requestTargetUpdate();
 public:

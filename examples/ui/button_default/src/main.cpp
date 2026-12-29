@@ -11,25 +11,24 @@
 #include <AUI/Platform/Entry.h>
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Util/UIBuildingHelpers.h>
+#include <AUI/Util/Declarative/Component.h>
 #include <AUI/View/AButton.h>
 
 using namespace ass;
-using namespace declarative;
+using namespace aui;
 
-class MainWindow: public AWindow {
+class MainWindow : public AWindow {
 public:
-    MainWindow(): AWindow("Button", 600_dp, 300_dp) {
-        setContents(Centered {
-            /// [AButton_example]
-            Button {
-                .content = Label { "Click me" },
-                .onClick = [this] {
-                    ALogger::info("Test") << "Hello world!";
-                },
-                .isDefault = true,
-            },
-            /// [AButton_example]
-        });
+    MainWindow() : AWindow("Button", 600_dp, 300_dp) {
+        setContents(
+            Centered {} += {
+              /// [AButton_example]
+              Button { .onClick = [this] { ALogger::info("Test") << "Hello world!"; }, .isDefault = true } +=
+              {
+                Label { .text = "Click me" },
+              },
+              /// [AButton_example]
+            });
     }
 };
 

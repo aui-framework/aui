@@ -10,10 +10,11 @@
  */
 
 #include <gmock/gmock.h>
+#include <AUI/ASS/Property/MinSize.h>
 #include <AUI/UITest.h>
 #include <AUI/Util/UIBuildingHelpers.h>
 #include <AUI/View/AButton.h>
-#include "AUI/Util/ALayoutInflater.h"
+#include <AUI/View/ALabel.h>
 #include "AUI/View/AScrollArea.h"
 
 namespace {
@@ -41,36 +42,29 @@ class UIScrollPointerMove: public testing::UITest {
 public:
 protected:
     void SetUp() override {
+        using namespace ass;
         UITest::SetUp();
 
         mWindow = _new<AWindow>();
-        using namespace declarative;
-        ALayoutInflater::inflate(mWindow,
-                                 Vertical {
-                                   Centered {
-                                     AScrollArea::Builder().withContents(Vertical {
-                                       Label { "Some bullshit" },
-                                       Label { "Some bullshit" },
-                                       Label { "Some bullshit" },
-                                       mView = _new<ViewMock>() AUI_OVERRIDE_STYLE {
-                                         MinSize { 16_dp },
-                                         BackgroundSolid { AColor::BLACK },
-                                         on_state::Hovered {
-                                             BackgroundSolid { AColor::RED },
-                                         },
-                                       },
-                                       Label { "Some bullshit" },
-                                       Label { "Some bullshit" },
-                                       Label { "Some bullshit" },
-                                       Label { "Some bullshit" },
-                                       Label { "Some bullshit" },
-                                       Label { "Some bullshit" },
-                                     }).build() AUI_OVERRIDE_STYLE {
-                                       MinSize { 100_dp },
-                                     }
-                                   }
-                                 }
-        );
+        using namespace aui;
+        setContent(*mWindow, ScrollArea { .modifier = MinSize { 100_dp } } += {
+            Label { .text = "Before" },
+            Label { .text = "Before" },
+            Label { .text = "Before" },
+            mView = _new<ViewMock>() AUI_OVERRIDE_STYLE {
+                MinSize { 16_dp },
+                BackgroundSolid { AColor::BLACK },
+                on_state::Hovered {
+                    BackgroundSolid { AColor::RED },
+                },
+            },
+            Label { .text = "After" },
+            Label { .text = "After" },
+            Label { .text = "After" },
+            Label { .text = "After" },
+            Label { .text = "After" },
+            Label { .text = "After" },
+        });
         mWindow->show();
     }
 

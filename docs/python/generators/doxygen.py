@@ -837,6 +837,9 @@ def gen_pages():
 
 
     with mkdocs_gen_files.open('classes.md', 'w') as f:
+        print("Use the header listed on each class page. For example, to create a string with AString,", file=f)
+        print("include its public header.\n", file=f)
+        print("```cpp\n#include <AUI/Common/AString.h>\n\nAString greeting = \"Hello\";\n```\n", file=f)
         classes_alphabet = { }
         classes = [i for i in cpp_parser.index if isinstance(i, CppClass)]
 

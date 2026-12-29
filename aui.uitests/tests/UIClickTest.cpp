@@ -14,7 +14,8 @@
 #include <AUI/Util/UIBuildingHelpers.h>
 #include <AUI/View/AButton.h>
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 
 /**
  * This test suite checks a simple program.
@@ -46,19 +47,21 @@ protected:
 
     public:
         TestWindow() {
-            setContents(Centered {
-              Vertical {
-                _new<AButton>("Say hello")
-                        .connect(&AView::clicked, this,
-                                 [&] {
-                                     mHelloLabel->setVisibility(Visibility::VISIBLE);
-                                     onButtonClicked();
-                                 })
-                        .connect(&AView::clickedRightOrLongPressed, this, [&] { onButtonClickedRightOrLongPressed(); })
-                        .connect(&AView::doubleClicked, this, [&] { onButtonDoubleClicked(); }) AUI_LET { it->setDefault(); },
-                mHelloLabel = _new<ALabel>("Hello!") AUI_LET { it->setVisibility(Visibility::INVISIBLE); },
-              },
-            });
+            setContents(
+                Centered {} += {
+                  Vertical {} += {
+                    _new<AButton>("Say hello")
+                            .connect(&AView::clicked, this,
+                                     [&] {
+                                         mHelloLabel->setVisibility(Visibility::VISIBLE);
+                                         onButtonClicked();
+                                     })
+                            .connect(
+                                &AView::clickedRightOrLongPressed, this, [&] { onButtonClickedRightOrLongPressed(); })
+                            .connect(&AView::doubleClicked, this, [&] { onButtonDoubleClicked(); }) AUI_LET { it->setDefault(); },
+                    mHelloLabel = _new<ALabel>("Hello!") AUI_LET { it->setVisibility(Visibility::INVISIBLE); },
+                  },
+                });
 
             pack();
         }
@@ -186,11 +189,14 @@ TEST_F(UIClick, DoubleClickNoEmit) {
 TEST_F(UIClick, Click2) {
     // check clicked singal is emitted
     EXPECT_CALL(*mTestWindow, onButtonClicked).Times(1);
-    mTestWindow->setContents(Centered {
-      Vertical {
-        _new<AButton>("Say hello").connect(&AView::clicked, mTestWindow, [this] { mTestWindow->onButtonClicked(); }),
-      },
-    });
+    mTestWindow->setContents(
+        Centered {} += {
+          Vertical {} +=
+          {
+            _new<AButton>("Say hello")
+                .connect(&AView::clicked, mTestWindow, [this] { mTestWindow->onButtonClicked(); }),
+          },
+        });
 
     mTestWindow->onPointerPressed(
         { .position = By::text("Say hello").one()->getCenterPointInWindow(), .asButton = AInput::LBUTTON });
@@ -202,11 +208,16 @@ TEST_F(UIClick, Click2) {
 TEST_F(UIClick, Click3) {
     // check clicked singal is emitted
     EXPECT_CALL(*mTestWindow, onButtonClicked).Times(1);
-    mTestWindow->setContents(Centered {
-        Vertical {
-            Button { Label { "Say hello" }, [this] { mTestWindow->onButtonClicked(); } },
-        },
-    });
+    mTestWindow->setContents(
+        Centered {} += {
+          Vertical {} +=
+          {
+            Button { .onClick = [this] { mTestWindow->onButtonClicked(); } } +=
+            {
+              Label { .text = "Say hello" },
+            },
+          },
+        });
 
     mTestWindow->onPointerPressed(
         { .position = By::text("Say hello").one()->getCenterPointInWindow(), .asButton = AInput::LBUTTON });
@@ -217,11 +228,16 @@ TEST_F(UIClick, Click3) {
 
 TEST_F(UIClick, NoClick) {
     EXPECT_CALL(*mTestWindow, onButtonClicked).Times(0);
-    mTestWindow->setContents(Centered {
-        Vertical {
-            Button { Label { "Say hello" } },
-        },
-    });
+    mTestWindow->setContents(
+        Centered {} += {
+          Vertical {} +=
+          {
+            Button {} +=
+            {
+              Label { .text = "Say hello" },
+            },
+          },
+        });
 
     mTestWindow->onPointerPressed(
         { .position = By::text("Say hello").one()->getCenterPointInWindow(), .asButton = AInput::LBUTTON });

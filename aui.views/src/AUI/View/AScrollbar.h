@@ -22,6 +22,10 @@
 
 class API_AUI_VIEWS AScrollbar;
 
+namespace aui {
+class AScrollAreaState;
+}
+
 class AScrollbarButton: public AView {
 public:
     AScrollbarButton() {
@@ -29,6 +33,7 @@ public:
     }
 };
 class AScrollbarHandle: public AView {friend class API_AUI_VIEWS AScrollbar;
+
 private:
     int mScrollOffset = 0;
     bool mDragging = false;
@@ -70,7 +75,7 @@ public:
  * ![](imgs/views/AScrollbar.png)
  *
  * @ingroup views_containment
- * @see AScrollArea
+ * @see aui::ScrollArea
  * @see ASlider
  */
 class API_AUI_VIEWS AScrollbar: public AViewContainerBase {
@@ -113,9 +118,12 @@ public:
         }
     }
 
-    void setAppearance(ass::ScrollbarAppearance::AxisValue appearance) {
-        mAppearance = appearance;
-    }
+    void setAppearance(ass::ScrollbarAppearance::AxisValue appearance);
+
+    /** @brief Bind the default scrollbar to the matching axis of a scroll area. */
+    void bindToScrollArea(const _<aui::AScrollAreaState>& state);
+
+    [[nodiscard]] ALayoutDirection direction() const noexcept { return mDirection; }
 
     void scrollToStart() {
         setScroll(0);
@@ -137,7 +145,7 @@ public:
     /**
      * @return max scroll of this scrollbar.
      * @details
-     * If viewport size is larger than content size (in the case when contents are smaller than AScrollArea), 0 is
+     * If viewport size is larger than content size (in the case when contents fit in the viewport), 0 is
      * returned.
      */
     std::size_t getMaxScroll() const noexcept {
@@ -189,6 +197,7 @@ private:
      * @see AScrollbar::setStickToEnd()
      */
     AOptional<StickToEnd> mStickToEnd;
+    bool mSynchronizingScrollArea = false;
     ass::ScrollbarAppearance::AxisValue mAppearance = ass::ScrollbarAppearance::ON_DEMAND;
 };
 

@@ -26,13 +26,14 @@
  *
  * If the title is a checkbox then it's checked state used to enable/disable the elements of this group box.
  *
- * Frame of the groupbox can be customized by `".agroupbox-inner"` class as like the title is customized by
- * `".agroupbox-title"` class.
+ * The standard frame leaves a gap behind the title.
  *
- * Frame of the groupbox is not drawn under the title; this behaviour can be overridden by the Overflow::VISIBLE style
- * rule applied for `".agroupbox-inner"`.
+ * ## Build a group box for your UI kit
  *
- * Title is done by hacking the vertical layout and forcing the frame top side to the center of the title view.
+ * Copy the component when you need different title or content behavior. The underlying view handles clipping
+ * the frame around the title.
+ *
+ * <!-- aui:component aui.views/src/AUI/View/AGroupBox.h GroupBox_component -->
  */
 class API_AUI_VIEWS AGroupBox: public AViewContainerBase {
 public:
@@ -58,3 +59,21 @@ namespace declarative {
         GroupBox(_<AView> titleView, _<AView> contentView): aui::ui_building::view<AGroupBox>(std::move(titleView), std::move(contentView)) {}
     };
 }
+
+namespace aui {
+/**
+ * @brief A frame with a title view and a block of children.
+ */
+/// [GroupBox_component]
+struct GroupBox {
+    ModifierArg modifier;
+    _<AView> title;
+
+    static _<AGroupBox> render(GroupBox p, Children content = {}) {
+        auto view = _new<AGroupBox>(p.title ? std::move(p.title) : _new<AView>(), singleContent(std::move(content)));
+        std::move(p.modifier).bindTo(AUI_SLOT(view)::setModifier);
+        return view;
+    }
+};
+/// [GroupBox_component]
+}   // namespace aui

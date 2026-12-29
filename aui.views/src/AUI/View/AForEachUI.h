@@ -158,12 +158,10 @@ concept RangeFactory = requires(Factory&& factory) {
  * ```cpp
  * static const std::array users = { "Foo", "Bar", "Lol" };
  * ...
- * setContents(Centered {
- *   AScrollArea::Builder().withContents(
+ * aui::setContent(*window, aui::ScrollArea { .modifier = ass::FixedSize { 150_dp, 200_dp } } += {
  *     AUI_DECLARATIVE_FOR(user, users, AVerticalLayout) {
- *       return Label { fmt::format("{}", user) };
- *     }
- *   ).build() AUI_OVERRIDE_STYLE { FixedSize { 150_dp, 200_dp } },
+ *         return aui::Label { .text = "{}"_format(user) };
+ *     },
  * });
  * ```
  *
@@ -201,7 +199,7 @@ concept RangeFactory = requires(Factory&& factory) {
  *
  * ## Lazy Semantics
  *
- * AForEachUI presents all data available. If placed somewhere inside [AScrollArea] (implies
+ * AForEachUI presents all data available. If placed somewhere inside [aui::ScrollArea] (implies
  * [AScrollAreaViewport]), lazy semantics take place. This means that AForEachUI knows scroll position and
  * sliding window size in pixels, making it possible to present a limited set of data that is actually visible, and
  * present data further as soon as the user scrolls down the scroll area.
@@ -217,14 +215,14 @@ concept RangeFactory = requires(Factory&& factory) {
  * If this requirement is not satisfied (case of some `ranges::views`), AForEachUI would not unload old items,
  * unless a [data update event](#AFOREACHUI_UPDATE) occurred.
  *
- * The amount of displayed data is governed by *range* size, [render-to-texture] tile size, AScrollArea's
+ * The amount of displayed data is governed by *range* size, [render-to-texture] tile size, the scroll area's
  * viewport size and individual entry size. Optimal frequency of sliding during scroll and window size are determined by
  * AForEachUI. In particular, the sliding is performed once per [render-to-texture] tile is passed.
  *
  *
  * !!! note
  *
- *     During rendering inside AScrollArea, the renderer clips visible views more precisely; the goal of lazy semantics
+ *     During rendering inside a scroll area, the renderer clips visible views more precisely; the goal of lazy semantics
  *     of AForEachUI is to optimize view instantiation and layout processing overhead, as well as *range* views' lazy
  *     semantics, thanks to iterators.
  *

@@ -17,11 +17,13 @@
 #include <AUI/Layout/AAdvancedGridLayout.h>
 #include "JumpToCoordsWindow.h"
 #include <AUI/Util/UIBuildingHelpers.h>
+#include <AUI/Util/Declarative/Component.h>
 #include <AUI/View/ATextField.h>
 #include <AUI/View/AButton.h>
 #include <AUI/Platform/AMessageBox.h>
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 
 JumpToCoordsWindow::JumpToCoordsWindow(_<FractalView> fractalView, AWindow* parent)
   : AWindow("Jump to coords", 854_dp, 500_dp, parent, WindowStyle::NO_RESIZE) {
@@ -34,30 +36,33 @@ JumpToCoordsWindow::JumpToCoordsWindow(_<FractalView> fractalView, AWindow* pare
     im->setText(AString::number(pos.y));
     scale->setText(AString::number(fractalView->getPlotScale()));
 
-    setContents(Vertical {
-      _form({
-        { "Re="_as, re },
-        { "Im="_as, im },
-        { "Scale="_as, scale },
-      }) AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
-      Horizontal {
-        SpacerExpanding {},
-        _new<AButton>("Jump").connect(
-            &AButton::clicked, this,
-            [&, fractalView, re, im, scale]() {
-                try {
-                    auto dRe = std::stod((*re->text()).toStdString());
-                    auto dIm = -std::stod((*re->text()).toStdString());
-                    auto dScale = std::stod((*re->text()).toStdString());
-                    fractalView->setPlotPositionAndScale(glm::dvec2 { dRe, dIm }, dScale);
-                    close();
-                } catch (...) {
-                    AMessageBox::show(this, "Error", "Please check your values are valid numbers.");
-                }
-            }) AUI_LET { it->setDefault(); },
-        _new<AButton>("Cancel").connect(&AButton::clicked, me::close),
-      } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
-    } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } });
+    setContent(
+        *this,
+        Vertical { .modifier = LayoutSpacing { 4_dp } } += {
+          aui::form({
+            { "Re="_as, re },
+            { "Im="_as, im },
+            { "Scale="_as, scale },
+          }) AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
+          Horizontal { .modifier = LayoutSpacing { 4_dp } } +=
+          {
+            SpacerExpanding {},
+            _new<AButton>("Jump").connect(
+                &AButton::clicked, this,
+                [&, fractalView, re, im, scale]() {
+                    try {
+                        auto dRe = std::stod((*re->text()).toStdString());
+                        auto dIm = -std::stod((*re->text()).toStdString());
+                        auto dScale = std::stod((*re->text()).toStdString());
+                        fractalView->setPlotPositionAndScale(glm::dvec2 { dRe, dIm }, dScale);
+                        close();
+                    } catch (...) {
+                        AMessageBox::show(this, "Error", "Please check your values are valid numbers.");
+                    }
+                }) AUI_LET { it->setDefault(); },
+            _new<AButton>("Cancel").connect(&AButton::clicked, me::close),
+          },
+        });
 
     pack();
 }

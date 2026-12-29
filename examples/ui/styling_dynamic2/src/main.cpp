@@ -16,40 +16,42 @@
 #include <AUI/Platform/Entry.h>
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Util/UIBuildingHelpers.h>
+#include <AUI/Util/Declarative/Component.h>
 #include <AUI/View/ACheckBox.h>
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 
 struct State {
     AProperty<AColor> colorTop = AColor::RED;
     AProperty<AColor> colorBottom = AColor::BLUE;
 };
 
-namespace declarative {
+struct Gradient {
+    ModifierArg modifier;
 
-struct View {
-    contract::In<ass::Modifier> modifier;
-
-    _<AView> operator()() {
+    static _<AView> render(Gradient p) {
         auto view = _new<AView>();
-        modifier.bindTo(AUI_SLOT(view.get())::setModifier);
+        std::move(p.modifier).bindTo(AUI_SLOT(view)::setModifier);
         return view;
     }
 };
-}
-
 
 struct TitledColorPicker {
+    ModifierArg modifier;
     contract::In<AString> title = "Color picker";
     contract::In<AColor> color;
     std::function<void(AColor)> onColorChanged;
 
-    _<AView> operator()() {
-        return GroupBox {
-            Horizontal { color_picker::ColorView(color), Label { std::move(title) } },
+    static _<AView> render(TitledColorPicker p) {
+        auto heading = Horizontal {} += {
+            color_picker::ColorView { .color = p.color },
+            Label { .text = std::move(p.title) },
+        };
+        return GroupBox { .modifier = std::move(p.modifier), .title = std::move(heading) } += {
             color_picker::SlidersRGB {
-              .color = color,
-              .onColorChanged = std::move(onColorChanged),
+              .color = std::move(p.color),
+              .onColorChanged = std::move(p.onColorChanged),
             },
         };
     }
@@ -58,25 +60,27 @@ struct TitledColorPicker {
 AUI_ENTRY {
     auto window = _new<AWindow>("Gradient Builder", 300_dp, 100_dp);
     auto state = _new<State>();
-    window->setContents(Horizontal {
-        View {
-            .modifier = AUI_REACT(Modifier {}
-                | BackgroundGradient(state->colorTop, state->colorBottom, 180_deg)
-                | MinSize { 100_dp, 100_dp }),
-        },
-        Vertical {
+    window->setContents(
+        Horizontal {} += {
+          Gradient {
+            .modifier = AUI_REACT(
+                Modifier {} | BackgroundGradient(state->colorTop, state->colorBottom, 180_deg) |
+                MinSize { 100_dp, 100_dp }),
+          },
+          Vertical {} +=
+          {
             TitledColorPicker {
-                .title = "Top",
-                .color = AUI_REACT(state->colorTop),
-                .onColorChanged = [state](AColor color) { state->colorTop = color; },
+              .title = "Top",
+              .color = AUI_REACT(state->colorTop),
+              .onColorChanged = [state](AColor color) { state->colorTop = color; },
             },
             TitledColorPicker {
-                .title = "Bottom",
-                .color = AUI_REACT(state->colorBottom),
-                .onColorChanged = [state](AColor color) { state->colorBottom = color; },
+              .title = "Bottom",
+              .color = AUI_REACT(state->colorBottom),
+              .onColorChanged = [state](AColor color) { state->colorBottom = color; },
             },
-        },
-    });
+          },
+        });
     window->show();
     return 0;
 }
