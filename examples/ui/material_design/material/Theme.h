@@ -12,6 +12,7 @@
 #include <AUI/ASS/Property/TextColor.h>
 #include <AUI/ASS/Property/VerticalAlign.h>
 #include <AUI/Util/Declarative/Containers.h>
+#include <AUI/Util/Declarative/CompositionLocal.h>
 #include <AUI/View/ALabel.h>
 
 namespace material {
@@ -83,13 +84,15 @@ constexpr static AColor OUTLINE = 0x79747e_rgb;
 constexpr static AColor ERROR = 0xb3261e_rgb;
 }   // namespace color
 
-inline aui::Modifier textAppearance(typography::TextStyle style, AColor ink = color::ON_SURFACE) {
+inline const aui::CompositionLocal<AColor> localContentColor { color::ON_SURFACE };
+
+inline aui::Modifier textAppearance(typography::TextStyle style, AColor ink = localContentColor.current()) {
     using namespace ass;
     return aui::Modifier {} | Font { style.font } | FontSize { style.size } | LetterSpacing { style.letterSpacing }
          | FontRendering::FRACTIONAL | TextColor { ink } | VerticalAlign::FONT_CENTER;
 }
 
-inline aui::Modifier textStyle(typography::TextStyle style, AColor ink = color::ON_SURFACE) {
+inline aui::Modifier textStyle(typography::TextStyle style, AColor ink = localContentColor.current()) {
     return textAppearance(style, ink) | ass::FixedSize { {}, style.lineHeight };
 }
 }   // namespace material

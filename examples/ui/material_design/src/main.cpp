@@ -80,8 +80,26 @@ _<AView> detailRow(AUrl icon, contract::In<AString> text) {
     };
 }
 
+_<AView> priceSummary(const _<State>& state) {
+    return material::localContentColor.provide(color::ON_PRIMARY_CONTAINER, [&] {
+        auto price = SolidFill { color::PRIMARY_CONTAINER, AShapeRoundedRectangle { layout::PRICE_RADIUS } };
+        return Horizontal {
+            .modifier = Modifier {} | Padding { layout::GAP, layout::PRICE_INSET } | Expanding { 1, 0 } | price,
+        } += {
+            Label {
+                .modifier = textAppearance(type::BODY_MEDIUM),
+                .text = AUI_REACT(state->packageName()),
+            },
+            SpacerExpanding {},
+            Label {
+                .modifier = textStyle(type::HEADLINE_SMALL),
+                .text = AUI_REACT(state->price()),
+            },
+        };
+    });
+}
+
 _<AView> poster(const _<State>& state) {
-    auto price = SolidFill { color::PRIMARY_CONTAINER, AShapeRoundedRectangle { layout::PRICE_RADIUS } };
     return Vertical {
         .modifier = Modifier {} | FixedSize { layout::POSTER_WIDTH, layout::CARD_HEIGHT }
                     | LayoutSpacing { layout::POSTER_GAP },
@@ -95,19 +113,7 @@ _<AView> poster(const _<State>& state) {
         detailRow(":material/calendar.svg", AUI_REACT(state->schedule())),
         detailRow(":material/pin.svg", "Willow Lake Park"),
         SpacerExpanding {},
-        Horizontal {
-            .modifier = Modifier {} | Padding { layout::GAP, layout::PRICE_INSET } | Expanding { 1, 0 } | price,
-        } += {
-            Label {
-                .modifier = textAppearance(type::BODY_MEDIUM, color::ON_PRIMARY_CONTAINER),
-                .text = AUI_REACT(state->packageName()),
-            },
-            SpacerExpanding {},
-            Label {
-                .modifier = textStyle(type::HEADLINE_SMALL, color::ON_PRIMARY_CONTAINER),
-                .text = AUI_REACT(state->price()),
-            },
-        },
+        priceSummary(state),
     };
 }
 

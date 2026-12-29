@@ -82,18 +82,28 @@ void AAbstractTextField::doDrawString(IRenderer& render) {
 }
 
 
-void AAbstractTextField::setText(const AString& t) {
-    mHorizontalScroll = 0;
-    auto utf32t = t.encode(AStringEncoding::UTF32);
-    mContents = {reinterpret_cast<const char32_t*>(utf32t.data()), utf32t.size() / sizeof(char32_t)};
-    if (t.empty()) {
-        clearSelection();
-    }
+bool AAbstractTextField::empty() const {
+    aui::react::DependencyObserverScope::addDependency(mEmptyChanged);
+    return mContents.empty();
+}
 
-    mCursorIndex = utf32t.size() / sizeof(char32_t);
+void AAbstractTextField::setText(const AString& t) {
+    auto contents = t.toUtf32();
+    if (contents == mContents) {
+        // A two-way binding can echo the edit while the cursor is in the middle of a scrolled line.
+        return;
+    }
+    const bool wasEmpty = mContents.empty();
+    mContents = std::move(contents);
+    mHorizontalScroll = 0;
+    clearSelection();
+    mCursorIndex = mContents.size();
+    invalidateFont();
     onCursorIndexChanged();
     updateCursorBlinking();
-    invalidateFont();
+    if (wasEmpty != mContents.empty()) {
+        emit mEmptyChanged;
+    }
     emit textChanged(t);
 }
 
@@ -125,17 +135,24 @@ void AAbstractTextField::typeableErase(size_t begin, size_t end) {
         return;
     }
     mContents.erase(mContents.begin() + begin, mContents.begin() + end);
+    if (mContents.empty()) {
+        emit mEmptyChanged;
+    }
 }
 
 bool AAbstractTextField::typeableInsert(size_t at, const AString& toInsert) {
     if (!mIsEditable) {
         return false;
     }
+    const bool wasEmpty = mContents.empty();
     auto u32str = toInsert.encode(AStringEncoding::UTF32);
     mContents.insert(at, reinterpret_cast<const char32_t*>(u32str.data()), u32str.size() / sizeof(char32_t));
     if (!isValidText(mContents)) {
         mContents.erase(at, u32str.size() / sizeof(char32_t)); // undo insert
         return false;
+    }
+    if (wasEmpty && !mContents.empty()) {
+        emit mEmptyChanged;
     }
     return true;
 }
@@ -148,6 +165,9 @@ bool AAbstractTextField::typeableInsert(size_t at, AChar toInsert) {
     if (!isValidText(mContents)) {
         mContents.erase(at, 1); // undo insert
         return false;
+    }
+    if (mContents.size() == 1) {
+        emit mEmptyChanged;
     }
     return true;
 }
@@ -166,6 +186,7 @@ size_t AAbstractTextField::length() const {
 
 void AAbstractTextField::invalidateFont() {
     mPrerenderedString = nullptr;
+    mTextLayoutHelper = {};
 }
 
 void AAbstractTextField::onCharEntered(AChar c) {
@@ -178,8 +199,12 @@ void AAbstractTextField::onCharEntered(AChar c) {
 
     enterChar(c);
     if (!isValidText(mContents)) {
+        const bool changed = mContents.empty() != contentsCopy.empty();
         mContents = std::move(contentsCopy);
         mCursorIndex = cursorIndexCopy;
+        if (changed) {
+            emit mEmptyChanged;
+        }
         ADesktop::playSystemSound(ADesktop::SystemSound::ASTERISK);
     }
     emit textChanging(AString(mContents));
@@ -299,7 +324,7 @@ void AAbstractTextField::onCursorIndexChanged() {
         absoluteCursorPos -= 1;
     }
     mAbsoluteCursorPos = absoluteCursorPos;
-    auto horizontalScroll = glm::clamp(mHorizontalScroll, 0, glm::max(int(getPosByIndex(getText().length()).x - this->getContentWidth()) + mHorizontalScroll, 0));
+    auto horizontalScroll = glm::clamp(mHorizontalScroll, 0, glm::max(int(getPosByIndex(mContents.size()).x - this->getContentWidth()) + mHorizontalScroll, 0));
     if (horizontalScroll != mHorizontalScroll) {
         mAbsoluteCursorPos = mHorizontalScroll - horizontalScroll;
         mHorizontalScroll = horizontalScroll;

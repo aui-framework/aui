@@ -74,6 +74,9 @@ public:
 
     AString getText() const override;
 
+    /** Read the editor's current emptiness in AUI_REACT without making a copy of the text. */
+    [[nodiscard]] bool empty() const;
+
     DebugInspectorInfo debugInspectorInfo() override;
 
     void onCharEntered(AChar c) override;
@@ -124,6 +127,7 @@ private:
     int mHorizontalScroll = 0; // positive only
     unsigned mAbsoluteCursorPos = 0;
     ATextLayoutHelper mTextLayoutHelper;
+    emits<> mEmptyChanged;
 
     void invalidateFont() override;
 

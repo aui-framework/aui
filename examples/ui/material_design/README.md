@@ -53,6 +53,21 @@ Set `window->setFocusNextViewOnTab(true)` to move between editors with Tab. Each
 `BasicTextField`. The label floats above the input while focused or populated. A single property
 stores the selected session, so both radio buttons and the poster always show the same choice.
 
+## Give a subtree a content color
+
+`priceSummary` provides `ON_PRIMARY_CONTAINER` once. Both labels read the color through their default
+text style. The override ends when the builder returns.
+
+```cpp
+using namespace aui;
+return material::localContentColor.provide(material::color::ON_PRIMARY_CONTAINER, [] {
+    return Label {
+        .modifier = material::textStyle(material::typography::HEADLINE_SMALL),
+        .text = "$32",
+    };
+});
+```
+
 ## Adapt the theme
 
 `material/Theme.h` holds the palette, typography and dimensions. `material::typography` uses points.
@@ -68,8 +83,10 @@ insets and 4 dp top corners. The bottom corners are square. Its underline is 1 d
 The 56 dp height includes 8 dp above the label, a 16 dp floating label line, a 24 dp input line
 and 8 dp below it. An empty, unfocused field centers its label in a 24 dp line. Focus moves the
 label from the 28 dp center to the 16 dp center and reduces its type from 12 pt to 9 pt.
-A single 150 ms `animateAsState` drives the label position, line height, font size and hint opacity.
-Inside `aui::Absolute`, only the label moves. The editor keeps its hit area throughout the transition.
+One `updateTransition` follows the editor through three states. The empty field centers its label.
+Focus raises it over 150 ms and fades in the hint during the second half. Typing hides the hint
+immediately. A custom `aui::Layout` places the label and hint independently of the editor, so the
+editor keeps its hit area throughout the transition.
 A nonempty field keeps the label raised even after focus leaves. The optional `placeholder` is separate
 from the label and disappears as soon as the user types.
 

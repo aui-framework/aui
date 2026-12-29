@@ -208,4 +208,100 @@ TEST_F(MaterialDesignTest, TabMovesBetweenEditorsAndFloatsTheActiveLabel) {
     EXPECT_EQ(secondLabel->getPosition().y, int(8_dp));
 }
 
+TEST_F(MaterialDesignTest, TextBindingEchoKeepsMidLineCaretSelectionAndHorizontalScroll) {
+    auto window = _new<AWindow>("Echo", 240_dp, 120_dp);
+    auto value = _new<AProperty<AString>>("abcdefghijklmnopqrstuvwxy0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ");
+    auto field = aui::makeView(material::TextField {
+        .modifier = ass::FixedSize { 180_dp, material::layout::FIELD_HEIGHT },
+        .label = "Name",
+        .text = AUI_REACT(**value),
+        .onTextChanged = [value](AString text) { *value = std::move(text); },
+    });
+    aui::setContent(*window, aui::Centered {} += {
+                                 field,
+                             });
+    window->show();
+    uitest::frame();
+    auto editor = _cast<AAbstractTextField>(field->getViews().back());
+    ASSERT_TRUE(editor);
+    window->setFocusedView(editor);
+    editor->setSelection(25);
+    editor->onCharEntered(U'Я');
+    editor->onCharEntered('!');
+    EXPECT_EQ(**value, "abcdefghijklmnopqrstuvwxyЯ!0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ");
+    EXPECT_EQ(editor->selection(), (ACursorSelectable::Selection { 27, 27 }));
+    uitest::frame();
+    editor->setSelection({ 25, 27 });
+    const auto cursor = editor->getCursorPosition();
+    auto& selectable = static_cast<ACursorSelectable&>(*editor);
+    const auto start = selectable.getPosByIndex(0);
+    ASSERT_LT(start.x, 0);
+    editor->setText(**value);
+    EXPECT_EQ(editor->selection(), (ACursorSelectable::Selection { 25, 27 }));
+    EXPECT_EQ(editor->getCursorPosition(), cursor);
+    EXPECT_EQ(selectable.getPosByIndex(0), start);
+    *value = "New";
+    EXPECT_EQ(editor->getText(), "New");
+    EXPECT_EQ(editor->selection(), (ACursorSelectable::Selection { 3, 3 }));
+}
+
+TEST_F(MaterialDesignTest, ConstantInputFollowsActualEditsPasteAndExternalChanges) {
+    using namespace std::chrono_literals;
+    auto clock = AAnimationClock::current();
+    const auto paused = clock->paused();
+    clock->setPaused(true);
+    AUI_DEFER { clock->setPaused(paused); };
+    auto window = _new<AWindow>("Unbound", 300_dp, 180_dp);
+    auto field = aui::makeView(material::TextField {
+        .label = "Name",
+        .text = "",
+        .placeholder = "Your name",
+    });
+    aui::setContent(*window, aui::Centered {} += {
+                                 field,
+                             });
+    window->show();
+    uitest::frame();
+    auto editor = _cast<AAbstractTextField>(field->getViews().back());
+    ASSERT_TRUE(editor);
+    auto label = field->getViews().front();
+    auto hint = field->getViews()[1];
+    auto settle = [&] {
+        clock->step(150ms);
+        uitest::frame();
+    };
+    window->setFocusedView(editor);
+    settle();
+    EXPECT_FLOAT_EQ(float(hint->getOpacity()), 1.f);
+    editor->onCharEntered('A');
+    EXPECT_FLOAT_EQ(float(hint->getOpacity()), 0.f);
+    window->setFocusedView(nullptr);
+    settle();
+    EXPECT_EQ(label->getPosition().y, int(material::layout::FIELD_VERTICAL_INSET));
+    window->setFocusedView(editor);
+    editor->onKeyDown(AInput::BACKSPACE);
+    editor->onKeyUp(AInput::BACKSPACE);
+    settle();
+    EXPECT_TRUE(editor->empty());
+    EXPECT_FLOAT_EQ(float(hint->getOpacity()), 1.f);
+    editor->paste("Ada");
+    EXPECT_FLOAT_EQ(float(hint->getOpacity()), 0.f);
+    window->setFocusedView(nullptr);
+    settle();
+    editor->setText("");
+    settle();
+    EXPECT_EQ(label->getPosition().y, int(material::layout::FIELD_VERTICAL_INSET * 2.f));
+    EXPECT_FLOAT_EQ(float(hint->getOpacity()), 0.f);
+}
+
+TEST_F(MaterialDesignTest, DiscardingTheFieldReleasesItsEditorDuringTransition) {
+    _weak<AView> editor;
+    {
+        auto field = aui::makeView(material::TextField { .label = "Name", .text = "", .placeholder = "Your name" });
+        editor = field->getViews().back();
+        _cast<AAbstractTextField>(editor.lock())->setText("Ada");
+    }
+    EXPECT_TRUE(editor.expired());
+}
+
 }   // namespace

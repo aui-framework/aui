@@ -2,7 +2,8 @@
 #pragma once
 
 #include "Interaction.h"
-#include <AUI/Animator/AnimatedState.h>
+#include <AUI/Animator/Transition.h>
+#include <AUI/Util/Declarative/Layout.h>
 #include <AUI/ASS/Property/Opacity.h>
 #include <AUI/Render/IRenderer.h>
 #include <AUI/View/ATextField.h>
@@ -23,31 +24,53 @@ struct TextField {
         using namespace std::chrono_literals;
         auto [modifier, label, text, onTextChanged, inputType, error, placeholder] = std::move(p);
         auto interactions = _new<AInteractionSource>();
-        auto progress = aui::animateAsState(
-            AUI_REACT(interactions->focused() || !text->empty() ? 1.f : 0.f), aui::Tween { .duration = 150ms });
-
         // Keep the editable hit area stationary while the label moves over it.
         auto editor = aui::makeView(aui::BasicTextField {
-            .modifier = textAppearance(typography::BODY_LARGE) | AbsoluteOffset {} | Expanding {}
+            .modifier = textAppearance(typography::BODY_LARGE)
                       | Padding { layout::FIELD_LABEL_LINE, 0_dp, 0_dp }
                       | Clickable { .interactionSource = interactions },
-            .text = text,
+            .text = std::move(text),
             .onTextChanged = std::move(onTextChanged),
             .textInputType = inputType,
         });
+        auto transition = aui::updateTransition(AUI_REACT(
+            !editor->empty() ? Phase::FILLED : interactions->focused() ? Phase::FOCUSED : Phase::EMPTY));
+        auto progress = transition.animate(
+            [](Phase phase) { return phase == Phase::EMPTY ? 0.f : 1.f; }, aui::Tween { .duration = 150ms });
+
         auto style = aui::Modifier {} | FixedSize { {}, layout::FIELD_HEIGHT }
                    | Padding { layout::FIELD_VERTICAL_INSET, layout::FIELD_HORIZONTAL_INSET }
                    | AUI_REACT(Fill { interactions->focused(), interactions->hovered(), *error });
         _<AView> hint;
         if (!placeholder.empty()) {
-            auto base = textStyle(typography::BODY_LARGE, color::ON_SURFACE_VARIANT)
-                      | AbsoluteOffset { .y = layout::FIELD_LABEL_LINE } | Expanding {};
+            auto opacity = transition.animate(
+                [](Phase phase) { return phase == Phase::FOCUSED ? 1.f : 0.f; },
+                aui::Tween { .duration = 75ms, .delay = 75ms });
+            auto base = textStyle(typography::BODY_LARGE, color::ON_SURFACE_VARIANT);
             hint = aui::Label {
-                .modifier = AUI_REACT(base | Opacity { text->empty() ? std::max(0.f, 2.f * *progress - 1.f) : 0.f }),
+                .modifier = AUI_REACT(base | Opacity { transition.targetState() == Phase::FILLED ? 0.f : *opacity }),
                 .text = std::move(placeholder),
             };
         }
-        auto field = aui::Absolute { .modifier = AUI_REACT(style | *modifier) } += {
+        auto field = aui::Layout {
+            .modifier = AUI_REACT(style | *modifier),
+            .measure = [progress](const aui::MeasureScope& scope) {
+                const auto caption = scope.measure(0);
+                const auto editor = scope.measure(scope.count() - 1, scope.constraints);
+                AOptional<aui::Placeable> hint;
+                if (scope.count() == 3) {
+                    hint = scope.measure(1);
+                }
+                return scope.layout(editor.size(), [=](const auto& place) {
+                    const auto y = layout::FIELD_VERTICAL_INSET * (1.f - *progress);
+                    place(caption, { 0, int(y) });
+                    if (hint) {
+                        place(*hint, { 0, int(layout::FIELD_LABEL_LINE) });
+                    }
+                    place(editor);
+                });
+            },
+        } += {
             aui::Label {
                 .modifier = AUI_REACT(labelStyle(*progress, interactions->focused(), *error)),
                 .text = std::move(label),
@@ -60,6 +83,8 @@ struct TextField {
     }
 
 private:
+    enum class Phase { EMPTY, FOCUSED, FILLED };
+
     static aui::Modifier labelStyle(float progress, bool focused, bool error) {
         using namespace ass;
         const auto ink = error ? color::ERROR : focused ? color::PRIMARY : color::ON_SURFACE_VARIANT;
@@ -71,8 +96,7 @@ private:
             .lineHeight = lerp(from.lineHeight, to.lineHeight),
             .letterSpacing = lerp(from.letterSpacing, to.letterSpacing),
         };
-        return textStyle(style, ink) | Expanding { 1, 0 }
-             | AbsoluteOffset { .y = lerp(layout::FIELD_VERTICAL_INSET, 0_dp) };
+        return textStyle(style, ink);
     }
 
     struct Fill {
