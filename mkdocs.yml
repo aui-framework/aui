@@ -118,6 +118,7 @@ nav:
   - Home: index.md
 
   - getting-started.md
+  - migration-7-to-8.md
   - examples.md
 
   - 'UI':

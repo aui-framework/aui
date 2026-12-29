@@ -46,7 +46,6 @@ public:
         if (nextAction == mStack.begin()) {
             return;
         }
-        /// [custom_render]
         nextAction = std::prev(*nextAction);
         (**nextAction)->undo();
     }
@@ -103,6 +102,7 @@ public:
                 circle.radius, 1);
         }
     }
+    /// [custom_render]
 
     void onPointerMove(glm::vec2 pos, const APointerMoveEvent& event) override {
         AView::onPointerMove(pos, event);
