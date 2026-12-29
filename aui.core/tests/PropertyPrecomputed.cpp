@@ -251,3 +251,23 @@ TEST_F(PropertyPrecomputedTest, ReconnectsWhenSourceIsReconstructedAtTheSameAddr
     *source = 3;
     EXPECT_EQ(*result, 3);
 }
+
+TEST_F(PropertyPrecomputedTest, SharedPropertyCanLoseItsLastExternalOwnerDuringNotification) {
+    auto input = _new<AProperty<int>>(1);
+    auto marker = _new<int>(1);
+    auto weak = marker.weak();
+    auto value = _new<APropertyPrecomputed<int>>([input, marker = std::move(marker)] { return **input + *marker; });
+    EXPECT_EQ(**value, 2);
+    AObject receiver;
+    int delivered = 0;
+    AObject::connect(value->changed, &receiver, [&](int next) {
+        delivered = next;
+        value = nullptr;
+        EXPECT_FALSE(weak.expired());
+    });
+    *input = 2;
+    EXPECT_EQ(delivered, 3);
+    EXPECT_TRUE(weak.expired());
+    *input = 3;
+    EXPECT_EQ(delivered, 3);
+}

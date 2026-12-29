@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include <memory>
 #include "AObjectBase.h"
 #include "ASignal.h"
 #include "AUI/Util/AEvaluationLoopException.h"
@@ -96,7 +97,8 @@ Expression<F> makeExpression(F&& f) {
  * <!-- aui:parse_tests aui.core/tests/PropertyPrecomputed.cpp -->
  */
 template <typename T>
-struct APropertyPrecomputed final : aui::react::DependencyObserver {
+struct APropertyPrecomputed final : aui::react::DependencyObserver,
+                                    std::enable_shared_from_this<APropertyPrecomputed<T>> {
     using Underlying = T;
     using Factory = std::function<T()>;
 
@@ -132,6 +134,8 @@ struct APropertyPrecomputed final : aui::react::DependencyObserver {
                 mCurrentValue.setEvaluationLoopTrap();
                 return;
             }
+            // A slot can release the last owner. Keep the signal alive until delivery finishes.
+            const auto keepAlive = this->weak_from_this().lock();
             emit this->changed(value());
         }
     }
