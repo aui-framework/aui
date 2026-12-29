@@ -62,6 +62,9 @@ enum class FontRendering {
      * - Particularly effective for small text sizes
      */
     SUBPIXEL = 2,
+
+    /** Grayscale antialiasing with fractional glyph advances for typographic layouts. */
+    FRACTIONAL = 3,
 };
 
-AUI_ENUM_VALUES(FontRendering, FontRendering::NEAREST, FontRendering::ANTIALIASING, FontRendering::SUBPIXEL)
+AUI_ENUM_VALUES(FontRendering, FontRendering::NEAREST, FontRendering::ANTIALIASING, FontRendering::SUBPIXEL, FontRendering::FRACTIONAL)

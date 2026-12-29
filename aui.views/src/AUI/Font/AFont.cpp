@@ -173,6 +173,9 @@ AFont::Character AFont::renderGlyph(const FontEntry& fs, AChar glyph) {
     if (fr == FontRendering::NEAREST)
         flags |= FT_LOAD_TARGET_MONO;
 
+    if (fr == FontRendering::FRACTIONAL)
+        flags |= FT_LOAD_TARGET_LIGHT;
+
     FT_Error e = FT_Load_Char(face, glyph.codepoint(), flags);
     if (e) {
         ALogger::debug("Font") << "FT_Load_Char failed for U+"
@@ -213,7 +216,9 @@ AFont::Character AFont::renderGlyph(const FontEntry& fs, AChar glyph) {
 
     charSize = { div * g->metrics.width, div * g->metrics.height };
     hBearing = { static_cast<float>(g->bitmap_left), static_cast<float>(g->bitmap_top) };
-    hAdvance = div * g->metrics.horiAdvance;
+    hAdvance = fr == FontRendering::FRACTIONAL && FT_IS_SCALABLE(face)
+                   ? float(g->linearHoriAdvance) / 65536.f
+                   : div * g->metrics.horiAdvance;
     vBearing = { div * g->metrics.vertBearingX, div * g->metrics.vertBearingY };
     vAdvance = div * g->metrics.vertAdvance;
 

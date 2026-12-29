@@ -423,6 +423,7 @@ public:
                     }
                 }
                 break;
+            case FontRendering::FRACTIONAL:
             case FontRendering::ANTIALIASING:
                 for (const auto& entry : mCharEntries) {
                     auto transformedPosition = glm::ivec2(mRenderer->getTransform() * glm::vec4(entry.position, 1.f, 1.f));

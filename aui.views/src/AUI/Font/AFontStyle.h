@@ -51,9 +51,9 @@ struct API_AUI_VIEWS AFontStyle {
         const float spaceWidth = float(getSpaceWidth());
         const int lineHeight = int(getLineHeight());
 
-        // Positions are floored, not truncated: advance can be negative when
-        // text is scrolled/clipped off the left edge. Matches SoftwareRenderer.
-        const auto toPixel = [](float v) { return int(glm::floor(v)); };
+        // Round fractional advances once per glyph. Preserve floor for scrolled legacy text at negative X.
+        const float bias = fontRendering == FontRendering::FRACTIONAL ? 0.5f : 0.f;
+        const auto toPixel = [bias](float v) { return int(glm::floor(v + bias)); };
 
         const auto kerningFor = [&](auto i, AChar c) -> float {
             if (!hasKerning) return 0.f;
