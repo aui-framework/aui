@@ -47,21 +47,17 @@ FractalWindow::FractalWindow() : AWindow("Mandelbrot set") {
     setContent(
         *this,
         Horizontal { .modifier = LayoutSpacing { 4_dp } } += {
-          Stacked { .modifier = Expanding {} } +=
-          {
+          Stacked { .modifier = Expanding {} } += {
             fractal,
-            Vertical { .modifier = Expanding {} } +=
-            {
+            Vertical { .modifier = Expanding {} } += {
               SpacerExpanding {},
-              Horizontal {} +=
-              {
+              Horizontal {} += {
                 SpacerExpanding {},
                 centerPosDisplay,
               },
             },
           },
-          Vertical { .modifier = LayoutSpacing { 4_dp } } +=
-          {
+          Vertical { .modifier = LayoutSpacing { 4_dp } } += {
             _new<AButton>("Identity").connect(&AButton::clicked, AUI_SLOT(fractal)::reset),
             _new<AButton>("Jump to coords...")
                 .connect(&AButton::clicked, this, [&, fractal]() { _new<JumpToCoordsWindow>(fractal, this)->show(); }),

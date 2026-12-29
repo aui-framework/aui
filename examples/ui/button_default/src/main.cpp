@@ -23,8 +23,7 @@ public:
         setContents(
             Centered {} += {
               /// [AButton_example]
-              Button { .onClick = [this] { ALogger::info("Test") << "Hello world!"; }, .isDefault = true } +=
-              {
+              Button { .onClick = [this] { ALogger::info("Test") << "Hello world!"; }, .isDefault = true } += {
                 Label { .text = "Click me" },
               },
               /// [AButton_example]

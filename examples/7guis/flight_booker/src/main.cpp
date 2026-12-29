@@ -136,8 +136,7 @@ AUI_ENTRY {
                            msg += "\nReturn - {}"_format(formatDate(state->returnDate.parsed->value()));
                        }
                        AMessageBox::show(window.get(), "You've booked the flight", msg);
-                   } } +=
-             {
+                   } } += {
                Label { .text = "Book" },
              }) AUI_LET { AObject::connect(AUI_REACT(state->isValid()), AUI_SLOT(it)::setEnabled); },
           },

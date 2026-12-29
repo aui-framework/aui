@@ -90,20 +90,15 @@ public:
     AllViewsWindow() : AWindow("All views", 300_dp, 500_dp) {
         setContents(
             Centered {} += {
-                ScrollArea { .modifier = Expanding {} } +=
-                {
-                    (Vertical {} +=
-                     {
-                         Centered {} +=
-                         {
+                ScrollArea { .modifier = Expanding {} } += {
+                    (Vertical {} += {
+                         Centered {} += {
                              _new<ALabel>("ALabel"),
                          },
-                         Centered {} +=
-                         {
+                         Centered {} += {
                              _new<AButton>("AButton"),
                          },
-                         Centered {} +=
-                         {
+                         Centered {} += {
                              TextField { .text = "TextField" },
                          },
                      }) << ".all_views_wrap",
@@ -129,17 +124,14 @@ static _<AView> checkBoxesDemo() {
     auto state = _new<State>();
     return Vertical {} += {
         CheckBox { .checked = AUI_REACT(state->checked1),
-                   .onCheckedChange = [state](bool checked) { state->checked1 = checked; } } +=
-        {
+                   .onCheckedChange = [state](bool checked) { state->checked1 = checked; } } += {
             Label { .text = "Unchecked checkbox" },
         },
         CheckBox { .checked = AUI_REACT(state->checked2),
-                   .onCheckedChange = [state](bool checked) { state->checked2 = checked; } } +=
-        {
+                   .onCheckedChange = [state](bool checked) { state->checked2 = checked; } } += {
             Label { .text = "Checked checkbox" },
         },
-        (CheckBox { .checked = AUI_REACT(false) } +=
-         {
+        (CheckBox { .checked = AUI_REACT(false) } += {
              Label { .text = "Disabled checkbox" },
          }) AUI_LET { it->disable(); },
     };
@@ -148,20 +140,16 @@ static _<AView> checkBoxesDemo() {
 static _<AView> radioButtonsDemo() {
     auto selection = _new<AProperty<int>>(0);
     return Vertical {} += {
-        RadioButton { .checked = AUI_REACT(*selection == 0), .onClick = [selection] { *selection = 0; } } +=
-        {
+        RadioButton { .checked = AUI_REACT(*selection == 0), .onClick = [selection] { *selection = 0; } } += {
             Label { .text = "Radiobutton 1" },
         },
-        RadioButton { .checked = AUI_REACT(*selection == 1), .onClick = [selection] { *selection = 1; } } +=
-        {
+        RadioButton { .checked = AUI_REACT(*selection == 1), .onClick = [selection] { *selection = 1; } } += {
             Label { .text = "Radiobutton 2" },
         },
-        RadioButton { .checked = AUI_REACT(*selection == 2), .onClick = [selection] { *selection = 2; } } +=
-        {
+        RadioButton { .checked = AUI_REACT(*selection == 2), .onClick = [selection] { *selection = 2; } } += {
             Label { .text = "Radiobutton 3" },
         },
-        (RadioButton { .checked = AUI_REACT(*selection == 3), .onClick = [selection] { *selection = 3; } } +=
-         {
+        (RadioButton { .checked = AUI_REACT(*selection == 3), .onClick = [selection] { *selection = 3; } } += {
              Label { .text = "Radiobutton 4" },
          }) AUI_LET { it->disable(); },
     };
@@ -219,24 +207,18 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
 
     addView(tabView = _new<ATabView>() AUI_LET {
         auto buttons = GroupBox { .title = Label { .text = "Buttons" } } += {
-            Vertical { .modifier = LayoutSpacing { 4_dp } } +=
-            {
-                Button { .onClick = [this] {} } +=
-                {
+            Vertical { .modifier = LayoutSpacing { 4_dp } } += {
+                Button { .onClick = [this] {} } += {
                     Label { .text = "Common button" },
                 },
-                Button { .onClick = [this] {}, .isDefault = true } +=
-                {
+                Button { .onClick = [this] {}, .isDefault = true } += {
                     Label { .text = "Default button" },
                 },
-                (Button {} +=
-                 {
+                (Button {} += {
                      Label { .text = "Disabled button" },
                  }) AUI_LET { it->setDisabled(); },
-                Button { .onClick = [this] { AMessageBox::show(this, "Title", "Message"); } } +=
-                {
-                    Horizontal {} +=
-                    {
+                Button { .onClick = [this] { AMessageBox::show(this, "Title", "Message"); } } += {
+                    Horizontal {} += {
                         Icon { .url = ":img/logo.svg" },
                         SpacerFixed { .space = 2_dp },
                         Label { .text = "Button with icon" },
@@ -254,8 +236,7 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
         };
 
         auto cjk = GroupBox { .title = Label { .text = "CJK Font Test" } } += {
-            Vertical { .modifier = LayoutSpacing { 4_dp } } +=
-            {
+            Vertical { .modifier = LayoutSpacing { 4_dp } } += {
                 Label { .text = "Chinese: 中文测试" },
                 Label { .text = "Japanese: 日本語テスト" },
                 Label { .text = "Korean: 한국어 테스트" },
@@ -263,8 +244,7 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
         };
 
         auto dropdowns = GroupBox { .title = Label { .text = "Dropdown lists" } } += {
-            Vertical { .modifier = LayoutSpacing { 4_dp } } +=
-            {
+            Vertical { .modifier = LayoutSpacing { 4_dp } } += {
                 /// [dropdown]
                 _new<ADropdownList>(AListModel<AString>::make({
                     "Dropdown list 1",
@@ -291,8 +271,7 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
 
 #if AUI_PLATFORM_WIN || AUI_PLATFORM_LINUX || AUI_PLATFORM_MACOS
         auto windowFactory = GroupBox { .title = Label { .text = "Window factory" } } += {
-            Vertical { .modifier = LayoutSpacing { 4_dp } } +=
-            {
+            Vertical { .modifier = LayoutSpacing { 4_dp } } += {
                 // CheckBoxWrapper { Label { "Resizeable" } }, TODO
                 _new<AButton>("Show window")
                     .connect(&AButton::clicked, this,
@@ -323,12 +302,10 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
                                  });
                                  w->setContents(
                                      Vertical {} += {
-                                         Titlebar {} +=
-                                         {
+                                         Titlebar {} += {
                                              Label { .modifier = Padding { 4_dp }, .text = "Drag me" },
                                          },
-                                         Centered { .modifier = Expanding {} } +=
-                                         {
+                                         Centered { .modifier = Expanding {} } += {
                                              Label { .text = "Window contents" },
                                          },
                                      });
@@ -346,12 +323,10 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
                                  });
                                  w->setContents(
                                      Stacked {} += {
-                                         Centered {} +=
-                                         {
+                                         Centered {} += {
                                              Label { .text = "Window contents" },
                                          },
-                                         Vertical { .modifier = Expanding {} } +=
-                                         {
+                                         Vertical { .modifier = Expanding {} } += {
                                              Titlebar {},
                                              SpacerExpanding {},
                                          },
@@ -370,8 +345,7 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
 #endif
 
         auto systemDialogs = GroupBox { .title = Label { .text = "System dialog" } } += {
-            Vertical { .modifier = LayoutSpacing { 4_dp } } +=
-            {
+            Vertical { .modifier = LayoutSpacing { 4_dp } } += {
                 _new<AButton>("Show file chooser")
                     .connect(&AView::clicked, this,
                              [&] {
@@ -426,8 +400,7 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
                 auto model = _new<DemoListModel>();
 
                 return Vertical { .modifier = LayoutSpacing { 4_dp } } += {
-                    Horizontal { .modifier = LayoutSpacing { 4_dp } } +=
-                    {
+                    Horizontal { .modifier = LayoutSpacing { 4_dp } } += {
                         _new<AButton>("Add").connect(&AButton::clicked, AUI_SLOT(model)::addItem),
                         _new<AButton>("Remove").connect(&AButton::clicked, AUI_SLOT(model)::removeItem),
                     },
@@ -445,8 +418,7 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
                 auto state = _new<State>();
 
                 return Vertical {} += {
-                    Horizontal { .modifier = LayoutSpacing { 4_dp } } +=
-                    {
+                    Horizontal { .modifier = LayoutSpacing { 4_dp } } += {
                         _new<AButton>("Add").connect(
                             &AButton::clicked, this,
                             [state] {
@@ -465,8 +437,7 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
                         _new<ASpacerExpanding>(),
                     },
                           AUI_DECLARATIVE_FOR(i, *state->colors, AWordWrappingLayout) {
-                        return (Horizontal {} +=
-                                {
+                        return (Horizontal {} += {
                                     _new<ALabel>(i.toString()) AUI_OVERRIDE_STYLE {
                                             TextColor { i.readableBlackOrWhite() },
                                         },
@@ -498,14 +469,11 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
         };
 
         auto progressBars = GroupBox { .title = Label { .text = "Progressbar" } } += {
-            Vertical { .modifier = LayoutSpacing { 4_dp } } +=
-            {
+            Vertical { .modifier = LayoutSpacing { 4_dp } } += {
                 ProgressBar { .progress = AUI_REACT(*progressBarState) },
                 CircleProgressBar { .progress = AUI_REACT(*progressBarState) },
-                GroupBox { .title = Label { .text = "Slider" } } +=
-                {
-                    Vertical {} +=
-                    {
+                GroupBox { .title = Label { .text = "Slider" } } += {
+                    Vertical {} += {
                         /// [slider]
                         Slider { .value = AUI_REACT(*progressBarState),
                                  .onValueChanged = [=](aui::float_within_0_1 v) { *progressBarState = v; } },
@@ -516,8 +484,7 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
         };
 
         auto scaling = GroupBox { .title = Label { .text = "Scaling factor" } } += {
-            Horizontal {} +=
-            {
+            Horizontal {} += {
                 _new<ANumberPicker>().connect(
                     &ANumberPicker::valueChanged,
                     [](int64_t x) { ASurface::current()->setScalingParams({ x * 0.25f, std::nullopt }); }) AUI_LET {
@@ -537,8 +504,7 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
                 _new<ANumberPicker>(),
                 _new<ADoubleNumberPicker>(),
                 Label { .text = "Text area" },
-                (ScrollArea {} +=
-                 {
+                (ScrollArea {} += {
                      _new<ATextArea>(
                          "AUI Framework - Declarative UI toolkit for modern C++20\n"
                          "Copyright (C) 2020-2025 Alex2772 and Contributors\n"
@@ -553,12 +519,9 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
         };
 
         it->addTab(
-            ScrollArea {} +=
-            {
-                ResponsiveLayout { .modifier = LayoutSpacing { 4_dp } } +=
-                {
-                    Vertical { .modifier = LayoutSpacing { 4_dp } } +=
-                    {
+            ScrollArea {} += {
+                ResponsiveLayout { .modifier = LayoutSpacing { 4_dp } } += {
+                    Vertical { .modifier = LayoutSpacing { 4_dp } } += {
                         // buttons
                         buttons,
 
@@ -573,8 +536,7 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
                         dropdowns,
                         dragArea,
                     },
-                    Vertical { .modifier = LayoutSpacing { 4_dp } } +=
-                    {
+                    Vertical { .modifier = LayoutSpacing { 4_dp } } += {
 #if AUI_PLATFORM_WIN || AUI_PLATFORM_LINUX || AUI_PLATFORM_MACOS
                         windowFactory,
 #endif
@@ -590,8 +552,7 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
                         // tree view
                         treeView,
                     },
-                    Vertical { .modifier = Modifier {} | Expanding {} | LayoutSpacing { 4_dp } } +=
-                    {
+                    Vertical { .modifier = Modifier {} | Expanding {} | LayoutSpacing { 4_dp } } += {
                         // fields
                         progressBars,
                         scaling,
@@ -641,20 +602,15 @@ ResponsiveLayout {} += {
 #endif
 
         it->addTab(
-            ScrollArea {} +=
-            {
-                ResponsiveLayout {} +=
-                {
-                    Horizontal {} +=
-                    {
-                        Vertical {} +=
-                        {
+            ScrollArea {} += {
+                ResponsiveLayout {} += {
+                    Horizontal {} += {
+                        Vertical {} += {
                             _new<ALabel>("Gif support!"),
                             _new<ADrawableView>(IDrawable::fromUrl(":img/gf.gif")) AUI_OVERRIDE_STYLE { FixedSize { 100_dp } },   // gif from
                                                                         // https://tenor.com/view/cat-gif-26024730
                         },
-                        Vertical {} +=
-                        {
+                        Vertical {} += {
                             _new<ALabel>("Animated WebP support!"),
                             _new<ADrawableView>(AUrl(":img/anim.webp")) AUI_OVERRIDE_STYLE { FixedSize { 320_px, 240_px } },
                         },
@@ -664,8 +620,7 @@ ResponsiveLayout {} += {
             "Images");
 
         it->addTab(
-            Vertical { .modifier = LayoutSpacing { 4_dp } } +=
-            {
+            Vertical { .modifier = LayoutSpacing { 4_dp } } += {
                 _new<ALabel>("Horizontal splitter"),
                 ASplitter::Horizontal()
                         .withItems({
@@ -748,8 +703,7 @@ ResponsiveLayout {} += {
             "Text");
 
         it->addTab(
-            (Vertical {} +=
-             {
+            (Vertical {} += {
                  _new<A2FingerTransformArea>() AUI_LET {
                          it->setCustomStyle({
                              MinSize { 256_dp },
@@ -757,8 +711,7 @@ ResponsiveLayout {} += {
                          });
 
                          _<AView> blackRect = Stacked {} += {
-                             (Stacked {} +=
-                              {
+                             (Stacked {} += {
                                   _new<AButton>("Hi"),
                               }) AUI_OVERRIDE_STYLE {
                                      FixedSize { 200_dp, 100_dp },
@@ -788,23 +741,18 @@ ResponsiveLayout {} += {
                      },
                  _new<ADragNDropView>(),
 
-                 Horizontal {} +=
-                 {
-                     Centered {} +=
-                     {
-                         Vertical {} +=
-                         {
+                 Horizontal {} += {
+                     Centered {} += {
+                         Vertical {} += {
                              Label { .text = "Custom cursor" } AUI_OVERRIDE_STYLE {
                                      ACursor { ":img/logo.svg", 64 },
                                  },
                              link("https://github.com/aui-framework/aui"),
                          },
                      },
-                     Stacked {} +=
-                     {
+                     Stacked {} += {
                          Icon { .url = ":img/logo.svg" } AUI_OVERRIDE_STYLE { FixedSize(32_dp) },
-                         (Centered {} +=
-                          {
+                         (Centered {} += {
                               Label { .text = "Blur" } AUI_OVERRIDE_STYLE { Margin { 1_dp, 16_dp } },
                           }) AUI_OVERRIDE_STYLE {
                                  Expanding(1, 0),
@@ -821,19 +769,16 @@ ResponsiveLayout {} += {
 
     addView(
         Horizontal { .modifier = Modifier {} | Expanding { 1, 0 } | LayoutSpacing { 4_dp } } += {
-            Centered {} +=
-            {
+            Centered {} += {
                 _new<AButton>("Show all views...")
                     .connect(&AButton::clicked, this, [] { _new<AllViewsWindow>()->show(); }),
             },
             SpacerExpanding {},
-            Centered {} +=
-            {
+            Centered {} += {
                 _new<ASpinnerV2>(),
             },
             CheckBox { .checked = AUI_REACT(tabView->enabled()),
-                       .onCheckedChange = [tabView](bool checked) { tabView->enabled() = checked; } } +=
-            {
+                       .onCheckedChange = [tabView](bool checked) { tabView->enabled() = checked; } } += {
                 Label { .text = "Enabled" },
             },
             _new<ALabel>("\u00a9 Alex2772, 2026, alex2772.ru") AUI_LET {
@@ -869,10 +814,8 @@ void ExampleWindow::onDragDrop(const ADragNDrop::DropEvent& event) {
         }(),
         AText::fromString("Caught drop event. See the logger output for contents.")
             AUI_OVERRIDE_STYLE { ATextAlign::CENTER, MinSize { 100_dp, 40_dp } },
-        Centered {} +=
-        {
-            Button { .onClick = [surface] { surface->close(); } } +=
-            {
+        Centered {} += {
+            Button { .onClick = [surface] { surface->close(); } } += {
                 Label { .text = "OK" },
             },
         },

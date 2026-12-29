@@ -52,10 +52,8 @@ protected:
             TestWindow() {
                 setContents(
                     Centered {} += {
-                      Vertical {} +=
-                      {
-                        Horizontal {} +=
-                        {
+                      Vertical {} += {
+                        Horizontal {} += {
                           mTextField = _new<ATextField>() << "#username",
                           _new<AButton>("Say hello")
                                   .connect(&AView::clicked, this,

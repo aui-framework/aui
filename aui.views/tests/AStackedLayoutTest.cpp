@@ -79,8 +79,7 @@ TEST(AStackedLayout, IgnoresHiddenViewsInLayout) {
 
 TEST(AStackedLayout, ConsistencyTest) {
     _<AView> container =
-        (Stacked {} +=
-         {
+        (Stacked {} += {
              Label { .text = "Some Long Label" },
          }) AUI_OVERRIDE_STYLE {
             MinSize { 60_px, 22_px },

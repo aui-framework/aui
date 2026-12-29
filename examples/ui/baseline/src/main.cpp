@@ -29,18 +29,14 @@ public:
         setContents(
             Vertical {} += {
               AText::fromString("Baselines of all views below must be on the same line."),
-              Horizontal {} +=
-              {
+              Horizontal {} += {
                 Label { .text = "Label" },
                 AText::fromString("Text"),
-                Button {} +=
-                {
+                Button {} += {
                   Label { .text = "Button" },
                 },
-                Button {} +=
-                {
-                  Horizontal {} +=
-                  {
+                Button {} += {
+                  Horizontal {} += {
                     Icon { .url = ":img/logo.svg" },
                     SpacerFixed { .space = 2_dp },
                     Label { .text = "Button" },

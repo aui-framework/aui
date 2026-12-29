@@ -199,8 +199,7 @@ TEST_F(UIClick, Click2) {
     EXPECT_CALL(*mTestWindow, onButtonClicked).Times(1);
     mTestWindow->setContents(
         Centered {} += {
-          Vertical {} +=
-          {
+          Vertical {} += {
             _new<AButton>("Say hello")
                 .connect(&AView::clicked, mTestWindow, [this] { mTestWindow->onButtonClicked(); }),
           },
@@ -218,10 +217,8 @@ TEST_F(UIClick, Click3) {
     EXPECT_CALL(*mTestWindow, onButtonClicked).Times(1);
     mTestWindow->setContents(
         Centered {} += {
-          Vertical {} +=
-          {
-            Button { .onClick = [this] { mTestWindow->onButtonClicked(); } } +=
-            {
+          Vertical {} += {
+            Button { .onClick = [this] { mTestWindow->onButtonClicked(); } } += {
               Label { .text = "Say hello" },
             },
           },
@@ -238,10 +235,8 @@ TEST_F(UIClick, NoClick) {
     EXPECT_CALL(*mTestWindow, onButtonClicked).Times(0);
     mTestWindow->setContents(
         Centered {} += {
-          Vertical {} +=
-          {
-            Button {} +=
-            {
+          Vertical {} += {
+            Button {} += {
               Label { .text = "Say hello" },
             },
           },

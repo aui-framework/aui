@@ -41,8 +41,7 @@ AString AInspectableValue<AColor>::renderAsString() const {
 }
 
 AArc<AView> AInspectableValue<AColor>::renderAsView() const {
-    return (Horizontal {} +=
-            {
+    return (Horizontal {} += {
                 Stacked {} AUI_OVERRIDE_STYLE {
                         FixedSize { 12_dp, 12_dp },
                         BackgroundSolid { value },
@@ -63,8 +62,7 @@ _<AView> aui::inspector::render(const IInspectable::DebugInspectorInfo& info) {
     auto rows = Vertical {} AUI_OVERRIDE_STYLE { LayoutSpacing { 2_dp } };
     for (const auto& [name, value] : info) {
         rows->addView(
-            (Horizontal {} +=
-             {
+            (Horizontal {} += {
                  _new<ALabel>(name + ":") AUI_OVERRIDE_STYLE { Opacity { 0.7f } },
                  aui::inspector::render(value),
              }) AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } });

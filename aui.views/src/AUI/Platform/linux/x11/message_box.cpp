@@ -32,8 +32,7 @@ public:
         setContents(
             Vertical {} += {
               AText::fromString(message),
-              Centered {} +=
-              {
+              Centered {} += {
                 [&]() -> _<AView> {
                     switch (b) {
                         case AMessageBox::Button::OK:
@@ -42,38 +41,31 @@ public:
                             };
                         case AMessageBox::Button::OK_CANCEL:
                             return Horizontal {} += {
-                                Button { .onClick = [this] { onOk(); } } +=
-                                {
+                                Button { .onClick = [this] { onOk(); } } += {
                                   Label { .text = "OK"_i18n },
                                 },
-                                Button { .onClick = [this] { onCancel(); } } +=
-                                {
+                                Button { .onClick = [this] { onCancel(); } } += {
                                   Label { .text = "Cancel"_i18n },
                                 },
                             };
                         case AMessageBox::Button::YES_NO:
                             return Horizontal {} += {
-                                Button { .onClick = [this] { onYes(); } } +=
-                                {
+                                Button { .onClick = [this] { onYes(); } } += {
                                   Label { .text = "Yes"_i18n },
                                 },
-                                Button { .onClick = [this] { onNo(); } } +=
-                                {
+                                Button { .onClick = [this] { onNo(); } } += {
                                   Label { .text = "No"_i18n },
                                 },
                             };
                         case AMessageBox::Button::YES_NO_CANCEL:
                             return Horizontal {} += {
-                                Button { .onClick = [this] { onYes(); } } +=
-                                {
+                                Button { .onClick = [this] { onYes(); } } += {
                                   Label { .text = "Yes"_i18n },
                                 },
-                                Button { .onClick = [this] { onNo(); } } +=
-                                {
+                                Button { .onClick = [this] { onNo(); } } += {
                                   Label { .text = "No"_i18n },
                                 },
-                                Button { .onClick = [this] { onCancel(); } } +=
-                                {
+                                Button { .onClick = [this] { onCancel(); } } += {
                                   Label { .text = "Cancel"_i18n },
                                 },
                             };

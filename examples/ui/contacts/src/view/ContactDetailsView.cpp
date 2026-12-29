@@ -71,8 +71,7 @@ ContactDetailsView::ContactDetailsView(_<Contact> contact) : mContact(std::move(
     connect(mEditorMode, [this] {
         auto profile = Horizontal { .modifier = Modifier {} | Margin { 8_dp, {} } | LayoutSpacing { 4_dp } } += {
             profilePhoto(mContact),
-            Centered { .modifier = Expanding {} } +=
-            {
+            Centered { .modifier = Expanding {} } += {
                 presentation(mContact->displayName) AUI_OVERRIDE_STYLE { FontSize { 12_pt } },
             },
         };
@@ -80,8 +79,7 @@ ContactDetailsView::ContactDetailsView(_<Contact> contact) : mContact(std::move(
             Horizontal {
                 .modifier = Modifier {} | Expanding {} | MinSize { {}, 100_dp } | LayoutSpacing { 4_dp },
             } += {
-                Vertical {} +=
-                {
+                Vertical {} += {
                     Label {
                         .modifier = Modifier {} | FixedSize { 100_dp, {} } | Opacity { 0.5f } | ATextAlign::RIGHT,
                         .text = "Note",
@@ -107,26 +105,21 @@ ContactDetailsView::ContactDetailsView(_<Contact> contact) : mContact(std::move(
                             LayoutSpacing { 4_dp },
             } += {
                 SpacerExpanding {},
-                Button { .onClick = [this] { drop(); } } +=
-                {
+                Button { .onClick = [this] { drop(); } } += {
                     Label { .text = mEditorMode ? "Discard" : "Delete" },
                 },
-                Button { .onClick = [this] { toggleEdit(); } } +=
-                {
+                Button { .onClick = [this] { toggleEdit(); } } += {
                     Label { .text = mEditorMode ? "Done" : "Edit" },
                 },
             };
         setContents(
             Vertical {} += {
-                ScrollArea {} +=
-                {
-                    Centered {} +=
-                    {
+                ScrollArea {} += {
+                    Centered {} += {
                         fields,
                     },
                 },
-                Centered {} +=
-                {
+                Centered {} += {
                     actions,
                 },
             });
@@ -171,8 +164,7 @@ _<AView> ContactDetailsView::row(AString title, AProperty<T>& property) {
         }
     }
     return Vertical { .modifier = LayoutSpacing(4_dp) } += {
-        Horizontal { .modifier = LayoutSpacing { 4_dp } } +=
-        {
+        Horizontal { .modifier = LayoutSpacing { 4_dp } } += {
             Label {
                 .modifier = Modifier {} | FixedSize { 100_dp, {} } | Opacity { 0.5f } | ATextAlign::RIGHT,
                 .text = std::move(title),

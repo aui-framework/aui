@@ -72,8 +72,7 @@ class AMenuContainer : public AViewContainerBase {
                     if (i.shortcut.empty()) {
                         addView(
                             view =
-                                (Horizontal {} +=
-                                 {
+                                (Horizontal {} += {
                                      icon,
                                      _new<ALabel>(i.name) << ".menu-item-name",
                                  })
@@ -81,8 +80,7 @@ class AMenuContainer : public AViewContainerBase {
                     } else {
                         addView(
                             view =
-                                (Horizontal {} +=
-                                 {
+                                (Horizontal {} += {
                                      icon,
                                      _new<ALabel>(i.name) << ".menu-item-name",
                                      _new<ASpacerExpanding>(),
@@ -113,8 +111,7 @@ class AMenuContainer : public AViewContainerBase {
                 case AMenu::SUBLIST: {
                     addView(
                         view =
-                            (Horizontal {} +=
-                             {
+                            (Horizontal {} += {
                                  icon,
                                  _new<ALabel>(i.name) << ".menu-item-name",
                                  _new<ASpacerExpanding>(),

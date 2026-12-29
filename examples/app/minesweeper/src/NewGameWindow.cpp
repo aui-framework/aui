@@ -92,8 +92,7 @@ NewGameWindow::NewGameWindow(MinesweeperWindow* minesweeper)
             },
           }) AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
           mDifficultyLabel = _new<ALabel>(),
-          Horizontal { .modifier = LayoutSpacing { 4_dp } } +=
-          {
+          Horizontal { .modifier = LayoutSpacing { 4_dp } } += {
             _new<ASpacerExpanding>(),
             _new<AButton>("Start game") AUI_LET {
                     it->setDefault();

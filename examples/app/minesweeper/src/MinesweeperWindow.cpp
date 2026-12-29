@@ -25,15 +25,12 @@ MinesweeperWindow::MinesweeperWindow() : AWindow("Minesweeper", 100_dp, 100_dp) 
     setContent(
         *this,
         Vertical { .modifier = LayoutSpacing { 4_dp } } += {
-          Horizontal {} +=
-          {
-            Centered { .modifier = Expanding {} } +=
-            {
+          Horizontal {} += {
+            Centered { .modifier = Expanding {} } += {
               _new<AButton>("New game...").connect(&AButton::clicked, me::newGame),
             },
           },
-          Stacked {} +=
-          {
+          Stacked {} += {
             mGrid = _new<AViewContainer>() << ".frame",
           },
         });

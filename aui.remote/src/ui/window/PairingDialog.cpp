@@ -112,15 +112,12 @@ _<AViewContainer> pairingDialog(AppInfo app, std::function<void()> onPaired) {
                 state->field = it.get();
             },
         Label { .text = AUI_REACT(*state->status) },   // owns the state
-        Horizontal { .modifier = LayoutSpacing { 4_dp } } +=
-        {
+        Horizontal { .modifier = LayoutSpacing { 4_dp } } += {
             SpacerExpanding {},
-            Button { .onClick = [state = state.get()] { state->close(); } } +=
-            {
+            Button { .onClick = [state = state.get()] { state->close(); } } += {
                 Label { .text = "Cancel" },
             },
-            Button { .onClick = [state = state.get()] { state->confirm(); } } +=
-            {
+            Button { .onClick = [state = state.get()] { state->confirm(); } } += {
                 Label { .text = "Pair" },
             },
         },

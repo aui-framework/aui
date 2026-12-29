@@ -135,8 +135,7 @@ struct State : AObject {
     [[nodiscard]] _<AView> tabStrip() {
         auto tabItem = [this](_<AView> content, bool selected, std::function<void()> onClick) {
             auto tab =
-                (Horizontal {} +=
-                 {
+                (Horizontal {} += {
                      std::move(content),
                  }) AUI_OVERRIDE_STYLE {
                     LayoutSpacing { 4_dp },
@@ -159,8 +158,7 @@ struct State : AObject {
             auto close = makeView(Label { .modifier = Padding { 0, 4_dp }, .text = "×" });
             connect(close->clicked, this, [this, pid] { closeTab(pid); });
             strip->addView(tabItem(
-                Horizontal { .modifier = LayoutSpacing { 6_dp } } +=
-                {
+                Horizontal { .modifier = LayoutSpacing { 6_dp } } += {
                     Label { .modifier = TextColor { dotColor(*tab.model->state) }, .text = "●" },
                     Label { .text = tab.model->title() },
                     close,
@@ -197,10 +195,8 @@ _<AViewContainer> mainWindowContents() {
         },
         [state = state.get()](AppInfo app) { state->openTab(app); });
 
-    return (Vertical {} +=
-            {
-                (Titlebar {} +=
-                 {
+    return (Vertical {} += {
+                (Titlebar {} += {
                      Dynamic { .content = AUI_REACT(state->tabStrip()) },
                  }) AUI_OVERRIDE_STYLE { BackgroundSolid { nullptr } },
                 Dynamic { .modifier = Expanding(), .content = AUI_REACT(state->currentPage()) },

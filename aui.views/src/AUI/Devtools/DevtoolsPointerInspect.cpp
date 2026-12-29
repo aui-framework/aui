@@ -156,10 +156,8 @@ private:
 DevtoolsPointerInspect::DevtoolsPointerInspect(ASurface* targetWindow) : mTargetWindow(targetWindow) {
     setContents(
         Vertical {} += {
-          Centered {} +=
-          {
-            Horizontal {} +=
-            {
+          Centered {} += {
+            Horizontal {} += {
               Label { .text = "Address (AView*):" },
               mAddress,
               Button {
@@ -180,14 +178,12 @@ DevtoolsPointerInspect::DevtoolsPointerInspect(ASurface* targetWindow) : mTarget
                             ALayoutInflater::inflate(mResultView, Label { .text = e.getMessage() });
                             ALogger::err(LOG_TAG) << "Unable to inspect: " << e;
                         }
-                    } } +=
-              {
+                    } } += {
                 Label { .text = "Inspect" },
               },
             },
           },
-          Centered {} +=
-          {
+          Centered {} += {
             mResultView,
           },
         });

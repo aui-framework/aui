@@ -41,8 +41,7 @@ ARulerArea::ARulerArea(const _<AView>& wrappedView) : mWrappedView(wrappedView) 
 
     setContents(
         Horizontal {} += {
-          (Vertical {} +=
-           {
+          (Vertical {} += {
              aui::makeContainer<AAdvancedGridLayout>(
                  {
                    _new<ALabel>("dp") << ".arulerarea-unit",

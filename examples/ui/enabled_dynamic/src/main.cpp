@@ -35,8 +35,7 @@ AUI_ENTRY {
         Vertical {} += {
           CheckBox {
             .checked = AUI_REACT(state->buttonEnabled),
-            .onCheckedChange = [state](bool checked) { state->buttonEnabled = checked; } } +=
-          {
+            .onCheckedChange = [state](bool checked) { state->buttonEnabled = checked; } } += {
             Label { .text = "Toggle button state" },
           },
           Label { .text = "This button's enabled state is controlled by Enabled modifier." },
@@ -45,8 +44,7 @@ AUI_ENTRY {
             .onClick =
                 [] {
                     AMessageBox::show(dynamic_cast<AWindow*>(AWindow::current()), "Dynamic", "No, it actually does");
-                } } +=
-          {
+                } } += {
             Label { .text = "This button does nothing" },
           },
         });

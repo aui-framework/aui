@@ -18,10 +18,8 @@ TEST(ARulerArea, WrappedViewIsHitThroughExpandingOverlay) {
     target->setFixedSize({ 100, 100 });
     _<AViewContainer> root = Stacked { .modifier = ass::Expanding {} } += {
         _new<ARulerArea>(target),
-        Vertical { .modifier = ass::Expanding {} } +=
-        {
-            Horizontal {} +=
-            {
+        Vertical { .modifier = ass::Expanding {} } += {
+            Horizontal {} += {
                 SpacerExpanding {},
                 _new<AButton>("M"),
             },

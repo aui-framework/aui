@@ -37,10 +37,8 @@ namespace {
             setContents(
                 Centered {} += {
                   mInnerDialogBox = _new<InnerDialogBox>(
-                      Vertical {} +=
-                      {
-                        Horizontal {} +=
-                        {
+                      Vertical {} += {
+                        Horizontal {} += {
                           mTextField = _new<ATextField>() << "#username",
                           _new<AButton>("Say hello"),
                         },

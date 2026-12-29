@@ -67,8 +67,7 @@ AUI_ENTRY {
                 Modifier {} | BackgroundGradient(state->colorTop, state->colorBottom, 180_deg) |
                 MinSize { 100_dp, 100_dp }),
           },
-          Vertical {} +=
-          {
+          Vertical {} += {
             TitledColorPicker {
               .title = "Top",
               .color = AUI_REACT(state->colorTop),

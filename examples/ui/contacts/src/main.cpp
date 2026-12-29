@@ -63,8 +63,7 @@ struct ContactsState {
 };
 
 static _<AView> contactPreview(_<ContactsState> state, const _<Contact>& contact) {
-    return (Vertical {} +=
-            {
+    return (Vertical {} += {
               Label { .text = AUI_REACT(contact->displayName) } AUI_OVERRIDE_STYLE { Padding { 8_dp, 0 }, Margin { 0 }, ATextOverflow::ELLIPSIS },
               common_views::divider(),
             }) AUI_LET {
@@ -146,8 +145,7 @@ public:
         setContent(
             *this,
             Horizontal { .modifier = Padding { 0 } } += {
-              ScrollArea { .modifier = Modifier {} | Expanding { 0, 1 } | MinSize { 200_dp } } +=
-              {
+              ScrollArea { .modifier = Modifier {} | Expanding { 0, 1 } | MinSize { 200_dp } } += {
                 contacts,
               },
               Dynamic {

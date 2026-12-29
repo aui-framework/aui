@@ -19,19 +19,15 @@ using namespace ass;
 
 static _<AView> root() {
     return Vertical { .modifier = Modifier {} | FixedSize { 100_dp } | Border { 1_px, AColor::GRAY } } += {
-        Horizontal { .modifier = Border { 1_px, AColor::RED } } +=
-        {
-            Button {} +=
-            {
+        Horizontal { .modifier = Border { 1_px, AColor::RED } } += {
+            Button {} += {
                 Label { .text = "Visible" },
             },
-            Button {} +=
-            {
+            Button {} += {
                 Label { .text = "Overlaps with border" },
             },
         },
-        Button {} +=
-        {
+        Button {} += {
             Label { .text = "OK" },
         },
     };

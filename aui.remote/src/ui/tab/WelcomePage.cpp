@@ -53,8 +53,7 @@ struct State {
             case ConnectionRow::Action::OPEN:
                 break;
         }
-        return (Horizontal {} +=
-                {
+        return (Horizontal {} += {
                     Label { .modifier = MinSize { 70_dp, 0 }, .text = "Local" },
                     Label { .text = row.app.displayName() },
                     SpacerExpanding {},
@@ -65,8 +64,7 @@ struct State {
                                      } else {
                                          onOpen(app);
                                      }
-                                 } } +=
-                    {
+                                 } } += {
                         Label { .text = std::move(text) },
                     },
                 }) AUI_OVERRIDE_STYLE {
@@ -88,11 +86,9 @@ _<AView> welcomePage(
 
     return Centered {} += {
         Vertical { .modifier = Modifier {} | LayoutSpacing { 8_dp } | MinSize { 480_dp, 0 } } += {
-            Vertical { .modifier = LayoutSpacing { 2_dp } } +=
-            {
+            Vertical { .modifier = LayoutSpacing { 2_dp } } += {
                 CheckBox { .checked = AUI_REACT(*state->skillInstalled),
-                           .onCheckedChange = [state](bool wanted) { state->skillToggled(wanted); } } +=
-                {
+                           .onCheckedChange = [state](bool wanted) { state->skillToggled(wanted); } } += {
                     Label { .text = "Allow Claude to use AUI Remote" },
                 },
                 Label { .modifier = Modifier {} | TextColor { 0xff777777_argb } | Margin { 0, 0, 0, 20_dp },
@@ -102,19 +98,15 @@ _<AView> welcomePage(
             AUI_DECLARATIVE_FOR(row, **rows, AVerticalLayout) {
                 return state->connectionRow(row);
             } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
-            (Vertical { .modifier = LayoutSpacing { 4_dp } } +=
-             {
-                 Horizontal { .modifier = LayoutSpacing { 8_dp } } +=
-                 {
+            (Vertical { .modifier = LayoutSpacing { 4_dp } } += {
+                 Horizontal { .modifier = LayoutSpacing { 8_dp } } += {
                      _new<ASpinnerV2>(),
                      Label { .text = "Looking for applications..." },
                  },
                  Label { .text = "Run an application that calls" },
-                 Horizontal { .modifier = LayoutSpacing { 8_dp } } +=
-                 {
+                 Horizontal { .modifier = LayoutSpacing { 8_dp } } += {
                      Label { .text = "ARemoteDebug::start();" } AUI_OVERRIDE_STYLE { BackgroundSolid { 0x14000000_argb }, Padding { 4_dp } },
-                     Button { .onClick = [] { AClipboard::copyToClipboard("ARemoteDebug::start();"); } } +=
-                     {
+                     Button { .onClick = [] { AClipboard::copyToClipboard("ARemoteDebug::start();"); } } += {
                          Label { .text = "Copy" },
                      },
                  },

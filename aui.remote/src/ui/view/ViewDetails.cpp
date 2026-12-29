@@ -82,11 +82,9 @@ _<AView> content(const ViewDetailsModel& model) {
 
     AVector<_<AView>> views {
         title(ViewTree::prettyName(fields)),
-        Horizontal { .modifier = LayoutSpacing { 4_dp } } +=
-        {
+        Horizontal { .modifier = LayoutSpacing { 4_dp } } += {
             Label { .text = model.ref },
-            Button { .onClick = [ref = model.ref] { AClipboard::copyToClipboard(ref); } } +=
-            {
+            Button { .onClick = [ref = model.ref] { AClipboard::copyToClipboard(ref); } } += {
                 Label { .text = "Copy" },
             },
         },

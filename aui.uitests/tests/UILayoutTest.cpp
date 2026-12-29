@@ -88,11 +88,9 @@ TEST_F(UILayoutTest, SmallCorner1) {
         BackgroundSolid(0xff00ff_rgb),
     };
     _<AView> box =
-        (Horizontal {} +=
-         {
+        (Horizontal {} += {
              SpacerExpanding() AUI_OVERRIDE_STYLE { MinSize(0) },
-             (Vertical {} +=
-              {
+             (Vertical {} += {
                   SpacerExpanding() AUI_OVERRIDE_STYLE { MinSize(0) },
                   cornerLabel,
               }) AUI_OVERRIDE_STYLE { MinSize(0) },
@@ -118,10 +116,8 @@ TEST_F(UILayoutTest, SmallCorner1) {
 
 TEST_F(UILayoutTest, LayoutSpacing1) {
     inflate(
-        (Horizontal { .modifier = ass::Expanding {} } +=
-         {
-             (Button {} +=
-              {
+        (Horizontal { .modifier = ass::Expanding {} } += {
+             (Button {} += {
                   Label { .text = "1" },
               }) AUI_OVERRIDE_STYLE { Expanding {} },
          }) AUI_OVERRIDE_STYLE { LayoutSpacing { 8_dp }, FixedSize(200_dp, {}) });
@@ -135,14 +131,11 @@ TEST_F(UILayoutTest, LayoutSpacing1) {
 // [same_width]
 TEST_F(UILayoutTest, LayoutSpacing2) {
     inflate(
-        (Horizontal { .modifier = ass::Expanding {} } +=
-         {
-             (Button {} +=
-              {
+        (Horizontal { .modifier = ass::Expanding {} } += {
+             (Button {} += {
                   Label { .text = "1" },
               }) AUI_OVERRIDE_STYLE { Expanding {} },
-             (Button {} +=
-              {
+             (Button {} += {
                   Label { .text = "2" },
               }) AUI_OVERRIDE_STYLE { Expanding {} },
          }) AUI_OVERRIDE_STYLE { LayoutSpacing { 8_dp }, FixedSize(200_dp, {}) });
@@ -153,22 +146,17 @@ TEST_F(UILayoutTest, LayoutSpacing2) {
 
 TEST_F(UILayoutTest, LayoutSpacing3) {
     inflate(
-        (Horizontal { .modifier = ass::Expanding {} } +=
-         {
-             (Button {} +=
-              {
+        (Horizontal { .modifier = ass::Expanding {} } += {
+             (Button {} += {
                   Label { .text = "1" },
               }) AUI_OVERRIDE_STYLE { Expanding {} },
-             (Button {} +=
-              {
+             (Button {} += {
                   Label { .text = "2" },
               }) AUI_OVERRIDE_STYLE { Expanding {} },
-             (Button {} +=
-              {
+             (Button {} += {
                   Label { .text = "3" },
               }) AUI_OVERRIDE_STYLE { Expanding {} },
-             (Button {} +=
-              {
+             (Button {} += {
                   Label { .text = "4" },
               }) AUI_OVERRIDE_STYLE { Expanding {} },
          }) AUI_OVERRIDE_STYLE { LayoutSpacing { 8_dp }, FixedSize(200_dp, {}) });
@@ -178,14 +166,11 @@ TEST_F(UILayoutTest, LayoutSpacing3) {
 
 TEST_F(UILayoutTest, LayoutSpacing4) {
     inflate(
-        (Vertical { .modifier = ass::Expanding {} } +=
-         {
-             (Button {} +=
-              {
+        (Vertical { .modifier = ass::Expanding {} } += {
+             (Button {} += {
                   Label { .text = "1" },
               }) AUI_OVERRIDE_STYLE {},
-             (Button {} +=
-              {
+             (Button {} += {
                   Label { .text = "2" },
               }) AUI_OVERRIDE_STYLE { Expanding {} },
          }) AUI_OVERRIDE_STYLE { LayoutSpacing { -8_dp }, FixedSize(200_dp, {}) });
@@ -198,16 +183,13 @@ TEST_F(UILayoutTest, LayoutSpacing4) {
 
 TEST_F(UILayoutTest, LayoutSpacing5) {
     auto groupBox =
-        (GroupBox { .title = Label { .text = "Test" } } +=
-         {
-             Vertical {} +=
-             {
+        (GroupBox { .title = Label { .text = "Test" } } += {
+             Vertical {} += {
                  Label { .text = "Test" },
              },
          }) AUI_OVERRIDE_STYLE { Expanding {} };
     inflate(
-        (Centered { .modifier = ass::Expanding {} } +=
-         {
+        (Centered { .modifier = ass::Expanding {} } += {
              groupBox,
          }) AUI_OVERRIDE_STYLE { FixedSize(200_dp, {}) });
 
@@ -220,8 +202,7 @@ TEST_F(UILayoutTest, LayoutSpacing5) {
 // [expanding_width]
 TEST_F(UILayoutTest, ExpandingWithMinSize1) {
     inflate(
-        (Horizontal { .modifier = ass::Expanding {} } +=
-         {
+        (Horizontal { .modifier = ass::Expanding {} } += {
              _new<AView>() << ".expanding_minsize" AUI_OVERRIDE_STYLE { Expanding {}, MinSize { 200_dp, {} } },
              _new<AView>() << ".expanding" AUI_OVERRIDE_STYLE { Expanding {} },
          }) AUI_OVERRIDE_STYLE { FixedSize(300_dp, {}) });
@@ -233,8 +214,7 @@ TEST_F(UILayoutTest, ExpandingWithMinSize1) {
 
 TEST_F(UILayoutTest, ExpandingWithMinSize2) {
     inflate(
-        (Horizontal { .modifier = ass::Expanding {} } +=
-         {
+        (Horizontal { .modifier = ass::Expanding {} } += {
              _new<AView>() << ".expanding" AUI_OVERRIDE_STYLE { Expanding {} },
              _new<AView>() << ".expanding_minsize" AUI_OVERRIDE_STYLE { Expanding {}, MinSize { 200_dp, {} } },
          }) AUI_OVERRIDE_STYLE { FixedSize(300_dp, {}) });
@@ -245,8 +225,7 @@ TEST_F(UILayoutTest, ExpandingWithMinSize2) {
 
 TEST_F(UILayoutTest, ExpandingWithMaxSize1) {
     inflate(
-        (Horizontal { .modifier = ass::Expanding {} } +=
-         {
+        (Horizontal { .modifier = ass::Expanding {} } += {
              _new<AView>() << ".expanding_maxsize" AUI_OVERRIDE_STYLE { Expanding {}, MaxSize { 100_dp, {} } },
              _new<AView>() << ".expanding" AUI_OVERRIDE_STYLE { Expanding {} },
          }) AUI_OVERRIDE_STYLE { FixedSize(300_dp, {}) });
@@ -257,8 +236,7 @@ TEST_F(UILayoutTest, ExpandingWithMaxSize1) {
 
 TEST_F(UILayoutTest, ExpandingWithMaxSize2) {
     inflate(
-        (Horizontal { .modifier = ass::Expanding {} } +=
-         {
+        (Horizontal { .modifier = ass::Expanding {} } += {
              _new<AView>() << ".expanding" AUI_OVERRIDE_STYLE { Expanding {} },
              _new<AView>() << ".expanding_maxsize" AUI_OVERRIDE_STYLE { Expanding {}, MaxSize { 100_dp, {} } },
          }) AUI_OVERRIDE_STYLE { FixedSize(300_dp, {}) });
@@ -287,8 +265,7 @@ TEST_F(UILayoutTest, GetContentMinimumWidthPerformance1) {
     EXPECT_CALL(*l, onComputeIntrinsicMinMaxAxis(testing::_)).Times(testing::AtMost(1));
     inflate(
         Centered {} += {
-            Horizontal {} +=
-            {
+            Horizontal {} += {
                 l,
             },
         });
@@ -308,8 +285,7 @@ TEST_F(UILayoutTest, GetContentMinimumWidthPerformance2) {
     EXPECT_CALL(*l1, onComputeIntrinsicMinMaxAxis(testing::_)).Times(testing::AtMost(2));
     inflate(
         Centered {} += {
-            Horizontal {} +=
-            {
+            Horizontal {} += {
                 l1,
                 l2,
             },
@@ -333,8 +309,7 @@ TEST_F(UILayoutTest, Padding1) {
     mock->setExpanding();
 
     inflate(
-        (Centered {} +=
-         {
+        (Centered {} += {
              mock,
          }) AUI_OVERRIDE_STYLE { FixedSize(100_dp), Padding { 10_dp } });
 
@@ -347,8 +322,7 @@ TEST_F(UILayoutTest, Padding2) {
     mock->setExpanding();
 
     inflate(
-        (Centered {} +=
-         {
+        (Centered {} += {
              mock,
          }) AUI_OVERRIDE_STYLE { FixedSize(100_dp), Padding { 10_dp, 5_dp } });
 
@@ -361,8 +335,7 @@ TEST_F(UILayoutTest, Padding3) {
     mock->setExpanding();
 
     inflate(
-        (Centered {} +=
-         {
+        (Centered {} += {
              mock,
          }) AUI_OVERRIDE_STYLE { FixedSize(100_dp), Padding { 10_dp, 5_dp, 20_dp } });
 
@@ -375,8 +348,7 @@ TEST_F(UILayoutTest, Padding4) {
     mock->setExpanding();
 
     inflate(
-        (Centered {} +=
-         {
+        (Centered {} += {
              mock,
          }) AUI_OVERRIDE_STYLE { FixedSize(100_dp), Padding { 10_dp, 10_dp, 20_dp, 5_dp } });
 
@@ -389,8 +361,7 @@ TEST_F(UILayoutTest, Padding5) {
     mock->setExpanding();
 
     inflate(
-        (Horizontal {} +=
-         {
+        (Horizontal {} += {
              SpacerFixed { .space = 5_dp },
              mock,
          }) AUI_OVERRIDE_STYLE { FixedSize(100_dp), Padding { 10_dp, 10_dp, 20_dp, 5_dp } });
@@ -404,8 +375,7 @@ TEST_F(UILayoutTest, Padding6) {
     mock->setExpanding();
 
     inflate(
-        (Horizontal {} +=
-         {
+        (Horizontal {} += {
              mock,
              SpacerFixed { .space = 5_dp },
          }) AUI_OVERRIDE_STYLE { FixedSize(100_dp), Padding { 10_dp, 10_dp, 20_dp, 5_dp } });
@@ -420,8 +390,7 @@ TEST_F(UILayoutTest, SpacerFixedReactive) {
     mock->setExpanding();
 
     inflate(
-        (Vertical {} +=
-         {
+        (Vertical {} += {
              SpacerFixed { .space = AUI_REACT(AMetric(**space, AMetric::T_PX)) },
              mock,
          }) AUI_OVERRIDE_STYLE { FixedSize(100_px) });
@@ -441,8 +410,7 @@ TEST_F(UILayoutTest, Margin1) {
     };
 
     inflate(
-        (Centered {} +=
-         {
+        (Centered {} += {
              mock,
          }) AUI_OVERRIDE_STYLE { FixedSize(100_dp) });
 
@@ -457,8 +425,7 @@ TEST_F(UILayoutTest, Margin2) {
     };
 
     inflate(
-        (Centered {} +=
-         {
+        (Centered {} += {
              mock,
          }) AUI_OVERRIDE_STYLE { FixedSize(100_dp) });
 
@@ -473,8 +440,7 @@ TEST_F(UILayoutTest, Margin3) {
     };
 
     inflate(
-        (Centered {} +=
-         {
+        (Centered {} += {
              mock,
          }) AUI_OVERRIDE_STYLE { FixedSize(100_dp) });
 
@@ -489,8 +455,7 @@ TEST_F(UILayoutTest, Margin4) {
     };
 
     inflate(
-        (Centered {} +=
-         {
+        (Centered {} += {
              mock,
          }) AUI_OVERRIDE_STYLE { FixedSize(100_dp) });
 
@@ -505,8 +470,7 @@ TEST_F(UILayoutTest, Margin5) {
     };
 
     inflate(
-        (Horizontal {} +=
-         {
+        (Horizontal {} += {
              SpacerFixed { .space = 5_dp },
              mock,
          }) AUI_OVERRIDE_STYLE { FixedSize(100_dp) });
@@ -522,8 +486,7 @@ TEST_F(UILayoutTest, Margin6) {
     };
 
     inflate(
-        (Horizontal {} +=
-         {
+        (Horizontal {} += {
              mock,
              SpacerFixed { .space = 5_dp },
          }) AUI_OVERRIDE_STYLE { FixedSize(100_dp) });
@@ -538,8 +501,7 @@ TEST_F(UILayoutTest, Margin7) {
     };
 
     inflate(
-        (Horizontal {} +=
-         {
+        (Horizontal {} += {
              SpacerFixed { .space = 5_dp } AUI_OVERRIDE_STYLE { Margin { 5_dp } },
              mock,
          }) AUI_OVERRIDE_STYLE { FixedSize(100_dp) });
@@ -556,8 +518,7 @@ TEST_F(UILayoutTest, Centered1) {
     // an FixedSize view in a Centered container => becomes in center (your captain).
 
     inflate(
-        (Centered {} +=
-         {
+        (Centered {} += {
              mock,
          }) AUI_OVERRIDE_STYLE { FixedSize(100_dp) });
 
@@ -573,8 +534,7 @@ TEST_F(UILayoutTest, Centered2) {
     // MinSize acts like FixedSize in a Centered.
 
     inflate(
-        (Centered {} +=
-         {
+        (Centered {} += {
              mock,
          }) AUI_OVERRIDE_STYLE { FixedSize(100_dp) });
 
@@ -590,8 +550,7 @@ TEST_F(UILayoutTest, CenteredExpanding) {
     // an expanding in a Centered container => covers entire Centered.
 
     inflate(
-        (Centered {} +=
-         {
+        (Centered {} += {
              mock,
          }) AUI_OVERRIDE_STYLE { FixedSize(100_dp) });
 
@@ -608,8 +567,7 @@ TEST_F(UILayoutTest, CenteredExpandingCappedByMax) {
     // MaxSize + Expanding acts like FixedSize in a Centered.
 
     inflate(
-        (Centered {} +=
-         {
+        (Centered {} += {
              mock,
          }) AUI_OVERRIDE_STYLE { FixedSize(100_dp) });
 
@@ -624,8 +582,7 @@ TEST_F(UILayoutTest, CenteredOverflowingChildIsCenteredEqually) {
         FixedSize { 200_dp },
     };
     _<AView> centered =
-        (Centered {} +=
-         {
+        (Centered {} += {
              oversized,
          }) AUI_OVERRIDE_STYLE { FixedSize { 100_dp } };
 
@@ -650,8 +607,7 @@ TEST_F(UILayoutTest, MinSizeYieldsToCenteredContainer) {
         MinSize { 120_dp },
     };
     inflate(
-        (Centered {} +=
-         {
+        (Centered {} += {
              child,
          }) AUI_OVERRIDE_STYLE { FixedSize { 100_dp } });
 
@@ -664,8 +620,7 @@ TEST_F(UILayoutTest, MinSizeYieldsToHorizontalContainer) {
         MinSize { 120_dp },
     };
     inflate(
-        (Horizontal {} +=
-         {
+        (Horizontal {} += {
              child,
          }) AUI_OVERRIDE_STYLE { FixedSize { 100_dp } });
 
@@ -678,8 +633,7 @@ TEST_F(UILayoutTest, MinSizeYieldsToVerticalContainer) {
         MinSize { 120_dp },
     };
     inflate(
-        (Vertical {} +=
-         {
+        (Vertical {} += {
              child,
          }) AUI_OVERRIDE_STYLE { FixedSize { 100_dp } });
 
@@ -693,8 +647,7 @@ TEST_F(UILayoutTest, MinSizesAreSqueezedFromTheEndUntilTheyFit) {
     auto wide = _new<AView>() AUI_OVERRIDE_STYLE { MinSize { 120_dp, {} } };
     auto narrow = _new<AView>() AUI_OVERRIDE_STYLE { MinSize { 60_dp, {} } };
     inflate(
-        (Horizontal {} +=
-         {
+        (Horizontal {} += {
              wide,
              narrow,
          }) AUI_OVERRIDE_STYLE { FixedSize { 100_dp } });
@@ -712,8 +665,7 @@ TEST_F(UILayoutTest, FixedSizeChildIsNotSqueezed) {
         FixedSize { 200_dp },
     };
     inflate(
-        (Horizontal {} +=
-         {
+        (Horizontal {} += {
              child,
          }) AUI_OVERRIDE_STYLE { FixedSize { 100_dp } });
 
@@ -729,8 +681,7 @@ TEST_F(UILayoutTest, OvercommitmentKeepsEarlierChildrenIntact) {
     auto second = _new<AView>() AUI_OVERRIDE_STYLE { MinSize { 60_dp, {} } };
 
     inflate(
-        (Horizontal {} +=
-         {
+        (Horizontal {} += {
              first,
              second,
          }) AUI_OVERRIDE_STYLE { FixedSize { 100_dp } });
@@ -752,15 +703,12 @@ TEST_F(UILayoutTest, OvercommittedRowKeepsLeadingButtonAtItsNaturalWidth) {
     };
 
     inflate(
-        (Vertical {} +=
-         {
-             Horizontal {} +=
-             {
+        (Vertical {} += {
+             Horizontal {} += {
                  visible,
                  overlapping,
              },
-             Button {} +=
-             {
+             Button {} += {
                  Label { .text = "OK" },
              },
          }) AUI_OVERRIDE_STYLE { FixedSize { 100_dp } });
@@ -779,8 +727,7 @@ TEST_F(UILayoutTest, OvercommitmentIsTakenFromTheEndBackwards) {
     auto third = _new<AView>() AUI_OVERRIDE_STYLE { MinSize { 60_dp, {} } };
 
     inflate(
-        (Horizontal {} +=
-         {
+        (Horizontal {} += {
              first,
              second,
              third,
@@ -804,8 +751,7 @@ TEST_F(UILayoutTest, GroupBoxesInVerticalKeepTheirContentHeight) {
         _<AView> title = Label { .text = "Title" };
         _<AView> body = Label { .text = "Body" };
         _<AView> box = GroupBox { .title = title } += {
-            Vertical {} +=
-            {
+            Vertical {} += {
                 body,
             },
         };
@@ -814,8 +760,7 @@ TEST_F(UILayoutTest, GroupBoxesInVerticalKeepTheirContentHeight) {
     };
 
     inflate(
-        (Vertical {} +=
-         {
+        (Vertical {} += {
              groupBox(),
              groupBox(),
              groupBox(),
@@ -839,14 +784,12 @@ TEST_F(UILayoutTest, FixedSizeIsLaw) {
         FixedSize { 100_dp },
     };
     auto box =
-        (Horizontal {} +=
-         {
+        (Horizontal {} += {
              oversizedContent,
          }) AUI_OVERRIDE_STYLE { FixedSize { 52_dp } };
 
     inflate(
-        (Centered {} +=
-         {
+        (Centered {} += {
              box,
          }) AUI_OVERRIDE_STYLE { FixedSize(200_dp) });
 
@@ -866,8 +809,7 @@ TEST_F(UILayoutTest, HorizontalSpacerExpandingConsumesRemainingSpace) {
     auto trailing = _new<AView>() AUI_OVERRIDE_STYLE { FixedSize { 24_dp } };
 
     inflate(
-        (Horizontal {} +=
-         {
+        (Horizontal {} += {
              leading,
              spacer,
              trailing,
@@ -885,8 +827,7 @@ TEST_F(UILayoutTest, HorizontalFixedExpandingTextFixedKeepsTrailingChildInside) 
     auto trailing = _new<AView>() AUI_OVERRIDE_STYLE { FixedSize { 24_dp } };
 
     inflate(
-        (Horizontal {} +=
-         {
+        (Horizontal {} += {
              leading,
              text,
              trailing,
@@ -908,8 +849,7 @@ TEST_F(UILayoutTest, ExpandingDoesNotAffectParent1) {
         spacer,
     };
     inflate(
-        (Stacked {} +=
-         {
+        (Stacked {} += {
              wrapper,
          }) AUI_OVERRIDE_STYLE { FixedSize { 100_dp, 100_dp } });
 
@@ -924,8 +864,7 @@ TEST_F(UILayoutTest, ExpandingDoesNotAffectParent2) {
         spacer,
     };
     inflate(
-        (Stacked {} +=
-         {
+        (Stacked {} += {
              wrapper,
          }) AUI_OVERRIDE_STYLE { FixedSize { 100_dp, 100_dp } });
 
@@ -937,8 +876,7 @@ TEST_F(UILayoutTest, RelayoutHappens) {
     // 1. we create an empty label (whose instrinsic width=0)
     auto label = _new<ALabel>("");
     inflate(
-        (Stacked {} +=
-         {
+        (Stacked {} += {
              label,
          }) AUI_OVERRIDE_STYLE { FixedSize { 64_dp, 64_dp } });
 
@@ -960,8 +898,7 @@ TEST_F(UILayoutTest, RelayoutHappens) {
 TEST_F(UILayoutTest, FixedSizeViewIsRelaidOutWithoutRelayoutingTheWindow) {
     auto label = _new<ALabel>("");
     _<AView> box =
-        (Stacked {} +=
-         {
+        (Stacked {} += {
              label,
          }) AUI_OVERRIDE_STYLE { FixedSize { 64_dp, 64_dp } };
     inflate(
@@ -991,8 +928,7 @@ TEST_F(UILayoutTest, ChangingFixedSizeOfAViewRelayoutsItsParent) {
     _<AView> box = Stacked {} AUI_OVERRIDE_STYLE { FixedSize { 64_dp, 64_dp } };
     auto sibling = _new<ALabel>("sibling");
     inflate(
-        (Vertical {} +=
-         {
+        (Vertical {} += {
              box,
              sibling,
          }) AUI_OVERRIDE_STYLE { LayoutSpacing { 0_dp } });
@@ -1010,8 +946,7 @@ TEST_F(UILayoutTest, ChangingMarginOfAFixedSizeViewRelayoutsItsParent) {
     _<AView> box = Stacked {} AUI_OVERRIDE_STYLE { FixedSize { 64_dp, 64_dp } };
     auto sibling = _new<ALabel>("sibling");
     inflate(
-        (Vertical {} +=
-         {
+        (Vertical {} += {
              box,
              sibling,
          }) AUI_OVERRIDE_STYLE { LayoutSpacing { 0_dp } });
@@ -1029,8 +964,7 @@ TEST_F(UILayoutTest, HidingAFixedSizeViewRelayoutsItsParent) {
     _<AView> box = Stacked {} AUI_OVERRIDE_STYLE { FixedSize { 64_dp, 64_dp } };
     auto sibling = _new<ALabel>("sibling");
     inflate(
-        (Vertical {} +=
-         {
+        (Vertical {} += {
              box,
              sibling,
          }) AUI_OVERRIDE_STYLE { LayoutSpacing { 0_dp } });
@@ -1075,8 +1009,7 @@ TEST_F(UILayoutTest, ATextCorrectlyCenteredOneLine) {
 
     auto text = AText::fromString("kawaii") AUI_OVERRIDE_STYLE { Border { 1_px, AColor::BLACK } };
     inflate(
-        (Centered {} +=
-         {
+        (Centered {} += {
              text,
          }) AUI_OVERRIDE_STYLE { FixedSize { 100_dp } });   // fits in one line
     settleLayout();
@@ -1090,8 +1023,7 @@ TEST_F(UILayoutTest, ATextCorrectlyCenteredMultiLine) {
 
     auto text = AText::fromString("Weapons operational. Grapple primed. Hamster pumped.") AUI_OVERRIDE_STYLE { Border { 1_px, AColor::BLACK } };
     inflate(
-        (Centered {} +=
-         {
+        (Centered {} += {
              text,
          }) AUI_OVERRIDE_STYLE { FixedSize { 100_dp } });   // fits in one line
     settleLayout();
@@ -1110,8 +1042,7 @@ TEST_F(UILayoutTest, ATextCorrectlyCenteredMultiLineWithNotEnoughSpace) {
 
     auto text = AText::fromString("Weapons operational. Grapple primed. Hamster pumped. Weapons operational. Grapple primed. Hamster pumped.") AUI_OVERRIDE_STYLE { Border { 1_px, AColor::BLACK } };
     inflate(
-        (Centered {} +=
-         {
+        (Centered {} += {
              text,
          }) AUI_OVERRIDE_STYLE { FixedSize { 100_dp } });
     settleLayout();

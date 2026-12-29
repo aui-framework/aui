@@ -46,21 +46,17 @@ public:
         auto state = _new<TimerState>();
         setContents(
             Centered {} += {
-                Vertical { .modifier = Modifier {} | Expanding {} | LayoutSpacing { 4_dp } } +=
-                {
-                    Horizontal { .modifier = LayoutSpacing { 4_dp } } +=
-                    {
+                Vertical { .modifier = Modifier {} | Expanding {} | LayoutSpacing { 4_dp } } += {
+                    Horizontal { .modifier = LayoutSpacing { 4_dp } } += {
                         Label { .text = "Elapsed Time:" },
-                        Centered { .modifier = Expanding {} } +=
-                        {
+                        Centered { .modifier = Expanding {} } += {
                             ProgressBar {
                                 .modifier = Expanding { 1, 0 }, .progress = AUI_REACT(*state->elapsedTimeRatio) },
                         },
                     },
                     Label { .text = AUI_REACT(
                                 "{:.1f}s"_format(duration_cast<milliseconds>(*state->elapsedTime).count() / 1000.f)) },
-                    Horizontal { .modifier = LayoutSpacing { 4_dp } } +=
-                    {
+                    Horizontal { .modifier = LayoutSpacing { 4_dp } } += {
                         Label { .text = "Duration:" },
                         /// [timer_slider]
                         Slider {
@@ -77,8 +73,7 @@ public:
                     Button {
                         .modifier = Expanding { 1, 0 },
                         .onClick = [state] { state->startTime = high_resolution_clock::now(); },
-                    } +=
-                    {
+                    } += {
                         Label { .text = "Reset Timer" },
                     },
                 },

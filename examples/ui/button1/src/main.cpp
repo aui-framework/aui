@@ -23,8 +23,7 @@ AUI_ENTRY {
     auto window = _new<AWindow>("Button", 600_dp, 300_dp);
     window->setContents(
         Centered {} += {
-          Button { .onClick = [] { ALogger::info("Test") << "Hello world!"; } } +=
-          {
+          Button { .onClick = [] { ALogger::info("Test") << "Hello world!"; } } += {
             Label { .text = "Click me" },
           },
         });

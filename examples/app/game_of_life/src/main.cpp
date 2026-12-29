@@ -182,8 +182,7 @@ public:
         setContent(
             *this,
             Vertical { .modifier = LayoutSpacing { 4_dp } } += {
-              Centered {} +=
-              {
+              Centered {} += {
                 Horizontal { .modifier = LayoutSpacing { 4_dp } } += {
                   _new<AButton>("Randomize") AUI_LET { connect(it->clicked, AUI_SLOT(mCells)::randomize); },
                   _new<AButton>() AUI_LET {
@@ -194,8 +193,7 @@ public:
                       },
                 },
               },
-              Centered {} +=
-              {
+              Centered {} += {
                 _new<CellsView>(aui::ptr::fake_shared(&mCells)) AUI_OVERRIDE_STYLE {
                       Expanding(),
                       BackgroundSolid(AColor::BLACK),

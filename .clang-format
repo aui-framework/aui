@@ -1,7 +1,11 @@
 # options: https://clang.llvm.org/docs/ClangFormatStyleOptions.html
 BasedOnStyle: Google
 IndentWidth: 4
-ColumnLimit: 120
+# Keep nested component headers together, including "GroupBox { ... } += {".
+# With a nonzero column limit clang-format can split or skip the entire initializer.
+# Keep lines within 120 columns manually.
+ColumnLimit: 0
+BreakBeforeBinaryOperators: All
 # does (int) x instead of (int)x
 SpaceAfterCStyleCast: true
 # spaces, not tabs!
@@ -42,18 +46,9 @@ ConstructorInitializerIndentWidth: 4
 Cpp11BracedListStyle: false
 SpaceBeforeCpp11BracedList: true
 
-# forces nested initializer lists to begin with their own lines.
-# note: you should use comma after last element in initializer lists.
-# before:
-# Centered { Horizontal {
-#
-# after:
-# Centered {
-#   Horizontal {
-PenaltyIndentedWhitespace: 1000
+# A trailing comma puts each child on its own line.
 BreakBeforeBraces: Attach
-BreakBeforeBinaryOperators: None
-  
+
 StatementAttributeLikeMacros:
   - emit
 

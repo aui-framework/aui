@@ -69,14 +69,11 @@ public:
         // the viewport inside the ruler area, with the remote window size and the mode switch [ M | T ] in the corner
         _<AView> viewportArea = Stacked { .modifier = Expanding {} } += {
             _new<ARulerArea>(
-                Stacked { .modifier = BoxShadow { 0, 4_dp, 16_dp, AColor::GRAY.transparentize(0.5f) } } +=
-                {
+                Stacked { .modifier = BoxShadow { 0, 4_dp, 16_dp, AColor::GRAY.transparentize(0.5f) } } += {
                     mViewport,
                 }) AUI_LET { it->setFitContents(true); },
-            Vertical { .modifier = Expanding {} } +=
-            {
-                Horizontal { .modifier = Modifier {} | LayoutSpacing { 2_dp } | Margin { 24_dp, 8_dp, 0, 0 } } +=
-                {
+            Vertical { .modifier = Expanding {} } += {
+                Horizontal { .modifier = Modifier {} | LayoutSpacing { 2_dp } | Margin { 24_dp, 8_dp, 0, 0 } } += {
                     SpacerExpanding {},
                     mWidthField,
                     Label { .text = "×" },
@@ -117,25 +114,21 @@ public:
                 .build();
 
         return Vertical { .modifier = Modifier {} | LayoutSpacing { 4_dp } | Padding { 8_dp } } += {
-            Horizontal { .modifier = LayoutSpacing { 8_dp } } +=
-            {
+            Horizontal { .modifier = LayoutSpacing { 8_dp } } += {
                 heading("{}, port {}"_format(mApp.displayName(), mApp.port)),
                 _new<ASpinnerV2>() AUI_LET {
                         connect(AUI_REACT(*self->mBusy ? Visibility::VISIBLE : Visibility::GONE),
                                 AUI_SLOT(it)::setVisibility);
                     },
                 SpacerExpanding {},
-                Button { .onClick = [this] { inspect(); } } +=
-                {
+                Button { .onClick = [this] { inspect(); } } += {
                     Label { .text = "Reconnect" },
                 },
             },
-            (Horizontal { .modifier = Modifier {} | LayoutSpacing { 8_dp } | Padding { 6_dp } } +=
-             {
+            (Horizontal { .modifier = Modifier {} | LayoutSpacing { 8_dp } | Padding { 6_dp } } += {
                  Label { .modifier = TextColor { AColor::RED }, .text = AUI_REACT(*self->mBanner) },
                  SpacerExpanding {},
-                 Button { .onClick = [this] { inspect(); } } +=
-                 {
+                 Button { .onClick = [this] { inspect(); } } += {
                      Label { .text = "Retry" },
                  },
              }) AUI_LET {
@@ -146,15 +139,12 @@ public:
                                 : Visibility::GONE),
                         AUI_SLOT(it)::setVisibility);
                 },
-            (Centered {} +=
-             {
-                 Vertical { .modifier = LayoutSpacing { 8_dp } } +=
-                 {
+            (Centered {} += {
+                 Vertical { .modifier = LayoutSpacing { 8_dp } } += {
                      heading("This application needs to confirm the access"),
                      Label { .text = "It will show a 6-digit code. The connection is encrypted and the certificate is "
                                      "pinned." },
-                     Button { .onClick = [this] { pair(); } } +=
-                     {
+                     Button { .onClick = [this] { pair(); } } += {
                          Label { .text = "Pair..." },
                      },
                  },

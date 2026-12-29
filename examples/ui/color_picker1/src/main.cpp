@@ -23,19 +23,19 @@ public:
         auto color = _new<AProperty<AColor>>(AColor::RED);
         setContents(
             Vertical {} += {
-              GroupBox { .title = Label { .text = "View" } } +=
-              {
-                color_picker::ColorView { .color = AUI_REACT(**color) } AUI_OVERRIDE_STYLE {
-                      FixedSize(40_dp, 20_dp),
-                      Border { 1_px, AColor::BLACK },
-                      Padding { 2_px },
+                GroupBox { .title = Label { .text = "View" } } += {
+                    color_picker::ColorView { .color = AUI_REACT(**color) } AUI_OVERRIDE_STYLE {
+                        FixedSize(40_dp, 20_dp),
+                        Border { 1_px, AColor::BLACK },
+                        Padding { 2_px },
                     },
-              },
-              GroupBox { .title = Label { .text = "Sliders RGB" } } +=
-              {
-                color_picker::SlidersRGB {
-                  .color = AUI_REACT(**color), .onColorChanged = [color](AColor c) { *color = c; } },
-              },
+                },
+                GroupBox { .title = Label { .text = "Sliders RGB" } } += {
+                    color_picker::SlidersRGB {
+                        .color = AUI_REACT(**color),
+                        .onColorChanged = [color](AColor c) { *color = c; },
+                    },
+                },
             });
     }
 };

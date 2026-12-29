@@ -56,11 +56,9 @@ AUI_ENTRY {
     auto state = _new<State>();
     window->setContents(
         Centered {} += {
-            Vertical { .modifier = LayoutSpacing { 8_dp } } +=
-            {
+            Vertical { .modifier = LayoutSpacing { 8_dp } } += {
                 Label { .text = AUI_REACT("Value: {}"_format(*state->value)) },
-                Button { .onClick = [state] { state->value += 1; } } +=
-                {
+                Button { .onClick = [state] { state->value += 1; } } += {
                     Label { .text = "Click me" },
                 },
                 AText::fromItems({

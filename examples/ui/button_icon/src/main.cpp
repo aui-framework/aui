@@ -24,13 +24,10 @@ public:
     MainWindow() : AWindow("Button", 600_dp, 300_dp) {
         setContents(
             Centered {} += {
-              Horizontal {} +=
-              {
+              Horizontal {} += {
                 /// [AButton_example]
-                Button { .onClick = [] { ALogger::info("Test") << "Hello world!"; } } +=
-                {
-                  Horizontal {} +=
-                  {
+                Button { .onClick = [] { ALogger::info("Test") << "Hello world!"; } } += {
+                  Horizontal {} += {
                     Icon { .url = ":img/save.svg" },
                     SpacerFixed { .space = 2_dp },
                     Label { .text = "Button with icon" },

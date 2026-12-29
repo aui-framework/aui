@@ -265,8 +265,7 @@ void Pairing::showOverlay(std::string code) {
                  Label { .text = "An AUI debugger wants to attach to this application" } AUI_OVERRIDE_STYLE { TextColor { 0xffffff_rgb } },
                  codeLabel(code),
                  Label { .text = "Enter the code to aui-remote" } AUI_OVERRIDE_STYLE { TextColor { 0xffffff_rgb } },
-                 Button { .onClick = [overlay = state->surface.weak()] { AUI_NULLSAFE(overlay.lock())->close(); } } +=
-                 {
+                 Button { .onClick = [overlay = state->surface.weak()] { AUI_NULLSAFE(overlay.lock())->close(); } } += {
                      Label { .text = "Dismiss" },
                  },
              }) AUI_OVERRIDE_STYLE { Padding { 12_dp }, BackgroundSolid { 0x303030_rgb }, Border { 1_px, 0x808080_rgb } });

@@ -130,10 +130,8 @@ public:
         setContent(
             *this,
             Centered { .modifier = Padding { 0 } } += {
-              ScrollArea { .scrollbarAppearance = ScrollbarAppearance { ScrollbarAppearance::ALWAYS } } +=
-              {
-                Horizontal {} +=
-                {
+              ScrollArea { .scrollbarAppearance = ScrollbarAppearance { ScrollbarAppearance::ALWAYS } } += {
+                Horizontal {} += {
                   _new<CellsView>(_new<State>()),
                 },
               },

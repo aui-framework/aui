@@ -68,8 +68,7 @@ void MyWindow::inflate() {
                   });
               },
           CheckBox {
-            .checked = AUI_REACT(state->checked), .onCheckedChange = [state](bool v) { state->checked = v; } } +=
-          {
+            .checked = AUI_REACT(state->checked), .onCheckedChange = [state](bool v) { state->checked = v; } } += {
             Label { .text = "Try check me" },
           },
         });

@@ -58,8 +58,7 @@ protected:
         public:
             explicit TestWindow(_<AView> v) {
                 setContents(
-                    (Vertical {} +=
-                     {
+                    (Vertical {} += {
                          std::move(v),
                      }) AUI_OVERRIDE_STYLE { BackgroundSolid { 0xffffff_rgb } });
                 setSize({ 600, 800 });

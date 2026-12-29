@@ -30,11 +30,9 @@ public:
         auto state = _new<CounterState>();
         setContents(
             Centered {} += {
-              Horizontal { .modifier = LayoutSpacing { 4_dp } } +=
-              {
+              Horizontal { .modifier = LayoutSpacing { 4_dp } } += {
                 Label { .text = AUI_REACT("Count: {}"_format(state->counter)) },
-                Button { .onClick = [state] { state->counter += 1; } } +=
-                {
+                Button { .onClick = [state] { state->counter += 1; } } += {
                   Label { .text = "Count" },
                 },
               },

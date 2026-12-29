@@ -40,8 +40,7 @@ TEST_F(UIAssSizingModel, AllBoxesAreIdential) {
     using namespace ass;
 
     static auto testView = [] {
-        return (Centered {} +=
-                {
+        return (Centered {} += {
                   Label { .text = "all boxes should be equal" } AUI_OVERRIDE_STYLE {
                         Border { 1_px, AColor::BLACK },
                         Margin { 0 },
@@ -54,17 +53,14 @@ TEST_F(UIAssSizingModel, AllBoxesAreIdential) {
 
     mTestWindow->setContents(
         Vertical {} += {
-          Centered {} +=
-          {
+          Centered {} += {
             testView()
                 AUI_OVERRIDE_STYLE { Padding { 10_dp }, Border { 1_px, AColor::BLACK }, FixedSize { 200_dp, {} } },
           },
-          Centered {} +=
-          {
+          Centered {} += {
             testView() AUI_OVERRIDE_STYLE { Padding { 10_dp }, Border { 1_px, AColor::BLACK }, MinSize { 200_dp, {} } },
           },
-          Centered {} +=
-          {
+          Centered {} += {
             testView()
                 AUI_OVERRIDE_STYLE { Padding { 10_dp }, Border { 1_px, AColor::BLACK }, MaxSize { 200_dp, {} }, Expanding {} },
           },

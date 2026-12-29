@@ -26,8 +26,7 @@ using namespace ass;
 
 static AArc<AView> actualContent() {
     auto scrollArea = ScrollArea {} += {
-        Centered {} +=
-        {
+        Centered {} += {
             Icon { .modifier = FixedSize { 1024_dp }, .url = ":logo.svg" },
         },
     };
@@ -60,20 +59,15 @@ AUI_ENTRY {
             .modifier = Modifier {} | Backdrop { Backdrop::GaussianBlur { 32_dp } } |
                         BackgroundSolidV2 { AColor::WHITE.transparentize(0.5f) },
         } += {
-            Horizontal {} +=
-            {
-                Centered {} +=
-                {
-                    Button { .onClick = showMessage } +=
-                    {
+            Horizontal {} += {
+                Centered {} += {
+                    Button { .onClick = showMessage } += {
                         Label { .text = "Before" },
                     },
                 },
                 WindowTitle {},
-                Centered {} +=
-                {
-                    Button { .onClick = showMessage } +=
-                    {
+                Centered {} += {
+                    Button { .onClick = showMessage } += {
                         Label { .text = "After" },
                     },
                 },
@@ -90,8 +84,7 @@ AUI_ENTRY {
     window->setContents(
         Stacked {} += {
             contentLayer,
-            Vertical { .modifier = Expanding {} } +=
-            {
+            Vertical { .modifier = Expanding {} } += {
                 titlebar,
                 SpacerExpanding {},
             },

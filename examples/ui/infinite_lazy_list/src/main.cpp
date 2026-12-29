@@ -64,8 +64,7 @@ _<AView> myLazyList(_<State> state) {
     return Vertical {} += {
         AUI_DECLARATIVE_FOR(
             i, *state->items, AVerticalLayout) { return Label { .text = AUI_REACT("{}"_format(*i->value)) }; },
-        Centered {} +=
-        {
+        Centered {} += {
             _new<ASpinnerV2>() AUI_LET {
                     AObject::connect(it->redrawn, AObject::GENERIC_OBSERVER, [state] {
                         // when a spinner appears, we indicate that we need more items.
@@ -80,8 +79,7 @@ AUI_ENTRY {
     auto window = _new<AWindow>("Infinite Lazy List", 200_dp, 300_dp);
     window->setContents(
         Stacked {} += {
-            ScrollArea {} +=
-            {
+            ScrollArea {} += {
                 myLazyList(_new<State>()),
             },
         });

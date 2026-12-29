@@ -71,8 +71,7 @@ TEST_F(UIWindowLifecycle, WindowTitleFollowsWindow) {
     _<AWindowTitle> title = makeView(WindowTitle {});
     window->setContents(
         Vertical {} += {
-            Titlebar {} +=
-            {
+            Titlebar {} += {
                 title,
             },
         });
@@ -101,10 +100,8 @@ TEST_F(UIWindowLifecycle, WindowTitleRegistersInTitlebar) {
     _<AWindowTitle> title = makeView(WindowTitle {});
     window->setContents(
         Vertical {} += {
-            Titlebar {} +=
-            {
-                Horizontal {} +=
-                {
+            Titlebar {} += {
+                Horizontal {} += {
                     title,
                 },
             },
@@ -118,8 +115,7 @@ TEST_F(UIWindowLifecycle, WindowTitleRegistersInTitlebar) {
     title = nullptr;
     window->setContents(
         Vertical {} += {
-            Titlebar {} +=
-            {
+            Titlebar {} += {
                 Label { .text = "No title" },
             },
         });
@@ -245,10 +241,8 @@ TEST_F(UIWindowLifecycle, TitlebarCaptionHitTest) {
     auto outside = _new<ALabel>("Outside");
     window->setContents(
         Vertical {} += {
-            Titlebar {} +=
-            {
-                Horizontal {} +=
-                {
+            Titlebar {} += {
+                Horizontal {} += {
                     label,
                     button,
                     dragExcluded,
@@ -315,8 +309,7 @@ TEST_F(UIWindowLifecycle, DrawnWindowControlsAreReportedInInsets) {
     }
     window->setContents(
         Vertical {} += {
-            Titlebar {} +=
-            {
+            Titlebar {} += {
                 Label { .text = "Title" },
             },
             SpacerExpanding {},

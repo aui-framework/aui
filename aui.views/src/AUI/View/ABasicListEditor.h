@@ -113,8 +113,7 @@ public:
             c->setContents(
                 Horizontal {} += {
                   list,
-                  Vertical {} +=
-                  {
+                  Vertical {} += {
                     std::move(newButton),
                     std::move(modifyButton),
                     std::move(removeButton),

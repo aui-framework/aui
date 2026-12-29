@@ -368,12 +368,10 @@ AUI_ENTRY {
     /// [UI]
     window.setContainer(
         Centered {} += {
-          Vertical {} +=
-          {
+          Vertical {} += {
             Label { .text = "Hello, World!" },
             TextField {},
-            Button { .onClick = [] { ALogger::info("Test") << "Hello world!"; } } +=
-            {
+            Button { .onClick = [] { ALogger::info("Test") << "Hello world!"; } } += {
               Label { .text = "Click me" },
             },
           },

@@ -71,18 +71,14 @@ protected:
         ALayoutInflater::inflate(
             mWindow,
             Vertical {} += {
-              Centered {} +=
-              {
-                mContainer = Vertical {} +=
-                {
+              Centered {} += {
+                mContainer = Vertical {} += {
                   mView = _new<ViewMock>(),
                   Label { .text = "Some bullshit to complicate layout" },
                 },
-                mOverlay = Vertical { .modifier = ass::Expanding {} } +=
-                {
+                mOverlay = Vertical { .modifier = ass::Expanding {} } += {
                   SpacerExpanding {},
-                  Button { .onClick = [] {} } +=
-                  {
+                  Button { .onClick = [] {} } += {
                     Label { .text = "Another bullshit" },
                   },
                 },

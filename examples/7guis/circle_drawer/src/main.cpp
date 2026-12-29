@@ -224,18 +224,15 @@ public:
         setContent(
             *this,
             Vertical { .modifier = LayoutSpacing { 4_dp } } += {
-                Centered {} +=
-                {
+                Centered {} += {
                     Horizontal {} += {
-                        (Button { .onClick = [state] { state->history.undo(); } } +=
-                         {
+                        (Button { .onClick = [state] { state->history.undo(); } } += {
                              Label { .text = "Undo" },
                          }) AUI_LET {
                                 connect(AUI_REACT(state->history.nextAction != state->history.begin()),
                                         AUI_SLOT(it)::setEnabled);
                             },
-                        (Button { .onClick = [state] { state->history.redo(); } } +=
-                         {
+                        (Button { .onClick = [state] { state->history.redo(); } } += {
                              Label { .text = "Redo" },
                          }) AUI_LET {
                                 connect(AUI_REACT(state->history.nextAction != state->history.end()),

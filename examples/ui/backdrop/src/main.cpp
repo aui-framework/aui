@@ -81,10 +81,8 @@ AUI_ENTRY {
 
     window->setContents(headerWithContents(
         Centered {} += {
-          (Vertical { .modifier = Expanding {} } +=
-           {
-             (Centered {} +=
-              {
+          (Vertical { .modifier = Expanding {} } += {
+             (Centered {} += {
                 Icon { .url = ":logo.svg" } AUI_OVERRIDE_STYLE { FixedSize { 128_dp } },
               }) AUI_OVERRIDE_STYLE { FixedSize { 500_dp, {} } },
              AText::fromString(

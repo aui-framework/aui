@@ -48,8 +48,7 @@ JumpToCoordsWindow::JumpToCoordsWindow(_<FractalView> fractalView, AWindow* pare
             { "Im="_as, im },
             { "Scale="_as, scale },
           }) AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
-          Horizontal { .modifier = LayoutSpacing { 4_dp } } +=
-          {
+          Horizontal { .modifier = LayoutSpacing { 4_dp } } += {
             SpacerExpanding {},
             _new<AButton>("Jump").connect(
                 &AButton::clicked, this,

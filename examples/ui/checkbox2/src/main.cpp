@@ -36,26 +36,22 @@ _<AView> parentCheckBox(_<State> state) {
                   state->option1 = checked;
                   state->option2 = checked;
                   state->option3 = checked;
-              } } +=
-        {
+              } } += {
           Label { .text = "Select all" },
         },
         CheckBox {
           .checked = AUI_REACT(state->option1),
-          .onCheckedChange = [state](bool checked) { state->option1 = checked; } } +=
-        {
+          .onCheckedChange = [state](bool checked) { state->option1 = checked; } } += {
           Label { .text = "Option 1" },
         },
         CheckBox {
           .checked = AUI_REACT(state->option2),
-          .onCheckedChange = [state](bool checked) { state->option2 = checked; } } +=
-        {
+          .onCheckedChange = [state](bool checked) { state->option2 = checked; } } += {
           Label { .text = "Option 2" },
         },
         CheckBox {
           .checked = AUI_REACT(state->option3),
-          .onCheckedChange = [state](bool checked) { state->option3 = checked; } } +=
-        {
+          .onCheckedChange = [state](bool checked) { state->option3 = checked; } } += {
           Label { .text = "Option 3" },
         },
     };

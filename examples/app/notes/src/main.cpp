@@ -192,16 +192,14 @@ public:
                 .modifier = AUI_REACT(Modifier {} | Enabled { *state->dirty }),
                 .onClick = [state] { state->save(); },
             } += {
-                Horizontal {} +=
-                {
+                Horizontal {} += {
                   Icon { .url = ":img/save.svg" },
                   SpacerFixed { .space = 2_dp },
                   Label { .text = "Save" },
                 },
             };
         auto newButton = Button { .onClick = [state] { state->newNote(); } } += {
-            Horizontal {} +=
-            {
+            Horizontal {} += {
               Icon { .url = ":img/new.svg" },
               SpacerFixed { .space = 2_dp },
               Label { .text = "New Note" },
@@ -229,8 +227,7 @@ public:
         /// [scrollarea]
 
         auto sidebar = Vertical { .modifier = MinSize { 200_dp } } += {
-            Centered {} +=
-            {
+            Centered {} += {
               toolbar,
             },
             notes,
@@ -241,16 +238,14 @@ public:
                 .modifier = AUI_REACT(Modifier {} | Enabled { state->currentNote != nullptr }),
                 .onClick = [state] { state->deleteCurrentNote(); },
             } += {
-                Horizontal {} +=
-                {
+                Horizontal {} += {
                   Icon { .url = ":img/trash.svg" },
                   SpacerFixed { .space = 2_dp },
                   Label { .text = "Delete" },
                 },
             };
         auto editor = Vertical { .modifier = Modifier {} | Expanding {} | MinSize { 200_dp } } += {
-            Centered {} +=
-            {
+            Centered {} += {
               deleteButton,
             },
             Dynamic { .modifier = Expanding {}, .content = AUI_REACT(noteEditor(state->currentNote)) },

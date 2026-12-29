@@ -117,12 +117,9 @@ DevtoolsLayoutTab::DevtoolsLayoutTab(ASurface* targetWindow) : mTargetWindow(tar
     using namespace ass;
 
     setContents(
-        (Vertical {} +=
-         {
-           Horizontal {} +=
-           {
-             Button { .onClick = [this] { forceLayoutUpdate(); } } +=
-             {
+        (Vertical {} += {
+           Horizontal {} += {
+             Button { .onClick = [this] { forceLayoutUpdate(); } } += {
                Label { .text = "Force layout update" },
              },
              SpacerExpanding {},
@@ -131,8 +128,7 @@ DevtoolsLayoutTab::DevtoolsLayoutTab(ASurface* targetWindow) : mTargetWindow(tar
            ASplitter::Horizontal()
                    .withItems({
                      mViewHierarchyTree = _new<ATreeView>() AUI_OVERRIDE_STYLE { MinSize { 300_dp }, Expanding {} },
-                     Centered {} +=
-                     {
+                     Centered {} += {
                        mViewPropertiesView = _new<ViewPropertiesView>(nullptr),
                      },
                    })
