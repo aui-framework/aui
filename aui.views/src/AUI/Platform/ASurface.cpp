@@ -233,10 +233,11 @@ void ASurface::onPointerPressed(const APointerPressedEvent& event) {
         }
 
         if (currentFocusedView == focusCopy && mKeyboardPolicy == ATouchscreenKeyboardPolicy::SHOWN_IF_NEEDED) {
-            if (currentFocusedView && currentFocusedView->wantsTouchscreenKeyboard()) {
-                mKeyboardRequestedState = KeyboardRequest::SHOW;
-            } else {
+            if (!currentFocusedView || !currentFocusedView->wantsTouchscreenKeyboard()) {
                 mKeyboardRequestedState = KeyboardRequest::HIDE;
+            } else if (currentFocusedView->isPressed(event.pointerIndex)) {
+                // A tap on another control should not reopen a keyboard dismissed with Done.
+                mKeyboardRequestedState = KeyboardRequest::SHOW;
             }
         }
 

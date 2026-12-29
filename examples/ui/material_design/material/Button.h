@@ -4,6 +4,7 @@
 #include "Interaction.h"
 #include <AUI/ASS/Property/Stroke.h>
 #include <AUI/ASS/Property/Ripple.h>
+#include <AUI/ASS/Property/Visibility.h>
 
 namespace material {
 struct Button {
@@ -26,7 +27,8 @@ struct Button {
         auto shape = AShapeRoundedRectangle { layout::BUTTON_RADIUS };
         auto ink = style == Style::FILLED ? color::ON_PRIMARY : color::PRIMARY;
         auto padding = style == Style::TEXT ? layout::TEXT_BUTTON_PADDING : layout::BUTTON_PADDING;
-        auto face = aui::Modifier {} | FixedSize { {}, layout::BUTTON_HEIGHT } | Padding { 0_dp, padding };
+        auto face = aui::Modifier {} | Visibility::UNREACHABLE
+                    | FixedSize { {}, layout::BUTTON_HEIGHT } | Padding { 0_dp, padding };
         if (style == Style::FILLED) {
             face = face | SolidFill { color::PRIMARY, shape };
         } else if (style == Style::OUTLINED) {

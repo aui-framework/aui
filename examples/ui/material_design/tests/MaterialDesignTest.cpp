@@ -346,4 +346,37 @@ TEST_F(MaterialDesignTest, DiscardingTheFieldReleasesItsEditorDuringTransition) 
     EXPECT_TRUE(editor.expired());
 }
 
+TEST_F(MaterialDesignTest, ButtonCaptionAndPaddingPreserveEditorInput) {
+    auto window = _new<AWindow>("Focus", 360_dp, 180_dp);
+    auto field = aui::makeView(material::TextField { .label = "Name", .text = "" });
+    int clicks = 0;
+    auto button = aui::makeView(material::Button { .text = "Apply", .onClick = [&] { ++clicks; } });
+    aui::setContent(*window, aui::Vertical {} += {
+        field,
+        button,
+    });
+    window->show();
+    uitest::frame();
+
+    auto editor = _cast<AAbstractTextField>(field->getViews().back());
+    ASSERT_TRUE(editor);
+    auto press = [&](glm::vec2 point) {
+        window->onPointerPressed({ point });
+        window->onPointerReleased({ point });
+        uitest::frame();
+    };
+    press(editor->getCenterPointInWindow());
+    ASSERT_TRUE(editor->hasFocus());
+    window->onCharEntered(U'a');
+    press(button->getPositionInWindow() + glm::ivec2(2, 2));
+    EXPECT_TRUE(editor->hasFocus());
+    window->onCharEntered(U'b');
+    EXPECT_EQ(editor->getText(), "ab");
+
+    press(button->getCenterPointInWindow());
+    EXPECT_TRUE(editor->hasFocus());
+    window->onCharEntered(U'c');
+    EXPECT_EQ(editor->getText(), "abc");
+    EXPECT_EQ(clicks, 2);
+}
 }   // namespace

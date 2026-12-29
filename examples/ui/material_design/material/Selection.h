@@ -3,6 +3,7 @@
 
 #include "Interaction.h"
 #include <AUI/Animator/AnimatedState.h>
+#include <AUI/ASS/Property/Visibility.h>
 #include <AUI/Image/IDrawable.h>
 #include <AUI/Render/IRenderer.h>
 #include <AUI/Render/RenderHints.h>
@@ -65,10 +66,13 @@ inline _<AViewContainer> selection(
                   | ACursor::POINTER | Clickable { .interactionSource = interactions, .onClick = std::move(onClick) };
     return aui::Horizontal { .modifier = AUI_REACT(action | *modifier) } += {
         aui::View {
-            .modifier = aui::Modifier {} | FixedSize { layout::TOUCH_TARGET }
+            .modifier = aui::Modifier {} | Visibility::UNREACHABLE | FixedSize { layout::TOUCH_TARGET }
                         | AUI_REACT(Mark { shape, *progress, check, stateLayer(color::PRIMARY, *interactions) }),
         },
-        aui::Label { .modifier = textAppearance(typography::BODY_LARGE), .text = std::move(label) },
+        aui::Label {
+            .modifier = textAppearance(typography::BODY_LARGE) | Visibility::UNREACHABLE,
+            .text = std::move(label),
+        },
     };
 }
 }   // namespace detail

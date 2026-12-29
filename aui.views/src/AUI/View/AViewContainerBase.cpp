@@ -354,9 +354,6 @@ void AViewContainerBase::onPointerPressed(const APointerPressedEvent& event) {
         return;
     }
 
-    // discard focus chain target for proper updating of focus chain targets when moving from child to parent
-    mFocusChainTarget.reset();
-
     auto p = getViewAt(event.position);
     if (p && p->enabled()) {
         mPointerEventsMapping.push_back(
@@ -367,13 +364,13 @@ void AViewContainerBase::onPointerPressed(const APointerPressedEvent& event) {
                 return;
             }
 
-            // updating focus chain targets for views between p and first (maybe indirect) parent view of p that
-            // captures focus
+            // A press on a passive decoration must leave the current editor's key route intact.
+            // Rebuild the entire path, since a previously focused branch can still remember its own child.
+            if (auto container = _cast<AViewContainerBase>(p)) {
+                container->setFocusChainTarget({});
+            }
             auto childView = p;
             for (auto view = p->getParent(); view; view = view->getParent()) {
-                if (view->focusChainTarget() == childView) {
-                    break;
-                }
                 view->setFocusChainTarget(childView);
                 childView = aui::ptr::shared_from_this(view);
             }
