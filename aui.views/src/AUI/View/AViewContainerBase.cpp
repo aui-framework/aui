@@ -271,12 +271,7 @@ void AViewContainerBase::releaseView(AView& view) noexcept {
     if (view.mParent == this) {
         view.mParent = nullptr;
         mPointerEventsMapping.removeIf([&](const auto& entry) { return entry.targetView.lock().get() == &view; });
-        if (view.isPressed()) {
-            view.onClickPrevented();
-        }
-        if (view.isMouseEntered()) {
-            view.onMouseLeave();
-        }
+        view.cancelPointerInput();
     }
 }
 

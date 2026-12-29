@@ -5,6 +5,7 @@
 #include <AUI/ASS/Property/Ripple.h>
 #include <AUI/UITest.h>
 #include <AUI/Util/Declarative/Containers.h>
+#include <AUI/Util/Declarative/Layout.h>
 
 namespace {
 class UIGestureLifecycleTest : public testing::UITest {
@@ -185,4 +186,78 @@ TEST_F(UIGestureLifecycleTest, ChildAdoptsEnabledStateOfNewParent) {
     EXPECT_FALSE(added->enabled());
     panel->removeView(added);
     EXPECT_TRUE(added->enabled());
+}
+
+TEST_F(UIGestureLifecycleTest, ChangingOnlyHitVisibilityInvalidatesCachedAncestors) {
+    auto root = aui::Stacked {} += {
+        aui::Stacked {} += {
+            aui::View { .modifier = ass::FixedSize { 64_px } },
+        },
+    };
+    root->layout({}, { 64, 64 });
+    auto leaf = root->getViewAtRecursive({ 8, 8 });
+    ASSERT_NE(leaf, nullptr);
+    ASSERT_TRUE(root->consumesClick({ 8, 8 }));
+    leaf->setVisibility(Visibility::UNREACHABLE);
+    EXPECT_FALSE(root->consumesClick({ 8, 8 }));
+    leaf->setVisibility(Visibility::INVISIBLE);
+    EXPECT_TRUE(root->consumesClick({ 8, 8 }));
+    leaf->setVisibility(Visibility::CONSUME_SPACE_ONLY);
+    EXPECT_FALSE(root->consumesClick({ 8, 8 }));
+    leaf->setVisibility(Visibility::VISIBLE);
+    EXPECT_TRUE(root->consumesClick({ 8, 8 }));
+}
+
+TEST_F(UIGestureLifecycleTest, LosingHitVisibilityCancelsTheGestureEvenIfRestoredBeforeRelease) {
+    window->onPointerMove(point, {});
+    window->onPointerPressed({ point });
+    ASSERT_TRUE(source->hovered());
+    ASSERT_TRUE(source->pressed());
+    child->setVisibility(Visibility::INVISIBLE);
+    EXPECT_TRUE(source->pressed());
+    child->setVisibility(Visibility::UNREACHABLE);
+    EXPECT_FALSE(source->hovered());
+    EXPECT_FALSE(source->pressed());
+    EXPECT_FALSE(ripple->isRunning());
+    child->setVisibility(Visibility::VISIBLE);
+    window->onPointerReleased({ point });
+    EXPECT_EQ(*clicks, 0);
+    using enum aui::Interaction::Type;
+    EXPECT_THAT(*gestures, testing::ElementsAre(PRESS, CANCEL));
+}
+
+TEST_F(UIGestureLifecycleTest, OmittingAPressedPlaceableCancelsTheGesture) {
+    auto visible = _new<AProperty<bool>>(true);
+    panel->removeView(child);
+    auto host = aui::Layout {
+        .measure = [visible](const aui::MeasureScope& scope) {
+            const auto [button] = scope.measure<1>();
+            return scope.layout(button.size(), [=](const auto& place) {
+                if (**visible) {
+                    place(button);
+                }
+            });
+        },
+    } += {
+        child,
+    };
+    panel->addView(host);
+    uitest::frame();
+    point = child->getCenterPointInWindow();
+    window->onPointerMove(point, {});
+    window->onPointerPressed({ point });
+    ASSERT_TRUE(source->hovered());
+    ASSERT_TRUE(source->pressed());
+    *visible = false;
+    uitest::frame();
+    EXPECT_FALSE(source->hovered());
+    EXPECT_FALSE(source->pressed());
+    EXPECT_FALSE(ripple->isRunning());
+    *visible = true;
+    uitest::frame();
+    window->onPointerReleased({ point });
+    EXPECT_EQ(*clicks, 0);
+    window->onPointerPressed({ point });
+    window->onPointerReleased({ point });
+    EXPECT_EQ(*clicks, 1);
 }

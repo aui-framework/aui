@@ -865,12 +865,8 @@ public:
     [[nodiscard]]
     virtual bool wantsTouchscreenKeyboard();
 
-    /**
-     * @see AView::mPlacement
-     */
-    void setSkipUntilLayoutUpdate(bool skip) {
-        mPlacement = skip ? PlacementState::OMITTED : PlacementState::PLACED;
-    }
+    /** Omitted children stop receiving pointer input until placed again. */
+    void setSkipUntilLayoutUpdate(bool skip);
 
     /**
      * @brief Set floating value for AText.
@@ -1208,6 +1204,8 @@ protected:
     virtual void commitStyle();
 
 private:
+    void cancelPointerInput();
+
     /**
      * @brief Asks our surface to lay this view out as a layout root.
      * @return true if the surface accepted the request, i.e. the request doesn't have to travel up the hierarchy.

@@ -710,12 +710,7 @@ void AView::updateEnableState() {
 
     mEnabled = newEnabled;
     if (!mEnabled) {
-        if (isPressed()) {
-            onClickPrevented();
-        }
-        if (isMouseEntered()) {
-            onMouseLeave();
-        }
+        cancelPointerInput();
         if (mModifierState && mModifierState->interactions) {
             auto binding = mModifierState->interactions;
             binding->reset();
@@ -986,6 +981,15 @@ void AView::setExtraStylesheet(AStylesheet&& extraStylesheet) {
     invalidateAssHelper();
 }
 
+void AView::cancelPointerInput() {
+    if (isPressed()) {
+        onClickPrevented();
+    }
+    if (isMouseEntered()) {
+        onMouseLeave();
+    }
+}
+
 void AView::onClickPrevented() {
     auto pressed = std::move(mPressed);
     if (mModifierState && mModifierState->interactions) {
@@ -1012,6 +1016,17 @@ void AView::onViewGraphSubtreeChanged() {
     emit viewGraphSubtreeChanged;
 }
 
+void AView::setSkipUntilLayoutUpdate(bool skip) {
+    const auto placement = skip ? PlacementState::OMITTED : PlacementState::PLACED;
+    if (std::exchange(mPlacement, placement) == placement) {
+        return;
+    }
+    AUI_NULLSAFE(mParent)->invalidateHitTest();
+    if (skip) {
+        cancelPointerInput();
+    }
+}
+
 void AView::setVisibility(Visibility visibility) noexcept {
     if (mVisibility == visibility) {
         return;
@@ -1021,7 +1036,15 @@ void AView::setVisibility(Visibility visibility) noexcept {
         markLayoutContributionChanged();
     }
     redraw();
-    emit mVisibilityChanged(visibility);
+    if ((visibility & Visibility::FLAG_CONSUME_CLICKS) != (prev & Visibility::FLAG_CONSUME_CLICKS)) {
+        AUI_NULLSAFE(mParent)->invalidateHitTest();
+        if (!(visibility & Visibility::FLAG_CONSUME_CLICKS)) {
+            cancelPointerInput();
+        }
+    }
+    if (mVisibility == visibility) {
+        emit mVisibilityChanged(visibility);
+    }
 }
 
 namespace aui::view::impl {
