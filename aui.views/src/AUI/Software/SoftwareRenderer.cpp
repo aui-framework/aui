@@ -75,7 +75,8 @@ struct BrushHelper {
         } else {
             // faster method
             const auto& image = textureHelper->texture->getImage();
-            const auto pixel = glm::uvec2{ x, y } - glm::uvec2(position);
+            // A clipped texture can start outside the viewport. Subtract the signed origin first.
+            const auto pixel = glm::uvec2(glm::ivec2(x, y) - glm::ivec2(position));
             if (glm::any(glm::greaterThanEqual(pixel, image.size()))) {
                 return;   // the rectangle is rounded to pixels and may be larger than the image
             }
