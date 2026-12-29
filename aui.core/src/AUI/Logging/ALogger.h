@@ -18,6 +18,7 @@
 #include <AUI/Util/ARaiiHelper.h>
 #include "AUI/Thread/AMutex.h"
 #include "AUI/IO/AFileOutputStream.h"
+#include <atomic>
 #include <memory>
 #include <vector>
 #include <fmt/format.h>
@@ -61,19 +62,36 @@ class AString;
  */
 class API_AUI_CORE ALogger final {
 public:
+    /// Ordered from least to most verbose. FATAL logs a message without terminating the process.
     enum Level {
-        INFO,
-        WARN,
+        OFF,
+        FATAL,
         ERR,
+        WARN,
+        INFO,
         DEBUG,
         TRACE,
     };
+
+    /**
+     * @brief Sets the most verbose level to emit for an exact, case-sensitive tag across all threads.
+     * @details Affects sinks, the log file and platform output. Overrides ALOG_DEBUG and ALOG_TRACE defaults.
+     * Set OFF to silence a tag entirely. For example, to keep only errors and fatal messages:
+     * ```cpp
+     * ALogger::setLogLevel("Performance", ALogger::ERR);
+     * ```
+     */
+    static void setLogLevel(AStringView tag, Level level);
+
+    /// Restores the default behaviour for this tag.
+    static void resetLogLevel(AStringView tag);
 
     struct LogWriter {
     private:
         ALogger& mLogger;
         Level mLevel;
         AStringView mPrefix;
+        bool mEnabled;
         struct Buffer {
         private:
             struct StackBuffer {
@@ -168,10 +186,15 @@ public:
         }
 
     public:
-        LogWriter(ALogger& logger, Level level, AStringView prefix)
-          : mLogger(logger), mLevel(level), mPrefix(std::move(prefix)) {}
+        LogWriter(ALogger& logger, Level level, AStringView prefix, bool enabledByDefault = true)
+          : mLogger(logger), mLevel(level), mPrefix(prefix), mEnabled(isEnabled(prefix, level, enabledByDefault)) {}
+
+        explicit operator bool() const noexcept { return mEnabled; }
 
         ~LogWriter() {
+            if (!mEnabled) {
+                return;
+            }
             mBuffer.write(0);   // null terminator
             auto s = mBuffer.str();
             mLogger.log(mLevel, mPrefix, s);
@@ -179,6 +202,9 @@ public:
 
         template <typename T>
         LogWriter& operator<<(const T& t) noexcept {
+            if (!mEnabled) {
+                return *this;
+            }
             // avoid usage of std::ostream because it's expensive
             if constexpr (std::is_constructible_v<std::string_view, T>) {
                 std::string_view stringView(t);
@@ -250,6 +276,19 @@ public:
         AStringView prefix;
         AStringView message;
     };
+
+    using Filter = std::function<bool(const Entry&)>;
+
+    /**
+     * @brief Retains only matching entries before dispatch to any destination. Pass nullptr to clear.
+     * @details Called concurrently on logging threads after the tag check. The filter must not throw or log.
+     * ```cpp
+     * ALogger::global().setFilter([](const ALogger::Entry& entry) {
+     *     return entry.prefix != "Performance" || !entry.message.startsWith("Execution of a task took ");
+     * });
+     * ```
+     */
+    void setFilter(Filter filter);
 
     /**
      * @brief Destination of log entries, like a sink of spdlog.
@@ -333,7 +372,7 @@ public:
                 auto path = mLogFile->path();
                 mLogFile.reset();
                 lock.unlock();
-                log(WARN, "Logger", AStringView(fmt::format("Unable to reopen file {}: {}", path, e.getMessage())));
+                log(WARN, "Logger") << fmt::format("Unable to reopen file {}: {}", path, e.getMessage());
             }
         };
         if (!mLogFile || !mLogFile->nativeHandle()) {
@@ -345,6 +384,7 @@ public:
         action();
     }
 
+    static LogWriter fatal(AStringView str) { return { global(), FATAL, str }; }
     static LogWriter info(AStringView str) { return { global(), INFO, str }; }
     static LogWriter warn(AStringView str) { return { global(), WARN, str }; }
     static LogWriter err(AStringView str) { return { global(), ERR, str }; }
@@ -362,12 +402,14 @@ private:
     AOptional<AFileOutputStream> mLogFile;
     AMutex mLogSync;
     AMutexWrapper<std::vector<_<ISink>>> mSinks;
+    _<Filter> mFilter;   // guarded by mSinks
     _<ISink> mLegacySink;   // guarded by mSinks
 
-    bool mDebug = AUI_DEBUG;
+    std::atomic_bool mDebug = AUI_DEBUG;
     bool mTrace = isTraceImpl();
 
     static bool isTraceImpl();
+    static bool isEnabled(AStringView tag, Level level, bool enabledByDefault);
 
     void setLogFileImpl(AString path);
 
@@ -417,11 +459,11 @@ struct fmt::formatter<glm::vec<L, T, Q>> {
 private:
 };
 
-#define ALOG_DEBUG(str)              \
-    if (ALogger::global().isDebug()) \
-    ALogger::debug(str)
-#define ALOG_TRACE(str)              \
-    if (ALogger::global().isTrace()) \
-    ALogger::trace(str)
+#define AUI_LOG_IF_ENABLED(tag, level, enabledByDefault)                                         \
+    if (const auto& auiLogTag = (tag);                                                          \
+        auto auiLogWriter = ALogger::LogWriter(ALogger::global(), level, auiLogTag, enabledByDefault)) \
+    auiLogWriter
+#define ALOG_DEBUG(str) AUI_LOG_IF_ENABLED(str, ALogger::DEBUG, ALogger::global().isDebug())
+#define ALOG_TRACE(str) AUI_LOG_IF_ENABLED(str, ALogger::TRACE, ALogger::global().isTrace())
 
 #include <AUI/Traits/strings.h>

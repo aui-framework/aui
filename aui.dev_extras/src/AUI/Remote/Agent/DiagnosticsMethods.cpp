@@ -23,6 +23,8 @@ constexpr std::size_t LOG_CAPACITY = 2000;
 
 const char* levelName(ALogger::Level level) {
     switch (level) {
+        case ALogger::OFF: return "off";
+        case ALogger::FATAL: return "fatal";
         case ALogger::INFO: return "info";
         case ALogger::WARN: return "warn";
         case ALogger::ERR: return "error";
@@ -52,7 +54,7 @@ public:
         std::lock_guard lock(mMutex);
         aui::impl::JsonArray entries;
         for (const auto& e : mEntries) {
-            if (e.seq < since || (maxLevel && int(e.level) > int(*maxLevel))) {
+            if (e.seq < since || (maxLevel && e.level > *maxLevel)) {
                 continue;
             }
             entries.push_back(AJson {
@@ -90,22 +92,23 @@ private:
 void registerDiagnosticsMethods(JsonRpcDispatcher& dispatcher) {
     auto buffer = std::make_shared<LogBuffer>();
 
-    // params: since? (the `next` of the previous call), level? (error|warn|info|debug|trace: the most verbose to
-    //         include, default debug), limit? (default 200)
+    // params: since? (the `next` of the previous call), level? (fatal|error|warn|info|debug|trace: the most verbose to
+    //         include, default all), limit? (default 200)
     dispatcher.registerMethod("diag.log", JsonRpcDispatcher::SyncHandler([buffer](const AJson& params) {
         const std::uint64_t since = params.containsOpt("since") ? std::uint64_t(params["since"].asInt()) : 0;
         const std::size_t limit = params.containsOpt("limit") ? std::size_t(std::max(0, params["limit"].asInt())) : 200;
         AOptional<ALogger::Level> level;
         if (auto l = params.containsOpt("level")) {
             const auto name = l->asString().lowercase();
-            if (name == "error") level = ALogger::ERR;
+            if (name == "fatal") level = ALogger::FATAL;
+            else if (name == "error") level = ALogger::ERR;
             else if (name == "warn") level = ALogger::WARN;
             else if (name == "info") level = ALogger::INFO;
             else if (name == "debug") level = ALogger::DEBUG;
             else if (name == "trace") level = ALogger::TRACE;
             else {
                 throw RpcException(rpc_code::INVALID_PARAMS, "unknown level: " + name,
-                                   "error, warn, info, debug or trace");
+                                   "fatal, error, warn, info, debug or trace");
             }
         }
         return buffer->query(since, level, limit);
