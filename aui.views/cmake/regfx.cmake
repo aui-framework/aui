@@ -12,7 +12,7 @@
 option(AUI_REGFX "Build the regfx renderer (Vulkan, D3D12, Metal, OpenGL, OpenGL ES)" ON)
 set(AUI_REGFX_URL "https://github.com/aui-framework/regfx" CACHE STRING
     "Where to get regfx from: a git URL, or a path to a local checkout (e.g. ../aui-regfx)")
-set(AUI_REGFX_VERSION "ec9b9c6d289d4fa02f44e40a0f2c719b2a91eb74" CACHE STRING "A tag, a branch or a commit of regfx")
+set(AUI_REGFX_VERSION "a7727e1341278ea09c6e6efa343862f7733e703f" CACHE STRING "A tag, a branch or a commit of regfx")
 
 if (NOT AUI_REGFX)
     get_target_property(_aui_views_srcs aui.views SOURCES)
