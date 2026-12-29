@@ -10,15 +10,23 @@
 #include "Loader.h"
 #include "gl.h"
 
+#include <string_view>
+
 namespace {
 bool gEs = false;
 }
 
 void gl::load(LoadProc loader, bool es) {
     gladLoadGLLoader(loader);
-    // sampler objects are core in OpenGL ES 3.0, but glad takes them for OpenGL 3.3 and leaves them null there
-    if (!glad_glBindSampler) {
-        glad_glBindSampler = reinterpret_cast<PFNGLBINDSAMPLERPROC>(loader("glBindSampler"));
+    // In glad's OpenGL API the core functions of OpenGL ES 3.0 (i.e., glClearDepthf, instanced draws, uniform
+    // buffers, samplers) are spread over later desktop versions and extensions, so they stay null on an ES context.
+    // Take them by the GLES2 API, which shares the storage, as the platform implementations did before regfx.
+    if (glGetString) {
+        if (const char* version = reinterpret_cast<const char*>(glGetString(GL_VERSION))) {
+            if (std::string_view(version).find("OpenGL ES") != std::string_view::npos) {
+                gladLoadGLES2Loader(loader);
+            }
+        }
     }
     setES(es);
 }
