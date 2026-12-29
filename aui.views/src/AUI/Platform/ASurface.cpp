@@ -508,10 +508,8 @@ void ASurface::applyPendingLayoutRoots() {
     AUI_ASSERTX(aui::view::detail::renderingDepth == 0, "Layout during rendering is forbidden");
 #endif
     std::unique_lock guard(mLayoutGuard);
-#if AUI_DEBUG
     ++aui::view::detail::layoutDepth;
     AUI_DEFER { --aui::view::detail::layoutDepth; };
-#endif
     APerformanceSection section("layout roots update");
     for (const auto& weak : std::exchange(mPendingLayoutRoots, {})) {
         auto view = weak.lock();
@@ -587,9 +585,9 @@ void ASurface::prepareFrame(IRenderer& renderer) {
 void ASurface::render(ARenderContext context) {
 #if AUI_DEBUG
     AUI_ASSERTX(aui::view::detail::layoutDepth == 0, "Rendering during layout is forbidden");
+#endif
     ++aui::view::detail::renderingDepth;
     AUI_DEFER { --aui::view::detail::renderingDepth; };
-#endif
     APerformanceSection root("render");
     currentWindowStorage() = this;
 #if AUI_PLATFORM_IOS || AUI_PLATFORM_ANDROID

@@ -184,6 +184,25 @@ TEST_P(UIIme, CaretQueryDoesNotApplyPendingLayout) {
     EXPECT_EQ(mEditor->imeCaretRect(), previous);
 }
 
+TEST_P(UIIme, ConnectingDuringParentLayoutDefersCaretUntilGeometryIsStable) {
+    auto state = _new<NativeState>();
+    bool connected = false;
+    AAbstractSignal::AutoDestroyedConnection onGeometryChanged {
+        AObject::connect(mView->geometryChanged, mWindow, [&] {
+            mConnection->setServer(std::make_unique<ControlledIme>(mConnection, state));
+            EXPECT_FALSE(state->lastCaret);
+            connected = true;
+        }),
+    };
+    mView->setCustomStyle({ FixedSize { 300_px, 100_px } });
+    mWindow->requestLayout();
+    mWindow->applyPendingLayout();
+    ASSERT_TRUE(connected);
+    mConnection->updateCaret();
+    ASSERT_TRUE(state->lastCaret);
+    EXPECT_EQ(*state->lastCaret, mEditor->imeCaretRect());
+}
+
 TEST_P(UIIme, InitialNativeCaretMatchesFirstPaint) {
     auto view = GetParam() == EditorKind::FIELD ? _<AView>(_new<ATextField>()) : _<AView>(_new<ATextArea>());
     auto& editor = dynamic_cast<AAbstractTypeable&>(*view);
@@ -229,6 +248,45 @@ TEST_P(UIIme, CommitReplacesOriginalSelectionOnce) {
     EXPECT_EQ(mEditor->selection(), (ACursorSelectable::Selection { 4, 4 }));
     EXPECT_EQ(mChanging, 1);
     EXPECT_EQ(mChanged, 0);
+}
+
+TEST_P(UIIme, ExplicitReplacementIsIndependentOfTheSelection) {
+    mEditor->setSelection(6);
+    ASSERT_TRUE(mConnection->commit("B", AImeConnection::Selection { 1, 2 }));
+    EXPECT_EQ(mEditor->getText(), "aB中🙂cd");
+    EXPECT_EQ(mEditor->selection(), (AImeConnection::Selection { 2, 2 }));
+    EXPECT_EQ(mChanging, 1u);
+}
+
+TEST_P(UIIme, EmptyExplicitReplacementDeletesOnlyTheRequestedRange) {
+    ASSERT_TRUE(mConnection->commit("", AImeConnection::Selection { 3, 5 }));
+    EXPECT_EQ(mEditor->getText(), "ab中d");
+    EXPECT_EQ(mEditor->selection(), (AImeConnection::Selection { 3, 3 }));
+    EXPECT_EQ(mChanging, 1u);
+}
+
+TEST_P(UIIme, ExplicitReplacementIsAtomicOnCancelAndRejection) {
+    const AImeConnection::Selection range { 1, 2 };
+    mEditor->setMaxTextLength(6);
+    mConnection->preedit({ U"preview", 7, {} }, range);
+    EXPECT_EQ(mEditor->getText(), "ab中🙂cd");
+    EXPECT_EQ(mConnection->surrounding()->replacement, range);
+    mConnection->cancel();
+    EXPECT_EQ(mEditor->getText(), "ab中🙂cd");
+    EXPECT_EQ(mEditor->selection(), (AImeConnection::Selection { 2, 4 }));
+    EXPECT_FALSE(mConnection->commit("long", range));
+    EXPECT_EQ(mEditor->getText(), "ab中🙂cd");
+    EXPECT_EQ(mEditor->selection(), (AImeConnection::Selection { 2, 4 }));
+    EXPECT_EQ(mChanging, 0u);
+}
+
+TEST_P(UIIme, ExplicitReplacementSurvivesPreeditUpdates) {
+    mConnection->preedit({ U"first", 5, {} }, AImeConnection::Selection { 3, 5 });
+    mConnection->preedit({ U"second", 6, {} });
+    mConnection->preedit({});
+    ASSERT_TRUE(mConnection->commit("文"));
+    EXPECT_EQ(mEditor->getText(), "ab中文d");
+    EXPECT_EQ(mChanging, 1u);
 }
 
 TEST_P(UIIme, PreeditEndDoesNotLosePendingReplacement) {
@@ -395,6 +453,18 @@ TEST_F(UIImeField, PasswordDoesNotExposeSurroundingTextAndReadonlyRejectsCommit)
 }
 
 class UIImeArea : public testing::UITest {};
+
+TEST_F(UIImeArea, CrLfCountsAsOneLineBreakForLengthLimitAndCursor) {
+    auto area = _new<ATextArea>();
+    area->setMaxTextLength(3);
+    auto connection = AImeConnection::create(area);
+    ASSERT_TRUE(connection->commit("a\r\nb"));
+    EXPECT_EQ(area->getText(), "a\nb");
+    EXPECT_EQ(connection->surrounding()->cursor, 3u);
+    area->setMaxTextLength(4);
+    ASSERT_TRUE(connection->commit("X"));
+    EXPECT_EQ(area->getText(), "a\nbX");
+}
 
 TEST_F(UIImeArea, CaretStaysVisibleInScrollAreaDuringPreeditAndResize) {
     auto area = _new<ATextArea>();

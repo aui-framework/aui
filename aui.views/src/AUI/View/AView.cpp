@@ -41,10 +41,8 @@
 #include <AUI/Util/Factory.h>
 #include <AUI/View/ALabel.h>
 
-#if AUI_DEBUG
 thread_local unsigned aui::view::detail::layoutDepth = 0;
 thread_local unsigned aui::view::detail::renderingDepth = 0;
-#endif
 
 // windows.h
 #undef max
@@ -602,10 +600,8 @@ void AView::layout(int x, int y, int w, int h) {
     auto oldPosition = mPosition;
     auto oldSize = mSize;
     {
-#if AUI_DEBUG
         ++aui::view::detail::layoutDepth;
         AUI_DEFER { --aui::view::detail::layoutDepth; };
-#endif
         setPosition({ x, y });
         setSize({ w, h });
         {
@@ -856,9 +852,9 @@ void AView::markPixelDataInvalid(ARect<int> invalidArea) {
                 AUI_DEFER { mRenderToTexture->rendererInterface->end(renderer); };
 #if AUI_DEBUG
                 AUI_ASSERTX(aui::view::detail::layoutDepth == 0, "Rendering during layout is forbidden");
+#endif
                 ++aui::view::detail::renderingDepth;
                 AUI_DEFER { --aui::view::detail::renderingDepth; };
-#endif
 
                 ARenderContext contextOfTheView {
                     .clippingRects =

@@ -135,8 +135,8 @@ public:
     virtual void emitTextChanging(const AString& text) = 0;
     virtual void emitActionButtonPressed() = 0;
 
-    void imePreedit(AImeConnection::Preedit preedit) override;
-    bool imeCommit(AString text) override;
+    void imePreedit(AImeConnection::Preedit preedit, AOptional<Selection> replacement) override;
+    bool imeCommit(AString text, AOptional<Selection> replacement) override;
     void imeCancel() override;
     AOptional<AImeConnection::Surrounding> imeSurrounding() const override;
     bool imeDeleteSurrounding(int offset, unsigned count) override;
@@ -271,6 +271,7 @@ private:
     bool mTextChangedFlag = false;
     bool mIsCopyable = true;
     AOptional<Composition> mComposition;
+    Selection imeReplacement() const { return mComposition ? mComposition->replacement : selection(); }
 
 private:
     static _<ATimer> blinkTimer();

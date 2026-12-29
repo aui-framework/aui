@@ -12,15 +12,12 @@
 #pragma once
 
 /**
- * Debug-only nesting depths of the layout and rendering phases on the current thread, used to assert that the two
- * phases never overlap.
+ * Layout and rendering depths on the UI thread. Native caret updates wait until both phases have ended.
  *
  * These are namespace-scope variables rather than static members of AView: MSVC rejects thread_local data in a
  * dllexport class (C2492). They are internal to aui.views and not exported.
  */
 namespace aui::view::detail {
-#if AUI_DEBUG
 extern thread_local unsigned layoutDepth;
 extern thread_local unsigned renderingDepth;
-#endif
 }   // namespace aui::view::detail

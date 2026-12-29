@@ -14,10 +14,22 @@
 #include <AUI/Util/AAssertionFailedException.h>
 #include <AUI/Util/UIBuildingHelpers.h>
 
-#if AUI_DEBUG
 namespace {
 class UIFramePhaseTest : public testing::UITest {};
 
+TEST_F(UIFramePhaseTest, BeforeFrameQueueReceivesWindowRendererOnFirstFrame) {
+    bool called = false;
+    const auto window = _new<AWindow>();
+    window->beforeFrameQueue().enqueue([&](IRenderer& renderer) {
+        EXPECT_EQ(renderer.getWindow(), window.get());
+        called = true;
+    });
+    window->show();
+    window->redraw();
+    EXPECT_TRUE(called);
+}
+
+#if AUI_DEBUG
 TEST_F(UIFramePhaseTest, RejectsRenderingDuringLayout) {
     auto window = _new<AWindow>();
     class RenderDuringLayout : public AView {
@@ -60,5 +72,5 @@ TEST_F(UIFramePhaseTest, RejectsLayoutDuringRendering) {
     window->redraw();
     EXPECT_TRUE(attempted);
 }
-}   // namespace
 #endif
+}   // namespace

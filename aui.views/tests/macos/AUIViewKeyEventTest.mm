@@ -13,6 +13,8 @@
 #include <AUI/UITest.h>
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Platform/AInput.h>
+#include <AUI/Util/UIBuildingHelpers.h>
+#include <AUI/View/ATextField.h>
 // Cocoa defines the Nil macro that breaks range-v3; keep it after AUI headers
 #import <Cocoa/Cocoa.h>
 #include "AUI/Platform/macos/AUIView.h"
@@ -154,4 +156,36 @@ TEST_F(AUIViewKeyEventTest, OtherCommandsEnterNoText) {
     [mView doCommandBySelector:@selector(moveLeft:)];
     [mView doCommandBySelector:@selector(deleteBackward:)];
     EXPECT_TRUE(mWindow->chars.empty());
+}
+
+TEST(AUIViewInputClient, ReplacesUtf16RangeWithoutMovingOrDeletingTheOriginalSelectionDuringPreedit) {
+    if (!std::getenv("AUI_TEST_REAL_WINDOWS")) {
+        GTEST_SKIP() << "Opens a real window; set AUI_TEST_REAL_WINDOWS=1 to run";
+    }
+    AWindow::setWindowManager<AWindowManager>();
+    AUI_DEFER { AWindow::destroyWindowManager(); };
+    auto window = _new<AWindow>("AppKit IME", 320_px, 100_px);
+    auto field = _new<ATextField>();
+    window->setContents(declarative::Stacked { field, });
+    window->show();
+    AUI_DEFER { window->close(); };
+    window->setFocusedView(field);
+    ASSERT_TRUE(window->imeConnection());
+    auto view = static_cast<AUIView*>([static_cast<NSWindow*>(window->nativeHandle()) contentView]);
+    field->setText("🙂bc");
+    field->setSelection(3);
+    field->setMaxTextLength(3);
+    const auto range = NSMakeRange(2, 1);
+    [view setMarkedText:@"漢🙂" selectedRange:NSMakeRange(1, 2) replacementRange:range];
+    EXPECT_TRUE(NSEqualRanges(view.markedRange, NSMakeRange(2, 3)));
+    EXPECT_TRUE(NSEqualRanges(view.selectedRange, NSMakeRange(3, 2)));
+    EXPECT_EQ(field->getText(), "🙂bc");
+    window->imeConnection()->cancel();
+    EXPECT_FALSE(view.hasMarkedText);
+    EXPECT_TRUE(NSEqualRanges(view.selectedRange, NSMakeRange(4, 0)));
+    [view insertText:@"long" replacementRange:range];
+    EXPECT_EQ(field->getText(), "🙂bc");
+    [view insertText:@"B" replacementRange:range];
+    EXPECT_EQ(field->getText(), "🙂Bc");
+    EXPECT_TRUE(NSEqualRanges(view.selectedRange, NSMakeRange(3, 0)));
 }

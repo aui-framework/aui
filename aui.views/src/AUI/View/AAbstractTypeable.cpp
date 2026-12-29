@@ -454,14 +454,15 @@ void AAbstractTypeable::cancelImeComposition() {
     }
 }
 
-void AAbstractTypeable::imePreedit(AImeConnection::Preedit preedit) {
+void AAbstractTypeable::imePreedit(AImeConnection::Preedit preedit, AOptional<Selection> replacement) {
     if (!imeIsEditable()) {
         return;
     }
-    if (!mComposition) {
-        mComposition.emplace(Composition { .replacement = selection() });
+    const auto range = replacement.valueOr(imeReplacement());
+    if (replacement && (range.begin > range.end || range.end > length())) {
+        return;
     }
-    mComposition->preedit = std::move(preedit);
+    mComposition.emplace(Composition { .preedit = std::move(preedit), .replacement = range });
     onImeCompositionChanged();
     updateCursorBlinking();
 }
@@ -474,19 +475,20 @@ void AAbstractTypeable::imeCancel() {
     onImeCompositionChanged();
 }
 
-bool AAbstractTypeable::imeCommit(AString text) {
+bool AAbstractTypeable::imeCommit(AString text, AOptional<Selection> replacement) {
     if (!imeIsEditable()) {
         return false;
     }
-    if (!mIsMultiline) {
-        text.erase(std::remove_if(text.begin(), text.end(), [](char c) { return c == '\n' || c == '\r'; }),
-                   text.end());
-    }
-    if (text.empty()) {
+    const bool deleting = text.empty() && replacement && !replacement->empty();
+    // Count the same characters that the editor stores. ATextArea discards CR when building its entries.
+    text.erase(std::remove_if(text.begin(), text.end(), [this](char c) {
+        return c == '\r' || (!mIsMultiline && c == '\n');
+    }), text.end());
+    if (text.empty() && !deleting) {
         imeCancel();
         return true;
     }
-    const auto range = mComposition ? mComposition->replacement : selection();
+    const auto range = replacement.valueOr(imeReplacement());
     const auto count = text.utf8().length();
     const auto size = length();
     imeCancel();
@@ -512,7 +514,9 @@ AOptional<AImeConnection::Surrounding> AAbstractTypeable::imeSurrounding() const
     if (isPasswordField()) {
         return std::nullopt;
     }
-    return AImeConnection::Surrounding { getText(), mCursorIndex, mCursorSelection.valueOr(mCursorIndex) };
+    return AImeConnection::Surrounding {
+        getText(), mCursorIndex, mCursorSelection.valueOr(mCursorIndex), imeReplacement(),
+    };
 }
 
 bool AAbstractTypeable::imeDeleteSurrounding(int offset, unsigned count) {

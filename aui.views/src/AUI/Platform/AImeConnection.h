@@ -53,6 +53,8 @@ public:
         AString text;
         size_t cursor = 0;
         size_t anchor = 0;
+        /** @brief Committed range covered by the preedit, or the current selection when idle. */
+        Selection replacement = {};
     };
 
     /**
@@ -66,8 +68,8 @@ public:
 
     public:
         virtual ~IClient();
-        virtual void imePreedit(Preedit preedit) = 0;
-        virtual bool imeCommit(AString text) = 0;
+        virtual void imePreedit(Preedit preedit, AOptional<Selection> replacement) = 0;
+        virtual bool imeCommit(AString text, AOptional<Selection> replacement) = 0;
         virtual void imeCancel() = 0;
         /** @brief Completes pending geometry work before a native caret query, outside rendering. */
         virtual void imePrepareCaret() = 0;
@@ -146,8 +148,12 @@ public:
     AImeConnection& operator=(const AImeConnection&) = delete;
 
     void setServer(_unique<IServer> server);
-    void preedit(Preedit preedit);
-    bool commit(AString text);
+    /**
+     * @brief Preview or commit a replacement in committed code points, without first deleting the original text.
+     * @details An omitted range keeps the active composition's range or uses the editor selection.
+     */
+    void preedit(Preedit preedit, AOptional<Selection> replacement = std::nullopt);
+    bool commit(AString text, AOptional<Selection> replacement = std::nullopt);
     bool deleteSurrounding(int offset, unsigned count);
     AOptional<Surrounding> surrounding() const;
     bool isPassword() const;

@@ -10,6 +10,7 @@
  */
 
 #include "AImeConnection.h"
+#include <AUI/View/detail/FramePhase.h>
 #include <AUI/Util/ARaiiHelper.h>
 
 AImeConnection::IClient::~IClient() {
@@ -95,22 +96,22 @@ void AImeConnection::setServer(_unique<IServer> server) {
     updateCaret();
 }
 
-void AImeConnection::preedit(Preedit preedit) {
+void AImeConnection::preedit(Preedit preedit, AOptional<Selection> replacement) {
     auto target = client();
     if (mState != State::ACTIVE || !target || !target->imeIsEditable()) {
         return;
     }
-    target->imePreedit(std::move(preedit));
+    target->imePreedit(std::move(preedit), replacement);
     // Native input methods need the new position in this transaction, not after the next paint.
     updateCaret();
 }
 
-bool AImeConnection::commit(AString text) {
+bool AImeConnection::commit(AString text, AOptional<Selection> replacement) {
     auto target = client();
     if (!target || !target->imeIsEditable()) {
         return false;
     }
-    const bool accepted = target->imeCommit(std::move(text));
+    const bool accepted = target->imeCommit(std::move(text), replacement);
     updateCaret();
     return accepted;
 }
@@ -161,6 +162,10 @@ bool AImeConnection::showEmojiPicker() {
 }
 
 void AImeConnection::updateCaret() {
+    // A geometry callback can focus an editor mid-layout. prepareFrame retries once geometry is stable.
+    if (aui::view::detail::layoutDepth || aui::view::detail::renderingDepth) {
+        return;
+    }
     auto target = client();
     if (!target || !mServer) {
         return;

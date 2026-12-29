@@ -132,9 +132,6 @@ private:
 @implementation AUIView {
     AWindow* mAWindow;
 
-    BOOL _hasMarkedText;
-    int _currentKeyDownCode;
-
     // Composition shown by the focused editor, in AppKit's UTF-16 units.
     std::u16string mMarkedText;
     NSRange mMarkedSelection;
@@ -151,9 +148,6 @@ private:
     [super init];
     mAWindow = window;
 
-    _hasMarkedText = NO;
-    _currentKeyDownCode = 0;
-    
     return self;
 }
 
@@ -228,33 +222,32 @@ private:
 - (void)clearMarkedText {
     mMarkedText.clear();
     mMarkedSelection = NSMakeRange(0, 0);
-    _hasMarkedText = NO;
 }
 
-/**
- * Removes committed text AppKit asks to replace, i.e. the letter under the accent popup of a held key. Marked text is
- * replaced by the composition itself.
- */
-- (void)deleteReplacementRange:(NSRange)range connection:(AImeConnection&)connection {
-    if (range.location == NSNotFound || _hasMarkedText) {
-        return;
+// AppKit addresses the displayed text in UTF-16. Once marked, the editor already owns the corresponding
+// committed range, even if the marked text has a different length.
+- (AOptional<AImeConnection::Selection>)replacementForRange:(NSRange)range
+                                                connection:(const AImeConnection&)connection {
+    if (range.location == NSNotFound || self.hasMarkedText) {
+        return std::nullopt;
     }
     const auto surrounding = connection.surrounding();
     if (!surrounding) {
-        return;
+        return std::nullopt;
     }
-    const auto begin = codePointOffset(surrounding->text, range.location);
-    const auto end = codePointOffset(surrounding->text, NSMaxRange(range));
-    connection.deleteSurrounding(int(begin) - int(surrounding->cursor), unsigned(end - begin));
+    return AImeConnection::Selection {
+        unsigned(codePointOffset(surrounding->text, range.location)),
+        unsigned(codePointOffset(surrounding->text, NSMaxRange(range))),
+    };
 }
 
 - (void)insertText:(id)string replacementRange:(NSRange)replacementRange {
-    const AString text(toUtf16(string));
+    AString text(toUtf16(string));
     auto connection = mAWindow->imeConnection();
-    if (connection && (_hasMarkedText || replacementRange.location != NSNotFound)) {
-        [self deleteReplacementRange:replacementRange connection:*connection];
+    if (connection && (self.hasMarkedText || replacementRange.location != NSNotFound)) {
+        const auto replacement = [self replacementForRange:replacementRange connection:*connection];
         [self clearMarkedText];
-        connection->commit(text);
+        connection->commit(std::move(text), replacement);
         return;
     }
     [self clearMarkedText];
@@ -277,13 +270,13 @@ private:
     if (!connection) {
         return;
     }
-    [self deleteReplacementRange:replacementRange connection:*connection];
+    const auto replacement = [self replacementForRange:replacementRange connection:*connection];
     mMarkedText = toUtf16(string);
     mMarkedSelection = selectedRange;
-    _hasMarkedText = !mMarkedText.empty();
     // selectedRange is the clause being converted, or the caret when its length is 0
-    connection->preedit(AImeConnection::preeditFromUtf16(
-        mMarkedText, NSMaxRange(selectedRange), selectedRange.location, NSMaxRange(selectedRange)));
+    auto preedit = AImeConnection::preeditFromUtf16(
+        mMarkedText, NSMaxRange(selectedRange), selectedRange.location, NSMaxRange(selectedRange));
+    connection->preedit(std::move(preedit), replacement);
 }
 
 - (void)unmarkText {
@@ -301,10 +294,11 @@ private:
     if (!surrounding) {
         return NSMakeRange(NSNotFound, 0);
     }
-    const auto begin = utf16Offset(surrounding->text, std::min(surrounding->cursor, surrounding->anchor));
-    if (_hasMarkedText) {
+    if (self.hasMarkedText) {
+        const auto begin = utf16Offset(surrounding->text, surrounding->replacement.begin);
         return NSMakeRange(begin + mMarkedSelection.location, mMarkedSelection.length);
     }
+    const auto begin = utf16Offset(surrounding->text, std::min(surrounding->cursor, surrounding->anchor));
     const auto end = utf16Offset(surrounding->text, std::max(surrounding->cursor, surrounding->anchor));
     return NSMakeRange(begin, end - begin);
 }
@@ -312,21 +306,15 @@ private:
 - (NSRange)markedRange {
     auto connection = mAWindow->imeConnection();
     const auto surrounding = connection ? connection->surrounding() : std::nullopt;
-    if (!_hasMarkedText || !surrounding) {
+    if (!self.hasMarkedText || !surrounding) {
         return NSMakeRange(NSNotFound, 0);
     }
-    const auto begin = utf16Offset(surrounding->text, std::min(surrounding->cursor, surrounding->anchor));
+    const auto begin = utf16Offset(surrounding->text, surrounding->replacement.begin);
     return NSMakeRange(begin, mMarkedText.size());
 }
 
 - (BOOL)hasMarkedText {
-    // An input method calls this function to figure out whether or not an
-  // application is really composing a text. If it is composing, it calls
-  // the markedRange method, and maybe calls the setMarkedText method.
-  // It seems an input method usually calls this function when it is about to
-  // cancel an ongoing composition. If an application has a non-empty marked
-  // range, it calls the setMarkedText method to delete the range.
-  return _hasMarkedText;
+    return !mMarkedText.empty();
 }
 
 - (nullable NSAttributedString *)attributedSubstringForProposedRange:(NSRange)range actualRange:(NSRangePointer)actualRange {
@@ -366,7 +354,7 @@ private:
 }
 
 - (void)imeCancel {
-    if (!_hasMarkedText) {
+    if (!self.hasMarkedText) {
         return;
     }
     [self clearMarkedText];
@@ -448,25 +436,7 @@ private:
 
     mUnmatchedKeyDownCodes.insert(keyCode);
 
-    // Records the current marked text state, so that we can know if the marked
-    // text was deleted or not after handling the key down event.
-    BOOL oldHasMarkedText = _hasMarkedText;
-
-    // Tells insertText: and doCommandBySelector: that we are handling a key
-    // down event.
-    _currentKeyDownCode = keyCode;
-
-    // These variables might be set when handling the keyboard event.
-    // Clear them here so that we can know whether they have changed afterwards.
-    /*
-    _textToBeInserted.clear();
-    _markedText.clear();
-    _markedTextSelectedRange = NSMakeRange(NSNotFound, 0);
-    _imeTextSpans.clear();
-    _setMarkedTextReplacementRange = gfx::Range::InvalidRange();
-    _unmarkTextCalled = NO;
-    _hasEditCommands = NO;
-    _editCommands.clear();*/
+    const BOOL oldHasMarkedText = self.hasMarkedText;
     [self interpretKeyEvents:@[ theEvent ]];
 
     // Possibly autohide the cursor.
@@ -474,7 +444,7 @@ private:
       [NSCursor setHiddenUntilMouseMoves:YES];
     }
 
-    if (oldHasMarkedText || _hasMarkedText) {
+    if (oldHasMarkedText || self.hasMarkedText) {
         // The input method took the key (composing, choosing a candidate, committing); the editor must not see it.
         // Its release is dropped too, as for any key down that was not forwarded.
         mUnmatchedKeyDownCodes.erase(keyCode);

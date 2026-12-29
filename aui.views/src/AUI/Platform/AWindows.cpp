@@ -121,7 +121,6 @@ AWindow::AWindow(PopupTag, AWindow& parent)
 void AWindow::doDrawWindow() {
     APerformanceSection s("AWindow::doDrawWindow");
     auto& renderer = mRenderingContext->renderer();
-    renderer.setWindow(this);
     render({ .clippingRects = { ARect<int> { .p1 = glm::ivec2(0), .p2 = getSize() } }, .render = renderer });
 }
 
@@ -263,7 +262,9 @@ void AWindow::redraw() {
         mRedrawFlag = false;
 #endif
 
-        prepareFrame(mRenderingContext->renderer());
+        auto& renderer = mRenderingContext->renderer();
+        renderer.setWindow(this);
+        prepareFrame(renderer);
 
         doDrawWindow();
         emit postRender;
