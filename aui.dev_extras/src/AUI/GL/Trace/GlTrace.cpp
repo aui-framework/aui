@@ -298,11 +298,10 @@ void endFrame() {
     }
     try {
         {
-            GLint prevDraw = 0;
-            glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &prevDraw);
-            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+            // the frame is what the application has in its draw framebuffer at the end of it: the default framebuffer
+            // on the desktop. Rebinding FBO 0 is not needed (readDrawTarget reads the bound draw framebuffer) and on
+            // iOS (GLKit) it is wrong: the application presents in an FBO of its own, FBO 0 has no picture there.
             auto pixels = readDrawTarget(gCapture->framebufferSize);
-            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, prevDraw);
             writePng(gCapture->options.directory / "debugee-reference.png", pixels.data(), gCapture->framebufferSize, 4);
         }
         writeTrace(gCapture->options.directory);
