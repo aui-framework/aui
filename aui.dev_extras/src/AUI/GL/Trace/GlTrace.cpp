@@ -199,9 +199,13 @@ void aui::gntrace::afterDraw() {
     c->functions.insert("checkpoint");
     c->frame += "{}checkpoint({}, {}, {});\n"_format(indent(), draw, size.x, size.y);
     if (c->options.drawSnapshots && size.x > 0 && size.y > 0) {
-        auto pixels = readDrawTarget(size);
-        (c->options.directory / "draws").makeDirs();
-        writePng(c->options.directory / "draws" / "{:04}.png"_format(draw), pixels.data(), size, 4);
+        try {
+            auto pixels = readDrawTarget(size);
+            (c->options.directory / "draws").makeDirs();
+            writePng(c->options.directory / "draws" / "{:04}.png"_format(draw), pixels.data(), size, 4);
+        } catch (const AException& e) {
+            failCapture("write a snapshot of a draw", e);
+        }
     }
 }
 
@@ -239,24 +243,40 @@ AFuture<APath> aui::gntrace::captureFrame(AWindow& window, CaptureOptions option
 
 namespace {
 void beginFrame(glm::uvec2 framebufferSize) {
-    installPermanentHooks();   // glad may have been loaded again
-    if (!gPending) {
-        return;
+    try {
+        installPermanentHooks();   // glad may have been loaded again
+        if (!gPending) {
+            return;
+        }
+        gSequence = std::move(*gPending);
+        gPending.reset();
+        gCapture = std::make_unique<Capture>();
+        gCapture->options = gSequence->options;
+        gCapture->options.directory = gSequence->frameDirectory();
+        gCapture->framebufferSize = framebufferSize;
+        gCapture->options.directory.makeDirs();
+        installCaptureHooks();
+        snapshotState();
+        while (glGetError() != GL_NO_ERROR) {}   // errors of the previous frames are not of this one
+        gCapture->frameStart = Clock::now();   // the snapshot above is not of the frame
+        gCapturing = true;
+        ALogger::info(LOG_TAG) << "Capturing frame " << gSequence->frame + 1 << "/" << gSequence->options.frames
+                               << " into " << gCapture->options.directory;
+    } catch (const AException& e) {
+        // the exception must not escape into the frame of the application: it would abort it (on iOS literally,
+        // through glkView:drawInRect:); the resolver of the capture is notified instead
+        ALogger::err(LOG_TAG) << "Failed to begin the capture: " << e;
+        if (gSequence) {
+            gSequence->resolver.supplyException();
+        } else if (gPending) {
+            gPending->resolver.supplyException();
+        }
+        gCapturing = false;
+        uninstallCaptureHooks();
+        gCapture.reset();
+        gSequence.reset();
+        gPending.reset();
     }
-    gSequence = std::move(*gPending);
-    gPending.reset();
-    gCapture = std::make_unique<Capture>();
-    gCapture->options = gSequence->options;
-    gCapture->options.directory = gSequence->frameDirectory();
-    gCapture->framebufferSize = framebufferSize;
-    gCapture->options.directory.makeDirs();
-    installCaptureHooks();
-    snapshotState();
-    while (glGetError() != GL_NO_ERROR) {}   // errors of the previous frames are not of this one
-    gCapture->frameStart = Clock::now();   // the snapshot above is not of the frame
-    gCapturing = true;
-    ALogger::info(LOG_TAG) << "Capturing frame " << gSequence->frame + 1 << "/" << gSequence->options.frames << " into "
-                           << gCapture->options.directory;
 }
 
 void endFrame() {
@@ -271,6 +291,11 @@ void endFrame() {
     gSequence.reset();
     AUI_DEFER { gCapture.reset(); };
 
+    if (!gCapture->failure.empty()) {
+        // a hook could not write its data; the reason is in the log already, and an incomplete trace is misleading
+        sequence.resolver.supplyException(std::make_exception_ptr(AException(gCapture->failure)));
+        return;
+    }
     try {
         {
             GLint prevDraw = 0;

@@ -13,10 +13,22 @@
 #include <cmath>
 #include <fmt/format.h>
 #include <AUI/IO/AFileOutputStream.h>
+#include <AUI/Logging/ALogger.h>
 #include <AUI/Util/kAUI.h>
+
+static constexpr auto LOG_TAG = "gntrace";
 
 namespace aui::gntrace::detail {
 bool gCapturing = false;
+
+void failCapture(AStringView what, const AException& e) {
+    auto c = capture();
+    if (!c || !c->failure.empty()) {
+        return;   // not capturing, or the failure is reported already
+    }
+    c->failure = "gntrace: failed to {}: {}"_format(what, e.getMessage());
+    ALogger::err(LOG_TAG) << c->failure << "; the capture is aborted, the trace will not be written";
+}
 }
 
 using namespace aui::gntrace;
@@ -101,10 +113,18 @@ AString& detail::sectionText(Section section) {
 
 AString detail::blob(AByteBufferView data) {
     auto c = capture();
-    auto path = "blobs/{:04}.bin"_format(c->blobs++);
-    (c->options.directory / "blobs").makeDirs();
-    AFileOutputStream(c->options.directory / AString(path)).write(data.data(), data.size());
-    return "blob(\"{}\")"_format(path);
+    if (!c->failure.empty()) {
+        return "nullptr";   // the capture is aborted already: endFrame will not write it
+    }
+    try {
+        auto path = "blobs/{:04}.bin"_format(c->blobs++);
+        (c->options.directory / "blobs").makeDirs();
+        AFileOutputStream(c->options.directory / AString(path)).write(data.data(), data.size());
+        return "blob(\"{}\")"_format(path);
+    } catch (const AException& e) {
+        failCapture("write a blob", e);
+        return "nullptr";
+    }
 }
 
 // Call -----------------------------------------------------------------------------------------------------------------
@@ -716,49 +736,53 @@ void snapshotTexture(GLuint name) {
     };
 
     const auto dir = capture()->options.directory / "textures";
-    dir.makeDirs();
-    if (!format) {
-        setup("// UNSUPPORTED: {} has internal format {}, which gntrace can't snapshot"_format(var,
-                          enumName(GLenum(internalFormat))));
-        capture()->unsupported++;
-    }
-    for (GLint level = 0; format && level < 16; ++level) {
-        GLint w = 0, h = 0, d = 0;
-        glGetTexLevelParameteriv(levelTarget, level, GL_TEXTURE_WIDTH, &w);
-        glGetTexLevelParameteriv(levelTarget, level, GL_TEXTURE_HEIGHT, &h);
-        glGetTexLevelParameteriv(levelTarget, level, GL_TEXTURE_DEPTH, &d);
-        if (w == 0) {
-            break;
+    try {
+        dir.makeDirs();
+        if (!format) {
+            setup("// UNSUPPORTED: {} has internal format {}, which gntrace can't snapshot"_format(var,
+                              enumName(GLenum(internalFormat))));
+            capture()->unsupported++;
         }
-        for (auto face : faces) {
-            AString data = "nullptr";
-            if (glGetTexImage) {
-                std::vector<std::uint8_t> pixels(unpackSize(w, h, d, format->format, format->type) * 2);
-                glGetTexImage(face, level, format->format, format->type, pixels.data());
-                auto file = "{}{}{}"_format(var, faces.size() > 1 ? "_face{}"_format(face - faces[0]) : "",
-                                        level > 0 ? "_level{}"_format(level) : "");
-                if (format->pngChannels) {
-                    // layers of an array go one under another
-                    writePng(dir / AString((file + ".png")), pixels.data(), { w, h * d }, format->pngChannels);
-                    data = "image(\"textures/{}.png\", {})"_format(file, format->pngChannels);
+        for (GLint level = 0; format && level < 16; ++level) {
+            GLint w = 0, h = 0, d = 0;
+            glGetTexLevelParameteriv(levelTarget, level, GL_TEXTURE_WIDTH, &w);
+            glGetTexLevelParameteriv(levelTarget, level, GL_TEXTURE_HEIGHT, &h);
+            glGetTexLevelParameteriv(levelTarget, level, GL_TEXTURE_DEPTH, &d);
+            if (w == 0) {
+                break;
+            }
+            for (auto face : faces) {
+                AString data = "nullptr";
+                if (glGetTexImage) {
+                    std::vector<std::uint8_t> pixels(unpackSize(w, h, d, format->format, format->type) * 2);
+                    glGetTexImage(face, level, format->format, format->type, pixels.data());
+                    auto file = "{}{}{}"_format(var, faces.size() > 1 ? "_face{}"_format(face - faces[0]) : "",
+                                            level > 0 ? "_level{}"_format(level) : "");
+                    if (format->pngChannels) {
+                        // layers of an array go one under another
+                        writePng(dir / AString((file + ".png")), pixels.data(), { w, h * d }, format->pngChannels);
+                        data = "image(\"textures/{}.png\", {})"_format(file, format->pngChannels);
+                    } else {
+                        const auto size = std::size_t(w) * h * d * pixelSize(format->format, format->type);
+                        AFileOutputStream(dir / AString((file + ".bin"))).write(reinterpret_cast<const char*>(pixels.data()), size);
+                        data = "blob(\"textures/{}.bin\")"_format(file);
+                    }
+                }
+                const auto& f = *format;
+                if (target == GL_TEXTURE_3D || target == GL_TEXTURE_2D_ARRAY) {
+                    Call("glTexImage3D").e(face).i(level).e(GLenum(internalFormat)).i(w).i(h).i(d).i(0).e(f.format)
+                        .e(f.type).raw(data).write();
+                } else if (target == GL_TEXTURE_1D) {
+                    Call("glTexImage1D").e(face).i(level).e(GLenum(internalFormat)).i(w).i(0).e(f.format).e(f.type)
+                        .raw(data).write();
                 } else {
-                    const auto size = std::size_t(w) * h * d * pixelSize(format->format, format->type);
-                    AFileOutputStream(dir / AString((file + ".bin"))).write(reinterpret_cast<const char*>(pixels.data()), size);
-                    data = "blob(\"textures/{}.bin\")"_format(file);
+                    Call("glTexImage2D").e(face).i(level).e(GLenum(internalFormat)).i(w).i(h).i(0).e(f.format).e(f.type)
+                        .raw(data).write();
                 }
             }
-            const auto& f = *format;
-            if (target == GL_TEXTURE_3D || target == GL_TEXTURE_2D_ARRAY) {
-                Call("glTexImage3D").e(face).i(level).e(GLenum(internalFormat)).i(w).i(h).i(d).i(0).e(f.format)
-                    .e(f.type).raw(data).write();
-            } else if (target == GL_TEXTURE_1D) {
-                Call("glTexImage1D").e(face).i(level).e(GLenum(internalFormat)).i(w).i(0).e(f.format).e(f.type)
-                    .raw(data).write();
-            } else {
-                Call("glTexImage2D").e(face).i(level).e(GLenum(internalFormat)).i(w).i(h).i(0).e(f.format).e(f.type)
-                    .raw(data).write();
-            }
         }
+    } catch (const AException& e) {
+        failCapture("snapshot a texture", e);
     }
 
     struct Param {
@@ -815,9 +839,13 @@ void snapshotBuffer(GLuint name) {
         std::vector<char> bytes(size);
         glGetBufferSubData(GL_COPY_READ_BUFFER, 0, size, bytes.data());
         auto dir = capture()->options.directory / "buffers";
-        dir.makeDirs();
-        AFileOutputStream(dir / AString((var + ".bin"))).write(bytes.data(), bytes.size());
-        data = "blob(\"buffers/{}.bin\")"_format(var);
+        try {
+            dir.makeDirs();
+            AFileOutputStream(dir / AString((var + ".bin"))).write(bytes.data(), bytes.size());
+            data = "blob(\"buffers/{}.bin\")"_format(var);
+        } catch (const AException& e) {
+            failCapture("snapshot a buffer", e);
+        }
     }
     Call("glBufferData").e(GL_COPY_WRITE_BUFFER).i(size).raw(data).e(GLenum(usage)).write();
 }
@@ -840,9 +868,13 @@ void snapshotShader(GLuint name) {
         return;
     }
     auto file = "shaders/{}.{}"_format(var, shaderExtension(it->second.type));
-    (capture()->options.directory / "shaders").makeDirs();
-    AFileOutputStream(capture()->options.directory / AString(file))
-        .write(it->second.source.data(), it->second.source.size());
+    try {
+        (capture()->options.directory / "shaders").makeDirs();
+        AFileOutputStream(capture()->options.directory / AString(file))
+            .write(it->second.source.data(), it->second.source.size());
+    } catch (const AException& e) {
+        failCapture("write the source of a shader", e);
+    }
     capture()->functions.insert("glCreateShader");
     setup("{} = glCreateShader({});"_format(var, enumName(it->second.type)));
     setup("shaderSource({}, \"{}\");"_format(var, file));
@@ -860,20 +892,24 @@ void snapshotProgram(GLuint name) {
     if (it == knowledge().programSources.end()) {
         setup("// {}: the shaders are unknown (linked before gntrace hooks)"_format(var));
     } else {
-        (capture()->options.directory / "shaders").makeDirs();
-        for (auto function : { "glCreateShader", "glCompileShader", "glAttachShader" }) {
-            capture()->functions.insert(function);
-        }
-        for (std::size_t i = 0; i < it->second.size(); ++i) {
-            const auto& shader = it->second[i];
-            auto file = "shaders/{}_{}.{}"_format(var, i, shaderExtension(shader.type));
-            AFileOutputStream(capture()->options.directory / file).write(shader.source.data(), shader.source.size());
-            setup("{{ // {}"_format(file));
-            setup("    GLuint shader = glCreateShader({});"_format(enumName(shader.type)));
-            setup("    shaderSource(shader, \"{}\");"_format(file));
-            setup("    glCompileShader(shader);");
-            setup("    glAttachShader({}, shader);"_format(var));
-            setup("}");
+        try {
+            (capture()->options.directory / "shaders").makeDirs();
+            for (auto function : { "glCreateShader", "glCompileShader", "glAttachShader" }) {
+                capture()->functions.insert(function);
+            }
+            for (std::size_t i = 0; i < it->second.size(); ++i) {
+                const auto& shader = it->second[i];
+                auto file = "shaders/{}_{}.{}"_format(var, i, shaderExtension(shader.type));
+                AFileOutputStream(capture()->options.directory / file).write(shader.source.data(), shader.source.size());
+                setup("{{ // {}"_format(file));
+                setup("    GLuint shader = glCreateShader({});"_format(enumName(shader.type)));
+                setup("    shaderSource(shader, \"{}\");"_format(file));
+                setup("    glCompileShader(shader);");
+                setup("    glAttachShader({}, shader);"_format(var));
+                setup("}");
+            }
+        } catch (const AException& e) {
+            failCapture("write the sources of a program", e);
         }
     }
 

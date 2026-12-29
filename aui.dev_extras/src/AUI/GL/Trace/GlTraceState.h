@@ -22,6 +22,7 @@
 #include <glm/glm.hpp>
 #include <AUI/IO/APath.h>
 #include <AUI/Common/AByteBufferView.h>
+#include <AUI/Common/AException.h>
 #include "GlTrace.h"
 #include "GlTraceRecorder.h"
 
@@ -110,6 +111,10 @@ struct Capture {
     int draws = 0;
     int unsupported = 0;
     int errors = 0;
+
+    /// the first I/O failure of the capture, if any; an incomplete trace is misleading, so endFrame reports the
+    /// failure to the resolver instead of writing it
+    AString failure;
 };
 
 /**
@@ -178,6 +183,12 @@ AString blob(AByteBufferView data);
  * Annotates the last call of the application with the GL error it raised, if any.
  */
 void checkApplicationError();
+
+/**
+ * An I/O failure must not throw into the frame of the application (it would abort it): marks the capture as failed
+ * (endFrame reports the failure to the resolver instead of writing the trace) and logs it once.
+ */
+void failCapture(AStringView what, const AException& e);
 
 AString uniformRef(GLuint program, GLint location);
 void forgetUniforms(GLuint program);

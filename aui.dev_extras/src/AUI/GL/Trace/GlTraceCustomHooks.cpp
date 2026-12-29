@@ -203,10 +203,14 @@ void APIENTRY hook_glShaderSource(GLuint shader, GLsizei count, const GLchar* co
     if (capturing()) {
         auto c = capture();
         auto file = "shaders/{}_{}.glsl"_format(variableName(ObjectKind::SHADER, shader), c->blobs++);
-        (c->options.directory / "shaders").makeDirs();
-        AFileOutputStream(c->options.directory / AString(file)).write(source.data(), source.size());
-        sectionText(Section::FRAME) += "{}shaderSource({}, \"{}\");\n"_format(AString(c->frameIndent * 4, ' '),
-                                                   objectRef(ObjectKind::SHADER, shader), file);
+        try {
+            (c->options.directory / "shaders").makeDirs();
+            AFileOutputStream(c->options.directory / AString(file)).write(source.data(), source.size());
+            sectionText(Section::FRAME) += "{}shaderSource({}, \"{}\");\n"_format(AString(c->frameIndent * 4, ' '),
+                                                       objectRef(ObjectKind::SHADER, shader), file);
+        } catch (const AException& e) {
+            failCapture("write the source of a shader", e);
+        }
     }
     real::glShaderSource(shader, count, string, length);
 }
