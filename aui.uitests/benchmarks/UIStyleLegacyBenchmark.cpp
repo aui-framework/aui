@@ -14,6 +14,7 @@
 #include <AUI/ASS/Property/Padding.h>
 #include <AUI/ASS/Property/Margin.h>
 #include <AUI/ASS/Property/Ripple.h>
+#include <AUI/Util/Declarative/Layout.h>
 #include "UIBenchmarkScene.h"
 #include "AUI/UITest.h"
 #include "AUI/Util/AStubWindowManager.h"
@@ -177,3 +178,41 @@ BENCHMARK_CAPTURE(modifierFrame, WholeChain, PaintStrategy::WHOLE_CHAIN);
 BENCHMARK_CAPTURE(modifierFrame, PaintOnly, PaintStrategy::PAINT_ONLY);
 BENCHMARK_CAPTURE(modifierFrame, IdleRipple, PaintStrategy::IDLE_RIPPLE);
 BENCHMARK_CAPTURE(modifierFrame, ActiveRipple, PaintStrategy::ACTIVE_RIPPLE);
+
+namespace {
+// Both paths move the same child by one pixel. Only the phase observing the offset differs.
+void layoutFrame(benchmark::State& state, bool deferRead) {
+    auto offset = _new<AProperty<int>>(0);
+    auto child = _new<AView>();
+    child->setFixedSize({ 20, 10 });
+    std::size_t measurements = 0;
+    auto host = aui::Layout {
+        .measure = [&](const aui::MeasureScope& scope) {
+            ++measurements;
+            const auto [box] = scope.measure<1>();
+            const auto x = deferRead ? 0 : **offset;
+            return scope.layout({ 100, 10 }, [=](const auto& place) {
+                place(box, { deferRead ? **offset : x, 0 });
+            });
+        },
+    } += {
+        child,
+    };
+    host->layout({}, { 100, 10 });
+    measurements = 0;
+    int x = 0;
+    for (auto _ : state) {
+        x = 1 - x;
+        *offset = x;
+        host->layout({}, { 100, 10 });
+        benchmark::DoNotOptimize(child->getPosition());
+    }
+    state.counters["measures/frame"] = benchmark::Counter(measurements, benchmark::Counter::kAvgIterations);
+    if (child->getPosition().x != x) {
+        state.SkipWithError("Placement did not update child position");
+    }
+}
+}   // namespace
+
+BENCHMARK_CAPTURE(layoutFrame, Measure, false);
+BENCHMARK_CAPTURE(layoutFrame, Placement, true);
