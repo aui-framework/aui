@@ -43,8 +43,9 @@ ass::Backdrop::GaussianBlurCustom ass::Backdrop::GaussianBlur::findOptimalParams
 
 namespace ass {
 Modifier operator|(Modifier thiz, Backdrop value) {
-    return thiz.renderBehind([value = std::move(value)](ass::Modifier::RenderCtx ctx) mutable {
+    thiz.renderBehind([value = std::move(value)](ass::Modifier::RenderCtx ctx) mutable {
         ctx.render.backdrops({}, ctx.size, std::span<ass::Backdrop::Any>(value.effects));
     });
+    return thiz;
 }
 }   // namespace ass

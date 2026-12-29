@@ -49,7 +49,7 @@ ass::legacy::PropertySlot ass::legacy::Property<ass::TextBorder>::getPropertySlo
 }
 namespace ass {
 Modifier operator|(Modifier thiz, TextBorder value) {
-    return thiz.renderBehind([value = std::move(value)](ass::Modifier::RenderCtx ctx) {
+    thiz.renderBehind([value = std::move(value)](ass::Modifier::RenderCtx ctx) {
         if (auto label = dynamic_cast<AAbstractLabel*>(ctx.view)) {
             RenderHints::PushColor c(ctx.render);
             ctx.render.setColor(value.borderColor);
@@ -75,5 +75,6 @@ Modifier operator|(Modifier thiz, TextBorder value) {
             }
         }
     });
+    return thiz;
 }
 }   // namespace ass

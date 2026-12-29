@@ -26,11 +26,12 @@ namespace ass {
 Modifier operator|(Modifier thiz, MinSize value) {
     using enum detail::ModifierFields::Field;
     const auto fields = detail::ModifierFields::axes(MIN_WIDTH, MIN_HEIGHT, value.width, value.height);
-    return thiz.then(fields, [value](AView& view) {
+    thiz.then(fields, [value](AView& view) {
         view.setMinSize({
             value.width ? value.width->getValuePx() : view.getMinSize().x,
             value.height ? value.height->getValuePx() : view.getMinSize().y
         });
     });
+    return thiz;
 }
 }   // namespace ass

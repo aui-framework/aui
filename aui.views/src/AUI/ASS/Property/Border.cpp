@@ -45,7 +45,7 @@ ass::legacy::PropertySlot ass::legacy::Property<ass::Border>::getPropertySlot() 
 
 namespace ass {
 Modifier operator|(Modifier modifier, Border border) {
-    return modifier.renderBehind([border](Modifier::RenderCtx ctx) {
+    modifier.renderBehind([border](Modifier::RenderCtx ctx) {
         const auto width = border.width.getValuePx();
         if (width <= 0.001f) {
             return;
@@ -53,5 +53,6 @@ Modifier operator|(Modifier modifier, Border border) {
         ctx.render.roundedRectangleBorder(
             ASolidBrush { border.color }, {}, ctx.size, ctx.view ? ctx.view->getBorderRadius() : 0.f, width);
     });
+    return modifier;
 }
 }   // namespace ass

@@ -28,7 +28,7 @@ void ass::legacy::Property<ass::LayoutSpacing>::applyFor(AView* view) {
 
 namespace ass {
 Modifier operator|(Modifier thiz, LayoutSpacing value) {
-    return thiz.then([value](AView& view) {
+    thiz.then([value](AView& view) {
         auto container = dynamic_cast<AViewContainerBase*>(&view);
         if (container) {
             if (const auto& l = container->getLayout()) {
@@ -36,5 +36,6 @@ Modifier operator|(Modifier thiz, LayoutSpacing value) {
             }
         }
     });
+    return thiz;
 }
 }   // namespace ass

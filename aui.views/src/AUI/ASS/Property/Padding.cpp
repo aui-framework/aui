@@ -28,7 +28,7 @@ void ass::legacy::Property<ass::Padding>::applyFor(AView* view) {
 
 namespace ass {
 Modifier operator|(Modifier thiz, Padding value) {
-    return thiz.then(detail::ModifierFields::padding(value), [value](AView& view) {
+    thiz.then(detail::ModifierFields::padding(value), [value](AView& view) {
         auto padding = view.getPadding();
         value.left.bindTo(padding.left);
         value.top.bindTo(padding.top);
@@ -36,5 +36,6 @@ Modifier operator|(Modifier thiz, Padding value) {
         value.bottom.bindTo(padding.bottom);
         view.setPadding(padding);
     });
+    return thiz;
 }
 }   // namespace ass

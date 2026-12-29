@@ -25,9 +25,10 @@ void Stroke::draw(Modifier::RenderCtx ctx) const {
 }
 
 Modifier operator|(Modifier thiz, Stroke value) {
-    return thiz.renderBehind([value = std::move(value)](Modifier::RenderCtx ctx) {
+    thiz.renderBehind([value = std::move(value)](Modifier::RenderCtx ctx) {
         value.draw(ctx);
     });
+    return thiz;
 }
 
 } // namespace ass

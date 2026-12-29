@@ -34,7 +34,7 @@ ass::legacy::PropertySlot ass::legacy::Property<ass::TextShadow>::getPropertySlo
 }
 namespace ass {
 Modifier operator|(Modifier thiz, TextShadow value) {
-    return thiz.renderBehind([value = std::move(value)](ass::Modifier::RenderCtx ctx) {
+    thiz.renderBehind([value = std::move(value)](ass::Modifier::RenderCtx ctx) {
         if (auto label = dynamic_cast<AAbstractLabel*>(ctx.view)) {
             RenderHints::PushColor c(ctx.render);
             ctx.render.setColor(value.shadowColor);
@@ -45,5 +45,6 @@ Modifier operator|(Modifier thiz, TextShadow value) {
             }
         }
     });
+    return thiz;
 }
 }   // namespace ass

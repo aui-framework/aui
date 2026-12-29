@@ -31,12 +31,13 @@ ass::legacy::PropertySlot ass::legacy::Property<ass::BorderRight>::getPropertySl
 }
 namespace ass {
 Modifier operator|(Modifier thiz, BorderRight value) {
-    return thiz.renderBehind([value = std::move(value)](ass::Modifier::RenderCtx ctx) {
+    thiz.renderBehind([value = std::move(value)](ass::Modifier::RenderCtx ctx) {
         RenderHints::PushColor x(ctx.render);
         int w = value.width;
         ctx.render.rectangle(ASolidBrush{value.color},
                              {int(ctx.size.x) - w, 0},
                              {w, ctx.size.y});
     });
+    return thiz;
 }
 }

@@ -29,9 +29,10 @@ void SolidFill::draw(Modifier::RenderCtx ctx) const {
 }
 
 Modifier operator|(Modifier thiz, SolidFill value) {
-    return thiz.background([value = std::move(value)](Modifier::RenderCtx ctx) {
+    thiz.background([value = std::move(value)](Modifier::RenderCtx ctx) {
         value.draw(ctx);
     });
+    return thiz;
 }
 
 } // namespace ass

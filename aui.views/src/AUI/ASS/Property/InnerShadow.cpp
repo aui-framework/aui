@@ -15,7 +15,7 @@
 namespace ass {
 
 Modifier operator|(Modifier thiz, InnerShadow value) {
-    return thiz.renderBehind([value = std::move(value)](Modifier::RenderCtx ctx) {
+    thiz.renderBehind([value = std::move(value)](Modifier::RenderCtx ctx) {
         auto size = glm::vec2(ctx.size);
         float borderRadius = std::visit(aui::lambda_overloaded{
             [](const AShapeRoundedRectangle& r) { return r.radius.getValuePx(); },
@@ -30,6 +30,7 @@ Modifier operator|(Modifier thiz, InnerShadow value) {
             value.color,
             {value.offsetX.getValuePx(), value.offsetY.getValuePx()});
     });
+    return thiz;
 }
 
 }   // namespace ass

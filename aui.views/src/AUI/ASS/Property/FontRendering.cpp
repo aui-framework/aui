@@ -32,7 +32,7 @@ void ass::legacy::Property<FontRendering>::applyFor(AView* view){
 
 namespace ass {
 Modifier operator|(Modifier thiz, FontRendering value) {
-    return thiz.then(detail::ModifierFields::FONT_RENDERING, [value](AView& view) {
+    thiz.then(detail::ModifierFields::FONT_RENDERING, [value](AView& view) {
         auto fontView = dynamic_cast<IFontView*>(&view);
         if (!fontView) {
             return;
@@ -44,5 +44,6 @@ Modifier operator|(Modifier thiz, FontRendering value) {
         }
 #endif
     });
+    return thiz;
 }
 }   // namespace ass

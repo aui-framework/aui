@@ -35,10 +35,11 @@ ass::legacy::PropertySlot ass::legacy::Property<ImageRendering>::getPropertySlot
 
 namespace ass {
 Modifier operator|(Modifier thiz, ImageRendering value) {
-    return thiz.renderBehind([value = std::move(value)](ass::Modifier::RenderCtx ctx) {
+    thiz.renderBehind([value = std::move(value)](ass::Modifier::RenderCtx ctx) {
         if (ctx.view && ctx.view->getAssHelper()) {
             ctx.view->getAssHelper()->state.imageRendering = value;
         }
     });
+    return thiz;
 }
 }   // namespace ass

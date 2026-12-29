@@ -22,8 +22,9 @@ void ass::legacy::Property<ass::ScrollbarAppearance>::applyFor(AView* view) {
 
 namespace ass {
 Modifier operator|(Modifier thiz, ScrollbarAppearance value) {
-    return thiz.then([value](AView& view) {
+    thiz.then([value](AView& view) {
         aui::detail::setScrollAreaScrollbarAppearance(view, value);
     });
+    return thiz;
 }
 }   // namespace ass

@@ -26,11 +26,12 @@ namespace ass {
 Modifier operator|(Modifier thiz, MaxSize value) {
     using enum detail::ModifierFields::Field;
     const auto fields = detail::ModifierFields::axes(MAX_WIDTH, MAX_HEIGHT, value.width, value.height);
-    return thiz.then(fields, [value](AView& view) {
+    thiz.then(fields, [value](AView& view) {
         view.setMaxSize({
             value.width ? value.width->getValuePx() : view.getMaxSize().x,
             value.height ? value.height->getValuePx() : view.getMaxSize().y
         });
     });
+    return thiz;
 }
 }   // namespace ass

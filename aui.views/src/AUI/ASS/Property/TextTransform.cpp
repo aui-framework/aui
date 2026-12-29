@@ -25,10 +25,11 @@ void ass::legacy::Property<TextTransform>::applyFor(AView* view) {
 
 namespace ass {
 Modifier operator|(Modifier thiz, TextTransform value) {
-    return thiz.then([value](AView& view) {
+    thiz.then([value](AView& view) {
         if (auto label = dynamic_cast<AAbstractLabel*>(&view)) {
             label->setTextTransform(value);
         }
     });
+    return thiz;
 }
 }   // namespace ass

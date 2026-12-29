@@ -65,3 +65,27 @@ TEST(ModifierReplacementTest, ReplacingFromAnElementKeepsTheNewChain) {
     EXPECT_EQ(view->getPadding().left, 8);
 }
 }   // namespace
+
+TEST(ModifierReplacementTest, ExtendingATemporaryDoesNotCopyPreviousElements) {
+    struct CountCopies {
+        int& count;
+        explicit CountCopies(int& count) : count(count) {}
+        CountCopies(const CountCopies& other) : count(other.count) { ++count; }
+        CountCopies(CountCopies&&) = default;
+        void operator()(AView&) const {}
+    };
+
+    int copies = 0;
+    Modifier prefix;
+    prefix.then(CountCopies(copies));
+    copies = 0;
+    auto chain = std::move(prefix) | Padding { 1_px } | Margin { 2_px } | Opacity { 0.5f };
+    EXPECT_EQ(copies, 0);
+    // Extending a retained prefix must still detach the new chain from its sibling.
+    auto sibling = chain | Padding { 3_px };
+    auto view = _new<AView>();
+    view->setModifier(chain);
+    EXPECT_EQ(view->getPadding().left, 1);
+    view->setModifier(sibling);
+    EXPECT_EQ(view->getPadding().left, 3);
+}

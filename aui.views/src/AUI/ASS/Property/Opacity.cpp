@@ -25,9 +25,10 @@ void ass::legacy::Property<ass::Opacity>::applyFor(AView* view) {
 
 namespace ass {
 Modifier operator|(Modifier thiz, Opacity value) {
-    return thiz.then(detail::ModifierFields::OPACITY, [value](AView& view) {
+    thiz.then(detail::ModifierFields::OPACITY, [value](AView& view) {
         view.setOpacity(value.opacity);
     });
+    return thiz;
 }
 }   // namespace ass
 

@@ -18,8 +18,9 @@ void ass::legacy::Property<Visibility>::applyFor(AView* view) {
 
 namespace ass {
 Modifier operator|(Modifier thiz, Visibility value) {
-    return thiz.then(detail::ModifierFields::VISIBILITY, [value](AView& view) {
+    thiz.then(detail::ModifierFields::VISIBILITY, [value](AView& view) {
         view.setVisibility(value);
     });
+    return thiz;
 }
 }   // namespace ass

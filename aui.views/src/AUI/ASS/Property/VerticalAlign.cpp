@@ -46,6 +46,7 @@ void ass::legacy::Property<VerticalAlign>::applyFor(AView* view) {
 
 namespace ass {
 Modifier operator|(Modifier thiz, VerticalAlign value) {
-    return thiz.then([value](AView& view) { applyVerticalAlign(view, value); });
+    thiz.then([value](AView& view) { applyVerticalAlign(view, value); });
+    return thiz;
 }
 }   // namespace ass

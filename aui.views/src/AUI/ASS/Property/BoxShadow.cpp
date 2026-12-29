@@ -41,12 +41,13 @@ void ass::legacy::Property<ass::BoxShadow>::updateInvalidPixelRect(ARect<int>& i
 }
 namespace ass {
 Modifier operator|(Modifier thiz, BoxShadow value) {
-    return thiz.renderBehind([value = std::move(value)](ass::Modifier::RenderCtx ctx) {
+    thiz.renderBehind([value = std::move(value)](ass::Modifier::RenderCtx ctx) {
         ctx.render.boxShadow({value.offsetX.getValuePx() - value.spreadRadius.getValuePx(),
                            value.offsetY.getValuePx() - value.spreadRadius.getValuePx()},
                           glm::vec2(ctx.size) + value.spreadRadius.getValuePx() * 2.f,
                            value.blurRadius,
                            value.color);
     });
+    return thiz;
 }
 }   // namespace ass

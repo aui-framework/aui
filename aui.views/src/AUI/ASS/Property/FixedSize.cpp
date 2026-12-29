@@ -27,11 +27,12 @@ namespace ass {
 Modifier operator|(Modifier thiz, FixedSize value) {
     using enum detail::ModifierFields::Field;
     const auto fields = detail::ModifierFields::axes(FIXED_WIDTH, FIXED_HEIGHT, value.width, value.height);
-    return thiz.then(fields, [value](AView& view) {
+    thiz.then(fields, [value](AView& view) {
         view.setFixedSize({
             value.width ? value.width->getValuePx() : view.getFixedSize().x,
             value.height ? value.height->getValuePx() : view.getFixedSize().y
         });
     });
+    return thiz;
 }
 }   // namespace ass

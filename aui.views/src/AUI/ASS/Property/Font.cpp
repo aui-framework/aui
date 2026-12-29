@@ -25,10 +25,11 @@ void ass::legacy::Property<ass::Font>::applyFor(AView* view) {
 
 namespace ass {
 Modifier operator|(Modifier thiz, Font value) {
-    return thiz.then(detail::ModifierFields::FONT, [value](AView& view) {
+    thiz.then(detail::ModifierFields::FONT, [value](AView& view) {
         auto font = AFontManager::inst().getFont(value.url);
         if (!font) font = AFontManager::inst().getDefaultFont();
         AUI_NULLSAFE(dynamic_cast<IFontView*>(&view))->getFontStyle().font = std::move(font);
     });
+    return thiz;
 }
 }   // namespace ass

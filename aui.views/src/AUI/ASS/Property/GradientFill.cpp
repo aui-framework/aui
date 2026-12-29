@@ -31,9 +31,10 @@ void GradientFill::draw(Modifier::RenderCtx ctx) const {
 }
 
 Modifier operator|(Modifier thiz, GradientFill value) {
-    return thiz.background([value = std::move(value)](Modifier::RenderCtx ctx) {
+    thiz.background([value = std::move(value)](Modifier::RenderCtx ctx) {
         value.draw(ctx);
     });
+    return thiz;
 }
 
 } // namespace ass

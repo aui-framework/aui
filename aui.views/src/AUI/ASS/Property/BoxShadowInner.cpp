@@ -36,7 +36,7 @@ bool ass::legacy::Property<ass::BoxShadowInner>::isNone() {
 }
 namespace ass {
 Modifier operator|(Modifier thiz, BoxShadowInner value) {
-    return thiz.renderBehind([value = std::move(value)](ass::Modifier::RenderCtx ctx) {
+    thiz.renderBehind([value = std::move(value)](ass::Modifier::RenderCtx ctx) {
         ctx.render.boxShadowInner({0, 0},
                                  glm::vec2(ctx.size),
                                  value.blurRadius,
@@ -45,5 +45,6 @@ Modifier operator|(Modifier thiz, BoxShadowInner value) {
                                  value.color,
                                  {value.offsetX.getValuePx(), value.offsetY.getValuePx()});
     });
+    return thiz;
 }
 }   // namespace ass

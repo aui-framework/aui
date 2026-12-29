@@ -22,8 +22,9 @@ void ass::legacy::Property<ass::LineHeight>::applyFor(AView* view) {
 
 namespace ass {
 Modifier operator|(Modifier thiz, LineHeight value) {
-    return thiz.then(detail::ModifierFields::LINE_SPACING, [value](AView& view) {
+    thiz.then(detail::ModifierFields::LINE_SPACING, [value](AView& view) {
         AUI_NULLSAFE(dynamic_cast<IFontView*>(&view))->getFontStyle().lineSpacing = value.spacing;
     });
+    return thiz;
 }
 }   // namespace ass

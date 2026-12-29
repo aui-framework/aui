@@ -22,8 +22,9 @@ void ass::legacy::Property<AFloat>::applyFor(AView* view) {
 
 namespace ass {
 Modifier operator|(Modifier thiz, AFloat value) {
-    return thiz.then(detail::ModifierFields::FLOATING, [value](AView& view) {
+    thiz.then(detail::ModifierFields::FLOATING, [value](AView& view) {
         view.setFloating(value);
     });
+    return thiz;
 }
 }   // namespace ass
