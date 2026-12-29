@@ -91,3 +91,32 @@ Java_com_github_aui_android_AuiView_handlePointerMove(JNIEnv *env, jclass clazz,
         AUI_NULLSAFE(ASurface::current())->onPointerMove(currentValue, {APointerIndex::finger(pointerId)});
     });
 }
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_github_aui_android_AuiView_handleKey(
+    JNIEnv*, jclass, jint keyCode, jint codePoint, jboolean down, jboolean repeat) {
+    const auto key = AInput::fromNative(keyCode);
+    const bool text = (codePoint >= 0x20 && codePoint != 0x7f) || codePoint == '\n';
+    if (key == AInput::UNKNOWN && !text) {
+        return JNI_FALSE;
+    }
+    runOnGLThread([=] {
+        auto surface = ASurface::current();
+        if (!surface) {
+            return;
+        }
+        if (key != AInput::UNKNOWN) {
+            if (!down) {
+                surface->onKeyUp(key);
+            } else if (repeat) {
+                surface->onKeyRepeat(key);
+            } else {
+                surface->onKeyDown(key);
+            }
+        }
+        if (down && text) {
+            surface->onCharEntered(static_cast<char32_t>(codePoint));
+        }
+    });
+    return JNI_TRUE;
+}

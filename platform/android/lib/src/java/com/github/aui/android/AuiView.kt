@@ -12,13 +12,15 @@ package com.github.aui.android
 
 import android.content.Context
 import android.opengl.GLSurfaceView
-import android.util.Log
+import android.text.InputType
 import android.view.GestureDetector
+import android.view.KeyEvent
 import android.view.MotionEvent
-import android.view.View
-import android.view.View.OnTouchListener
 import android.view.WindowInsets
-import android.widget.Scroller
+import android.view.inputmethod.BaseInputConnection
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputMethodManager
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
@@ -29,6 +31,8 @@ class AuiView(context: Context) : GLSurfaceView(context) {
     companion object {
         var ourCurrentSurface: AuiView? = null
 
+        @JvmStatic
+        private external fun handleKey(keyCode: Int, codePoint: Int, down: Boolean, repeat: Boolean): Boolean
 
         @JvmStatic
         private external fun handlePointerButtonDown(x: Float, y: Float, pointerId: Int)
@@ -56,6 +60,7 @@ class AuiView(context: Context) : GLSurfaceView(context) {
     }
 
     init {
+        isFocusableInTouchMode = true
         ourCurrentSurface = this
         mGestureDetector = GestureDetector(context, object : GestureDetector.OnGestureListener {
             override fun onDown(motionEvent: MotionEvent): Boolean {
@@ -106,6 +111,74 @@ class AuiView(context: Context) : GLSurfaceView(context) {
             }
         }.also { mRenderer = it })
         renderMode = RENDERMODE_CONTINUOUSLY
+    }
+
+    private var editorType = InputType.TYPE_NULL
+    private var editorAction = EditorInfo.IME_ACTION_UNSPECIFIED
+
+    fun showKeyboard(type: Int, action: Int) {
+        editorType = type
+        editorAction = action
+        requestFocus()
+        val manager = context.getSystemService(InputMethodManager::class.java)
+        manager.restartInput(this)
+        manager.showSoftInput(this, InputMethodManager.SHOW_IMPLICIT)
+    }
+
+    fun hideKeyboard() {
+        editorType = InputType.TYPE_NULL
+        val manager = context.getSystemService(InputMethodManager::class.java)
+        manager.hideSoftInputFromWindow(windowToken, 0)
+        manager.restartInput(this)
+    }
+
+    override fun onCheckIsTextEditor() = editorType != InputType.TYPE_NULL
+
+    override fun onCreateInputConnection(info: EditorInfo): InputConnection? {
+        if (!onCheckIsTextEditor()) return null
+        info.inputType = editorType
+        info.imeOptions = editorAction or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+        // AUI owns the text and selection. Android's fallback connection sends committed text as key events.
+        return object : BaseInputConnection(this, false) {
+            private fun stroke(code: Int) {
+                sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
+                sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+            }
+
+            override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
+                if (!editable.isNullOrEmpty()) return super.deleteSurroundingText(beforeLength, afterLength)
+                if (beforeLength == 1 && afterLength == 0) {
+                    stroke(KeyEvent.KEYCODE_DEL)
+                    return true
+                }
+                if (beforeLength == 0 && afterLength == 1) {
+                    stroke(KeyEvent.KEYCODE_FORWARD_DEL)
+                    return true
+                }
+                return false
+            }
+
+            override fun performEditorAction(actionCode: Int): Boolean {
+                if (actionCode == EditorInfo.IME_ACTION_NEXT) {
+                    stroke(KeyEvent.KEYCODE_TAB)
+                    return true
+                }
+                return super.performEditorAction(actionCode)
+            }
+        }
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean =
+        handleKey(keyCode, event.unicodeChar, true, event.repeatCount > 0) || super.onKeyDown(keyCode, event)
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean =
+        handleKey(keyCode, event.unicodeChar, false, false) || super.onKeyUp(keyCode, event)
+
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    override fun onKeyMultiple(keyCode: Int, repeatCount: Int, event: KeyEvent): Boolean {
+        val text = event.characters ?: return super.onKeyMultiple(keyCode, repeatCount, event)
+        text.codePoints().forEach { handleKey(KeyEvent.KEYCODE_UNKNOWN, it, true, false) }
+        return true
     }
 
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
