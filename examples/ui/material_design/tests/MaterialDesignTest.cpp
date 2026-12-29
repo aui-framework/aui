@@ -65,6 +65,39 @@ TEST_F(MaterialDesignTest, ButtonsHaveSeparateHandlersAndLargeTouchTargets) {
     EXPECT_EQ(clicks, 0);
 }
 
+TEST_F(MaterialDesignTest, ButtonsMatchComposeDesktopWhenMovingBetweenDisplayScales) {
+    auto window = _new<AWindow>("DPI", 800_px, 240_px);
+    auto clear = aui::makeView(material::Button { .text = "Clear", .style = material::Button::Style::OUTLINED });
+    auto reserve = aui::makeView(material::Button { .text = "Reserve spot" });
+    aui::setContent(*window, aui::Horizontal {} += {
+                                 clear,
+                                 reserve,
+                             });
+    window->show();
+    window->makeCurrent();
+    // Bounds from Compose Desktop Material 3 1.8.2 with the same Roboto Medium and 14 sp labels.
+    struct Expected {
+        float scale;
+        int clearWidth;
+        int reserveWidth;
+    };
+    constexpr Expected sizes[] = {
+        { 1.f, 82, 131 },
+        { 1.25f, 102, 164 },
+        { 1.5f, 122, 197 },
+        { 1.75f, 143, 229 },
+        { 2.f, 163, 262 },
+        { 1.f, 82, 131 },
+    };
+    for (const auto& [scale, clearWidth, reserveWidth] : sizes) {
+        SCOPED_TRACE(scale);
+        window->setScalingParams({ .scalingFactor = scale });
+        uitest::frame();
+        EXPECT_EQ(clear->getWidth(), clearWidth);
+        EXPECT_EQ(reserve->getWidth(), reserveWidth);
+    }
+}
+
 TEST_F(MaterialDesignTest, CheckboxUsesTheLatestExternalState) {
     auto window = _new<AWindow>("Checkbox", 240_dp, 160_dp);
     auto checked = _new<AProperty<bool>>(false);

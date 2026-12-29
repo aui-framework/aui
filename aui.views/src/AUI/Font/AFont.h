@@ -153,9 +153,26 @@ public:
     struct FontKey {
         unsigned size;
         FontRendering fr;
+        std::uint8_t fraction = 0;
 
-        int hash() const {
-            return (size << 2) | int(fr);
+        /** Cache at FreeType's 1/64 px precision. Keep integer rasterization modes on their original grid. */
+        [[nodiscard]] static FontKey fromPixels(float pixels, FontRendering rendering) {
+            // FreeType stores pixels per em in FT_UShort. Validate before converting a float to unsigned.
+            if (!(pixels >= 0.f && pixels <= 65535.f)) {
+                throw AException("Font size is outside the supported pixel range");
+            }
+            const auto size = static_cast<unsigned>(pixels);
+            if (rendering != FontRendering::FRACTIONAL) {
+                return { size, rendering };
+            }
+            const auto units = static_cast<unsigned>(pixels * 64.f + 0.5f);
+            return { units / 64, rendering, static_cast<std::uint8_t>(units % 64) };
+        }
+
+        [[nodiscard]] unsigned size64() const noexcept { return size * 64 + fraction; }
+
+        [[nodiscard]] std::uint64_t hash() const noexcept {
+            return (std::uint64_t(size64()) << 2) | static_cast<unsigned>(fr);
         }
 
         bool operator<(const FontKey& f) const {
@@ -177,7 +194,7 @@ private:
     AFontManager* mFontManager = nullptr;
 
     AMap<FontKey, FontData> mCharData;
-    unsigned mFacePixelSize = 0;
+    unsigned mFaceSize64 = 0;
 
     bool hasGlyph(char32_t codepoint) const;
 
@@ -198,6 +215,7 @@ public:
     }
 
     glm::vec2 getKerning(char32_t left, char32_t right, unsigned size);
+    glm::vec2 getKerning(char32_t left, char32_t right, FontKey key);
 
     ~AFont();
 
@@ -230,7 +248,7 @@ public:
             if (hasKerning) {
                 auto next = std::next(i);
                 if (next != end) {
-                    advance += getKerning(*i, *next, size).x;
+                    advance += getKerning(*i, *next, charset.first).x;
                 }
             }
             advance += m.effectiveAdvance(spaceWidth);
@@ -249,7 +267,7 @@ public:
             auto next = std::next(i);
             float charWidth = length(charset, i, next);
             if (next != end && hasKerning) {
-                charWidth += getKerning(*i, *next, charset.first.size).x;
+                charWidth += getKerning(*i, *next, charset.first).x;
             }
             if (width + charWidth > maxWidth) {
                 return AString(begin, i);

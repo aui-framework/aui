@@ -24,7 +24,8 @@ class AString;
 
 struct API_AUI_VIEWS AFontStyle {
     mutable _<AFont> font = AFontManager::inst().getDefaultFont();
-    unsigned size = 12;
+    // Pixels. Keep the fractional part through layout for FontRendering::FRACTIONAL.
+    float size = 12.f;
     bool formatting = false;
     ATextAlign align = ATextAlign::LEFT;
     bool bold = false;
@@ -59,7 +60,7 @@ struct API_AUI_VIEWS AFontStyle {
             if (!hasKerning) return 0.f;
             auto next = std::next(i);
             if (next == text.end()) return 0.f;
-            return font->getKerning(c, *next, size).x;
+            return font->getKerning(c, *next, fe.first).x;
         };
 
         int advanceX = position.x;
@@ -138,7 +139,7 @@ struct API_AUI_VIEWS AFontStyle {
     size_t getLineHeight() const;
 
     AFont::FontEntry getFontEntry() const {
-        return font->getFontEntry({size, fontRendering});
+        return font->getFontEntry(AFont::FontKey::fromPixels(size, fontRendering));
     }
 
     operator AFont::FontEntry() const {

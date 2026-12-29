@@ -240,6 +240,11 @@ Recheck controls sized from their captions. For a type scale with explicit line 
 to keep fractional advances. `ass::LetterSpacing` is declared in `<AUI/ASS/Property/FontSize.h>`.
 Existing `VerticalAlign::MIDDLE` keeps its optical centering.
 
+`AFontStyle::size` now stores pixels as a `float`. A 14 dp label at 125% scale can use a 17.5 px
+font with `FontRendering::FRACTIONAL`. Other rasterization modes keep integer glyph sizes.
+When initializing a style with a metric, use `AFontStyle { .size = (10.5_pt).getValuePx() }`.
+For an integer variable, write `.size = float(pixels)` to avoid narrowing in aggregate initialization.
+
 ## Check changes outside the component API
 
 ### Strings and character input

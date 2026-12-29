@@ -117,6 +117,19 @@ The reference uses Compose Desktop and Material 3 1.8.2, the same Roboto files a
 scale, the fields start at (642, 168) and (642, 270) px and measure 498 × 84 px each.
 The 48 dp selection targets start at y = 426 and 498 px. The button row starts at y = 606 px.
 
+The button labels use Roboto Medium at 14 sp with the default font scale. At 125% the glyphs need
+a 17.5 px font. Rounding the size before measuring the string moves the start of the button row
+by four pixels. `MaterialDesignTest.ButtonsMatchComposeDesktopWhenMovingBetweenDisplayScales`
+checks both widths on the same live window as the scale changes.
+
+| Scale | Clear | Reserve spot |
+| --- | ---: | ---: |
+| 100% | 82 px | 131 px |
+| 125% | 102 px | 164 px |
+| 150% | 122 px | 197 px |
+| 175% | 143 px | 229 px |
+| 200% | 163 px | 262 px |
+
 For a visual check, choose **Afternoon**, uncheck the kit, clear the form and focus the email field.
 Then press **Reserve spot** with both fields empty and enter a name and email address. These steps
 cover the filled, empty, focused and error states without resizing the form.

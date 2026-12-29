@@ -197,7 +197,7 @@ void RemoteViewport::renderHighlight(ARenderContext& ctx, const Highlight& highl
     frame(ctx.render, ASolidBrush { MARGIN_COLOR }, margin, border);
 
     // the label under the margin box, as in-process
-    const AFontStyle fs { .size = static_cast<unsigned>(9_pt), .fontRendering = FontRendering::ANTIALIASING };
+    const AFontStyle fs { .size = (9_pt).getValuePx(), .fontRendering = FontRendering::ANTIALIASING };
     const auto lineHeight = float(fs.getLineHeight());
     const AString lines[] = { highlight.label, "{}x{}"_format(box.size.x, box.size.y) };
     const glm::vec2 origin { margin.position.x, margin.position.y + margin.size.y + 2_dp };

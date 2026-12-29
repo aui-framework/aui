@@ -57,7 +57,7 @@ void AViewProfiler::displayBoundsOn(AView& v, ARenderContext ctx) {
         int y = v.getHeight() + v.getMargin().bottom + 2_dp;
 
         AFontStyle fs {
-            .size = static_cast<unsigned int>(9_pt),
+            .size = (9_pt).getValuePx(),
             .fontRendering = FontRendering::ANTIALIASING,
         };
 
