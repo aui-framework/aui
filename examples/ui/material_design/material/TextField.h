@@ -28,7 +28,7 @@ struct TextField {
 
         // Keep the editable hit area stationary while the label moves over it.
         auto editor = aui::makeView(aui::BasicTextField {
-            .modifier = textStyle(typography::BODY_LARGE) | AbsoluteOffset {} | Expanding {}
+            .modifier = textAppearance(typography::BODY_LARGE) | AbsoluteOffset {} | Expanding {}
                       | Padding { layout::FIELD_LABEL_LINE, 0_dp, 0_dp }
                       | Clickable { .interactionSource = interactions },
             .text = text,
@@ -63,10 +63,16 @@ private:
     static aui::Modifier labelStyle(float progress, bool focused, bool error) {
         using namespace ass;
         const auto ink = error ? color::ERROR : focused ? color::PRIMARY : color::ON_SURFACE_VARIANT;
-        auto line = layout::FIELD_INPUT_LINE * (1.f - progress) + layout::FIELD_LABEL_LINE * progress;
-        auto size = typography::BODY_LARGE * (1.f - progress) + typography::LABEL_MEDIUM * progress;
-        return textStyle(size, ink) | Expanding { 1, 0 } | FixedSize { {}, line }
-             | AbsoluteOffset { .y = layout::FIELD_LABEL_LINE * ((1.f - progress) / 2.f) };
+        auto lerp = [progress](AMetric from, AMetric to) { return from * (1.f - progress) + to * progress; };
+        constexpr auto from = typography::BODY_LARGE;
+        constexpr auto to = typography::BODY_SMALL;
+        typography::TextStyle style {
+            .size = lerp(from.size, to.size),
+            .lineHeight = lerp(from.lineHeight, to.lineHeight),
+            .letterSpacing = lerp(from.letterSpacing, to.letterSpacing),
+        };
+        return textStyle(style, ink) | Expanding { 1, 0 }
+             | AbsoluteOffset { .y = lerp(layout::FIELD_VERTICAL_INSET, 0_dp) };
     }
 
     struct Fill {

@@ -14,6 +14,7 @@
 namespace {
 using namespace aui;
 using namespace ass;
+using material::textAppearance;
 using material::textStyle;
 namespace layout = material::layout;
 namespace color = material::color;
@@ -53,6 +54,16 @@ struct State {
         return "Spot reserved";
     }
 
+    AString schedule() const {
+        return *session == Session::MORNING ? "Saturday, June 12   •   10:00 AM" : "Saturday, June 12   •   2:00 PM";
+    }
+
+    AColor statusColor() const { return *submitted && !confirmed() ? color::ERROR : color::ON_SURFACE; }
+
+    AString packageName() const { return *kit ? "Workshop + sketch kit" : "Workshop only"; }
+    AString price() const { return *kit ? "$32" : "$24"; }
+    AString action() const { return confirmed() ? "Edit details" : "Reserve spot"; }
+
     void reset() {
         submitted = false;
         name = "";
@@ -62,57 +73,86 @@ struct State {
     }
 };
 
+_<AView> detailRow(AUrl icon, contract::In<AString> text) {
+    return Horizontal { .modifier = LayoutSpacing { layout::GAP } } += {
+        Icon { .modifier = FixedSize { layout::ICON_SIZE }, .url = std::move(icon) },
+        Label { .modifier = textStyle(type::BODY_LARGE, color::ON_SURFACE_VARIANT), .text = std::move(text) },
+    };
+}
+
 _<AView> poster(const _<State>& state) {
     auto price = SolidFill { color::PRIMARY_CONTAINER, AShapeRoundedRectangle { layout::PRICE_RADIUS } };
     return Vertical {
         .modifier = Modifier {} | FixedSize { layout::POSTER_WIDTH, layout::CARD_HEIGHT }
-                    | LayoutSpacing { layout::GAP },
+                    | LayoutSpacing { layout::POSTER_GAP },
     } += {
         Icon { .modifier = FixedSize { layout::POSTER_WIDTH, layout::IMAGE_HEIGHT }, .url = ":material/lake.svg" },
         Label {
-            .modifier = textStyle(type::LABEL_LARGE, color::PRIMARY, type::MEDIUM),
+            .modifier = textStyle(type::LABEL_LARGE, color::PRIMARY),
             .text = "Outdoor workshop",
         },
         Label { .modifier = textStyle(type::HEADLINE_LARGE), .text = "Lakeside sketching" },
-        Horizontal { .modifier = LayoutSpacing { layout::GAP } } += {
-            Icon { .modifier = FixedSize { layout::ICON_SIZE }, .url = ":material/calendar.svg" },
-            Label {
-                .modifier = textStyle(type::BODY_LARGE, color::ON_SURFACE_VARIANT),
-                .text = AUI_REACT(AString(*state->session == Session::MORNING
-                                              ? "Saturday, June 12   •   10:00 AM"
-                                              : "Saturday, June 12   •   2:00 PM")),
-            },
-        },
-        Horizontal { .modifier = LayoutSpacing { layout::GAP } } += {
-            Icon { .modifier = FixedSize { layout::ICON_SIZE }, .url = ":material/pin.svg" },
-            Label { .modifier = textStyle(type::BODY_LARGE, color::ON_SURFACE_VARIANT), .text = "Willow Lake Park" },
-        },
+        detailRow(":material/calendar.svg", AUI_REACT(state->schedule())),
+        detailRow(":material/pin.svg", "Willow Lake Park"),
         SpacerExpanding {},
         Horizontal {
             .modifier = Modifier {} | Padding { layout::GAP, layout::PRICE_INSET } | Expanding { 1, 0 } | price,
         } += {
             Label {
-                .modifier = textStyle(type::BODY_MEDIUM, color::ON_PRIMARY_CONTAINER),
-                .text = AUI_REACT(AString(*state->kit ? "Workshop + sketch kit" : "Workshop only")),
+                .modifier = textAppearance(type::BODY_MEDIUM, color::ON_PRIMARY_CONTAINER),
+                .text = AUI_REACT(state->packageName()),
             },
             SpacerExpanding {},
             Label {
                 .modifier = textStyle(type::HEADLINE_SMALL, color::ON_PRIMARY_CONTAINER),
-                .text = AUI_REACT(AString(*state->kit ? "$32" : "$24")),
+                .text = AUI_REACT(state->price()),
             },
         },
     };
 }
 
-_<AView> sessionChoice(const _<State>& state, Session session, AString label) {
-    return makeView(material::RadioButton {
+material::RadioButton sessionChoice(const _<State>& state, Session session, AString label) {
+    return {
         .label = std::move(label),
         .selected = AUI_REACT(*state->session == session),
         .onClick = [state, session] {
             state->submitted = false;
             state->session = session;
         },
-    });
+    };
+}
+
+_<AView> sessionOptions(const _<State>& state) {
+    return Vertical {} += {
+        Label { .modifier = textStyle(type::TITLE_MEDIUM), .text = "Session" },
+        Horizontal { .modifier = LayoutSpacing { layout::SESSION_GAP } } += {
+            sessionChoice(state, Session::MORNING, "Morning"),
+            sessionChoice(state, Session::AFTERNOON, "Afternoon"),
+        },
+        material::Checkbox {
+            .label = "Add a sketch kit (+$8)",
+            .checked = AUI_REACT(*state->kit),
+            .onCheckedChange = [state](bool checked) {
+                state->submitted = false;
+                state->kit = checked;
+            },
+        },
+    };
+}
+
+_<AView> actions(const _<State>& state) {
+    return Horizontal { .modifier = Modifier {} | Expanding { 1, 0 } | LayoutSpacing { layout::GAP } } += {
+        SpacerExpanding {},
+        material::Button {
+            .text = "Clear",
+            .style = material::Button::Style::OUTLINED,
+            .onClick = [state] { state->reset(); },
+        },
+        material::Button {
+            .text = AUI_REACT(state->action()),
+            .onClick = [state] { state->submitted = !state->confirmed(); },
+        },
+    };
 }
 
 _<AView> form(const _<State>& state) {
@@ -122,9 +162,7 @@ _<AView> form(const _<State>& state) {
                     | SolidFill { color::SURFACE, AShapeRoundedRectangle { layout::CARD_RADIUS } },
     } += {
         Label {
-            .modifier = AUI_REACT(textStyle(type::HEADLINE_SMALL, *state->submitted && !state->confirmed()
-                                                                      ? color::ERROR
-                                                                      : color::ON_SURFACE)),
+            .modifier = AUI_REACT(textStyle(type::HEADLINE_SMALL, state->statusColor())),
             .text = AUI_REACT(state->status()),
         },
         SpacerExpanding {},
@@ -149,34 +187,9 @@ _<AView> form(const _<State>& state) {
             .placeholder = "name@example.com",
         },
         SpacerExpanding {},
-        Vertical {} += {
-            Label { .modifier = textStyle(type::TITLE_MEDIUM, color::ON_SURFACE, type::MEDIUM), .text = "Session" },
-            Horizontal { .modifier = LayoutSpacing { layout::SESSION_GAP } } += {
-                sessionChoice(state, Session::MORNING, "Morning"),
-                sessionChoice(state, Session::AFTERNOON, "Afternoon"),
-            },
-            material::Checkbox {
-                .label = "Add a sketch kit (+$8)",
-                .checked = AUI_REACT(*state->kit),
-                .onCheckedChange = [state](bool checked) {
-                    state->submitted = false;
-                    state->kit = checked;
-                },
-            },
-        },
+        sessionOptions(state),
         SpacerExpanding {},
-        Horizontal { .modifier = Modifier {} | Expanding { 1, 0 } | LayoutSpacing { layout::GAP } } += {
-            SpacerExpanding {},
-            material::Button {
-                .text = "Clear",
-                .style = material::Button::Style::OUTLINED,
-                .onClick = [state] { state->reset(); },
-            },
-            material::Button {
-                .text = AUI_REACT(AString(state->confirmed() ? "Edit details" : "Reserve spot")),
-                .onClick = [state] { state->submitted = !state->confirmed(); },
-            },
-        },
+        actions(state),
     };
 }
 

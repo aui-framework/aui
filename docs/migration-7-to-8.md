@@ -232,6 +232,14 @@ If you used an earlier development build of AUI 8, update both the property name
 | `BorderV2` | `Stroke` |
 | `BoxShadowInnerV2` | `InnerShadow` |
 
+### Check text measurements
+
+Single-line labels and editors now measure spaces with the font's glyph advance, just as they paint them.
+Recheck controls sized from their captions. For a type scale with explicit line heights, use
+`VerticalAlign::FONT_CENTER` to center the font's ascent and descent, and `FontRendering::FRACTIONAL`
+to keep fractional advances. `ass::LetterSpacing` is declared in `<AUI/ASS/Property/FontSize.h>`.
+Existing `VerticalAlign::MIDDLE` keeps its optical centering.
+
 ## Check changes outside the component API
 
 ### Strings and character input

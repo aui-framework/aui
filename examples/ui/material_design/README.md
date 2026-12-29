@@ -14,7 +14,8 @@ press Tab and enter an email address. The confirmation stays in memory. The exam
 
 Copy the `material/` directory next to your source file and link `aui::views`. Copy
 `assets/material/fonts/` into your project's assets at the same path, including `OFL.txt`,
-and call `aui_compile_assets(your_target)` in CMake. The three SVG assets belong to the workshop poster only.
+and call `aui_compile_assets(your_target)` in CMake. Copy `assets/material/check.svg` for the
+checkbox. The other three SVGs belong to the workshop poster.
 
 ```cpp
 #include "material/Button.h"
@@ -55,9 +56,11 @@ stores the selected session, so both radio buttons and the poster always show th
 ## Adapt the theme
 
 `material/Theme.h` holds the palette, typography and dimensions. `material::typography` uses points.
-At the default text scale, 12 pt gives the 16 dp body size and 10.5 pt gives the 14 dp button label.
+Each style specifies the face, size, line height and letter spacing. At the default text scale, 12 pt gives
+the 16 dp body size and 10.5 pt gives the 14 dp button label. Use `textStyle` to reserve a line of text
+or `textAppearance` when a parent such as a button already determines the height.
 `material::layout` uses density-independent pixels. The button's 40 dp face sits inside a 48 dp target.
-The checkbox and radio marks measure 18 and 20 dp, with a 40 dp state layer inside a 48 dp target.
+The checkbox and radio marks both measure 20 dp, with a 40 dp state layer inside a 48 dp target.
 The [filled field](https://m3.material.io/components/text-fields/specs) uses 16 dp horizontal
 insets and 4 dp top corners. The bottom corners are square. Its underline is 1 dp at rest and
 2 dp while focused.
@@ -89,5 +92,16 @@ The controls follow the original Material 3 light theme. See Google's
 [text field](https://material-web.dev/components/text-field/) references and the
 [Material Web design tokens](https://github.com/material-components/material-web/tree/main/tokens/versions/v0_192).
 This example covers the variants used in this form.
+
+## Compare the layout with Compose
+
+The reference uses Compose Desktop and Material 3 1.8.2, the same Roboto files and SVGs, and an
+816 × 508 dp window. Both implementations explicitly set the text field height to 56 dp. At 150%
+scale, the fields start at (642, 168) and (642, 270) px and measure 498 × 84 px each.
+The 48 dp selection targets start at y = 426 and 498 px. The button row starts at y = 606 px.
+
+For a visual check, choose **Afternoon**, uncheck the kit, clear the form and focus the email field.
+Then press **Reserve spot** with both fields empty and enter a name and email address. These steps
+cover the filled, empty, focused and error states without resizing the form.
 
 Build `aui.example.material_design` with examples enabled. The UI tests use the filter `MaterialDesignTest.*`.

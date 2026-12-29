@@ -6,6 +6,7 @@
 #include <AUI/ASS/Property/FixedSize.h>
 #include <AUI/ASS/Property/Font.h>
 #include <AUI/ASS/Property/FontSize.h>
+#include <AUI/ASS/Property/FontRendering.h>
 #include <AUI/ASS/Property/LayoutSpacing.h>
 #include <AUI/ASS/Property/Padding.h>
 #include <AUI/ASS/Property/TextColor.h>
@@ -18,14 +19,21 @@ namespace typography {
 constexpr static auto REGULAR = ":material/fonts/Roboto-Regular.ttf";
 constexpr static auto MEDIUM = ":material/fonts/Roboto-Medium.ttf";
 
-// At the default scale, 1 pt = 4/3 dp. M3 body large is 16 sp and label large is 14 sp.
-constexpr static AMetric HEADLINE_LARGE = 24_pt;
-constexpr static AMetric HEADLINE_SMALL = 18_pt;
-constexpr static AMetric TITLE_MEDIUM = 12_pt;
-constexpr static AMetric BODY_LARGE = 12_pt;
-constexpr static AMetric BODY_MEDIUM = 10.5_pt;
-constexpr static AMetric LABEL_LARGE = 10.5_pt;
-constexpr static AMetric LABEL_MEDIUM = 9_pt;
+struct TextStyle {
+    AMetric size;
+    AMetric lineHeight;
+    AMetric letterSpacing;
+    const char* font = REGULAR;
+};
+
+// Compose's sp scale at the default font size, converted to points.
+constexpr static TextStyle HEADLINE_LARGE { 24_pt, 30_pt, 0_pt };
+constexpr static TextStyle HEADLINE_SMALL { 18_pt, 24_pt, 0_pt };
+constexpr static TextStyle TITLE_MEDIUM { 12_pt, 18_pt, 0.1125_pt, MEDIUM };
+constexpr static TextStyle BODY_LARGE { 12_pt, 18_pt, 0.375_pt };
+constexpr static TextStyle BODY_MEDIUM { 10.5_pt, 15_pt, 0.1875_pt };
+constexpr static TextStyle BODY_SMALL { 9_pt, 12_pt, 0.3_pt };
+constexpr static TextStyle LABEL_LARGE { 10.5_pt, 15_pt, 0.075_pt, MEDIUM };
 }   // namespace typography
 
 namespace layout {
@@ -41,11 +49,11 @@ constexpr static AMetric FIELD_HEIGHT = 56_dp;
 constexpr static AMetric FIELD_HORIZONTAL_INSET = 16_dp;
 constexpr static AMetric FIELD_VERTICAL_INSET = 8_dp;
 constexpr static AMetric FIELD_LABEL_LINE = 16_dp;
-constexpr static AMetric FIELD_INPUT_LINE = 24_dp;
 constexpr static AMetric FIELD_RADIUS = 4_dp;
-constexpr static AMetric CHECKBOX_SIZE = 18_dp;
+constexpr static AMetric CHECKBOX_SIZE = 20_dp;
 constexpr static AMetric RADIO_SIZE = 20_dp;
 constexpr static AMetric STATE_LAYER = 40_dp;
+constexpr static AMetric POSTER_GAP = 8_dp;
 constexpr static AMetric GAP = 12_dp;
 constexpr static AMetric ICON_SIZE = 20_dp;
 constexpr static AMetric SESSION_GAP = 20_dp;
@@ -75,8 +83,13 @@ constexpr static AColor OUTLINE = 0x79747e_rgb;
 constexpr static AColor ERROR = 0xb3261e_rgb;
 }   // namespace color
 
-inline aui::Modifier textStyle(AMetric size, AColor ink = color::ON_SURFACE, AUrl font = typography::REGULAR) {
-    return aui::Modifier {} | ass::Font { std::move(font) } | ass::FontSize { size }
-         | ass::TextColor { ink } | VerticalAlign::MIDDLE;
+inline aui::Modifier textAppearance(typography::TextStyle style, AColor ink = color::ON_SURFACE) {
+    using namespace ass;
+    return aui::Modifier {} | Font { style.font } | FontSize { style.size } | LetterSpacing { style.letterSpacing }
+         | FontRendering::FRACTIONAL | TextColor { ink } | VerticalAlign::FONT_CENTER;
+}
+
+inline aui::Modifier textStyle(typography::TextStyle style, AColor ink = color::ON_SURFACE) {
+    return textAppearance(style, ink) | ass::FixedSize { {}, style.lineHeight };
 }
 }   // namespace material

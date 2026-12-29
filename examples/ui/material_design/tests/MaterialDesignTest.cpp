@@ -142,7 +142,13 @@ TEST_F(MaterialDesignTest, TabMovesBetweenEditorsAndFloatsTheActiveLabel) {
     auto window = _new<AWindow>("Tab", 300_dp, 180_dp);
     window->setFocusNextViewOnTab(true);
     auto first = aui::makeView(material::TextField { .label = "Name", .text = "" });
-    auto second = aui::makeView(material::TextField { .label = "Email", .text = "" });
+    auto value = _new<AProperty<AString>>();
+    auto second = aui::makeView(material::TextField {
+        .label = "Email",
+        .text = AUI_REACT(**value),
+        .onTextChanged = [value](AString text) { *value = std::move(text); },
+        .placeholder = "name@example.com",
+    });
     aui::setContent(*window, aui::Vertical {} += {
                                  first,
                                  second,
@@ -156,6 +162,9 @@ TEST_F(MaterialDesignTest, TabMovesBetweenEditorsAndFloatsTheActiveLabel) {
     auto firstLabel = _cast<ALabel>(first->getViews().front());
     auto secondLabel = _cast<ALabel>(second->getViews().front());
     ASSERT_TRUE(firstLabel && secondLabel);
+    ASSERT_EQ(second->getViews().size(), 3u);
+    auto hint = second->getViews()[1];
+    EXPECT_FLOAT_EQ(float(hint->getOpacity()), 0.f);
     const int startY = firstLabel->getPosition().y;
     EXPECT_EQ(startY, int(16_dp));
     const auto editorBounds = name->getPosition();
@@ -186,6 +195,17 @@ TEST_F(MaterialDesignTest, TabMovesBetweenEditorsAndFloatsTheActiveLabel) {
     EXPECT_EQ(firstLabel->getFontStyle().size, int(16_dp));
     EXPECT_EQ(secondLabel->getContentHeight(), int(16_dp));
     EXPECT_EQ(secondLabel->getFontStyle().size, int(12_dp));
+    EXPECT_FLOAT_EQ(float(hint->getOpacity()), 1.f);
+    EXPECT_TRUE(email->getText().empty());
+    email->onCharEntered('a');
+    uitest::frame();
+    EXPECT_FLOAT_EQ(float(hint->getOpacity()), 0.f);
+    EXPECT_EQ(**value, "a");
+    name->focus();
+    uitest::frame();
+    clock->step(150ms);
+    uitest::frame();
+    EXPECT_EQ(secondLabel->getPosition().y, int(8_dp));
 }
 
 }   // namespace

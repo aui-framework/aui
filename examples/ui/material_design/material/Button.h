@@ -21,28 +21,28 @@ struct Button {
     static _<AViewContainer> render(Button p) {
         using namespace ass;
         using aui::operator+=;
+        auto [modifier, text, style, onClick] = std::move(p);
         auto interactions = _new<AInteractionSource>();
         auto shape = AShapeRoundedRectangle { layout::BUTTON_RADIUS };
-        auto ink = p.style == Style::FILLED ? color::ON_PRIMARY : color::PRIMARY;
-        auto padding = p.style == Style::TEXT ? layout::TEXT_BUTTON_PADDING : layout::BUTTON_PADDING;
+        auto ink = style == Style::FILLED ? color::ON_PRIMARY : color::PRIMARY;
+        auto padding = style == Style::TEXT ? layout::TEXT_BUTTON_PADDING : layout::BUTTON_PADDING;
         auto face = aui::Modifier {} | FixedSize { {}, layout::BUTTON_HEIGHT } | Padding { 0_dp, padding };
-        if (p.style == Style::FILLED) {
+        if (style == Style::FILLED) {
             face = face | SolidFill { color::PRIMARY, shape };
-        } else if (p.style == Style::OUTLINED) {
+        } else if (style == Style::OUTLINED) {
             face = face | Stroke { layout::OUTLINE, color::OUTLINE, shape };
         }
-        auto modifier = std::move(p.modifier);
         auto action = aui::Modifier {} | FixedSize { {}, layout::TOUCH_TARGET }
                       | ACursor::POINTER
-                      | Clickable { .interactionSource = interactions, .onClick = std::move(p.onClick) }
+                      | Clickable { .interactionSource = interactions, .onClick = std::move(onClick) }
                       | Ripple { .color = ink.transparentize(0.84f), .radius = layout::BUTTON_RADIUS };
         return aui::Centered { .modifier = AUI_REACT(action | *modifier) } += {
             aui::Centered {
                 .modifier = face | AUI_REACT(SolidFill { stateLayer(ink, *interactions), shape }),
             } += {
                 aui::Label {
-                    .modifier = textStyle(typography::LABEL_LARGE, ink, typography::MEDIUM),
-                    .text = std::move(p.text),
+                    .modifier = textAppearance(typography::LABEL_LARGE, ink),
+                    .text = std::move(text),
                 },
             },
         };
