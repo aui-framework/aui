@@ -28,6 +28,8 @@
 #include "AUI/Remote/Agent/TreeDiff.h"
 #include <condition_variable>
 #include "AUI/UITest.h"
+#include <AUI/ASS/Property/Visibility.h>
+#include <AUI/ASS/Property/Clickable.h>
 #include "AUI/Image/AImage.h"
 #include "AUI/Util/UIBuildingHelpers.h"
 #include "AUI/View/A2FingerTransformArea.h"
@@ -219,6 +221,21 @@ TEST_F(AgentTest, FindByTextTypeAndInteractivity) {
         EXPECT_TRUE(n.contains("role"));
     }
     EXPECT_GE(interactive.asArray().size(), 2u);   // the button and the text field
+}
+
+TEST_F(AgentTest, ClickableSurfaceOwnsTheActionAndItsCaptionIsVisible) {
+    auto window = showWindow(
+        Centered { .modifier = Clickable { .onClick = [] {} } } += {
+            Label { .modifier = Visibility::UNREACHABLE, .text = "Apply" },
+        });
+    auto matches = ok("view.find", AJson { { "text", "Apply" } });
+    ASSERT_EQ(matches.asArray().size(), 2u);
+    for (const auto& match : matches.asArray()) {
+        EXPECT_TRUE(match["visible"].asBool());
+    }
+    auto actions = ok("view.find", AJson { { "text", "Apply" }, { "interactive", true } });
+    ASSERT_EQ(actions.asArray().size(), 1u);
+    EXPECT_EQ(actions.asArray().front()["role"].asString(), "clickable");
 }
 
 TEST_F(AgentTest, InteractiveListsRolesLabelsAndActions) {

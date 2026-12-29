@@ -26,7 +26,7 @@ UIMatcher*& UIMatcher::currentImpl() {
 template<typename Container>
 void UIMatcher::processContainer(Container& destination, const _<AViewContainerBase>& container) const {
     for (auto& view : container) {
-        if (mIncludeInvisibleViews || (view->getVisibility() == Visibility::VISIBLE)) {
+        if (mIncludeInvisibleViews || bool(view->getVisibility() & Visibility::FLAG_RENDER_NEEDED)) {
             if (mMatcher->matches(view)) {
                 destination << view;
             }

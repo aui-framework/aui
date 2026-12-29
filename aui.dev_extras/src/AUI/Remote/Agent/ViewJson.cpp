@@ -69,7 +69,7 @@ AString labelOf(const _<AView>& view) {
 }
 
 AString interactiveRole(const _<AView>& view) {
-    if (!isVisible(view) || !*view->enabled()) {
+    if (view->getVisibilityRecursive() != Visibility::VISIBLE || !*view->enabled()) {
         return {};
     }
     if (dynamic_cast<ADropdownList*>(view.get())) return "dropdown";
@@ -79,7 +79,9 @@ AString interactiveRole(const _<AView>& view) {
     if (dynamic_cast<AAbstractTextField*>(view.get())) return "textbox";
     // AView::capturesFocus is true for any view, labels and spacers included, and says nothing about the input it takes
     if (view->handlesNonMouseNavigation()) return "focusable";
-    if (view->clicked.hasOutgoingConnections() || view->clickedButton.hasOutgoingConnections()) return "clickable";
+    if (view->hasClickModifier() || view->clicked.hasOutgoingConnections() || view->clickedButton.hasOutgoingConnections()) {
+        return "clickable";
+    }
     return {};
 }
 
@@ -103,7 +105,7 @@ AJson geometry(const _<AView>& view) {
     };
 }
 
-bool isVisible(const _<AView>& view) { return view->getVisibilityRecursive() == Visibility::VISIBLE; }
+bool isVisible(const _<AView>& view) { return bool(view->getVisibilityRecursive() & Visibility::FLAG_RENDER_NEEDED); }
 
 AJson describe(RefTable& refs, const _<AView>& view) {
     AJson node {

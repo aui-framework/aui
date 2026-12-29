@@ -27,7 +27,7 @@
  * of the window manager and finds the views that match at that moment. Therefore, the same matcher can be reused after
  * UI has changed.
  *
- * Only views with `Visibility::VISIBLE` are matched (and views inside invisible containers are not reachable), unless
+ * Rendered views, including `Visibility::UNREACHABLE` decorations, are matched. Hidden branches are skipped unless
  * `includeInvisibleViews()` is called or an assertion that ignores visibility is used (`visible()`, `notVisible()`,
  * `gone()`, `isParentOf`).
  *
@@ -118,7 +118,7 @@ public:
     }
 
     /**
-     * @brief Makes this matcher consider views that are not `Visibility::VISIBLE` as well.
+     * @brief Includes hidden views and their descendants in the search.
      */
     UIMatcher& includeInvisibleViews() {
         mIncludeInvisibleViews = true;
