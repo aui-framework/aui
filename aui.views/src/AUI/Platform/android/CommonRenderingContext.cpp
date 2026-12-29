@@ -14,12 +14,11 @@
 //
 
 #include <AUI/Platform/CommonRenderingContext.h>
-#include <AUI/Util/ARandom.h>
-#include "AUI/GL/OpenGLRenderer.h"
-#include "AUI/Util/kAUI.h"
+#include <AUI/Platform/AWindow.h>
 
 
 void CommonRenderingContext::init(const Init& init) {
+    init.window.updateDpi();
 }
 
 void CommonRenderingContext::destroyNativeWindow(ASurface& window) {
