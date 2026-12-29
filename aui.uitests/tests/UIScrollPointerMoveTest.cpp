@@ -205,8 +205,9 @@ TEST_F(UIScrollPointerMove, MouseDownMoveAndBack) {
         testing::InSequence s;
         EXPECT_CALL(*mView, onMouseLeave);
         EXPECT_CALL(*mView, onMouseEnter);
+        EXPECT_CALL(*mView, onMouseLeave);
         mWindow->onPointerMove(posOutOfView, {});
         mWindow->onPointerMove(mView->getCenterPointInWindow(), {});
+        mWindow->onPointerMove(posOutOfView, {});
     }
-
 }

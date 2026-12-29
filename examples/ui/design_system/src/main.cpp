@@ -41,8 +41,8 @@ AString hex(AColor color) {
     return color.toString().substr(0, 7).uppercase();
 }
 
-GradientFill background(const Palette& palette) {
-    return GradientFill {
+ass::GradientFill background(const Palette& palette) {
+    return ass::GradientFill {
         .gradient = ALinearGradientBrush {
             .colors = { { 0.f, palette.start }, { 1.f, palette.end } },
             .rotation = colors::CARD_ANGLE,

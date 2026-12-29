@@ -21,8 +21,8 @@ struct Heading {
 }   // namespace
 
 TEST(CompositionLocal, NestedProvidersAreIndependentByKey) {
-    constexpr aui::CompositionLocal<int> first { 1 };
-    constexpr aui::CompositionLocal<int> second { 2 };
+    static constexpr aui::CompositionLocal<int> first { 1 };
+    static constexpr aui::CompositionLocal<int> second { 2 };
     EXPECT_EQ(first.current(), 1);
     auto result = first.provide(3, [&] {
         EXPECT_EQ(second.current(), 2);

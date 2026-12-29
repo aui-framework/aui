@@ -36,7 +36,7 @@ Modifier editorStyle(AMetric padding) {
 }
 
 _<AView> profilePhoto(const _<Contact>& contact) {
-    const auto background = GradientFill {
+    const auto background = ass::GradientFill {
         .gradient = ALinearGradientBrush {
             .colors = {
                 { 0.f, AColor::GRAY.lighter(0.5f) },
