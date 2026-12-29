@@ -464,6 +464,9 @@ void AView::ensureAssUpdated() {
 }
 
 void AView::onMouseEnter() {
+    if (!mEnabled) {
+        return;
+    }
     mMouseEntered = true;
     if (ASurface::current()->shouldDisplayHoverAnimations()) {
         mHovered.set(this, true);
@@ -482,11 +485,14 @@ void AView::onMouseLeave() {
 }
 
 void AView::onPointerPressed(const APointerPressedEvent& event) {
-    if (!mPressed.contains(event.pointerIndex)) {
+    if (mEnabled && !mPressed.contains(event.pointerIndex)) {
         mPressed << event.pointerIndex;
-        if (mEnabled && event.asButton == AInput::LBUTTON && mModifierState && mModifierState->interactions) {
+        if (event.asButton == AInput::LBUTTON && mModifierState && mModifierState->interactions) {
             auto binding = mModifierState->interactions;
             binding->press(event.pointerIndex, event.position);
+            if (!isPressed(event.pointerIndex)) {
+                return;
+            }
         }
         emit pressedState(true, event.pointerIndex);
         emit pressed(event.pointerIndex);
@@ -553,19 +559,23 @@ void AView::setEnabled(bool enabled) {
     updateEnableState();
 }
 void AView::updateEnableState() {
-    if (!mEnabled) {
-        onMouseLeave();
-    }
-
     bool newEnabled = mDirectlyEnabled && mParentEnabled;
     if (mEnabled == newEnabled) {
         return;
     }
 
     mEnabled = newEnabled;
-    if (!mEnabled && mModifierState && mModifierState->interactions) {
-        auto binding = mModifierState->interactions;
-        binding->reset();
+    if (!mEnabled) {
+        if (isPressed()) {
+            onClickPrevented();
+        }
+        if (isMouseEntered()) {
+            onMouseLeave();
+        }
+        if (mModifierState && mModifierState->interactions) {
+            auto binding = mModifierState->interactions;
+            binding->reset();
+        }
     }
     emit mEnabledChanged(newEnabled);
     emit customCssPropertyChanged;
@@ -794,11 +804,11 @@ void AView::setExtraStylesheet(AStylesheet&& extraStylesheet) {
 }
 
 void AView::onClickPrevented() {
+    auto pressed = std::move(mPressed);
     if (mModifierState && mModifierState->interactions) {
         auto binding = mModifierState->interactions;
         binding->cancelPresses();
     }
-    auto pressed = std::move(mPressed);
     for (auto v : pressed) {
         emit pressedState(false, v);
         emit released(v);

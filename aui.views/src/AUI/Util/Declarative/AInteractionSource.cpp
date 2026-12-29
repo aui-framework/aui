@@ -44,6 +44,21 @@ Modifier operator|(Modifier modifier, Clickable clickable) {
 }   // namespace ass
 
 void AInteractionSource::publish(const aui::Interaction& event) {
+    // A listener can detach the pressed view. Deliver CANCEL after every listener has received PRESS.
+    if (mPending) {
+        *mPending << event;
+        return;
+    }
+    AVector<aui::Interaction> pending;
+    mPending = &pending;
+    AUI_DEFER { mPending = nullptr; };
+    deliver(event);
+    for (std::size_t i = 0; i < pending.size(); ++i) {
+        deliver(pending[i]);
+    }
+}
+
+void AInteractionSource::deliver(aui::Interaction event) {
     using aui::Interaction;
     switch (event.type) {
         case Interaction::HOVER_ENTER: mHovers += 1u; break;

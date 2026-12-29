@@ -267,6 +267,13 @@ void AViewContainerBase::adoptView(const _<AView>& view, std::unique_lock<ASpinl
 void AViewContainerBase::releaseView(AView& view) noexcept {
     if (view.mParent == this) {
         view.mParent = nullptr;
+        mPointerEventsMapping.removeIf([&](const auto& entry) { return entry.targetView.lock().get() == &view; });
+        if (view.isPressed()) {
+            view.onClickPrevented();
+        }
+        if (view.isMouseEntered()) {
+            view.onMouseLeave();
+        }
     }
 }
 
@@ -317,11 +324,11 @@ void AViewContainerBase::onPointerMove(glm::vec2 pos, const APointerMoveEvent& e
     auto viewUnderPointer = getViewAt(pos);
     auto targetView = isPressed() ? pointerEventsMapping(event.pointerIndex) : viewUnderPointer;
 
-    if (viewUnderPointer && !viewUnderPointer->isMouseEntered()) {
+    if (viewUnderPointer && viewUnderPointer->enabled() && !viewUnderPointer->isMouseEntered()) {
         viewUnderPointer->onMouseEnter();
     }
 
-    if (targetView) {
+    if (targetView && targetView->enabled()) {
         auto mousePos = pos - glm::vec2(targetView->getPosition());
         targetView->onPointerMove(mousePos, event);
     }
@@ -344,6 +351,9 @@ void AViewContainerBase::onMouseLeave() {
 
 void AViewContainerBase::onPointerPressed(const APointerPressedEvent& event) {
     AView::onPointerPressed(event);
+    if (!isPressed(event.pointerIndex)) {
+        return;
+    }
 
     // discard focus chain target for proper updating of focus chain targets when moving from child to parent
     mFocusChainTarget.reset();
@@ -352,10 +362,11 @@ void AViewContainerBase::onPointerPressed(const APointerPressedEvent& event) {
     if (p && p->enabled()) {
         mPointerEventsMapping.push_back(
             { event.pointerIndex, p, isBlockClicksWhenPressed() && p->isBlockClicksWhenPressed() });
-        auto& pointerEvent = mPointerEventsMapping.back();
-        pointerEvent.isBlockClicksWhenPressed &= isBlockClicksWhenPressed();
         if (p->capturesFocus()) {
             p->focus(false);
+            if (p->getParent() != this || !p->enabled()) {
+                return;
+            }
 
             // updating focus chain targets for views between p and first (maybe indirect) parent view of p that
             // captures focus
@@ -371,12 +382,19 @@ void AViewContainerBase::onPointerPressed(const APointerPressedEvent& event) {
         auto copy = event;
         copy.position -= p->getPosition();
         p->onPointerPressed(copy);
-        pointerEvent.isBlockClicksWhenPressed &= p->isBlockClicksWhenPressed();
-        if (auto parent = getParent(); parent && !pointerEvent.isBlockClicksWhenPressed) {
+        // A press handler may have removed the child and its pointer mapping.
+        auto pointerEvent = std::find_if(
+            mPointerEventsMapping.begin(), mPointerEventsMapping.end(),
+            [&](const auto& entry) { return entry.pointerIndex == event.pointerIndex && entry.targetView.lock() == p; });
+        if (pointerEvent == mPointerEventsMapping.end()) {
+            return;
+        }
+        pointerEvent->isBlockClicksWhenPressed &= p->isBlockClicksWhenPressed();
+        if (auto parent = getParent(); parent && !pointerEvent->isBlockClicksWhenPressed) {
             auto it = std::find_if(
                 parent->mPointerEventsMapping.begin(), parent->mPointerEventsMapping.end(),
                 [&](const auto& parentPointerEvent) {
-                    return parentPointerEvent.pointerIndex == pointerEvent.pointerIndex;
+                    return parentPointerEvent.pointerIndex == event.pointerIndex;
                 });
             if (it != parent->mPointerEventsMapping.end()) {
                 it->isBlockClicksWhenPressed = false;
@@ -394,7 +412,7 @@ void AViewContainerBase::onPointerReleased(const APointerReleasedEvent& event) {
         targetView = viewUnderPointer;
     }
 
-    if (targetView && targetView->enabled() && targetView->isPressed()) {
+    if (targetView && targetView->enabled() && targetView->isPressed(event.pointerIndex)) {
         auto copy = event;
         copy.position -= targetView->getPosition();
         copy.triggerClick &= viewUnderPointer == targetView;
@@ -527,11 +545,11 @@ void AViewContainerBase::removeAllViewsImpl(std::unique_lock<ASpinlockMutex>& lo
         std::size_t i = getViews().size();
         for (auto& x : aui::reverse_iterator_wrap(getViews())) {
             mLayout->removeView(x, --i);
-            releaseView(*x);
         }
     }
     auto views = std::exchange(mViews, {});
     for (const auto& v : views) {
+        releaseView(*v);
         v->onViewGraphSubtreeChanged();
     }
     invalidateCaches();

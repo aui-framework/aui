@@ -2,6 +2,7 @@
 #pragma once
 
 #include <AUI/Common/AProperty.h>
+#include <AUI/Common/AVector.h>
 #include <AUI/Event/APointerIndex.h>
 #include <glm/vec2.hpp>
 
@@ -44,8 +45,10 @@ private:
     AProperty<unsigned> mPresses = 0u;
     AProperty<unsigned> mHovers = 0u;
     AProperty<unsigned> mFocuses = 0u;
+    AVector<aui::Interaction>* mPending = nullptr;
 
     void publish(const aui::Interaction& event);
+    void deliver(aui::Interaction event);
 };
 
 namespace aui {
