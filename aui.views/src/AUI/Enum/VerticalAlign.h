@@ -25,6 +25,8 @@
 enum class VerticalAlign {
     DEFAULT,
     MIDDLE,
+    /** Center a single line by its font ascent and descent. Multiline blocks use MIDDLE alignment. */
+    FONT_CENTER,
 };
 
-AUI_ENUM_VALUES(VerticalAlign, VerticalAlign::DEFAULT, VerticalAlign::MIDDLE)
+AUI_ENUM_VALUES(VerticalAlign, VerticalAlign::DEFAULT, VerticalAlign::MIDDLE, VerticalAlign::FONT_CENTER)

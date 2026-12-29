@@ -212,7 +212,7 @@ public:
     int length(const FontEntry& charset, std::u32string_view text);
 
     template<class Iterator>
-    int length(const FontEntry& charset, Iterator begin, Iterator end) {
+    int length(const FontEntry& charset, Iterator begin, Iterator end, float letterSpacing = 0.f) {
         int size = charset.first.size;
         float prevLineAdvance = 0;
         float advance = 0;
@@ -220,21 +220,20 @@ public:
         const float spaceWidth = getSpaceWidth(size);
 
         for (Iterator i = begin; i != end; ++i) {
-            if (*i == U' ') {
-                advance += getSpaceWidth(size);
-            } else if (*i == U'\n') {
-                advance = 0;
+            if (*i == U'\n') {
                 prevLineAdvance = glm::max(prevLineAdvance, advance);
-            } else {
-                const GlyphMetrics m = getCharacterMetrics(charset, *i);
-                if (hasKerning) {
-                    auto next = std::next(i);
-                    if (next != end) {
-                        advance += getKerning(*i, *next, size).x;
-                    }
-                }
-                advance += m.effectiveAdvance(spaceWidth);
+                advance = 0;
+                continue;
             }
+            advance += letterSpacing;
+            const GlyphMetrics m = getCharacterMetrics(charset, *i);
+            if (hasKerning) {
+                auto next = std::next(i);
+                if (next != end) {
+                    advance += getKerning(*i, *next, size).x;
+                }
+            }
+            advance += m.effectiveAdvance(spaceWidth);
         }
         return int(glm::ceil(glm::max(prevLineAdvance, advance)));
     }
@@ -267,6 +266,9 @@ public:
 
     [[nodiscard]]
     AFontFamily::Weight getFontWeight() const;
+
+    /** Signed distance from the center of the font's em-scaled ascent/descent box to the baseline. */
+    float getBaselineOffset(unsigned size) const;
 
     int getAscenderHeight(unsigned size) const;
 

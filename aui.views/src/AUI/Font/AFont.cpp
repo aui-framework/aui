@@ -287,6 +287,13 @@ AFontFamily::Weight AFont::getFontWeight() const {
     return AFontFamily::NORMAL;
 }
 
+float AFont::getBaselineOffset(unsigned size) const {
+    if (mFace->units_per_EM == 0) {
+        return 0.f;
+    }
+    return float(mFace->ascender + mFace->descender) * float(size) / (2.f * mFace->units_per_EM);
+}
+
 int AFont::getAscenderHeight(unsigned size) const {
     if (mFace->height == 0) return 0;
     return int(mFace->ascender) * int(size) / mFace->height;

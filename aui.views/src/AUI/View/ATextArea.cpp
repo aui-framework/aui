@@ -549,7 +549,7 @@ void ATextArea::fillStringCanvas(const _<IRenderer::IMultiStringCanvas>& canvas)
     };
     const int textHeight =
         this->measure(AConstraints::fixedInline(getContentWidth() + getPadding().horizontal())).y - getPadding().vertical();
-    if (mVerticalAlign == VerticalAlign::MIDDLE) {
+    if (mVerticalAlign != VerticalAlign::DEFAULT) {
         ascender.y += (getContentHeight() - textHeight) / 2;
     }
 

@@ -27,4 +27,10 @@ Modifier operator|(Modifier thiz, FontSize value) {
         AUI_NULLSAFE(dynamic_cast<IFontView*>(&view))->getFontStyle().size = value.size.getValuePx();
     });
 }
+
+Modifier operator|(Modifier thiz, LetterSpacing value) {
+    return thiz.then([value](AView& view) {
+        AUI_NULLSAFE(dynamic_cast<IFontView*>(&view))->getFontStyle().letterSpacing = value.spacing.getValuePx();
+    });
+}
 }   // namespace ass

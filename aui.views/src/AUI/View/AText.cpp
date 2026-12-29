@@ -284,7 +284,7 @@ void AText::setMarkdown(const AString& md, const Flags& flags) {
 void AText::fillStringCanvas(const _<IRenderer::IMultiStringCanvas>& canvas) {
     auto ascender = glm::ivec2 { 0, getFontStyle().getAscenderHeight() + getFontStyle().getDescenderHeight() };
     const int textHeight = this->onIntrinsicMeasure(AConstraints::fixedInline(getContentWidth())).y;
-    if (mVerticalAlign == VerticalAlign::MIDDLE) {
+    if (mVerticalAlign != VerticalAlign::DEFAULT) {
         // vertical align is vertical only; ascender is a vector, so a bare += would shift the text horizontally as
         // well. Text that does not fit is aligned to the top instead of being clipped on both ends.
         ascender.y += glm::max(0, getContentHeight() - textHeight) / 2;
@@ -306,7 +306,7 @@ void AText::onLayout(glm::ivec2 size) {
 
     int y = 0;
     const int textHeight = mEngine.height().valueOr(0) + getFontStyle().getDescenderHeight();
-    if (mVerticalAlign == VerticalAlign::MIDDLE) {
+    if (mVerticalAlign != VerticalAlign::DEFAULT) {
         // kept in sync with fillStringCanvas, so that embedded views stay on the same baselines as the text.
         y += glm::max(0, getContentHeight() - textHeight) / 2;
     }

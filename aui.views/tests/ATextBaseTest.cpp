@@ -101,3 +101,21 @@ TEST(AText, MinContentWidthUsesLongestWordForNormalWordBreak) {
     EXPECT_GE(minMax.min, text.getFontStyle().getWidth(U"longest"));
     EXPECT_GE(minMax.max, minMax.min);
 }
+
+TEST(ATextBaseTest, FractionalLetterSpacingMatchesPaintAndMeasurement) {
+    AFontStyle style;
+    const auto width = style.getWidth(U"Я ЯЯ");
+    style.letterSpacing = 0.75f;
+    EXPECT_EQ(style.getWidth(U"Я ЯЯ"), width + 3);
+    EXPECT_EQ(style.getWidth(AStringView("Я ЯЯ")), width + 3);
+    EXPECT_EQ(style.getWidth(U"Я ЯЯ\nA"), width + 3);
+    struct Visitor {
+        void onSymbolAdded(glm::ivec2) {}
+        void onNextLine() {}
+        void onGlyph(glm::ivec2, AFont::Character&, AFont::FontEntry&, AChar) {}
+    } visitor;
+    int x = 0;
+    int y = 0;
+    style.walkString({}, std::u32string_view(U"Я ЯЯ"), x, y, visitor);
+    EXPECT_EQ(x, width + 3);
+}

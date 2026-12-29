@@ -32,6 +32,13 @@ namespace ass {
 
     API_AUI_VIEWS Modifier operator|(Modifier thiz, FontSize value);
 
+    /** Additional advance per character, applied to both measurement and drawing. */
+    struct LetterSpacing {
+        AMetric spacing;
+    };
+
+    API_AUI_VIEWS Modifier operator|(Modifier thiz, LetterSpacing value);
+
     namespace legacy {
         template<>
         struct API_AUI_VIEWS Property<FontSize>: IPropertyBase, IStringable {

@@ -32,6 +32,8 @@ struct API_AUI_VIEWS AFontStyle {
 
     FontRendering fontRendering = FontRendering::SUBPIXEL;
     float lineSpacing = 0.5f;
+    // Extra advance per character in pixels, including spaces. Keep fractional pixels until rasterization.
+    float letterSpacing = 0.f;
 
 
     size_t getWidth(AStringView text) const;
@@ -40,7 +42,7 @@ struct API_AUI_VIEWS AFontStyle {
 
     template<class Iterator>
     size_t getWidth(Iterator begin, Iterator end) const {
-        return font->length(*this, std::move(begin), std::move(end));
+        return font->length(*this, std::move(begin), std::move(end), letterSpacing);
     }
     template<class UnicodeString, class Callback>
     void walkString(const glm::ivec2& position, const UnicodeString& text, int& outAdvanceX, int& outAdvanceY, Callback& callback) const {
@@ -75,7 +77,7 @@ struct API_AUI_VIEWS AFontStyle {
                 AFont::Character& ch = font->getCharacter(fe, c);
                 if (ch.empty()) {
                     callback.onSymbolAdded({toPixel(advance), advanceY});
-                    advance += kerningFor(i, c);
+                    advance += kerningFor(i, c) + letterSpacing;
                     advance += ch.emptyAdvance(spaceWidth);
                     continue;
                 }
@@ -87,7 +89,7 @@ struct API_AUI_VIEWS AFontStyle {
                     callback.onGlyph(pos, ch, fe, c);
                 }
 
-                advance += kerningFor(i, c);
+                advance += kerningFor(i, c) + letterSpacing;
 
                 advance += ch.horizontal.advance;
             }
