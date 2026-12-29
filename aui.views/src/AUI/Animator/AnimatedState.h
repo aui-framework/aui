@@ -11,6 +11,14 @@
 namespace aui {
 
 namespace detail {
+// A transition samples the clock once for all retargets in the same update.
+struct TransitionTimeline {
+    virtual ~TransitionTimeline() = default;
+    [[nodiscard]] virtual AAnimationClock::Time now() const = 0;
+    virtual void started() = 0;
+    virtual void stopped() = 0;
+};
+
 template <class T>
 concept SpringValue = std::floating_point<T> || std::signed_integral<T> || std::same_as<T, AMetric>;
 
@@ -79,6 +87,13 @@ public:
     [[nodiscard]] auto& finished() const { return mState->finished; }
 
 private:
+    template <class>
+    friend class Transition;
+
+    template <class F, class Spec>
+    AnimatedState(react::Expression<F> target, Spec spec, _<AAnimationClock> clock, _<detail::TransitionTimeline> group)
+      : mState(_new<State>(std::move(target), std::move(spec), std::move(clock), std::move(group))) {}
+
     struct Motion {
         Spring spring;
         double initialVelocity = 0;
@@ -90,6 +105,7 @@ private:
         AProperty<T> value;
         std::variant<Tween, Motion> spec;
         _<AAnimationClock> clock;
+        _<detail::TransitionTimeline> group;
         AAbstractSignal::AutoDestroyedConnection frame;
         AAnimationClock::Time start {};
         T from;
@@ -113,23 +129,29 @@ private:
         }
 
         template <class F, class Spec>
-        State(react::Expression<F> expression, Spec options, _<AAnimationClock> timeline)
+        State(react::Expression<F> expression, Spec options, _<AAnimationClock> timeline,
+              _<detail::TransitionTimeline> transition = nullptr)
           : target(std::move(expression)), value(*target), spec(checked(std::move(options))), clock(std::move(timeline)),
-            from(value.raw), to(value.raw) {
+            group(std::move(transition)), from(value.raw), to(value.raw) {
             if (!clock) {
                 throw AException("Animation requires a clock");
             }
             connect(target.changed, [this](const T& next) { retarget(next); });
         }
 
-        ~State() override { clock->unsubscribe(frame); }
+        ~State() override {
+            if (frame.value) {
+                clock->unsubscribe(frame);
+                AUI_NULLSAFE(group)->stopped();
+            }
+        }
 
         void retarget(const T& next) {
             if (to == next) {
                 return;
             }
             from = value.raw;
-            start = clock->now();
+            start = group ? group->now() : clock->now();
             if (auto* motion = std::get_if<Motion>(&spec)) {
                 if constexpr (std::same_as<T, AMetric>) {
                     auto speed = AMetric(float(motion->velocity), to.getUnit());
@@ -152,6 +174,7 @@ private:
             }
             if (!frame.value) {
                 frame = clock->subscribe(this, [this](AAnimationClock::Time time) { advance(time); });
+                AUI_NULLSAFE(group)->started();
             }
         }
 
@@ -194,8 +217,12 @@ private:
         }
 
         void finish(T result) {
+            const bool wasRunning = frame.value != nullptr;
             clock->unsubscribe(frame);
             value = result;
+            if (wasRunning && group) {
+                group->stopped();
+            }
             emit finished(result);
         }
     };

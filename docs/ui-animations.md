@@ -45,6 +45,43 @@ Use `targetValue()` to inspect the requested destination and `isRunning()` to qu
 Connect to `finished()` to receive the actual final value. Changing the target interrupts the old motion
 without reporting completion for that superseded destination.
 
+### Synchronize several properties
+
+Use `updateTransition` when one change should start several animations together. Here the same press
+changes the fill with a tween and the corner radius with a spring.
+
+```cpp
+#include <AUI/Animator/Transition.h>
+#include <AUI/ASS/Property/Clickable.h>
+#include <AUI/ASS/Property/SolidFill.h>
+
+using namespace std::chrono_literals;
+using namespace ass;
+
+auto input = _new<AInteractionSource>();
+auto transition = aui::updateTransition(AUI_REACT(input->pressed()));
+auto fill = transition.animate([](bool pressed) {
+    return pressed ? 0x2545a8_rgb : 0x4267e5_rgb;
+}, aui::Tween { .duration = 160ms });
+auto radius = transition.animate([](bool pressed) {
+    return pressed ? 6_dp : 16_dp;
+}, aui::Spring { .stiffness = 460.f, .dampingRatio = 0.78f });
+
+auto surface = Modifier {}
+    | Clickable { .interactionSource = input }
+    | AUI_REACT(SolidFill { *fill, AShapeRoundedRectangle { *radius } });
+```
+
+The transition evaluates the target once and samples one start time for both animations. Each call to
+`animate` returns an `AnimatedState` handle. The handles keep the transition alive when the component
+builder returns. Use an enum as the target when the component has more than two states.
+
+Read `targetState()` for the latest request and `currentState()` for the last settled state. On release
+during the press animation, both properties start from their displayed values and the spring retains its
+velocity. `isRunning()` stays true until the last moving property settles or loses its last handle.
+These three queries work inside `AUI_REACT`. Pass a clock as the second argument to `updateTransition`
+to advance the entire group in a test.
+
 ### Pulse with keyframes
 
 ```cpp
