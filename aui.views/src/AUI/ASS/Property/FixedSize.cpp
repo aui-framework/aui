@@ -25,7 +25,9 @@ void ass::legacy::Property<ass::FixedSize>::applyFor(AView* view) {
 
 namespace ass {
 Modifier operator|(Modifier thiz, FixedSize value) {
-    return thiz.then([value](AView& view) {
+    using enum detail::ModifierFields::Field;
+    const auto fields = detail::ModifierFields::axes(FIXED_WIDTH, FIXED_HEIGHT, value.width, value.height);
+    return thiz.then(fields, [value](AView& view) {
         view.setFixedSize({
             value.width ? value.width->getValuePx() : view.getFixedSize().x,
             value.height ? value.height->getValuePx() : view.getFixedSize().y

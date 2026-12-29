@@ -23,7 +23,7 @@ void ass::legacy::Property<ATextAlign>::applyFor(AView* view) {
 
 namespace ass {
 Modifier operator|(Modifier thiz, ATextAlign value) {
-    return thiz.then([value](AView& view) {
+    return thiz.then(detail::ModifierFields::TEXT_ALIGN, [value](AView& view) {
         AUI_NULLSAFE(dynamic_cast<IFontView*>(&view))->getFontStyle().align = value;
     });
 }

@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include "ModifierFields.h"
 #include <concepts>
 #include <optional>
 #include <AUI/Util/AMetric.h>
@@ -106,6 +107,13 @@ public:
         return *this;
     }
 
+    Modifier& then(detail::ModifierFields fields, Element element) {
+        auto& data = writable();
+        data.fields = data.fields | fields;
+        data.elements << std::move(element);
+        return *this;
+    }
+
     Modifier& renderBehind(RenderCallback callback) {
         writable().renderBehind << std::move(callback);
         return *this;
@@ -155,6 +163,7 @@ public:
         }
         if (!suffix.empty()) {
             auto& target = prefix.writable();
+            target.fields = target.fields | suffix.mData->fields;
             target.hasBackground |= suffix.hasBackground();
             if (suffix.mData->absoluteOffset) {
                 target.absoluteOffset = suffix.mData->absoluteOffset;
@@ -183,6 +192,7 @@ private:
 
     struct Data {
         std::optional<AbsoluteOffset> absoluteOffset;
+        detail::ModifierFields fields;
         bool hasBackground = false;
         bool clickable = false;
         bool hasReactivePaint = false;

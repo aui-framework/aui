@@ -21,7 +21,7 @@ void ass::legacy::Property<ass::BorderRadius>::applyFor(AView* view) {
 
 namespace ass {
 Modifier operator|(Modifier thiz, BorderRadius value) {
-    return thiz.then([value](AView& view) {
+    return thiz.then(detail::ModifierFields::BORDER_RADIUS, [value](AView& view) {
         view.setBorderRadius(value.radius);
     });
 }

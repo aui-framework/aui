@@ -33,7 +33,7 @@ void ass::legacy::Property<ass::TextColor>::applyFor(AView* view) {
 
 namespace ass {
 Modifier operator|(Modifier thiz, TextColor value) {
-    return thiz.then([value](AView& view) {
+    return thiz.then(detail::ModifierFields::TEXT_COLOR, [value](AView& view) {
         view.setTextColor(std::visit(
             aui::lambda_overloaded {
               [](AColor c) { return c; },

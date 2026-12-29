@@ -27,7 +27,7 @@ void ass::legacy::Property<AOverflowMask>::applyFor(AView* view) {
 
 namespace ass {
 Modifier operator|(Modifier thiz, AOverflow value) {
-    return thiz.then([value](AView& view) {
+    return thiz.then(detail::ModifierFields::OVERFLOW, [value](AView& view) {
         view.setOverflow(value);
     });
 }
@@ -35,7 +35,7 @@ Modifier operator|(Modifier thiz, AOverflow value) {
 
 namespace ass {
 Modifier operator|(Modifier thiz, AOverflowMask value) {
-    return thiz.then([value](AView& view) {
+    return thiz.then(detail::ModifierFields::OVERFLOW_MASK, [value](AView& view) {
         view.setOverflowMask(value);
     });
 }

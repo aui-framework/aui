@@ -24,7 +24,9 @@ void ass::legacy::Property<ass::MinSize>::applyFor(AView* view) {
 
 namespace ass {
 Modifier operator|(Modifier thiz, MinSize value) {
-    return thiz.then([value](AView& view) {
+    using enum detail::ModifierFields::Field;
+    const auto fields = detail::ModifierFields::axes(MIN_WIDTH, MIN_HEIGHT, value.width, value.height);
+    return thiz.then(fields, [value](AView& view) {
         view.setMinSize({
             value.width ? value.width->getValuePx() : view.getMinSize().x,
             value.height ? value.height->getValuePx() : view.getMinSize().y

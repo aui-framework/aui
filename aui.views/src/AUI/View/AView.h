@@ -1339,6 +1339,10 @@ private:
     virtual void invalidateStateStylesImpl();
 
     bool mApplyingStyles = false;
+    bool mUsingModifier = false;
+
+    void replaceModifier(ass::Modifier modifier);
+    void applyModifierElements();
 
     void notifyParentChildFocused(const _<AView>& view);
 };

@@ -35,7 +35,7 @@ void ass::legacy::Property<ass::Margin>::updateInvalidPixelRect(ARect<int>& inva
 
 namespace ass {
 Modifier operator|(Modifier thiz, Margin value) {
-    return thiz.then([value](AView& view) {
+    return thiz.then(detail::ModifierFields::margin(value), [value](AView& view) {
         auto margin = view.getMargin();
         value.left.bindTo(margin.left);
         value.top.bindTo(margin.top);

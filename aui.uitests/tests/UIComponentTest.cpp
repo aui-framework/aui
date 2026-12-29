@@ -230,7 +230,8 @@ TEST_F(UIComponentTest, ReactivePaintOnlyRedrawsTheCurrentBranch) {
     frame.then([&](AView&) { ++applications; });
     auto fill = Modifier {} | AUI_REACT(SolidFill { (++*paints, **alternate ? **second : **first) });
     auto view = aui::makeView(aui::View { .modifier = frame | fill | Padding { 6_px } });
-    auto window = _new<AWindow>();
+    view->setFixedSize({ 64, 64 });
+    auto window = _new<AWindow>("Reactive paint", 64_px, 64_px);
     aui::setContent(*window, view);
     window->show();
     By::value(view).check(pixelColorAt({ 0.5f, 0.5f }, AColor::GREEN));
@@ -272,4 +273,40 @@ TEST_F(UIComponentTest, ReactiveFontSizeRemeasuresTheSameLabel) {
     *floating = false;
     uitest::frame();
     EXPECT_EQ(label->measure(AConstraints {}), normal);
+}
+
+TEST_F(UIComponentTest, ReplacingModifierDuringPaintReleasesTheObserverAfterTheFrame) {
+    using namespace ass;
+    auto color = _new<AProperty<AColor>>(AColor::RED);
+    auto paints = _new<int>(0);
+    auto style = Modifier {} | AUI_REACT(SolidFill { **color });
+    style.renderBehind([paints](Modifier::RenderCtx ctx) {
+        ++*paints;
+        ctx.view->setModifier(SolidFill { AColor::GREEN });
+    });
+    auto view = aui::makeView(aui::View { .modifier = std::move(style) });
+    view->setFixedSize({ 64, 64 });
+    auto window = _new<AWindow>("Paint", 64_px, 64_px);
+    aui::setContent(*window, view);
+    window->show();
+    uitest::frame();
+    uitest::frame();
+    EXPECT_EQ(*paints, 1);
+    EXPECT_FALSE(color->changed);
+    By::value(view).check(pixelColorAt({ 0.5f, 0.5f }, AColor::GREEN));
+}
+
+TEST_F(UIComponentTest, RemovingTextModifierRevealsTheCurrentStyle) {
+    using namespace ass;
+    auto label = aui::makeView(aui::Label { .text = "Size" });
+    label->setCustomStyle({ FontSize { 14_px }, Padding { 2_px } });
+    label->ensureAssUpdated();
+    label->setModifier(Modifier {} | FontSize { 18_px } | Padding { 6_px });
+    label->setCustomStyle({ FontSize { 16_px }, Padding { 4_px } });
+    label->ensureAssUpdated();
+    EXPECT_EQ(label->getFontStyle().size, 18u);
+    EXPECT_EQ(label->getPadding().left, 6);
+    label->setModifier({});
+    EXPECT_EQ(label->getFontStyle().size, 16u);
+    EXPECT_EQ(label->getPadding().left, 4);
 }

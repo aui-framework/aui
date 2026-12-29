@@ -25,7 +25,9 @@ void ass::legacy::Property<ass::Expanding>::applyFor(AView* view) {
 
 namespace ass {
 Modifier operator|(Modifier thiz, Expanding value) {
-    return thiz.then([value](AView& view) {
+    using enum detail::ModifierFields::Field;
+    const auto fields = detail::ModifierFields::axes(EXPANDING_X, EXPANDING_Y, value.expandingX, value.expandingY);
+    return thiz.then(fields, [value](AView& view) {
         view.setExpanding({
             value.expandingX.orDefault(view.getExpandingHorizontal()),
             value.expandingY.orDefault(view.getExpandingVertical()),

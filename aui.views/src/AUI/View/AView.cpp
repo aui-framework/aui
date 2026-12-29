@@ -55,11 +55,160 @@ ASurface* AView::getWindow() const {
 }
 
 struct AView::ModifierState final : aui::react::DependencyObserver {
+    using Fields = ass::detail::ModifierFields;
+
     explicit ModifierState(AView& view) : view(view) {}
     void invalidate() override { view.redraw(); }
     AView& view;
     _<aui::detail::InteractionBinding> interactions;
+    std::unique_ptr<ass::Modifier> pending;
+
+    // Most components start with the regular AView defaults. Only retain a snapshot for a non-default value.
+    struct Original {
+        glm::ivec2 fixed {}, minimum {}, maximum { -1, -1 }, expanding {};
+        ABoxFields padding {}, margin {};
+        bool enabled = true;
+        Visibility visibility = Visibility::VISIBLE;
+        aui::float_within_0_1 opacity = 1;
+        float radius = 0;
+        AOverflow overflow = AOverflow::VISIBLE;
+        AOverflowMask mask = AOverflowMask::ROUNDED_RECT;
+        AFloat floating = AFloat::NONE;
+        AColor color;
+        AOptional<ACursor> cursor;
+        AFontStyle font { .font = nullptr };
+    };
+    std::unique_ptr<Original> original;
+
+    static ModifierState& ensure(AView& view) {
+        if (!view.mModifierState) {
+            view.mModifierState = std::make_unique<ModifierState>(view);
+        }
+        return *view.mModifierState;
+    }
+
+    // An element, signal or drawing callback can synchronously replace its own chain.
+    // Finish using its storage before installing the last replacement.
+    static void use(AView& view, auto&& callback) {
+        if (view.mUsingModifier) {
+            callback();
+            return;
+        }
+        view.mUsingModifier = true;
+        AUI_DEFER { view.mUsingModifier = false; };
+        callback();
+        while (view.mModifierState && view.mModifierState->pending) {
+            auto next = std::move(view.mModifierState->pending);
+            view.replaceModifier(std::move(*next));
+        }
+    }
+
+    static void applyRules(AView& view) {
+        for (const auto& rule : view.mAssHelper->mPossiblyApplicableRules) {
+            if (rule.getSelector().isStateApplicable(&view)) {
+                view.applyAssRule(rule);
+            }
+        }
+        view.applyAssRule(view.mCustomStyleRule);
+        if (view.mExplicitMinSize) {
+            view.mMinSize = *view.mExplicitMinSize;
+        }
+    }
+
+    static void updateFields(AView& view, Fields before, Fields after);
 };
+
+void AView::ModifierState::updateFields(AView& view, Fields before, Fields after) {
+    if (before == after) {
+        return;
+    }
+    const auto added = after - before;
+    const auto removed = before - after;
+    auto& state = view.mModifierState;
+    auto previous = state ? std::move(state->original) : nullptr;
+    Original defaults;
+    auto& original = previous ? *previous : defaults;
+    bool keep = bool(previous);
+
+    // Replacing a value in place must not momentarily reset it, especially for observable properties.
+    auto resolve = [&](Fields::Field id, auto& saved, const auto& current) {
+        if (added[id]) {
+            keep |= saved != current;
+            saved = current;
+        }
+        return removed[id] ? saved : current;
+    };
+    using enum Fields::Field;
+    auto dimensions = [&](auto x, auto y, auto& saved, glm::ivec2 current) {
+        return glm::ivec2 { resolve(x, saved.x, current.x), resolve(y, saved.y, current.y) };
+    };
+    const auto fixed = dimensions(FIXED_WIDTH, FIXED_HEIGHT, original.fixed, view.mFixedSize);
+    const auto minimum = dimensions(MIN_WIDTH, MIN_HEIGHT, original.minimum, view.mMinSize);
+    const auto maximum = dimensions(MAX_WIDTH, MAX_HEIGHT, original.maximum, view.mMaxSize);
+    const auto expanding = dimensions(EXPANDING_X, EXPANDING_Y, original.expanding, view.mExpanding);
+    if (fixed != view.mFixedSize) {
+        view.setFixedSize(fixed);
+    }
+    if (minimum != view.mMinSize) {
+        view.setMinSize(minimum);
+    }
+    if (maximum != view.mMaxSize) {
+        view.setMaxSize(maximum);
+    }
+    if (expanding != view.mExpanding) {
+        view.setExpanding(expanding);
+    }
+    auto edges = [&](auto& saved, ABoxFields current, auto left, auto top, auto right, auto bottom) {
+        current.left = resolve(left, saved.left, current.left);
+        current.top = resolve(top, saved.top, current.top);
+        current.right = resolve(right, saved.right, current.right);
+        current.bottom = resolve(bottom, saved.bottom, current.bottom);
+        return current;
+    };
+    const auto padding = edges(original.padding, view.mPadding, PADDING_LEFT, PADDING_TOP, PADDING_RIGHT, PADDING_BOTTOM);
+    const auto margin = edges(original.margin, view.mMargin, MARGIN_LEFT, MARGIN_TOP, MARGIN_RIGHT, MARGIN_BOTTOM);
+    if (padding != view.mPadding) {
+        view.setPadding(padding);
+    }
+    if (margin != view.mMargin) {
+        view.setMargin(margin);
+    }
+
+    auto property = [&](auto id, auto& saved, const auto& current, auto setter) {
+        const auto value = resolve(id, saved, current);
+        if (removed[id]) {
+            (view.*setter)(value);
+        }
+    };
+    property(ENABLED, original.enabled, view.mDirectlyEnabled, &AView::setEnabled);
+    property(VISIBILITY, original.visibility, view.mVisibility, &AView::setVisibility);
+    property(OPACITY, original.opacity, view.mOpacity, &AView::setOpacity);
+    property(BORDER_RADIUS, original.radius, view.mBorderRadius, &AView::setBorderRadius);
+    property(OVERFLOW, original.overflow, view.mOverflow, &AView::setOverflow);
+    property(OVERFLOW_MASK, original.mask, view.mOverflowMask, &AView::setOverflowMask);
+    property(FLOATING, original.floating, view.mFloating, &AView::setFloating);
+    property(TEXT_COLOR, original.color, view.mTextColor, &AView::setTextColor);
+    if (added[CURSOR]) {
+        original.cursor = view.mCursor;
+        keep = true;
+    } else if (removed[CURSOR]) {
+        view.setCursor(original.cursor);
+    }
+
+    if (auto fontView = dynamic_cast<IFontView*>(&view)) {
+        auto& current = fontView->getFontStyle();
+        auto& saved = original.font;
+        current.font = resolve(FONT, saved.font, current.font);
+        current.size = resolve(FONT_SIZE, saved.size, current.size);
+        current.fontRendering = resolve(FONT_RENDERING, saved.fontRendering, current.fontRendering);
+        current.letterSpacing = resolve(LETTER_SPACING, saved.letterSpacing, current.letterSpacing);
+        current.lineSpacing = resolve(LINE_SPACING, saved.lineSpacing, current.lineSpacing);
+        current.align = resolve(TEXT_ALIGN, saved.align, current.align);
+    }
+    if (keep && !after.empty()) {
+        ensure(view).original = previous ? std::move(previous) : std::make_unique<Original>(std::move(defaults));
+    }
+}
 
 AView::AView() {
     AUI_ASSERT_UI_THREAD_ONLY()
@@ -187,14 +336,19 @@ void AView::render(ARenderContext ctx) {
         if (i == int(ass::legacy::PropertySlot::BACKGROUND_EFFECT))
             continue;
         if (i == int(ass::legacy::PropertySlot::BACKGROUND_SOLID)) {
-            std::optional<aui::react::DependencyObserverScope> scope;
-            if (mAppliedModifier.data().hasReactivePaint) {
-                scope.emplace(mModifierState.get(), aui::react::DependencyObserverScope::Mode::REUSE);
+            const bool background = mAppliedModifier.hasBackground();
+            if (!mAppliedModifier.data().renderBehind.empty()) {
+                ModifierState::use(*this, [&] {
+                    std::optional<aui::react::DependencyObserverScope> scope;
+                    if (mAppliedModifier.data().hasReactivePaint) {
+                        scope.emplace(mModifierState.get(), aui::react::DependencyObserverScope::Mode::REUSE);
+                    }
+                    for (const auto& draw : mAppliedModifier.data().renderBehind) {
+                        draw({ ctx, getSize(), this });
+                    }
+                });
             }
-            for (const auto& draw : mAppliedModifier.data().renderBehind) {
-                draw({ ctx, getSize(), this });
-            }
-            if (mAppliedModifier.hasBackground()) {
+            if (background) {
                 continue;
             }
         }
@@ -204,7 +358,8 @@ void AView::render(ARenderContext ctx) {
     }
 
     if (mModifierState && mModifierState->interactions) {
-        mModifierState->interactions->draw(ctx.render, getSize());
+        auto binding = mModifierState->interactions;
+        binding->draw(ctx.render, getSize());
     }
 
     // draw stencil before drawing children elements
@@ -275,22 +430,11 @@ void AView::invalidateStateStylesImpl() {
     mAssHelper->state.backgroundUrl.sizing.reset();
     mAssHelper->state.backgroundUrl.image.reset();
 
-    mApplyingStyles = true;
-    AUI_DEFER { mApplyingStyles = false; };
+    const auto wasApplyingStyles = std::exchange(mApplyingStyles, true);
+    AUI_DEFER { mApplyingStyles = wasApplyingStyles; };
 
-    for (const auto& r : mAssHelper->mPossiblyApplicableRules) {
-        if (r.getSelector().isStateApplicable(this)) {
-            applyAssRule(r);
-        }
-    }
-    applyAssRule(mCustomStyleRule);
-    if (mExplicitMinSize) {
-        mMinSize = *mExplicitMinSize;
-    }
-
-    for (const auto& i : mAppliedModifier.data().elements) {
-        i(*this);
-    }
+    ModifierState::applyRules(*this);
+    ModifierState::use(*this, [&] { applyModifierElements(); });
 
     commitStyle();
 
@@ -761,6 +905,25 @@ void AView::setModifier(ass::Modifier modifier) {
     if (mAppliedModifier.empty() && modifier.empty()) {
         return;
     }
+    if (mUsingModifier) {
+        ModifierState::ensure(*this).pending = std::make_unique<ass::Modifier>(std::move(modifier));
+        return;
+    }
+    ModifierState::use(*this, [&] { replaceModifier(std::move(modifier)); });
+}
+
+void AView::applyModifierElements() {
+    for (const auto& apply : mAppliedModifier.data().elements) {
+        apply(*this);
+        if (mModifierState && mModifierState->pending) {
+            break;
+        }
+    }
+}
+
+void AView::replaceModifier(ass::Modifier modifier) {
+    const auto before = mAppliedModifier.data().fields;
+    const auto after = modifier.data().fields;
     if (mAppliedModifier.hasBackground() != modifier.hasBackground() ||
         mAppliedModifier.clickable() != modifier.clickable()) {
         if (auto container = dynamic_cast<AViewContainerBase*>(this)) {
@@ -786,10 +949,17 @@ void AView::setModifier(ass::Modifier modifier) {
             binding->update(*this, mAppliedModifier);
         }
     }
-    previous.reset();
-    for (const auto& apply : mAppliedModifier.data().elements) {
-        apply(*this);
+    if (previous && previous->original) {
+        ModifierState::ensure(*this).original = std::move(previous->original);
     }
+    previous.reset();
+    const auto wasApplyingStyles = std::exchange(mApplyingStyles, true);
+    AUI_DEFER { mApplyingStyles = wasApplyingStyles; };
+    ModifierState::updateFields(*this, before, after);
+    if (mAssHelper && !wasApplyingStyles && !(before - after).empty()) {
+        ModifierState::applyRules(*this);
+    }
+    applyModifierElements();
     // Font properties are committed together, after every modifier has updated the style.
     commitStyle();
     redraw();

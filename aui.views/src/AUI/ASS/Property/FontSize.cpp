@@ -23,13 +23,13 @@ void ass::legacy::Property<ass::FontSize>::applyFor(AView* view) {
 
 namespace ass {
 Modifier operator|(Modifier thiz, FontSize value) {
-    return thiz.then([value](AView& view) {
+    return thiz.then(detail::ModifierFields::FONT_SIZE, [value](AView& view) {
         AUI_NULLSAFE(dynamic_cast<IFontView*>(&view))->getFontStyle().size = value.size.getValuePx();
     });
 }
 
 Modifier operator|(Modifier thiz, LetterSpacing value) {
-    return thiz.then([value](AView& view) {
+    return thiz.then(detail::ModifierFields::LETTER_SPACING, [value](AView& view) {
         AUI_NULLSAFE(dynamic_cast<IFontView*>(&view))->getFontStyle().letterSpacing = value.spacing.getValuePx();
     });
 }

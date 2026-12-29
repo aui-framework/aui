@@ -91,6 +91,23 @@ Keep the expression free of side effects. This form supports `SolidFill`, `Backg
 `GradientFill` and `Stroke`. For changes to layout or the composition of the chain, wrap
 the complete modifier in `AUI_REACT`. See [Animating views](ui-animations.md) for a continuous transition.
 
+### Removing a modifier
+
+A reactive chain can drop a property. For example, this label returns to its original padding
+when the selection clears. The label and its event connections survive both updates.
+
+```cpp
+auto selected = _new<AProperty<bool>>(false);
+_<ALabel> label = aui::Label {
+    .modifier = AUI_REACT(**selected ? aui::Modifier { ass::Padding { 8_dp } } : aui::Modifier {}),
+    .text = "Details",
+};
+```
+
+Padding and margin track each side independently. Size constraints and expansion track each axis.
+A reused chain keeps the original values on each view. Compose custom modifiers from built-in properties
+to inherit this behavior. Arbitrary side effects in a `then` callback have no automatic undo.
+
 ## Build your own UI kit
 
 Keep the standard components while they meet your needs. For a different color, use a modifier.

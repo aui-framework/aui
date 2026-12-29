@@ -23,7 +23,7 @@ void ass::legacy::Property<ACursor>::applyFor(AView* view) {
 
 namespace ass {
 Modifier operator|(Modifier thiz, ACursor value) {
-    return thiz.then([value](AView& view) {
+    return thiz.then(detail::ModifierFields::CURSOR, [value](AView& view) {
         view.setCursor(value);
     });
 }

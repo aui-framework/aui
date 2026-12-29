@@ -24,7 +24,9 @@ void ass::legacy::Property<ass::MaxSize>::applyFor(AView* view) {
 
 namespace ass {
 Modifier operator|(Modifier thiz, MaxSize value) {
-    return thiz.then([value](AView& view) {
+    using enum detail::ModifierFields::Field;
+    const auto fields = detail::ModifierFields::axes(MAX_WIDTH, MAX_HEIGHT, value.width, value.height);
+    return thiz.then(fields, [value](AView& view) {
         view.setMaxSize({
             value.width ? value.width->getValuePx() : view.getMaxSize().x,
             value.height ? value.height->getValuePx() : view.getMaxSize().y
