@@ -207,4 +207,24 @@ TEST(DeclarativeLayoutTest, BackgroundChangesInvalidateAncestorHitTests) {
     inner->setModifier({});
     EXPECT_FALSE(outer->consumesClick({ 5, 5 }));
 }
+
+TEST(DeclarativeLayoutTest, MeasureCannotInvalidateItsOwnChildren) {
+    _<AViewContainer> host;
+    bool mutate = true;
+    host = Layout {
+        .measure = [&](const MeasureScope& scope) {
+            if (mutate) {
+                host->addView(_new<AView>());
+            }
+            return scope.layout({ 10, 10 }, [](const auto&) {});
+        },
+    } += {};
+    EXPECT_THROW((void)host->measure({}), AException);
+    EXPECT_THROW((void)host->computeMinMaxAxis(-1), AException);
+    EXPECT_TRUE(host->getViews().empty());
+    mutate = false;
+    host->addView(_new<AView>());
+    EXPECT_EQ(host->measure({}), glm::ivec2(10, 10));
+    EXPECT_EQ(host->computeMinMaxAxis(-1).min, 10);
+}
 }   // namespace

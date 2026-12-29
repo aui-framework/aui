@@ -716,14 +716,24 @@ void AViewContainerBase::setViews(AVector<_<AView>> views) {
 }
 
 glm::ivec2 AViewContainerBase::onIntrinsicMeasure(AConstraints constraints) {
-    if (mLayout)
+    if (mLayout) {
+        std::unique_lock lock(mViewsSafeIteration, std::try_to_lock);
+        if (!lock) {
+            throw AException("Cannot recursively measure a container while iterating its children");
+        }
         return mLayout->measure(constraints);
+    }
     return AView::onIntrinsicMeasure(constraints);
 }
 
 AMinMaxAxis AViewContainerBase::onComputeIntrinsicMinMaxAxis(int height) {
-    if (mLayout)
+    if (mLayout) {
+        std::unique_lock lock(mViewsSafeIteration, std::try_to_lock);
+        if (!lock) {
+            throw AException("Cannot recursively measure a container while iterating its children");
+        }
         return mLayout->computeMinMaxAxis(height);
+    }
     return AView::onComputeIntrinsicMinMaxAxis(height);
 }
 

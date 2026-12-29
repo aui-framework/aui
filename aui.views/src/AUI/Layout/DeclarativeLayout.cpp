@@ -160,7 +160,7 @@ private:
             child->ensureAssUpdated();
         }
         // Intrinsic probes and final measurement can read different branches. Retain their union until invalidation.
-        const auto mode = std::exchange(mResetDependencies, false) ? Scope::Mode::RESET : Scope::Mode::ACCUMULATE;
+        const auto mode = std::exchange(mResetDependencies, false) ? Scope::Mode::REUSE : Scope::Mode::ACCUMULATE;
         Scope reads(&mMeasurement, mode);
         static thread_local std::uint64_t nextPass = 0;
         const auto pass = ++nextPass;
