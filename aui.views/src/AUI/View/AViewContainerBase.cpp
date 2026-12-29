@@ -131,10 +131,12 @@ AViewContainerBase::AViewContainerBase() {}
 
 AViewContainerBase::~AViewContainerBase() {
     mLayout = nullptr;
-    for (auto& view : mViews) {
-        releaseView(*view);
+    // Teardown must not dispatch input callbacks into a partially destroyed hierarchy.
+    for (const auto& view : mViews) {
+        if (view->mParent == this) {
+            view->mParent = nullptr;
+        }
     }
-    // Stylesheet::inst().invalidateCache();
     std::unique_lock lock(mViewsSafeIteration, std::try_to_lock);
     AUI_ASSERTX(bool(lock), "destroying container while it's rendering?");
 }
@@ -588,18 +590,19 @@ void AViewContainerBase::setContents(const _<AViewContainer>& container) {
 }
 
 void AViewContainerBase::setEnabled(bool enabled) {
-    if (this->enabled() == enabled) [[unlikely]] {
-        return;
-    }
+    const bool wasEnabled = mEnabled;
     AView::setEnabled(enabled);
-    notifyParentEnabledStateChanged(enabled);
+    if (mEnabled != wasEnabled) {
+        for (const auto& child : mViews) {
+            child->notifyParentEnabledStateChanged(mEnabled);
+        }
+    }
 }
 
 void AViewContainerBase::notifyParentEnabledStateChanged(bool enabled) {
-    enabled &= mDirectlyEnabled;
     AView::notifyParentEnabledStateChanged(enabled);
-    for (auto& v : mViews) {
-        v->notifyParentEnabledStateChanged(enabled);
+    for (const auto& child : mViews) {
+        child->notifyParentEnabledStateChanged(mEnabled);
     }
 }
 

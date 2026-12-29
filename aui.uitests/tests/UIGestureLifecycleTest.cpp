@@ -161,3 +161,28 @@ TEST_F(UIGestureLifecycleTest, RemovingAllFromContainerWithoutLayoutCancelsGestu
     EXPECT_FALSE(source->hovered());
     EXPECT_FALSE(source->pressed());
 }
+
+TEST_F(UIGestureLifecycleTest, ParentAndChildEnabledFlagsAreIndependent) {
+    window->setDisabled();
+    panel->setDisabled();
+    window->setEnabled();
+    EXPECT_FALSE(panel->enabled());
+    EXPECT_FALSE(child->enabled());
+
+    window->setDisabled();
+    panel->setEnabled();
+    EXPECT_FALSE(panel->enabled());
+    EXPECT_FALSE(child->enabled());
+    window->setEnabled();
+    EXPECT_TRUE(panel->enabled());
+    EXPECT_TRUE(child->enabled());
+}
+
+TEST_F(UIGestureLifecycleTest, ChildAdoptsEnabledStateOfNewParent) {
+    panel->setDisabled();
+    auto added = _new<AView>();
+    panel->addView(added);
+    EXPECT_FALSE(added->enabled());
+    panel->removeView(added);
+    EXPECT_TRUE(added->enabled());
+}

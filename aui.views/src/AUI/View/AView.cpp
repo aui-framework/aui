@@ -831,6 +831,8 @@ void AView::setCursor(AOptional<ACursor> cursor) {
 }
 
 void AView::onViewGraphSubtreeChanged() {
+    mParentEnabled = !mParent || mParent->mEnabled;
+    updateEnableState();
     invalidateAssHelper();
     emit viewGraphSubtreeChanged;
 }
