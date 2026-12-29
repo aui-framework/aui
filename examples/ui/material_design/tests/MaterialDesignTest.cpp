@@ -8,6 +8,39 @@ namespace {
 using MaterialDesignTest = testing::UITest;
 using aui::operator+=;
 
+TEST_F(MaterialDesignTest, EmbeddedRobotoFacesCoverCyrillic) {
+    using namespace material::typography;
+    auto window = _new<AWindow>("Roboto", 320_dp, 180_dp);
+    auto field = aui::makeView(material::TextField { .label = "Имя", .text = "Алёна" });
+    auto button = aui::makeView(material::Button { .text = "Записаться" });
+    auto content = aui::Vertical {} += {
+        field,
+        button,
+    };
+    aui::setContent(*window, content);
+    window->show();
+    uitest::frame();
+
+    auto editor = _cast<AAbstractTextField>(By::type<AAbstractTextField>().one());
+    auto caption = _cast<ALabel>(By::text("Записаться").one());
+    ASSERT_TRUE(editor && caption);
+    auto regular = editor->getFontStyle().font;
+    auto medium = caption->getFontStyle().font;
+    ASSERT_TRUE(regular && medium);
+    EXPECT_EQ(regular, AFontManager::inst().getFont(REGULAR));
+    EXPECT_EQ(medium, AFontManager::inst().getFont(MEDIUM));
+    EXPECT_NE(regular, medium);
+    EXPECT_EQ(regular->getFontFamilyName(), "Roboto");
+    EXPECT_EQ(medium->getFontFamilyName(), "Roboto");
+    for (auto style : { editor->getFontStyle(), caption->getFontStyle() }) {
+        for (char32_t c = U'А'; c <= U'я'; ++c) {
+            EXPECT_FALSE(style.getCharacter(c).empty());
+        }
+        EXPECT_FALSE(style.getCharacter(U'Ё').empty());
+        EXPECT_FALSE(style.getCharacter(U'ё').empty());
+    }
+}
+
 TEST_F(MaterialDesignTest, ButtonsHaveSeparateHandlersAndLargeTouchTargets) {
     auto window = _new<AWindow>("Buttons", 320_dp, 160_dp);
     int clicks = 0;
@@ -101,6 +134,11 @@ TEST_F(MaterialDesignTest, TextFieldKeepsLabelOutsideEditableText) {
 }
 
 TEST_F(MaterialDesignTest, TabMovesBetweenEditorsAndFloatsTheActiveLabel) {
+    using namespace std::chrono_literals;
+    auto clock = AAnimationClock::current();
+    const auto paused = clock->paused();
+    clock->setPaused(true);
+    AUI_DEFER { clock->setPaused(paused); };
     auto window = _new<AWindow>("Tab", 300_dp, 180_dp);
     window->setFocusNextViewOnTab(true);
     auto first = aui::makeView(material::TextField { .label = "Name", .text = "" });
@@ -118,6 +156,19 @@ TEST_F(MaterialDesignTest, TabMovesBetweenEditorsAndFloatsTheActiveLabel) {
     auto firstLabel = _cast<ALabel>(first->getViews().front());
     auto secondLabel = _cast<ALabel>(second->getViews().front());
     ASSERT_TRUE(firstLabel && secondLabel);
+    const int startY = firstLabel->getPosition().y;
+    EXPECT_EQ(startY, int(16_dp));
+    const auto editorBounds = name->getPosition();
+    clock->step(60ms);
+    uitest::frame();
+    EXPECT_LT(firstLabel->getPosition().y, startY);
+    EXPECT_GT(firstLabel->getPosition().y, int(8_dp));
+    EXPECT_LT(firstLabel->getFontStyle().size, int(16_dp));
+    EXPECT_GT(firstLabel->getFontStyle().size, int(12_dp));
+    EXPECT_EQ(name->getPosition(), editorBounds);
+    clock->step(90ms);
+    uitest::frame();
+    EXPECT_EQ(firstLabel->getPosition().y, int(8_dp));
     EXPECT_EQ(first->getPadding().left, int(16_dp));
     EXPECT_EQ(first->getPadding().top, int(8_dp));
     EXPECT_EQ(firstLabel->getContentHeight(), int(16_dp));
@@ -127,6 +178,8 @@ TEST_F(MaterialDesignTest, TabMovesBetweenEditorsAndFloatsTheActiveLabel) {
     EXPECT_EQ(name->getContentHeight(), int(24_dp));
     window->onKeyDown(AInput::TAB);
     window->onKeyUp(AInput::TAB);
+    uitest::frame();
+    clock->step(150ms);
     uitest::frame();
     EXPECT_TRUE(email->hasFocus());
     EXPECT_EQ(firstLabel->getContentHeight(), int(24_dp));

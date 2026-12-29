@@ -69,7 +69,10 @@ _<AView> poster(const _<State>& state) {
                     | LayoutSpacing { layout::GAP },
     } += {
         Icon { .modifier = FixedSize { layout::POSTER_WIDTH, layout::IMAGE_HEIGHT }, .url = ":material/lake.svg" },
-        Label { .modifier = textStyle(type::LABEL_LARGE, color::PRIMARY), .text = "Outdoor workshop" },
+        Label {
+            .modifier = textStyle(type::LABEL_LARGE, color::PRIMARY, type::MEDIUM),
+            .text = "Outdoor workshop",
+        },
         Label { .modifier = textStyle(type::HEADLINE_LARGE), .text = "Lakeside sketching" },
         Horizontal { .modifier = LayoutSpacing { layout::GAP } } += {
             Icon { .modifier = FixedSize { layout::ICON_SIZE }, .url = ":material/calendar.svg" },
@@ -143,10 +146,11 @@ _<AView> form(const _<State>& state) {
             },
             .inputType = ATextInputType::EMAIL,
             .error = AUI_REACT(*state->submitted && state->missingEmail()),
+            .placeholder = "name@example.com",
         },
         SpacerExpanding {},
         Vertical {} += {
-            Label { .modifier = textStyle(type::TITLE_MEDIUM), .text = "Session" },
+            Label { .modifier = textStyle(type::TITLE_MEDIUM, color::ON_SURFACE, type::MEDIUM), .text = "Session" },
             Horizontal { .modifier = LayoutSpacing { layout::SESSION_GAP } } += {
                 sessionChoice(state, Session::MORNING, "Morning"),
                 sessionChoice(state, Session::AFTERNOON, "Afternoon"),

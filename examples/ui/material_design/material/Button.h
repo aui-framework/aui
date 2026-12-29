@@ -41,7 +41,7 @@ struct Button {
                 .modifier = face | AUI_REACT(SolidFill { stateLayer(ink, *interactions), shape }),
             } += {
                 aui::Label {
-                    .modifier = textStyle(typography::LABEL_LARGE, ink),
+                    .modifier = textStyle(typography::LABEL_LARGE, ink, typography::MEDIUM),
                     .text = std::move(p.text),
                 },
             },

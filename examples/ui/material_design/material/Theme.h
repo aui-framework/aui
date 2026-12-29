@@ -4,6 +4,7 @@
 #include <AUI/ASS/Property/SolidFill.h>
 #include <AUI/ASS/Property/Expanding.h>
 #include <AUI/ASS/Property/FixedSize.h>
+#include <AUI/ASS/Property/Font.h>
 #include <AUI/ASS/Property/FontSize.h>
 #include <AUI/ASS/Property/LayoutSpacing.h>
 #include <AUI/ASS/Property/Padding.h>
@@ -14,6 +15,9 @@
 
 namespace material {
 namespace typography {
+constexpr static auto REGULAR = ":material/fonts/Roboto-Regular.ttf";
+constexpr static auto MEDIUM = ":material/fonts/Roboto-Medium.ttf";
+
 // At the default scale, 1 pt = 4/3 dp. M3 body large is 16 sp and label large is 14 sp.
 constexpr static AMetric HEADLINE_LARGE = 24_pt;
 constexpr static AMetric HEADLINE_SMALL = 18_pt;
@@ -71,7 +75,8 @@ constexpr static AColor OUTLINE = 0x79747e_rgb;
 constexpr static AColor ERROR = 0xb3261e_rgb;
 }   // namespace color
 
-inline aui::Modifier textStyle(AMetric size, AColor ink = color::ON_SURFACE) {
-    return aui::Modifier {} | ass::FontSize { size } | ass::TextColor { ink } | VerticalAlign::MIDDLE;
+inline aui::Modifier textStyle(AMetric size, AColor ink = color::ON_SURFACE, AUrl font = typography::REGULAR) {
+    return aui::Modifier {} | ass::Font { std::move(font) } | ass::FontSize { size }
+         | ass::TextColor { ink } | VerticalAlign::MIDDLE;
 }
 }   // namespace material

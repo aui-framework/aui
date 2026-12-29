@@ -12,8 +12,9 @@ press Tab and enter an email address. The confirmation stays in memory. The exam
 
 ## Use the controls in your project
 
-Copy the `material/` directory next to your source file and link `aui::views`. The controls draw their
-own marks and backgrounds. The three SVG assets belong to the workshop poster only.
+Copy the `material/` directory next to your source file and link `aui::views`. Copy
+`assets/material/fonts/` into your project's assets at the same path, including `OFL.txt`,
+and call `aui_compile_assets(your_target)` in CMake. The three SVG assets belong to the workshop poster only.
 
 ```cpp
 #include "material/Button.h"
@@ -64,12 +65,24 @@ insets and 4 dp top corners. The bottom corners are square. Its underline is 1 d
 The 56 dp height includes 8 dp above the label, a 16 dp floating label line, a 24 dp input line
 and 8 dp below it. An empty, unfocused field centers its label in a 24 dp line. Focus moves the
 label from the 28 dp center to the 16 dp center and reduces its type from 12 pt to 9 pt.
-The label and editor share the same bounds in a stacked layout, so the input stays in place.
+A single 150 ms `animateAsState` drives the label position, line height, font size and hint opacity.
+Inside `aui::Absolute`, only the label moves. The editor keeps its hit area throughout the transition.
+A nonempty field keeps the label raised even after focus leaves. The optional `placeholder` is separate
+from the label and disappears as soon as the user types.
+
+![Focused email field with floating label and placeholder](imgs/focus.png)
 For the corresponding Compose defaults see
 [TextFieldDefaults](https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/TextFieldDefaults.kt)
 and [text field measurements](https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/internal/TextFieldImpl.kt).
 
-The controls follow the original Material 3 light theme and use AUI's current font. See Google's
+The example embeds [Roboto](https://fonts.google.com/specimen/Roboto) locally. Body text, headlines
+and text fields use Regular (400). Buttons, the category label and the session title use Medium (500).
+Both faces include Cyrillic. The files are the unmodified `android/static/` builds from
+[Roboto v3.015](https://github.com/googlefonts/roboto-3-classic/releases/tag/v3.015).
+Copyright 2011 The Roboto Project Authors. The [SIL Open Font License 1.1](https://github.com/google/fonts/blob/main/ofl/roboto/OFL.txt)
+is bundled with the fonts in `assets/material/fonts/OFL.txt`.
+
+The controls follow the original Material 3 light theme. See Google's
 [button](https://material-web.dev/components/button/),
 [checkbox](https://material-web.dev/components/checkbox/),
 [radio](https://material-web.dev/components/radio/) and

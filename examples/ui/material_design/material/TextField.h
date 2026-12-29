@@ -2,6 +2,8 @@
 #pragma once
 
 #include "Interaction.h"
+#include <AUI/Animator/AnimatedState.h>
+#include <AUI/ASS/Property/Opacity.h>
 #include <AUI/Render/IRenderer.h>
 #include <AUI/View/ATextField.h>
 
@@ -13,32 +15,44 @@ struct TextField {
     std::function<void(AString)> onTextChanged;
     ATextInputType inputType = ATextInputType::DEFAULT;
     aui::contract::In<bool> error = false;
+    AString placeholder;
 
     static _<AViewContainer> render(TextField p) {
         using namespace ass;
         using aui::operator+=;
+        using namespace std::chrono_literals;
+        auto [modifier, label, text, onTextChanged, inputType, error, placeholder] = std::move(p);
         auto interactions = _new<AInteractionSource>();
-        // The editor and label overlap so the entire field remains a hit target.
-        // Inside the insets the floating label occupies the first line and the input the second.
+        auto progress = aui::animateAsState(
+            AUI_REACT(interactions->focused() || !text->empty() ? 1.f : 0.f), aui::Tween { .duration = 150ms });
+
+        // Keep the editable hit area stationary while the label moves over it.
         auto editor = aui::makeView(aui::BasicTextField {
-            .modifier = textStyle(typography::BODY_LARGE) | Expanding { 1, 1 }
-                        | Padding { layout::FIELD_LABEL_LINE, 0_dp, 0_dp }
-                        | Clickable { .interactionSource = interactions },
-            .text = p.text,
-            .onTextChanged = std::move(p.onTextChanged),
-            .textInputType = p.inputType,
+            .modifier = textStyle(typography::BODY_LARGE) | AbsoluteOffset {} | Expanding {}
+                      | Padding { layout::FIELD_LABEL_LINE, 0_dp, 0_dp }
+                      | Clickable { .interactionSource = interactions },
+            .text = text,
+            .onTextChanged = std::move(onTextChanged),
+            .textInputType = inputType,
         });
-        auto error = std::move(p.error);
-        auto text = std::move(p.text);
-        auto modifier = std::move(p.modifier);
         auto style = aui::Modifier {} | FixedSize { {}, layout::FIELD_HEIGHT }
-                     | Padding { layout::FIELD_VERTICAL_INSET, layout::FIELD_HORIZONTAL_INSET }
-                     | AUI_REACT(Fill { interactions->focused(), interactions->hovered(), *error });
-        auto field = aui::Stacked { .modifier = AUI_REACT(style | *modifier) } += {
+                   | Padding { layout::FIELD_VERTICAL_INSET, layout::FIELD_HORIZONTAL_INSET }
+                   | AUI_REACT(Fill { interactions->focused(), interactions->hovered(), *error });
+        _<AView> hint;
+        if (!placeholder.empty()) {
+            auto base = textStyle(typography::BODY_LARGE, color::ON_SURFACE_VARIANT)
+                      | AbsoluteOffset { .y = layout::FIELD_LABEL_LINE } | Expanding {};
+            hint = aui::Label {
+                .modifier = AUI_REACT(base | Opacity { text->empty() ? std::max(0.f, 2.f * *progress - 1.f) : 0.f }),
+                .text = std::move(placeholder),
+            };
+        }
+        auto field = aui::Absolute { .modifier = AUI_REACT(style | *modifier) } += {
             aui::Label {
-                .modifier = AUI_REACT(labelStyle(interactions->focused(), *error, !text->empty())),
-                .text = std::move(p.label),
+                .modifier = AUI_REACT(labelStyle(*progress, interactions->focused(), *error)),
+                .text = std::move(label),
             },
+            hint,
             editor,
         };
         AObject::connect(field->clicked, editor, [target = editor.get()] { target->focus(); });
@@ -46,15 +60,13 @@ struct TextField {
     }
 
 private:
-    static aui::Modifier labelStyle(bool focused, bool error, bool hasText) {
-        const auto ink = error ? color::ERROR : focused ? color::PRIMARY
-                                                        : color::ON_SURFACE_VARIANT;
-        if (hasText || focused) {
-            return textStyle(typography::LABEL_MEDIUM, ink) | ass::Expanding { 1, 1 }
-                   | ass::Padding { 0_dp, 0_dp, layout::FIELD_INPUT_LINE };
-        }
-        return textStyle(typography::BODY_LARGE, ink) | ass::Expanding { 1, 1 }
-               | ass::Padding { layout::FIELD_LABEL_LINE / 2.f, 0_dp };
+    static aui::Modifier labelStyle(float progress, bool focused, bool error) {
+        using namespace ass;
+        const auto ink = error ? color::ERROR : focused ? color::PRIMARY : color::ON_SURFACE_VARIANT;
+        auto line = layout::FIELD_INPUT_LINE * (1.f - progress) + layout::FIELD_LABEL_LINE * progress;
+        auto size = typography::BODY_LARGE * (1.f - progress) + typography::LABEL_MEDIUM * progress;
+        return textStyle(size, ink) | Expanding { 1, 0 } | FixedSize { {}, line }
+             | AbsoluteOffset { .y = layout::FIELD_LABEL_LINE * ((1.f - progress) / 2.f) };
     }
 
     struct Fill {
