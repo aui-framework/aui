@@ -43,6 +43,7 @@ public:
     AVector<_<AView>> getAllViews() override;
 
     void setSpacing(int spacing) override;
+    [[nodiscard]] int getSpacing() const override { return static_cast<int>(mSpacing); }
 
 protected:
     struct CompositionCache {

@@ -1205,6 +1205,7 @@ protected:
 
 private:
     void cancelPointerInput();
+    void onLayoutAttached();
 
     /**
      * @brief Asks our surface to lay this view out as a layout root.

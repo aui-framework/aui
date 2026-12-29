@@ -67,6 +67,7 @@ struct AView::ModifierState final : aui::react::DependencyObserver {
     struct Original {
         glm::ivec2 fixed {}, minimum {}, maximum { -1, -1 }, expanding {};
         ABoxFields padding {}, margin {};
+        int layoutSpacing = 0;
         bool enabled = true;
         Visibility visibility = Visibility::VISIBLE;
         aui::float_within_0_1 opacity = 1;
@@ -193,6 +194,17 @@ void AView::ModifierState::updateFields(AView& view, Fields before, Fields after
         keep = true;
     } else if (removed[CURSOR]) {
         view.setCursor(original.cursor);
+    }
+
+    if (added[LAYOUT_SPACING] || removed[LAYOUT_SPACING]) {
+        if (auto container = dynamic_cast<AViewContainerBase*>(&view)) {
+            if (const auto& layout = container->getLayout()) {
+                const auto spacing = resolve(LAYOUT_SPACING, original.layoutSpacing, layout->getSpacing());
+                if (removed[LAYOUT_SPACING]) {
+                    layout->setSpacing(spacing);
+                }
+            }
+        }
     }
 
     if (auto fontView = dynamic_cast<IFontView*>(&view)) {
@@ -905,6 +917,15 @@ void AView::setModifier(ass::Modifier modifier) {
         return;
     }
     ModifierState::use(*this, [&] { replaceModifier(std::move(modifier)); });
+}
+
+void AView::onLayoutAttached() {
+    using Fields = ModifierState::Fields;
+    if (mAppliedModifier.data().fields[Fields::LAYOUT_SPACING]) {
+        // The new layout has its own gap. Capture it before the next style pass reapplies the chain.
+        ModifierState::updateFields(*this, {}, Fields::LAYOUT_SPACING);
+        AView::invalidateAssHelper();
+    }
 }
 
 void AView::applyModifierElements() {

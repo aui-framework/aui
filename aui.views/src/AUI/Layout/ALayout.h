@@ -822,6 +822,9 @@ public:
      */
     virtual void setSpacing(int spacing);
 
+    /** Return the current gap in pixels so a temporary LayoutSpacing modifier can restore it. */
+    [[nodiscard]] virtual int getSpacing() const { return 0; }
+
 protected:
     AFixedSizeCache<AConstraints, glm::ivec2, 8> mMeasureCache;
     AFixedSizeCache<int, AMinMaxAxis, 4> mMinMaxSizesCache;

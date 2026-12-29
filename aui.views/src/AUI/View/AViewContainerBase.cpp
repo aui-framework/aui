@@ -229,6 +229,7 @@ void AViewContainerBase::setLayoutImpl(_unique<ALayout> layout, std::unique_lock
     mLayout = std::move(layout);
     if (mLayout) {
         mLayout->onAttached(*this);
+        onLayoutAttached();
         mViews = mLayout->getAllViews();
         for (const auto& v : mViews) {
             v->mParent = this;

@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
+#include <AUI/ASS/Property/LayoutSpacing.h>
+#include <AUI/Layout/AHorizontalLayout.h>
+#include <AUI/Layout/AVerticalLayout.h>
+#include <AUI/View/AViewContainer.h>
 #include <AUI/ASS/Property/Enabled.h>
 #include <AUI/ASS/Property/Expanding.h>
 #include <AUI/ASS/Property/FixedSize.h>
@@ -88,4 +92,40 @@ TEST(ModifierReplacementTest, ExtendingATemporaryDoesNotCopyPreviousElements) {
     EXPECT_EQ(view->getPadding().left, 1);
     view->setModifier(sibling);
     EXPECT_EQ(view->getPadding().left, 3);
+}
+
+TEST(ModifierReplacementTest, SpacingRestoresIntrinsicSizeAndChildGeometry) {
+    auto host = _new<AViewContainer>();
+    host->setLayout(std::make_unique<AVerticalLayout>(3));
+    auto first = _new<AView>();
+    auto second = _new<AView>();
+    first->setFixedSize({ 20, 10 });
+    second->setFixedSize({ 20, 10 });
+    host->setViews({ first, second });
+    auto checkGap = [&](int expected) {
+        EXPECT_EQ(host->measure({}).y, 20 + expected);
+        host->layout({}, { 20, 60 });
+        EXPECT_EQ(second->getPosition().y - first->getPosition().y, 10 + expected);
+    };
+    checkGap(3);
+    host->setModifier(ass::LayoutSpacing { 9_px });
+    checkGap(9);
+    host->setModifier(ass::LayoutSpacing { 1_px });
+    checkGap(1);
+    host->setModifier({});
+    checkGap(3);
+}
+
+TEST(ModifierReplacementTest, NewLayoutKeepsItsOwnOriginalSpacing) {
+    auto host = _new<AViewContainer>();
+    host->setLayout(std::make_unique<AVerticalLayout>(3));
+    host->ensureAssUpdated();
+    host->setModifier(ass::LayoutSpacing { 12_px });
+    auto replacement = std::make_unique<AHorizontalLayout>(7);
+    auto& row = *replacement;
+    host->setLayout(std::move(replacement));
+    host->ensureAssUpdated();
+    EXPECT_EQ(row.getSpacing(), 12);
+    host->setModifier({});
+    EXPECT_EQ(row.getSpacing(), 7);
 }

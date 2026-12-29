@@ -61,7 +61,7 @@ public:
     void setSpacing(int spacing) override;
 
     [[nodiscard]]
-    int getSpacing() const { return mSpacing; }
+    int getSpacing() const override { return mSpacing; }
 
     ALayoutDirection getLayoutDirection() override;
 };
