@@ -47,38 +47,39 @@ static AFuture<int> longTaskException() {
     };
 }
 
-TEST(Coroutines, CoAwaitCancellation) {
-    auto testArgumentCapture = _new<int>(322);
+static void checkCancelledAwait(auto complete) {
+    auto [pending, resolver] = aui::impl::future::Access::pending<int>();
+    auto resumed = _new<bool>(false);
     {
-        auto goesOutOfScope = [](_<int> testArgumentCapture) -> AFuture<> {
-            co_await longTask();
-            *testArgumentCapture = 0;
-            ADD_FAILURE() << "should be dead already";
-        }(testArgumentCapture);
+        auto goesOutOfScope = [](AFuture<int> pending, _<bool> resumed) -> AFuture<> {
+            try {
+                co_await pending;
+            } catch (const AException&) {
+                ADD_FAILURE() << "cancelled coroutine received the awaited exception";
+            }
+            *resumed = true;
+        }(std::move(pending), resumed);
     }
 
-    AEventLoop loop;
-    IEventLoop::Handle h(&loop);
-    loop.iteration();
+    // An unrelated message can arrive before the awaited operation finishes.
+    AThread::current()->enqueue([] {});
     AThread::processMessages();
-    EXPECT_EQ(testArgumentCapture.use_count(), 1) << "testArgumentCapture was not cleaned from coro frame";
+    EXPECT_FALSE(*resumed);
+
+    complete(resolver);
+    AThread::processMessages();
+    EXPECT_FALSE(*resumed);
+    EXPECT_EQ(resumed.use_count(), 1) << "cancelled coroutine frame was not released";
+}
+
+TEST(Coroutines, CoAwaitCancellation) {
+    checkCancelledAwait([](const auto& resolver) { resolver.supplyValue(228); });
 }
 
 TEST(Coroutines, CoAwaitCancellationException) {
-    auto testArgumentCapture = _new<int>(322);
-    {
-        auto goesOutOfScope = [](_<int> testArgumentCapture) -> AFuture<> {
-            co_await longTaskException();
-            *testArgumentCapture = 0;
-            ADD_FAILURE() << "should be dead already";
-        }(testArgumentCapture);
-    }
-
-    AEventLoop loop;
-    IEventLoop::Handle h(&loop);
-    loop.iteration();
-    AThread::processMessages();
-    EXPECT_EQ(testArgumentCapture.use_count(), 1) << "testArgumentCapture was not cleaned from coro frame";
+    checkCancelledAwait([](const auto& resolver) {
+        resolver.supplyException(std::make_exception_ptr(AException("failed")));
+    });
 }
 
 TEST(Coroutines, CoAwaitCorruptionTest) {

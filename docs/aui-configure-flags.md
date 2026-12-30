@@ -21,7 +21,9 @@ Whether catch unhandled exceptions in the root of event loops or not. Might be u
 debugging.
 
 ### AUI_COROUTINES
-Whether to use C++ 20 coroutines support.
+Enable C++20 coroutine support, including `co_await` on [AFuture]. Enabled by default.
+Pass `-DAUI_COROUTINES=OFF` for toolchains without coroutine support. If an existing build directory
+cached this setting as `OFF`, pass `-DAUI_COROUTINES=ON` to enable it.
 
 ### AUI_ENABLE_ASAN
 Whether to use AddressSanitizer.
