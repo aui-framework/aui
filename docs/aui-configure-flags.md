@@ -80,8 +80,9 @@ and macOS.
 ### AUI_REGFX_URL
 Where AUI.Boot gets regfx from. Default is <https://github.com/aui-framework/regfx>; can be a local path.
 
-### AUI_REGFX_VERSION
-Version (tag, branch or commit) of regfx. The default is pinned in `aui.views/cmake/regfx.cmake`.
+### AUI_REGFX_VERSION_OVERRIDE
+Overrides the revision (tag, branch or commit) of regfx pinned by AUI in `aui.views/cmake/regfx.cmake`. The pin itself is
+not a configure flag: it must reach existing build directories, which would otherwise keep a stale cached value forever.
 
 ## aui.boot-specific
 

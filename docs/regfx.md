@@ -32,10 +32,10 @@ cmake .. -DAUI_REGFX=FALSE
 ```
 
 AUI.Boot imports regfx from <https://github.com/aui-framework/regfx>. To use another location (i.e., a local
-checkout) or version, set `AUI_REGFX_URL` and `AUI_REGFX_VERSION`:
+checkout) or version, set `AUI_REGFX_URL` and `AUI_REGFX_VERSION_OVERRIDE`:
 
 ```
-cmake .. -DAUI_REGFX_URL=/path/to/regfx -DAUI_REGFX_VERSION=master
+cmake .. -DAUI_REGFX_URL=/path/to/regfx -DAUI_REGFX_VERSION_OVERRIDE=master
 ```
 
 ## Using

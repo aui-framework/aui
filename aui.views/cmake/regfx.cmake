@@ -12,7 +12,22 @@
 option(AUI_REGFX "Build the regfx renderer (Vulkan, D3D12, Metal, OpenGL, OpenGL ES)" ON)
 set(AUI_REGFX_URL "https://github.com/aui-framework/regfx" CACHE STRING
     "Where to get regfx from: a git URL, or a path to a local checkout (e.g. ../aui-regfx)")
-set(AUI_REGFX_VERSION "3a101641371a3507bc5d173d88d87757d2736270" CACHE STRING "A tag, a branch or a commit of regfx")
+# The pin is not a cache variable: a cache entry keeps the value it got on the first configure, so an updated pin would
+# never reach an existing build directory (a stale "master" kept failing every configure with a missing remote ref).
+# The pin is AUI's decision; AUI_REGFX_VERSION_OVERRIDE is the way to deviate from it.
+set(AUI_REGFX_VERSION_OVERRIDE "" CACHE STRING "Overrides the revision of regfx pinned by AUI: a tag, a branch or a commit")
+set(_aui_regfx_version "3a101641371a3507bc5d173d88d87757d2736270")
+if (DEFINED AUI_REGFX_VERSION AND NOT (AUI_REGFX_VERSION STREQUAL "${_aui_regfx_version}")
+        AND NOT AUI_REGFX_VERSION_OVERRIDE)
+    message(WARNING "AUI_REGFX_VERSION=${AUI_REGFX_VERSION} is ignored, the pinned revision ${_aui_regfx_version} is used "
+            "instead. Set AUI_REGFX_VERSION_OVERRIDE to use another revision, or drop the stale entry with "
+            "cmake -U AUI_REGFX_VERSION <build dir>")
+endif ()
+set(AUI_REGFX_VERSION "${_aui_regfx_version}")
+if (AUI_REGFX_VERSION_OVERRIDE)
+    set(AUI_REGFX_VERSION "${AUI_REGFX_VERSION_OVERRIDE}")
+endif ()
+unset(_aui_regfx_version)
 
 if (NOT AUI_REGFX)
     get_target_property(_aui_views_srcs aui.views SOURCES)
