@@ -4,7 +4,8 @@
 #include <AUI/View/ARulerArea.h>
 #include <AUI/View/AViewContainer.h>
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 
 namespace {
 class Target : public AView {};
@@ -15,12 +16,15 @@ class Target : public AView {};
 TEST(ARulerArea, WrappedViewIsHitThroughExpandingOverlay) {
     auto target = _new<Target>();
     target->setFixedSize({ 100, 100 });
-    _<AViewContainer> root = Stacked::Expanding {
+    _<AViewContainer> root = Stacked { .modifier = ass::Expanding {} } += {
         _new<ARulerArea>(target),
-        Vertical::Expanding {
-          Horizontal { SpacerExpanding {}, _new<AButton>("M") },
+        Vertical { .modifier = ass::Expanding {} } += {
+            Horizontal {} += {
+                SpacerExpanding {},
+                aui::Button {} += { aui::Label { .text = "M" }, },
+            },
         },
-    }();
+    };
     root->layout(0, 0, 600, 400);
     EXPECT_EQ(root->getViewAtRecursive({ 300, 200 }), target);
 }

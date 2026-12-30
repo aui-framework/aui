@@ -28,7 +28,6 @@
 #include <AUI/View/ACheckBox.h>
 #include <AUI/View/AHDividerView.h>
 #include <AUI/View/ALabel.h>
-#include <AUI/View/AButton.h>
 #include <AUI/Model/AListModel.h>
 
 #include "AUI/View/AText.h"
@@ -43,7 +42,7 @@
 #include <chrono>
 
 using namespace ass;
-using namespace declarative;
+using namespace aui;
 using namespace std::chrono;
 
 namespace {
@@ -64,15 +63,20 @@ ViewPropertiesView::ViewPropertiesView(const _<AView>& targetView) {
       },
       Padding { 1_px },
       MinSize { 200_dp },
-      ScrollbarAppearance(ScrollbarAppearance::ALWAYS, ScrollbarAppearance::ON_DEMAND),
       Expanding(),
+    });
+    mScrollContents = aui::makeView(aui::Stacked { .modifier = Expanding {} });
+    aui::setContent(*this, aui::ScrollArea {
+        .scrollbarAppearance = { ScrollbarAppearance::ALWAYS, ScrollbarAppearance::ON_DEMAND },
+    } += {
+        mScrollContents,
     });
     setTargetView(targetView);
 }
 
 glm::ivec2 ViewPropertiesView::onIntrinsicMeasure(AConstraints constraints) {
     const auto start = high_resolution_clock::now();
-    auto result = AScrollArea::onIntrinsicMeasure(constraints);
+    auto result = AViewContainer::onIntrinsicMeasure(constraints);
     logDurationIfNonZero(("measure " + std::to_string(constraints.maxInline) + " " + std::to_string(constraints.maxBlock)).c_str(), start);
     return result;
 }
@@ -88,120 +92,114 @@ void ViewPropertiesView::setTargetView(const _<AView>& targetView) {
   if (!targetView)
     return;
 
-  ADeque<ass::prop::IPropertyBase*> applicableDeclarations;
+    ADeque<ass::legacy::IPropertyBase*> applicableDeclarations;
 
-  auto addressStr = "{}"_format((void*) targetView.get());
-  _<AViewContainer> dst;
-  dst = Vertical {
-    _new<ALabel>(Devtools::prettyViewName(targetView.get())) AUI_OVERRIDE_STYLE { FontSize { 14_pt } },
-    Horizontal {
-      Label { addressStr },
-      Button { Label { "Copy" }, [addressStr] { AClipboard::copyToClipboard(addressStr); } },
-      Button { Label { "Request Layout" }, [targetView] { targetView->requestLayout(); } },
-    } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
-
-    aui::inspector::render(targetView->debugInspectorInfo()),
-
-    // TODO(Nelonn): COMPUTE THIS EATING FPS LIKE A SHIT
-    Label { AUI_REACT("Compute min size = {}px"_format(targetView->computeMinMaxAxis().min)) },
-    Label { AUI_REACT("Compute max size = {}px"_format(targetView->computeMinMaxAxis().max)) },
-    Label { AUI_REACT("Measure (width -1) = {}px"_format(targetView->measure(AConstraints {}))) },
-    Label { AUI_REACT("Measure (width 0) = {}px"_format(targetView->measure(AConstraints::fixedInline(0)))) },
-    Label { AUI_REACT("Measure (w 256 h 40) = {}px"_format(targetView->measure(AConstraints { .maxInline = 256, .maxBlock = 40 }))) },
-    Label { AUI_REACT("Measure (width 256) = {}px"_format(targetView->measure(AConstraints { .maxInline = 256 }))) },
-    Label { AUI_REACT("Measure (width 512) = {}px"_format(targetView->measure(AConstraints { .maxInline = 512 }))) },
-    Label { AUI_REACT("Measure (height 512) = {}px"_format(targetView->measure(AConstraints { .maxBlock = 512 }))) },
-    Label { AUI_REACT("Measure (w 512 h 512) = {}px"_format(targetView->measure(AConstraints {
-      .maxInline = 512, .maxBlock = 512 }))) },
-
-    Vertical {
-      CheckBox {
-        AUI_REACT(targetView->enabled()),
-        [targetView](bool enabled) { targetView->enabled() = enabled; },
-        Label { "Enabled" },
-      },
-      Horizontal {
-        Label { "Expanding" },
-        _new<ANumberPicker>().connect(
-            &ANumberPicker::valueChanged,
-            [targetView](int64_t val) {
-              targetView->expanding() = glm::ivec2(val, targetView->expanding()->y);
-            }) AUI_LET {
-              it->setMin(0);
-              it->setValue(targetView->expanding()->x);
+    auto addressStr = "{}"_format((void*) targetView.get());
+    _<AViewContainer> dst = Vertical { .modifier = Modifier {} | LayoutSpacing { 4_dp } | Padding { 4_dp } } += {
+        Label { .modifier = FontSize { 14_pt }, .text = Devtools::prettyViewName(targetView.get()) },
+        Horizontal { .modifier = LayoutSpacing { 4_dp } } += {
+            Label { .text = addressStr },
+            Button { .onClick = [addressStr] { AClipboard::copyToClipboard(addressStr); } } += {
+                Label { .text = "Copy" },
             },
-        _new<ANumberPicker>().connect(
-            &ANumberPicker::valueChanged,
-            [targetView](int64_t val) {
-              targetView->expanding() = glm::ivec2(targetView->expanding()->x, val);
-            }) AUI_LET {
-              it->setMin(0);
-              it->setValue(targetView->expanding()->y);
+            Button { .onClick = [targetView] { targetView->requestLayout(); } } += {
+                Label { .text = "Request Layout" },
             },
-      },
-    },
-
-    AText::fromString((targetView->getAssNames() | ranges::to<AStringVector>()).join(", "), { WordBreak::BREAK_ALL }),
-
-    Button {
-      Label { "Add \"DevtoolsTest\" stylesheet name" },
-
-      [this, targetView] {
-        setTargetView(targetView);
-        targetView->addAssName("DevtoolsTest");
-      },
-    } AUI_LET { it->setEnabled(!targetView->getAssNames().contains("DevtoolsTest")); },
-
-    GroupBox {
-      Label { "Visibility" },
-      AUI_DECLARATIVE_FOR(i, aui::enumerate::ALL_VALUES<Visibility>, AVerticalLayout) {
-        return RadioButton {
-          AUI_REACT(targetView->visibility() == i),
-          [=] { targetView->visibility() = i; },
-          Label { "{}"_format(i) },
-        };
-      },
-    },
-
-    Label { "view's custom style" },
-    Label { "{" } << ".declaration_br",
-  } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp }, Padding { 4_dp } };
+        },
+        aui::inspector::render(targetView->debugInspectorInfo()),
+        Label { .text = AUI_REACT("Compute min size = {}px"_format(targetView->computeMinMaxAxis().min)) },
+        Label { .text = AUI_REACT("Compute max size = {}px"_format(targetView->computeMinMaxAxis().max)) },
+        Label { .text = AUI_REACT("Measure (width -1) = {}px"_format(targetView->measure(AConstraints {}))) },
+        Label { .text = AUI_REACT("Measure (width 0) = {}px"_format(targetView->measure(AConstraints::fixedInline(0)))) },
+        Label { .text = AUI_REACT("Measure (w 256 h 40) = {}px"_format(targetView->measure(AConstraints { .maxInline = 256,
+                                                                                                      .maxBlock = 40 }))) },
+        Label { .text = AUI_REACT("Measure (width 256) = {}px"_format(targetView->measure(AConstraints { .maxInline = 256 }))) },
+        Label { .text = AUI_REACT("Measure (width 512) = {}px"_format(targetView->measure(AConstraints { .maxInline = 512 }))) },
+        Label { .text = AUI_REACT("Measure (height 512) = {}px"_format(targetView->measure(AConstraints { .maxBlock = 512 }))) },
+        Label { .text = AUI_REACT("Measure (w 512 h 512) = {}px"_format(targetView->measure(AConstraints {
+              .maxInline = 512, .maxBlock = 512 }))) },
+        Vertical {} += {
+            CheckBox {
+                .checked = AUI_REACT(targetView->enabled()),
+                .onCheckedChange = [targetView](bool enabled) { targetView->enabled() = enabled; },
+            } += {
+                Label { .text = "Enabled" },
+            },
+            Horizontal {} += {
+                Label { .text = "Expanding" },
+                _new<ANumberPicker>().connect(&ANumberPicker::valueChanged, [targetView](int64_t value) {
+                    targetView->expanding() = glm::ivec2(value, targetView->expanding()->y);
+                }) AUI_LET {
+                    it->setMin(0);
+                    it->setValue(targetView->expanding()->x);
+                },
+                _new<ANumberPicker>().connect(&ANumberPicker::valueChanged, [targetView](int64_t value) {
+                    targetView->expanding() = glm::ivec2(targetView->expanding()->x, value);
+                }) AUI_LET {
+                    it->setMin(0);
+                    it->setValue(targetView->expanding()->y);
+                },
+            },
+        },
+        AText::fromString((targetView->getAssNames() | ranges::to<AStringVector>()).join(", "), { WordBreak::BREAK_ALL }),
+        Button {
+            .modifier = Enabled { !targetView->getAssNames().contains("DevtoolsTest") },
+            .onClick = [this, targetView] {
+                setTargetView(targetView);
+                targetView->addAssName("DevtoolsTest");
+            },
+        } += {
+            Label { .text = "Add \"DevtoolsTest\" stylesheet name" },
+        },
+        GroupBox { .title = Label { .text = "Visibility" } } += {
+            Vertical {} += AUI_FOR(i, aui::enumerate::ALL_VALUES<Visibility>) {
+                return RadioButton {
+                    .checked = AUI_REACT(targetView->visibility() == i),
+                    .onClick = [=] { targetView->visibility() = i; },
+                } += {
+                    Label { .text = "{}"_format(i) },
+                };
+            },
+        },
+        Label { .text = "view's custom style" },
+        Label { .text = "{" } << ".declaration_br",
+    };
 
   displayApplicableRule(dst, applicableDeclarations, &targetView->getCustomAss());
 
-  for (const auto& r : aui::reverse_iterator_wrap(targetView->getAssHelper()->getPossiblyApplicableRules())) {
-      if (r.getSelector().isStateApplicable(targetView.get())) {
-          AStringVector sl;
-          for (auto& ss : r.getSelector().getSubSelectors()) {
-              if (auto classOf = _cast<class_of>(ss)) {
-                  sl << "ass::class_of(\"{}\")"_format(classOf->getClasses().join(", "));
-              } else {
-                  sl << IStringable::toString(ss);
-              }
-          }
-          if (sl.size() == 1) {
-              dst->addView(_new<ALabel>(sl.join(',') + ","));
-          } else {
-              dst->addView(_new<ALabel>("{" + sl.join(',') + "},"));
-          }
-          displayApplicableRule(dst, applicableDeclarations, &r);
-      }
-  }
-  dst->addView(_new<ALabel>("}") << ".declaration_br");
-  AScrollArea::setContents(dst);
+    for (const auto& r : aui::reverse_iterator_wrap(targetView->getAssHelper()->getPossiblyApplicableRules())) {
+        if (r.getSelector().isStateApplicable(targetView.get())) {
+            AStringVector sl;
+            for (auto& ss : r.getSelector().getSubSelectors()) {
+                if (auto classOf = _cast<class_of>(ss)) {
+                    sl << "ass::class_of(\"{}\")"_format(classOf->getClasses().join(", "));
+                } else {
+                    sl << IStringable::toString(ss);
+                }
+            }
+            if (sl.size() == 1) {
+                dst->addView(_new<ALabel>(sl.join(',') + ","));
+            } else {
+                dst->addView(_new<ALabel>("{" + sl.join(',') + "},"));
+            }
+            displayApplicableRule(dst, applicableDeclarations, &r);
+        }
+    }
+    dst->addView(_new<ALabel>("}") << ".declaration_br");
+    aui::setContent(*mScrollContents, std::move(dst));
 
   redraw();
 }
 
 void ViewPropertiesView::displayApplicableRule(
-    const _<AViewContainer>& dst, ADeque<ass::prop::IPropertyBase*>& applicableDeclarations,
+    const _<AViewContainer>& dst, ADeque<ass::legacy::IPropertyBase*>& applicableDeclarations,
     const ass::PropertyList* rule) {
     const auto start = high_resolution_clock::now();
     for (const auto& decl : rule->declarations()) {
         applicableDeclarations.push_front(decl.get());
         dst->addView(_new<ALabel>(IStringable::toString(decl)) AUI_OVERRIDE_STYLE { Opacity { 0.7f } });
     }
-    dst->addView(Horizontal {
+    dst->addView(Horizontal {} += {
       _new<ALabel>("},") << ".declaration_br",
     });
     dst->addView(

@@ -17,8 +17,19 @@
 #include "AUI/Font/IFontView.h"
 #include <AUI/Platform/AFontManager.h>
 
-void ass::prop::Property<ass::Font>::applyFor(AView* view) {
+void ass::legacy::Property<ass::Font>::applyFor(AView* view) {
     auto font = AFontManager::inst().getFont(mInfo.url);
     if (!font) font = AFontManager::inst().getDefaultFont();
     AUI_NULLSAFE(dynamic_cast<IFontView*>(view))->getFontStyle().font = std::move(font);
 }
+
+namespace ass {
+Modifier operator|(Modifier thiz, Font value) {
+    thiz.then(detail::ModifierFields::FONT, [value](AView& view) {
+        auto font = AFontManager::inst().getFont(value.url);
+        if (!font) font = AFontManager::inst().getDefaultFont();
+        AUI_NULLSAFE(dynamic_cast<IFontView*>(&view))->getFontStyle().font = std::move(font);
+    });
+    return thiz;
+}
+}   // namespace ass

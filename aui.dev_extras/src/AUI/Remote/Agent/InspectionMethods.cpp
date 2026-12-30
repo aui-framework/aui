@@ -78,7 +78,7 @@ AJson findViews(RefTable& refs, const AJson& params) {
 
     aui::impl::JsonArray found;
     view_json::visit(root, [&](const _<AView>& view) {
-        if (!includeInvisible && view->getVisibility() != Visibility::VISIBLE) {
+        if (!includeInvisible && !(view->getVisibility() & Visibility::FLAG_RENDER_NEEDED)) {
             return false;   // the whole branch is invisible
         }
         if (!type.empty() && !lowercased(view_json::typeName(view)).contains(type)) return true;

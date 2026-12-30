@@ -9,9 +9,11 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
+#include <AUI/Util/Declarative/Component.h>
 #include <AUI/Common/AUtf8.hpp>
 #include <AUI/Logging/ALogger.h>
 #include <AUI/Platform/Entry.h>
+#include <AUI/Platform/AMessageBox.h>
 #include <AUI/Platform/APlatform.h>
 #include <AUI/Platform/AGLEmbedContext.h>
 #include <AUI/GL/OpenGLRenderer.h>
@@ -25,123 +27,123 @@
 /// [sdlToAInput]
 static auto sdlToAInput(Uint32 key) -> AInput::Key {
     static const std::unordered_map<SDL_Keycode, AInput::Key> mapping = {
-        {SDLK_A, AInput::Key::A},
-        {SDLK_B, AInput::Key::B},
-        {SDLK_C, AInput::Key::C},
-        {SDLK_D, AInput::Key::D},
-        {SDLK_E, AInput::Key::E},
-        {SDLK_F, AInput::Key::F},
-        {SDLK_G, AInput::Key::G},
-        {SDLK_H, AInput::Key::H},
-        {SDLK_I, AInput::Key::I},
-        {SDLK_J, AInput::Key::J},
-        {SDLK_K, AInput::Key::K},
-        {SDLK_L, AInput::Key::L},
-        {SDLK_M, AInput::Key::M},
-        {SDLK_N, AInput::Key::N},
-        {SDLK_O, AInput::Key::O},
-        {SDLK_P, AInput::Key::P},
-        {SDLK_Q, AInput::Key::Q},
-        {SDLK_R, AInput::Key::R},
-        {SDLK_S, AInput::Key::S},
-        {SDLK_T, AInput::Key::T},
-        {SDLK_U, AInput::Key::U},
-        {SDLK_V, AInput::Key::V},
-        {SDLK_W, AInput::Key::W},
-        {SDLK_X, AInput::Key::X},
-        {SDLK_Y, AInput::Key::Y},
-        {SDLK_Z, AInput::Key::Z},
+        { SDLK_A, AInput::Key::A },
+        { SDLK_B, AInput::Key::B },
+        { SDLK_C, AInput::Key::C },
+        { SDLK_D, AInput::Key::D },
+        { SDLK_E, AInput::Key::E },
+        { SDLK_F, AInput::Key::F },
+        { SDLK_G, AInput::Key::G },
+        { SDLK_H, AInput::Key::H },
+        { SDLK_I, AInput::Key::I },
+        { SDLK_J, AInput::Key::J },
+        { SDLK_K, AInput::Key::K },
+        { SDLK_L, AInput::Key::L },
+        { SDLK_M, AInput::Key::M },
+        { SDLK_N, AInput::Key::N },
+        { SDLK_O, AInput::Key::O },
+        { SDLK_P, AInput::Key::P },
+        { SDLK_Q, AInput::Key::Q },
+        { SDLK_R, AInput::Key::R },
+        { SDLK_S, AInput::Key::S },
+        { SDLK_T, AInput::Key::T },
+        { SDLK_U, AInput::Key::U },
+        { SDLK_V, AInput::Key::V },
+        { SDLK_W, AInput::Key::W },
+        { SDLK_X, AInput::Key::X },
+        { SDLK_Y, AInput::Key::Y },
+        { SDLK_Z, AInput::Key::Z },
 
-        {SDLK_0, AInput::Key::NUM0},
-        {SDLK_1, AInput::Key::NUM1},
-        {SDLK_2, AInput::Key::NUM2},
-        {SDLK_3, AInput::Key::NUM3},
-        {SDLK_4, AInput::Key::NUM4},
-        {SDLK_5, AInput::Key::NUM5},
-        {SDLK_6, AInput::Key::NUM6},
-        {SDLK_7, AInput::Key::NUM7},
-        {SDLK_8, AInput::Key::NUM8},
-        {SDLK_9, AInput::Key::NUM9},
+        { SDLK_0, AInput::Key::NUM0 },
+        { SDLK_1, AInput::Key::NUM1 },
+        { SDLK_2, AInput::Key::NUM2 },
+        { SDLK_3, AInput::Key::NUM3 },
+        { SDLK_4, AInput::Key::NUM4 },
+        { SDLK_5, AInput::Key::NUM5 },
+        { SDLK_6, AInput::Key::NUM6 },
+        { SDLK_7, AInput::Key::NUM7 },
+        { SDLK_8, AInput::Key::NUM8 },
+        { SDLK_9, AInput::Key::NUM9 },
 
-        {SDLK_F1, AInput::Key::F1},
-        {SDLK_F2, AInput::Key::F2},
-        {SDLK_F3, AInput::Key::F3},
-        {SDLK_F4, AInput::Key::F4},
-        {SDLK_F5, AInput::Key::F5},
-        {SDLK_F6, AInput::Key::F6},
-        {SDLK_F7, AInput::Key::F7},
-        {SDLK_F8, AInput::Key::F8},
-        {SDLK_F9, AInput::Key::F9},
-        {SDLK_F10, AInput::Key::F10},
-        {SDLK_F11, AInput::Key::F11},
-        {SDLK_F12, AInput::Key::F12},
-        {SDLK_F13, AInput::Key::F13},
-        {SDLK_F14, AInput::Key::F14},
-        {SDLK_F15, AInput::Key::F15},
-        {SDLK_F16, AInput::Key::F16},
-        {SDLK_F17, AInput::Key::F17},
-        {SDLK_F18, AInput::Key::F18},
-        {SDLK_F19, AInput::Key::F19},
+        { SDLK_F1, AInput::Key::F1 },
+        { SDLK_F2, AInput::Key::F2 },
+        { SDLK_F3, AInput::Key::F3 },
+        { SDLK_F4, AInput::Key::F4 },
+        { SDLK_F5, AInput::Key::F5 },
+        { SDLK_F6, AInput::Key::F6 },
+        { SDLK_F7, AInput::Key::F7 },
+        { SDLK_F8, AInput::Key::F8 },
+        { SDLK_F9, AInput::Key::F9 },
+        { SDLK_F10, AInput::Key::F10 },
+        { SDLK_F11, AInput::Key::F11 },
+        { SDLK_F12, AInput::Key::F12 },
+        { SDLK_F13, AInput::Key::F13 },
+        { SDLK_F14, AInput::Key::F14 },
+        { SDLK_F15, AInput::Key::F15 },
+        { SDLK_F16, AInput::Key::F16 },
+        { SDLK_F17, AInput::Key::F17 },
+        { SDLK_F18, AInput::Key::F18 },
+        { SDLK_F19, AInput::Key::F19 },
 
-        {SDLK_EQUALS, AInput::Key::EQUAL},
-        {SDLK_MINUS, AInput::Key::DASH},
-        {SDLK_RIGHTBRACKET, AInput::Key::RBRACKET},
-        {SDLK_LEFTBRACKET, AInput::Key::LBRACKET},
-        {SDLK_APOSTROPHE, AInput::Key::QUOTE},
-        {SDLK_SEMICOLON, AInput::Key::SEMICOLON},
-        {SDLK_BACKSLASH, AInput::Key::BACKSLASH},
-        {SDLK_COMMA, AInput::Key::COMMA},
-        {SDLK_SLASH, AInput::Key::SLASH},
-        {SDLK_PERIOD, AInput::Key::PERIOD},
-        {SDLK_GRAVE, AInput::Key::TILDE},
+        { SDLK_EQUALS, AInput::Key::EQUAL },
+        { SDLK_MINUS, AInput::Key::DASH },
+        { SDLK_RIGHTBRACKET, AInput::Key::RBRACKET },
+        { SDLK_LEFTBRACKET, AInput::Key::LBRACKET },
+        { SDLK_APOSTROPHE, AInput::Key::QUOTE },
+        { SDLK_SEMICOLON, AInput::Key::SEMICOLON },
+        { SDLK_BACKSLASH, AInput::Key::BACKSLASH },
+        { SDLK_COMMA, AInput::Key::COMMA },
+        { SDLK_SLASH, AInput::Key::SLASH },
+        { SDLK_PERIOD, AInput::Key::PERIOD },
+        { SDLK_GRAVE, AInput::Key::TILDE },
 
-        {SDLK_KP_DECIMAL, AInput::Key::NUMPAD_PERIOD},
-        {SDLK_KP_MULTIPLY, AInput::Key::NUMPAD_MULTIPLY},
-        {SDLK_KP_PLUS, AInput::Key::NUMPAD_ADD},
-        {SDLK_CLEAR, AInput::Key::NUMLOCKCLEAR},
-        {SDLK_KP_DIVIDE, AInput::Key::NUMPAD_DIVIDE},
-        {SDLK_KP_ENTER, AInput::Key::NUMPAD_RETURN},
-        {SDLK_KP_MINUS, AInput::Key::NUMPAD_SUBTRACT},
-        {SDLK_KP_EQUALS, AInput::Key::NUMPAD_EQUAL},
-        {SDLK_KP_0, AInput::Key::NUMPAD_0},
-        {SDLK_KP_1, AInput::Key::NUMPAD_1},
-        {SDLK_KP_2, AInput::Key::NUMPAD_2},
-        {SDLK_KP_3, AInput::Key::NUMPAD_3},
-        {SDLK_KP_4, AInput::Key::NUMPAD_4},
-        {SDLK_KP_5, AInput::Key::NUMPAD_5},
-        {SDLK_KP_6, AInput::Key::NUMPAD_6},
-        {SDLK_KP_7, AInput::Key::NUMPAD_7},
-        {SDLK_KP_8, AInput::Key::NUMPAD_8},
-        {SDLK_KP_9, AInput::Key::NUMPAD_9},
+        { SDLK_KP_DECIMAL, AInput::Key::NUMPAD_PERIOD },
+        { SDLK_KP_MULTIPLY, AInput::Key::NUMPAD_MULTIPLY },
+        { SDLK_KP_PLUS, AInput::Key::NUMPAD_ADD },
+        { SDLK_CLEAR, AInput::Key::NUMLOCKCLEAR },
+        { SDLK_KP_DIVIDE, AInput::Key::NUMPAD_DIVIDE },
+        { SDLK_KP_ENTER, AInput::Key::NUMPAD_RETURN },
+        { SDLK_KP_MINUS, AInput::Key::NUMPAD_SUBTRACT },
+        { SDLK_KP_EQUALS, AInput::Key::NUMPAD_EQUAL },
+        { SDLK_KP_0, AInput::Key::NUMPAD_0 },
+        { SDLK_KP_1, AInput::Key::NUMPAD_1 },
+        { SDLK_KP_2, AInput::Key::NUMPAD_2 },
+        { SDLK_KP_3, AInput::Key::NUMPAD_3 },
+        { SDLK_KP_4, AInput::Key::NUMPAD_4 },
+        { SDLK_KP_5, AInput::Key::NUMPAD_5 },
+        { SDLK_KP_6, AInput::Key::NUMPAD_6 },
+        { SDLK_KP_7, AInput::Key::NUMPAD_7 },
+        { SDLK_KP_8, AInput::Key::NUMPAD_8 },
+        { SDLK_KP_9, AInput::Key::NUMPAD_9 },
 
-        {SDLK_RETURN, AInput::Key::RETURN},
-        {SDLK_TAB, AInput::Key::TAB},
-        {SDLK_SPACE, AInput::Key::SPACE},
-        {SDLK_DELETE, AInput::Key::DEL},
-        {SDLK_ESCAPE, AInput::Key::ESCAPE},
-        {SDLK_LGUI, AInput::Key::LSYSTEM},
-        {SDLK_LSHIFT, AInput::Key::LSHIFT},
-        {SDLK_CAPSLOCK, AInput::Key::CAPSLOCK},
-        {SDLK_LALT, AInput::Key::LALT},
-        {SDLK_LCTRL, AInput::Key::LCONTROL},
-        {SDLK_RGUI, AInput::Key::RSYSTEM},
-        {SDLK_RSHIFT, AInput::Key::RSHIFT},
-        {SDLK_RALT, AInput::Key::RALT},
-        {SDLK_RCTRL, AInput::Key::RCONTROL},
-        {SDLK_VOLUMEUP, AInput::Key::VOLUMEUP},
-        {SDLK_VOLUMEDOWN, AInput::Key::VOLUMEDOWN},
-        {SDLK_MUTE, AInput::Key::MUTE},
-        {SDLK_MENU, AInput::Key::MENU},
-        {SDLK_HELP, AInput::Key::INSERT},
-        {SDLK_HOME, AInput::Key::HOME},
-        {SDLK_PAGEUP, AInput::Key::PAGEUP},
-        {SDLK_END, AInput::Key::END},
-        {SDLK_PAGEDOWN, AInput::Key::PAGEDOWN},
-        {SDLK_LEFT, AInput::Key::LEFT},
-        {SDLK_RIGHT, AInput::Key::RIGHT},
-        {SDLK_DOWN, AInput::Key::DOWN},
-        {SDLK_UP, AInput::Key::UP},
-        {SDLK_BACKSPACE, AInput::Key::BACKSPACE},
+        { SDLK_RETURN, AInput::Key::RETURN },
+        { SDLK_TAB, AInput::Key::TAB },
+        { SDLK_SPACE, AInput::Key::SPACE },
+        { SDLK_DELETE, AInput::Key::DEL },
+        { SDLK_ESCAPE, AInput::Key::ESCAPE },
+        { SDLK_LGUI, AInput::Key::LSYSTEM },
+        { SDLK_LSHIFT, AInput::Key::LSHIFT },
+        { SDLK_CAPSLOCK, AInput::Key::CAPSLOCK },
+        { SDLK_LALT, AInput::Key::LALT },
+        { SDLK_LCTRL, AInput::Key::LCONTROL },
+        { SDLK_RGUI, AInput::Key::RSYSTEM },
+        { SDLK_RSHIFT, AInput::Key::RSHIFT },
+        { SDLK_RALT, AInput::Key::RALT },
+        { SDLK_RCTRL, AInput::Key::RCONTROL },
+        { SDLK_VOLUMEUP, AInput::Key::VOLUMEUP },
+        { SDLK_VOLUMEDOWN, AInput::Key::VOLUMEDOWN },
+        { SDLK_MUTE, AInput::Key::MUTE },
+        { SDLK_MENU, AInput::Key::MENU },
+        { SDLK_HELP, AInput::Key::INSERT },
+        { SDLK_HOME, AInput::Key::HOME },
+        { SDLK_PAGEUP, AInput::Key::PAGEUP },
+        { SDLK_END, AInput::Key::END },
+        { SDLK_PAGEDOWN, AInput::Key::PAGEDOWN },
+        { SDLK_LEFT, AInput::Key::LEFT },
+        { SDLK_RIGHT, AInput::Key::RIGHT },
+        { SDLK_DOWN, AInput::Key::DOWN },
+        { SDLK_UP, AInput::Key::UP },
+        { SDLK_BACKSPACE, AInput::Key::BACKSPACE },
     };
     auto it = mapping.find(static_cast<SDL_Keycode>(key));
     if (it != mapping.end()) {
@@ -170,30 +172,25 @@ class APlatformSDL : public APlatform {
 public:
     ~APlatformSDL() override = default;
 
-    void setClipboardText(const AString& text) override {
-        SDL_SetClipboardText(text.c_str());
-    }
-    AString getClipboardText() override {
-        return SDL_GetClipboardText();
-    }
+    void setClipboardText(const AString& text) override { SDL_SetClipboardText(text.c_str()); }
+    AString getClipboardText() override { return SDL_GetClipboardText(); }
 
     AMessageBox::ResultButton messageBoxShow(
         AWindow* parent, const AString& title, const AString& message, AMessageBox::Icon icon,
-        AMessageBox::Button b) override {}
+        AMessageBox::Button b) override {
+        return AMessageBox::ResultButton::INVALID;
+    }
 };
 
 /// [EmbedRenderingContext]
 struct EmbedRenderingContext : IRenderingContext {
     std::shared_ptr<OpenGLRenderer> m_renderer;
 
-    ~EmbedRenderingContext() override {
-    }
+    ~EmbedRenderingContext() override {}
 
     void destroyNativeWindow(ASurface& window) override {}
 
-    AImage makeScreenshot() override {
-        return {};
-    }
+    AImage makeScreenshot() override { return {}; }
 
     void beginPaint(ASurface& window) override {
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -202,18 +199,12 @@ struct EmbedRenderingContext : IRenderingContext {
         glClearColor(1, 1, 1, 1);
         glClear(GL_COLOR_BUFFER_BIT);
     }
-    void endPaint(ASurface& window) override {
-        m_renderer->endPaint();
-    }
+    void endPaint(ASurface& window) override { m_renderer->endPaint(); }
 
-    void beginResize(ASurface& window) override {
-    }
-    void endResize(ASurface& window) override {
-    }
+    void beginResize(ASurface& window) override {}
+    void endResize(ASurface& window) override {}
 
-    IRenderer& renderer() override {
-        return *m_renderer;
-    }
+    IRenderer& renderer() override { return *m_renderer; }
 };
 /// [EmbedRenderingContext]
 
@@ -249,9 +240,7 @@ struct EmbedWindow : AGLEmbedContext, AObject {
             SDL_SetTextInputArea(sdl_window, &rect, 0);
             SDL_StartTextInput(sdl_window);
         });
-        connect(getWindow()->touchscreenKeyboardHidden, this, [this] {
-            SDL_StopTextInput(sdl_window);
-        });
+        connect(getWindow()->touchscreenKeyboardHidden, this, [this] { SDL_StopTextInput(sdl_window); });
     }
 
     void onNotifyProcessMessages() override {}
@@ -307,7 +296,8 @@ void handleSDLEvent(SDL_Event* event, EmbedWindow& window) {
         case SDL_EVENT_MOUSE_BUTTON_DOWN: {
 #if AUI_PLATFORM_LINUX
             float display_scale = SDL_GetWindowDisplayScale(window.sdl_window);
-            window.onPointerPressed(event->button.x * display_scale, event->button.y * display_scale, sdlToAPointer(event->button.button));
+            window.onPointerPressed(
+                event->button.x * display_scale, event->button.y * display_scale, sdlToAPointer(event->button.button));
 #else
             window.onPointerPressed(event->button.x, event->button.y, sdlToAPointer(event->button.button));
 #endif
@@ -315,7 +305,8 @@ void handleSDLEvent(SDL_Event* event, EmbedWindow& window) {
         case SDL_EVENT_MOUSE_BUTTON_UP: {
 #if AUI_PLATFORM_LINUX
             float display_scale = SDL_GetWindowDisplayScale(window.sdl_window);
-            window.onPointerReleased(event->button.x * display_scale, event->button.y * display_scale, sdlToAPointer(event->button.button));
+            window.onPointerReleased(
+                event->button.x * display_scale, event->button.y * display_scale, sdlToAPointer(event->button.button));
 #else
             window.onPointerPressed(event->button.x, event->button.y, sdlToAPointer(event->button.button));
 #endif
@@ -323,12 +314,14 @@ void handleSDLEvent(SDL_Event* event, EmbedWindow& window) {
         case SDL_EVENT_MOUSE_WHEEL:
             window.onScroll(event->wheel.mouse_x, event->wheel.mouse_y, event->wheel.x, event->wheel.y);
             break;
-        default: break;
+        default:
+            break;
     }
 }
 /// [handleSDLEvent]
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 
 AUI_ENTRY {
     /// [SDL_Init]
@@ -340,7 +333,8 @@ AUI_ENTRY {
 
     /// [CreateWindow]
     EmbedWindow window;
-    window.sdl_window = SDL_CreateWindow("AUI + SDL3", 600, 400, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+    window.sdl_window = SDL_CreateWindow(
+        "AUI + SDL3", 600, 400, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
     if (!window.sdl_window) {
         ALogger::err("SDL3") << SDL_GetError();
         return 1;
@@ -361,7 +355,7 @@ AUI_ENTRY {
     /// [APlatformInit]
 
     /// [RendererSetup]
-    if (!OpenGLRenderer::loadGL((OpenGLRenderer::GLLoadProc)SDL_GL_GetProcAddress)) {
+    if (!OpenGLRenderer::loadGL((OpenGLRenderer::GLLoadProc) SDL_GL_GetProcAddress)) {
         ALogger::err("OpenGLRenderer") << "Failed to load GL";
         return 1;
     }
@@ -375,18 +369,16 @@ AUI_ENTRY {
     /// [RendererSetup]
 
     /// [UI]
-    window.setContainer(Centered {
-        Vertical {
-            Label { "Hello, World!" },
-            _new<ATextField>(),
-            Button {
-                .content = Label { "Click me" },
-                .onClick = [] {
-                    ALogger::info("Test") << "Hello world!";
-                }
-            }
-        }
-    });
+    window.setContainer(
+        Centered {} += {
+          Vertical {} += {
+            Label { .text = "Hello, World!" },
+            TextField {},
+            Button { .onClick = [] { ALogger::info("Test") << "Hello world!"; } } += {
+              Label { .text = "Click me" },
+            },
+          },
+        });
     /// [UI]
 
     /// [MainLoop]

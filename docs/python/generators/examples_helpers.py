@@ -136,11 +136,11 @@ def _find_first_match(text: str, names: List[str], strong_patterns: List[str]) -
     then direct name matches, then quoted matches. Skips include/using/comment lines.
     """
     lines = text.splitlines()
-    _has_aforeach = any(n in ('AForEachUI', 'AUI_DECLARATIVE_FOR') for n in (names or []))
+    _has_aforeach = any(n in ('AForEachUI', 'AUI_FOR') for n in (names or []))
     # Canonical strong patterns first (e.g. macro invocations have priority over
     # generic mentions of the same symbol).
     for p in (strong_patterns or []):
-        if not _has_aforeach and any(x in p for x in ('AForEachUI', 'AUI_DECLARATIVE_FOR')):
+        if not _has_aforeach and any(x in p for x in ('AForEachUI', 'AUI_FOR')):
             continue
         for m in re.finditer(p, text):
             if _is_in_double_quotes(text, m.start()):
@@ -485,17 +485,17 @@ def examples_for_symbol_with_snippets(names: List[str], anchors: List[str] | Non
     """
     results: List[Dict[str, Any]] = []
     # strong patterns that indicate canonical usage we want to prefer when picking snippets
-    strong_patterns = [r"\bAUI_DECLARATIVE_FOR\s*\(", r"_new<\s*AForEachUI\b", r"\bAForEachUI\b", r"AForEachUI::"]
+    strong_patterns = [r"\bAUI_FOR\s*\(", r"_new<\s*AForEachUI\b", r"\bAForEachUI\b", r"AForEachUI::"]
     # Expand names using index aliases matched by page title
     names = _expand_names_with_index_aliases(names)
-    # fallback: some symbols are referred to by a macro alias (e.g. AForEachUI <-> AUI_DECLARATIVE_FOR).
+    # fallback: some symbols are referred to by a macro alias (e.g. AForEachUI <-> AUI_FOR).
     # If the examples index contains the alias but index-based alias mapping was not populated,
     # include the alias so snippet extraction considers examples that mention the macro form.
     # also ensure the well-known macro alias pair is searched together
     try:
-        if 'AForEachUI' in names and 'AUI_DECLARATIVE_FOR' not in names:
-            names.append('AUI_DECLARATIVE_FOR')
-        if 'AUI_DECLARATIVE_FOR' in names and 'AForEachUI' not in names:
+        if 'AForEachUI' in names and 'AUI_FOR' not in names:
+            names.append('AUI_FOR')
+        if 'AUI_FOR' in names and 'AForEachUI' not in names:
             names.append('AForEachUI')
     except Exception:
         pass

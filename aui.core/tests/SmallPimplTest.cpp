@@ -194,3 +194,65 @@ TYPED_TEST(SmallPimpl, Move) {
 
 
 
+
+TYPED_TEST(SmallPimpl, ReplaceDifferentTypesAndStorageModes) {
+    using MoveOnly = typename TypeParam::MoveOnly;
+    using CopyOnly = typename TypeParam::CopyOnly;
+    MyPimpl target { std::in_place_type<small::CopyOnly> };
+    MyPimpl source { std::in_place_type<MoveOnly> };
+    source->field = 42;
+    target = std::move(source);
+    EXPECT_EQ(source.ptr(), nullptr);
+    ASSERT_NE(dynamic_cast<MoveOnly*>(target.ptr()), nullptr);
+    EXPECT_EQ(target->field, 42);
+
+    MyPimpl copyable { std::in_place_type<CopyOnly> };
+    copyable->field = 7;
+    target = copyable;
+    copyable->field = 8;
+    ASSERT_NE(dynamic_cast<CopyOnly*>(target.ptr()), nullptr);
+    EXPECT_EQ(target->field, 7);
+    EXPECT_EQ(target.isOnHeap(), TypeParam::EXPECT_HEAP_ALLOCATED);
+    target = MyPimpl { std::in_place_type<small::MoveOnly> };
+    EXPECT_TRUE(target.isOnStack());
+}
+
+TEST(SmallPimplAssignment, HeapCopyPreservesTheConcreteAddressWithMultipleInheritance) {
+    struct Prefix {
+        virtual ~Prefix() = default;
+        int sentinel = 12;
+    };
+    struct Derived : Prefix, MyInterface {
+        char bytes[256] {};
+        void test() override { ++field; }
+    };
+    MyPimpl source { std::in_place_type<Derived> };
+    source->field = 42;
+    MyPimpl target { source };
+    target->test();
+    EXPECT_EQ(target->field, 43);
+    EXPECT_EQ(source->field, 42);
+    EXPECT_EQ(dynamic_cast<Derived&>(*target).sentinel, 12);
+}
+
+TEST(SmallPimplAssignment, AFailedCopyLeavesTheTargetIntact) {
+    MyPimpl target { std::in_place_type<small::CopyOnly> };
+    target->field = 12;
+    MyPimpl source { std::in_place_type<small::MoveOnly> };
+    EXPECT_THROW(target = source, AException);
+    EXPECT_EQ(target->field, 12);
+}
+
+TEST(SmallPimplAssignment, AThrowingMoveLeavesAnEmptyReusableTarget) {
+    struct Unstable : MyInterface {
+        Unstable() = default;
+        Unstable(Unstable&&) { throw AException("move failed"); }
+        void test() override {}
+    };
+    MyPimpl source { std::in_place_type<Unstable> };
+    MyPimpl target { std::in_place_type<big::CopyOnly> };
+    EXPECT_THROW(target = std::move(source), AException);
+    EXPECT_EQ(target.ptr(), nullptr);
+    target = MyPimpl { std::in_place_type<small::MoveOnly> };
+    EXPECT_TRUE(target.isOnStack());
+}

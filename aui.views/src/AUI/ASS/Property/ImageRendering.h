@@ -18,11 +18,12 @@
 #include <AUI/Util/ALayoutDirection.h>
 #include "IProperty.h"
 #include <AUI/Enum/ImageRendering.h> // defined here
+#include <AUI/Util/Declarative/Modifier.h>
 #include "AUI/Common/IStringable.h"
 
 namespace ass {
 
-    namespace prop {
+    namespace legacy {
         template<>
         struct API_AUI_VIEWS Property<ImageRendering>: IPropertyBase, IStringable {
         private:
@@ -45,4 +46,6 @@ namespace ass {
         };
 
     }
+
+    API_AUI_VIEWS Modifier operator|(Modifier thiz, ImageRendering value);
 }

@@ -35,3 +35,36 @@ Android shares its kernel with [linux], but is not treated by AUI exactly as Lin
 
 - `AApplication::activated` ([app-lifetime]) is not wired to `onNewIntent` yet, so it is never emitted on Android.
   `AApplication::requestSingleInstanceLock` always succeeds: the system manages the activity lifecycle.
+
+## Build the example APK
+
+From an AUI checkout on Linux with Ninja and a Java 17 toolchain installed, build the
+`apps` target. It puts the release APK in `build-android/app_project/app/build/outputs/apk/release`.
+
+```sh
+cmake -S . -B build-android -G Ninja -DAUI_BUILD_FOR=android -DAUI_BUILD_EXAMPLES=TRUE
+cmake --build build-android --target apps
+```
+
+## Text input
+
+Enable tab navigation on the window and choose an action for each editor. The Android keyboard sends
+**Next** through the same focus traversal as ++tab++. **Done** dismisses the keyboard.
+
+```cpp
+window->setFocusNextViewOnTab(true);
+aui::setContent(*window, aui::Vertical {} += {
+    aui::TextField { .textInputActionIcon = ATextInputActionIcon::NEXT },
+    aui::TextField {
+        .textInputType = ATextInputType::EMAIL,
+        .textInputActionIcon = ATextInputActionIcon::DONE,
+    },
+});
+```
+
+The same options work with `aui::BasicTextField` inside a custom frame.
+On Android 11 and later, AUI uses keyboard insets to move an obscured editor above the keyboard.
+On older versions it asks Android to bring the editor rectangle into view.
+
+AUI keeps the document and selection in C++. The input method can compose and replace a word and
+delete one character at a time. It does not have access to the full surrounding document.

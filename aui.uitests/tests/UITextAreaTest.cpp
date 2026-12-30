@@ -14,8 +14,8 @@
 #include <AUI/View/ATextArea.h>
 #include <AUI/View/AScrollArea.h>
 
+using namespace aui;
 using namespace ass;
-using namespace declarative;
 using std::operator""sv;
 
 namespace {
@@ -47,9 +47,10 @@ protected:
 
 
         auto window = _new<AWindow>();
-        window->setContents(Centered {
-            mTextArea
-        });
+        window->setContents(
+            Centered {} += {
+              mTextArea,
+            });
         window->pack();
         window->show();
         uitest::frame();

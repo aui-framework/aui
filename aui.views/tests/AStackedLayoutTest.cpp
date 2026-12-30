@@ -22,7 +22,8 @@ inline std::ostream& operator<<(std::ostream& o, const glm::tvec2<T>& v) {
     return o << "{ " << v.x << ", " << v.y << " }";
 }
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 
 namespace {
 
@@ -77,23 +78,24 @@ TEST(AStackedLayout, IgnoresHiddenViewsInLayout) {
 }
 
 TEST(AStackedLayout, ConsistencyTest) {
-  _<AView> container = Stacked {
-    Label { "Some Long Label" }
-  } AUI_OVERRIDE_STYLE {
-    MinSize { 60_px, 22_px },
-    Padding { 12_px, 4_px },
-  };
+    _<AView> container =
+        (Stacked {} += {
+             Label { .text = "Some Long Label" },
+         }) AUI_OVERRIDE_STYLE {
+            MinSize { 60_px, 22_px },
+            Padding { 12_px, 4_px },
+        };
 
-  auto minMax = container->computeMinMaxAxis();
-  int minWidth = minMax.min;
+    auto minMax = container->computeMinMaxAxis();
+    int minWidth = minMax.min;
 
-  // Measure with maxInline = -1
-  auto sizeUnlimited = container->measure(AConstraints { .minInline = 0, .maxInline = -1 });
-  EXPECT_GE(sizeUnlimited.x, minWidth);
+    // Measure with maxInline = -1
+    auto sizeUnlimited = container->measure(AConstraints { .minInline = 0, .maxInline = -1 });
+    EXPECT_GE(sizeUnlimited.x, minWidth);
 
-  // Measure with maxInline = 0
-  // According to AView::measure, if minInline=0 and maxInline=0, it should use computeMinMaxAxis().min
-  auto sizeZeroMax = container->measure(AConstraints { .minInline = 0, .maxInline = 0 });
+    // Measure with maxInline = 0
+    // According to AView::measure, if minInline=0 and maxInline=0, it should use computeMinMaxAxis().min
+    auto sizeZeroMax = container->measure(AConstraints { .minInline = 0, .maxInline = 0 });
 
-  EXPECT_EQ(sizeZeroMax.x, minWidth) << "Width with maxInline=0 should be equal to minWidth";
+    EXPECT_EQ(sizeZeroMax.x, minWidth) << "Width with maxInline=0 should be equal to minWidth";
 }

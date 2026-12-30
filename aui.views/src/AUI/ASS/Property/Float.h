@@ -15,9 +15,10 @@
 #include <AUI/Enum/AFloat.h> // defined here
 #include "AUI/Common/IStringable.h"
 #include "IProperty.h"
+#include <AUI/Util/Declarative/Modifier.h>
 
 namespace ass {
-    namespace prop {
+    namespace legacy {
         template<>
         struct API_AUI_VIEWS Property<AFloat>: IPropertyBase, IStringable {
         private:
@@ -40,4 +41,6 @@ namespace ass {
             }
         };
     }
+
+    API_AUI_VIEWS Modifier operator|(Modifier thiz, AFloat value);
 }

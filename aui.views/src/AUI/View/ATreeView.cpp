@@ -168,9 +168,11 @@ void ATreeView::setModel(const _<ITreeModel<AString>>& model) {
         clearAllIngoingConnections();
     }
     mModel = model;
-    setContents(mContent = _new<AViewContainer>());
-    mContent->setLayout(std::make_unique<AVerticalLayout>());
+    mContent = aui::Vertical {};
     mContent->setExpanding();
+    aui::setContent(*this, aui::ScrollArea {} += {
+        mContent,
+    });
 
     if (mModel) {
         rebuildContents();
@@ -238,18 +240,8 @@ void ATreeView::rebuildContents() {
     redraw();
 }
 
-glm::ivec2 ATreeView::onIntrinsicMeasure(AConstraints constraints) {
-    return AScrollArea::onIntrinsicMeasure(constraints);
-}
-
-AMinMaxAxis ATreeView::onComputeIntrinsicMinMaxAxis(int height) {
-    return AScrollArea::onComputeIntrinsicMinMaxAxis(height);
-}
-
-void ATreeView::onLayout(glm::ivec2 size) { AScrollArea::onLayout(size); }
-
 void ATreeView::onScroll(const AScrollEvent& event) {
-    AScrollArea::onScroll(event);
+    AViewContainer::onScroll(event);
     onPointerMove(event.origin, { event.pointerIndex });   // update hover on scroll
 }
 
@@ -269,7 +261,7 @@ void ATreeView::fillViewsRecursively(const _<AViewContainer>& content, const ATr
         auto item = _new<ItemView>(this, mViewFactory(mModel, childIndex), group, childIndex);
 
         // always add wrapper (even if isGroup = false) to simplify view walkthrough
-        _<AViewContainer> wrapper = declarative::Vertical {};
+        _<AViewContainer> wrapper = aui::Vertical {};
         wrapper->setVisibility(Visibility::GONE);
         wrapper << ".list-item-group";
 
@@ -321,7 +313,9 @@ void ATreeView::select(const ATreeModelIndex& indexToSelect) {
         }
         itemView->focus();
         itemView->setSelected(true);
-        scrollTo(itemView);
+        if (auto state = aui::detail::findScrollAreaState(*itemView)) {
+            state->scrollTo(itemView);
+        }
 
     } catch (const AException& e) {
         ALogger::warn("ATreeView") << "Failed to select view by index (unsynced model?): " << e;

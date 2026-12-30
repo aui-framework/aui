@@ -66,8 +66,8 @@ optional offset), which updates hover state.
 
 <!-- aui:snippet aui.uitests/tests/UIScrollTest.cpp scroll -->
 
-To scroll a particular child into view, call `AScrollArea::scrollTo(view)` directly; actions are only needed when the
-scroll itself is what you test.
+To scroll a child into view, call `state->scrollTo(view)` on the `AScrollAreaState` passed to
+the [scroll area](aui_scrollarea.md). Use a scroll action when the input gesture itself is under test.
 
 ## Summary
 

@@ -13,21 +13,21 @@
 #include <AUI/Platform/Entry.h>
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Util/UIBuildingHelpers.h>
+#include <AUI/Util/Declarative/Component.h>
 #include <AUI/View/AButton.h>
 
 using namespace ass;
-using namespace declarative;
+using namespace aui;
 
 AUI_ENTRY {
     auto window = _new<AWindow>("Button", 600_dp, 300_dp);
-    window->setContents(Centered {
-      Button {
-        .content = Label { "Click me" },
-        .onClick = [] { ALogger::info("Test") << "Hello world!"; },
-      },
-    });
+    window->setContents(
+        Centered {} += {
+          Button { .onClick = [] { ALogger::info("Test") << "Hello world!"; } } += {
+            Label { .text = "Click me" },
+          },
+        });
     window->show();
     return 0;
 }
 /// [AButton_example]
-

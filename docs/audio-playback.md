@@ -86,12 +86,10 @@ player->play();
 
 ## Sound on UI events
 
-The `ass::Sound` style rule plays a sound when a style rule is applied, so a button click sound can be declared along
-with the rest of the style:
+Capture a player in the button's click handler to keep it alive as long as the button. Stopping the
+player before playback restarts the effect even when the previous click is still audible.
 
-<!-- aui:snippet examples/ui/views/src/ExampleWindow.cpp audio_ass_sound -->
-
-See [ass] for details on styling.
+<!-- aui:snippet examples/ui/views/src/ExampleWindow.cpp audio_button -->
 
 ## Platforms
 

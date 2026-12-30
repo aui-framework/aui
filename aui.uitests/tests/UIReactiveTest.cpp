@@ -11,10 +11,12 @@
 #include "AUI/Test/UI/UITestCase.h"
 #include "AUI/Test/UI/Assertion/Color.h"
 #include "AUI/Util/Declarative/Containers.h"
+#include "AUI/View/ACheckBox.h"
 
 namespace {
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 
 class UIReactiveTest : public testing::UITest {
 public:
@@ -41,26 +43,54 @@ TEST_F(UIReactiveTest, Label) {
     // Test that a reactive label updates its text when the bound property changes.
     // The test creates a simple state object with a reactive string property
     // and binds it to a label using the AUI_REACT macro. It then verifies
-    // the initial rendered text and the updated text after changing the
+    // the initially rendered text and the updated text after changing the
     // property.
-    using namespace ass;
 
     struct State {
-        AProperty<AString> name;
+        AProperty<AString> name = "Test";
     };
     auto state = _new<State>();
 
-    mWindow->setContents(Vertical {
-        Label { AUI_REACT("{}!"_format(state->name)) }
-    });
+    mWindow->setContents(
+        Vertical {} += {
+          Label { .text = AUI_REACT("{}!"_format(state->name)) },
+        });
 
-    // Initially, the property is empty, so the label should display "!".
-    EXPECT_EQ(*_cast<ALabel>(By::type<ALabel>().one())->text(), "!");
+    // Initially, the property equals to "Test", so the label should display "Test!".
+    EXPECT_EQ(*_cast<ALabel>(By::type<ALabel>().one())->text(), "Test!");
     // Update the property; the label should automatically reflect the new value.
     state->name = "Hello";
     EXPECT_EQ(*_cast<ALabel>(By::type<ALabel>().one())->text(), "Hello!");
 }
 // [reactive_label]
+
+TEST_F(UIReactiveTest, Test2) {
+    // Test that a reactive label updates its text when the bound property changes.
+    // The test creates a simple state object with a reactive bool property
+    // and binds it to a label using the AUI_REACT macro. It then verifies
+    // the initial rendered text and the updated text after changing the
+    // property.
+
+    struct State {
+        AProperty<bool> option = false;
+    };
+    auto state = _new<State>();
+
+    mWindow->setContents(
+        Vertical {} += {
+          Label { .modifier = AUI_REACT(Modifier {} | TextColor { state->option ? AColor::GREEN : AColor::RED }),
+                  .text = "Test" },
+        });
+
+    // Initially, the property equals to `false`, so the label should be red.
+    uitest::frame();
+    EXPECT_EQ(_cast<ALabel>(By::type<ALabel>().one())->textColor(), AColor::RED);
+
+    // Update the property; the label should automatically reflect the new value.
+    state->option = true;
+    uitest::frame();
+    EXPECT_EQ(_cast<ALabel>(By::type<ALabel>().one())->textColor(), AColor::GREEN);
+}
 
 /*
 TEST_F(UIReactiveTest, MultipleWithStyle) {
@@ -70,19 +100,18 @@ TEST_F(UIReactiveTest, MultipleWithStyle) {
     // background. It then checks that the pixel at the center of the
     // label is green, confirming that the style override on the inner
     // container takes precedence over the outer container.
-    using namespace ass;
 
     auto makeContainer = [](_<AView> view) {
-        return Centered {
+        return (Centered {} += {
             std::move(view),
-        } AUI_OVERRIDE_STYLE {
+        }) AUI_OVERRIDE_STYLE {
             BackgroundSolid { AColor::GREEN },
         };
     };
 
-    mWindow->setContents(Vertical {
-        makeContainer(Label {" "}) AUI_OVERRIDE_STYLE { Expanding() },
-    } AUI_OVERRIDE_STYLE {
+    mWindow->setContents((Vertical {} += {
+        makeContainer(Label { .text = " " }) AUI_OVERRIDE_STYLE { Expanding() },
+    }) AUI_OVERRIDE_STYLE {
         BackgroundSolid { AColor::RED },
     });
 

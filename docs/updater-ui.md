@@ -7,9 +7,8 @@ It is updated in the UI thread only.
 
 ## Status-driven view
 
-Project the status into views with `readProjected`: each time the status changes, the view is rebuilt. The downloading
-status carries a `progress` property that can be bound directly to [AProgressBar]; the bar then updates without
-rebuilding.
+Use `aui::Dynamic` and `AUI_REACT` to rebuild the view when the updater status changes. The example uses
+`aui::ProgressBar` to display download progress.
 
 <!-- aui:snippet aui.updater/tests/UpdaterStatusTest.cpp updater_status_ui -->
 

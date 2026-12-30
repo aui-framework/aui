@@ -23,7 +23,7 @@
 #include <AUI/View/AScrollArea.h>
 #include <gtest/gtest.h>
 
-using namespace declarative;
+using namespace aui;
 
 /**
  * This test suite checks that views that 100% should not be rendered (i.e. outside of scroll area bounding box) are
@@ -47,15 +47,13 @@ class UIRenderOptimizationTest: public testing::UITest {
             _<ViewMock> mTop;
             _<ViewMock> mCenter;
             _<ViewMock> mBottom;
-            _<AScrollArea> mScroll;
+            _<AScrollAreaState> mScroll = _new<AScrollAreaState>();
             TestWindow() {
-                setContents(Centered {
-                    mScroll = AScrollArea::Builder().withContents(Vertical {
-                        mTop = _new<ViewMock>() AUI_OVERRIDE_STYLE { ass::FixedSize { 10_px } },
-                        // big enough to push away bottom view
-                        mCenter = _new<ViewMock>() AUI_OVERRIDE_STYLE { ass::FixedSize { 1000_px } },
-                        mBottom = _new<ViewMock>() AUI_OVERRIDE_STYLE { ass::FixedSize { 10_px } },
-                    }).build() AUI_OVERRIDE_STYLE { ass::FixedSize(200_px) },
+                setContent(*this, ScrollArea { .modifier = ass::FixedSize { 200_px }, .state = mScroll } += {
+                    mTop = _new<ViewMock>() AUI_OVERRIDE_STYLE { ass::FixedSize { 10_px } },
+                    // big enough to push away bottom view
+                    mCenter = _new<ViewMock>() AUI_OVERRIDE_STYLE { ass::FixedSize { 1000_px } },
+                    mBottom = _new<ViewMock>() AUI_OVERRIDE_STYLE { ass::FixedSize { 10_px } },
                 });
 
                 pack();
@@ -96,7 +94,7 @@ TEST_F(UIRenderOptimizationTest, BeginningOfScrollArea) {
  * Checks that in centered of the scrollarea, both top and bottom views are not rendered.
  */
 TEST_F(UIRenderOptimizationTest, CenterOfScrollArea) {
-    mTestWindow->mScroll->scroll({0, 100});
+    mTestWindow->mScroll->vertical.scrollTo(100);
 
     EXPECT_CALL(*mTestWindow->mTop, render(testing::_)).Times(testing::Exactly(0));
     EXPECT_CALL(*mTestWindow->mCenter, render(testing::_)).Times(testing::AtLeast(1));
@@ -117,7 +115,7 @@ TEST_F(UIRenderOptimizationTest, CenterOfScrollArea) {
  * Checks that in the end of the scrollarea, top view is not rendered.
  */
 TEST_F(UIRenderOptimizationTest, EndOfScrollArea) {
-    mTestWindow->mScroll->scroll({0, 10000});
+    mTestWindow->mScroll->vertical.scrollTo(mTestWindow->mScroll->vertical.metrics()->maximum());
 
     EXPECT_CALL(*mTestWindow->mTop, render(testing::_)).Times(testing::Exactly(0));
     EXPECT_CALL(*mTestWindow->mCenter, render(testing::_)).Times(testing::AtLeast(1));

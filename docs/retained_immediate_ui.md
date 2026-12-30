@@ -12,28 +12,20 @@ in a room - once you place the elements, they stay there until explicitly moved 
 class MainWindow: public AWindow {
 public:
     MainWindow() {
-        setContents(Centered {
-            // pain point: has to set initial value
-            // pain point: has to use scary statements
-            // instead of invoking a contract that
-            // explicitly describes what the view
-            // expects to receive and give
-            mButton = _new<AButton>("0") AUI_LET {
-                connect(it->clicked, me::increase);
+        mCaption = _new<ALabel>("0");
+        setContents(aui::Centered {} += {
+            aui::Button { .onClick = [this] { increase(); } } += {
+                mCaption,
             },
         });
     }
-    
+
     void increase() {
-        // pain point: has to manually maintain view's
-        // state
-        // pain point: has to somehow put together
-        // business logic and UI state updates
-        mButton->setText("{}"_format(++mCounter));
+        mCaption->setText("{}"_format(++mCounter));
     }
 
 private:
-    _<AButton> mButton;
+    _<ALabel> mCaption;
     int mCounter = 0;
 };
 ```
@@ -106,65 +98,17 @@ retained-mode-like performance benefits.
 With declarative syntax, the code style feels similar to immediate mode - you describe what you want the UI to look like
 at the given moment, rather than how to change it.
 
-```cpp
-class MainWindow: public AWindow {
-public:
-    MainWindow() {
-        setContents(Centered {
-            // 1. you don't need to set the initial string "0"
-            Button {
-                .text = AUI_REACT("{}"_format(mCounter)),
-                .onClick = { me::increase },
-            },
-        });
-    }
-    
-    void increase() {
-        // 2. the click handler was stripped down to
-        // "business logic" only, no explicit actions
-        // to UI.
-        ++mCounter;
-    }
+<!-- aui:snippet examples/7guis/counter/src/main.cpp counter -->
 
-private:
-    AProperty<int> mCounter = 0;
-};
-```
+## How AUI keeps the interface up to date
 
-Behind the scenes, these frameworks maintain a virtual representation of the UI (similar to retained mode) but update it
-efficiently through diffing algorithms. The visual representation is reevaluated only if the state is changed.
+A component describes a view. For example, `aui::Button` is a C++20 aggregate. AUI calls its static
+`render` function when it needs the live view. A label bound with `AUI_REACT` updates when the counter
+changes. The button and its click handler stay alive across updates.
 
-They use sophisticated [state management systems](property-system.md) that track dependencies and trigger
-recompositions only when needed. This is more efficient than pure immediate mode (which redraws everything) but more
-automated than traditional retained mode.
+<!-- aui:component aui.views/src/AUI/View/AButton.h Button_component -->
 
-The key innovation is that they provide the mental model and simplicity of immediate mode while maintaining the
-performance benefits of retained mode. This is why they're often called "declarative UI frameworks" rather than being
-categorized as either retained or immediate mode.
-
-## AUI specifics
-
-AUI is historically a retained mode UI. However, it has adopted the "hybrid mode" concept. This is why most of AUI's
-views components provide "a traditional way", which consists of creating an object and maintaining its state manually
-via setters; and a "declarative way", which immediately describes the behavior and relationship of a view to the
-properties, the latter control the state.
-
-In the examples above, we've used [AButton] for retained mode UI, and its declarative notation,
-`declarative::Button`, which accepts properties to control it. The latter is a *declarative contract*.
-
-<!-- aui:snippet aui.views/src/AUI/View/AButton.h declarative_example -->
-
-The declarative contracts are implemented as C++ structures, taking advantage of C++20's aggregate initialization to
-provide a named-argument syntax. This makes the view's requirements and capabilities immediately obvious to developers
-while reducing the amount of boilerplate code needed to create and manage views.
-
-AUI allows you to choose using between retained and declarative mode. Under the hood, both `_new<AButton>` and
-[declarative::Button] evaluate to creating a new instance of `_<AButton>`, which allows you to fall back to retained
-mode in declarative UIs if necessary. Due to growing expectations in regard to dynamism and responsiveness, we strongly
-suggest using declarative mode only.
-
-A good example for preferring retained mode to declarative is a simple text editor, where everything goes around of a
-single view.
+See [ui-building-overview] for the steps to create a project-specific button.
 
 ## Why not a purely functional model (Jetpack Compose / immediate mode)? { #why_not_fp }
 
@@ -182,7 +126,7 @@ AUI is a **retained-mode** framework:
 
 - The UI is a persistent tree of reference-counted view objects (`_<AView>`), whose children are stored in a plain
   container (`AVector<_<AView>>`).
-- The declarative `Vertical { a, b }` syntax is C++20 aggregate initialization over lightweight factory types. It runs
+- The declarative `Vertical {} += { a, b }` syntax is C++20 aggregate initialization over lightweight factory types. It runs
   **once** to build that tree.
 - Reactivity (`AProperty` / `APropertyPrecomputed` / `AUI_REACT` + signal/slot
   `connect`) **mutates the existing views in place** through setters. It does not re-run the building lambda.
@@ -215,14 +159,11 @@ hybrid, and it applies functional decomposition *surgically*, exactly where stru
 
 - `AUI_REACT(expr)` is effectively "a function returning a value", lazily recomputed only when its dependencies change
   (see `APropertyPrecomputed`).
-- `aui::experimental::Dynamic { AUI_REACT(...) }` is "a function returning a view"; it swaps a **single** subtree via
-  `ALayoutInflater` when its input changes. This is functional style, but localized.
-- `AUI_DECLARATIVE_FOR` / `AForEachUI` is "a function that builds a row from an item", but with a key-based view cache
-  and virtualization inside an `AScrollArea` — conceptually Compose's `LazyColumn`, implemented on top of a retained
-  tree.
-
-So functional expressiveness is **available as an opt-in** where it is justified, while the default path stays a cheap
-in-place mutation.
+- A reactive modifier can change the visibility of an existing component. The component retains its state.
+- `AUI_FOR` builds one row per item. Inside a `ScrollArea`, a bidirectional range lets AUI discard
+  rows outside the visible window and recreate them as needed. A range with zero or one element can represent
+  the current selection.
+- `aui::Dynamic { .content = AUI_REACT(...) }` replaces a single subtree when its input changes.
 
 ### Takeaway on ergonomics
 
@@ -230,11 +171,10 @@ The right lesson to borrow from Compose is **decomposition into small component 
 model. Prefer writing UI as a set of small factories that return a view:
 
 ```cpp
-_<AView> notePreview(const _<Note>& note);
+_<AView> notePreview(const _<Note>& note, _<AProperty<_<Note>>> current);
 _<AView> noteEditor(const _<Note>& note);
 ```
 
 Each such function is a "component" that is invoked once; dynamism is then expressed through `AProperty`,
 `AUI_REACT` and `Dynamic`. This keeps the code readable (and avoids pushing a single, enormous expression through the
 compiler) without giving up retained-mode performance.
-

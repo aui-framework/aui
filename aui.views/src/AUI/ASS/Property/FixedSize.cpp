@@ -16,9 +16,20 @@
 #include "FixedSize.h"
 
 
-void ass::prop::Property<ass::FixedSize>::applyFor(AView* view) {
-    view->setFixedSize({
-                               mInfo.width ? mInfo.width->getValuePx() : view->getFixedSize().x,
-                               mInfo.height ? mInfo.height->getValuePx() : view->getFixedSize().y
+void ass::legacy::Property<ass::FixedSize>::applyFor(AView* view) {
+    mInfo.apply(*view);
+}
+
+namespace ass {
+void FixedSize::apply(AView& view) const {
+    view.setFixedSize({
+        width ? width->getValuePx() : view.getFixedSize().x,
+        height ? height->getValuePx() : view.getFixedSize().y
     });
 }
+
+Modifier operator|(Modifier thiz, FixedSize value) {
+    thiz.then(value.modifierFields(), [value](AView& view) { value.apply(view); });
+    return thiz;
+}
+}   // namespace ass

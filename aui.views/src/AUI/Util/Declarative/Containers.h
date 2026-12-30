@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include <AUI/Util/Declarative/Component.h>
 #include <AUI/Util/Declarative/Concepts.h>
 #include <AUI/Layout/AAdvancedGridLayout.h>
 #include <AUI/View/ALabel.h>
@@ -18,6 +19,7 @@
 #include <AUI/Layout/AHorizontalLayout.h>
 #include <AUI/Layout/AStackedLayout.h>
 #include <AUI/Layout/AAbsoluteLayout.h>
+#include <AUI/Layout/AWordWrappingLayout.h>
 
 namespace aui::ui_building {
 
@@ -192,20 +194,18 @@ using view_container_layout = detail::layouted_container_factory<Layout, Contain
 namespace declarative {
 
 /**
- * @brief Extra styles wrapper.
+ * @brief Apply an extra stylesheet to a group of views in the legacy DSL.
  * @ingroup views
  * @details
+ * For new components, pass a shared modifier to each view.
+ *
  * ```cpp
- * Label { "Default label" },
- * Style{
- *     {
- *         c(".btn"),
- *         BackgroundSolid { 0xff0000_rgb },
- *     },
- * } ({
- *     Label { "Red label" },
- *     Label { "Another red label" },
- * }),
+ * auto red = aui::Modifier {} | ass::SolidFill { 0xff0000_rgb };
+ * auto column = aui::Vertical {} += {
+ *     aui::Label { .text = "Default label" },
+ *     aui::Label { .modifier = red, .text = "Red label" },
+ *     aui::Label { .modifier = red, .text = "Another red label" },
+ * };
  * ```
  */
 struct Style {
@@ -242,9 +242,9 @@ AUI_DETAIL_BINARY_OP(^) // forwards let
 AUI_DETAIL_BINARY_OP(<<) // forwards stylesheet name assignment
 
 
-namespace declarative {
+namespace aui {
 template <typename Layout, typename... Args>
-inline auto _container(aui::ui_building::ViewGroup views, Args&&... args) {
+inline auto makeContainer(aui::ui_building::ViewGroup views, Args&&... args) {
     auto c = _new<AViewContainer>();
     c->setLayout(std::make_unique<Layout>(std::forward<Args>(args)...));
 
@@ -253,23 +253,25 @@ inline auto _container(aui::ui_building::ViewGroup views, Args&&... args) {
     return c;
 }
 
-inline auto _form(const AVector<std::pair<std::variant<AString, _<AView>>, _<AView>>>& views) {
-    auto c = _new<AViewContainer>();
-    c->setLayout(std::make_unique<AAdvancedGridLayout>(2, int(views.size())));
-    c->setExpanding({ 2, 0 });
-    for (const auto& v : views) {
-        try {
-            c->addView(_new<ALabel>(std::get<AString>(v.first)));
-        } catch (const std::bad_variant_access&) {
-            c->addView(std::get<_<AView>>(v.first));
+/** Construct a two-column form from label and field pairs. */
+inline auto form(const AVector<std::pair<std::variant<AString, _<AView>>, _<AView>>>& rows) {
+    auto view = _new<AViewContainer>();
+    view->setLayout(std::make_unique<AAdvancedGridLayout>(2, int(rows.size())));
+    view->setExpanding({ 2, 0 });
+    for (const auto& [label, field] : rows) {
+        if (auto text = std::get_if<AString>(&label)) {
+            view->addView(Label { .text = *text });
+        } else {
+            view->addView(std::get<_<AView>>(label));
         }
-        v.second->setExpanding({ 2, 0 });
-        c->addView(v.second);
+        field->setExpanding({ 2, 0 });
+        view->addView(field);
     }
-
-    return c;
+    return view;
 }
+}   // namespace aui
 
+namespace declarative {
 /**
  * @brief Places views in a column.
  * <p>
@@ -339,4 +341,48 @@ using CustomLayout = aui::ui_building::view_container_layout<std::nullopt_t>;
  * </p>
  */
 using Centered = Stacked;
+}   // namespace declarative
+
+namespace aui {
+/// [LayoutView_component]
+template <class Layout>
+struct LayoutView {
+    contract::In<Modifier> modifier;
+
+    static _<AViewContainer> render(LayoutView p, Children content = {}) {
+        auto view = _new<AViewContainer>();
+        if constexpr (!std::same_as<Layout, std::nullopt_t>) {
+            view->setLayout(std::make_unique<Layout>());
+        }
+        view->setViews(std::move(content));
+        return aui::withModifier(std::move(view), std::move(p.modifier));
+    }
+};
+
+using Vertical = LayoutView<AVerticalLayout>;
+using Horizontal = LayoutView<AHorizontalLayout>;
+using Stacked = LayoutView<AStackedLayout>;
+using Absolute = LayoutView<AAbsoluteLayout>;
+using WordWrap = LayoutView<AWordWrappingLayout>;
+using CustomLayout = LayoutView<std::nullopt_t>;
+using Centered = Stacked;
+/// [LayoutView_component]
+
+/** Adapt a list to a single content slot without wrapping an explicit child. */
+inline _<AView> singleContent(Children content) {
+    if (content.size() == 1) {
+        return std::move(content.front());
+    }
+    return makeView(Vertical {}, std::move(content));
 }
+
+/** Fill the host with a single root, preserving its layout and modifiers. */
+inline void setContent(AViewContainer& host, _<AView> root) {
+    if (root) {
+        root->setExpanding();
+    }
+    host.setContents(Stacked {} += {
+        std::move(root),
+    });
+}
+}   // namespace aui

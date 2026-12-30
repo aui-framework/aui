@@ -15,7 +15,8 @@
 #include "AUI/Util/ALayoutInflater.h"
 #include "AUI/View/AView.h"
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 
 namespace {
 
@@ -51,10 +52,11 @@ protected:
 
 // The window is never smaller than the space its contents need at their narrowest.
 TEST_F(UIWindowMinSize, IsMeasuredFromContents) {
-    build(Horizontal {
-        _new<AView>() AUI_OVERRIDE_STYLE { MinSize { 120_dp, 40_dp } },
-        _new<AView>() AUI_OVERRIDE_STYLE { MinSize { 80_dp, 30_dp } },
-    });
+    build(
+        Horizontal {} += {
+            _new<AView>() AUI_OVERRIDE_STYLE { MinSize { 120_dp, 40_dp } },
+            _new<AView>() AUI_OVERRIDE_STYLE { MinSize { 80_dp, 30_dp } },
+        });
 
     const auto padding = mWindow->getPadding();
     EXPECT_EQ(mWindow->getMinimumSize().x, 200 + padding.horizontal());
@@ -63,9 +65,9 @@ TEST_F(UIWindowMinSize, IsMeasuredFromContents) {
 
 // The minimum size is not capped: contents that need more space than any screen has still get what they ask for.
 TEST_F(UIWindowMinSize, IsNotCapped) {
-    build(Centered {
-        _new<AView>() AUI_OVERRIDE_STYLE { MinSize { 5000_dp } },
-    });
+    build(Centered {} += {
+              _new<AView>() AUI_OVERRIDE_STYLE { MinSize { 5000_dp } },
+          });
 
     const auto padding = mWindow->getPadding();
     EXPECT_EQ(mWindow->getMinimumSize().x, 5000 + padding.horizontal());
@@ -82,9 +84,9 @@ TEST_F(UIWindowMinSize, IsOnlyPaddingWithoutContents) {
 
 // A styled minimum of the window itself is respected as well.
 TEST_F(UIWindowMinSize, RespectsStyledMinimumOfTheWindow) {
-    build(Centered {
-        _new<AView>() AUI_OVERRIDE_STYLE { MinSize { 20_dp } },
-    });
+    build(Centered {} += {
+              _new<AView>() AUI_OVERRIDE_STYLE { MinSize { 20_dp } },
+          });
     mWindow->setCustomStyle({ ass::MinSize { 300_dp, 250_dp } });
 
     EXPECT_EQ(mWindow->getMinimumSize().x, 300);
@@ -93,9 +95,9 @@ TEST_F(UIWindowMinSize, RespectsStyledMinimumOfTheWindow) {
 
 // ...and the window is actually kept at that size.
 TEST_F(UIWindowMinSize, WindowIsNotSizedBelowIt) {
-    show(Centered {
-        _new<AView>() AUI_OVERRIDE_STYLE { MinSize { 200_dp, 150_dp } },
-    });
+    show(Centered {} += {
+             _new<AView>() AUI_OVERRIDE_STYLE { MinSize { 200_dp, 150_dp } },
+         });
 
     // as if the user dragged the window smaller than its contents can be (see ASurface::onResize).
     mWindow->setSize({ 10, 10 });

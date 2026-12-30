@@ -5,6 +5,10 @@ invoked by hitting `CTRL+SHIFT+I` or `CTRL+F12` on AUI-based application (debug 
 
 ![](imgs/Screenshot_20241212_064123.png)
 
+Build this window in Debug mode and press ++ctrl+f12++. Select the label in the Layout tab to inspect its parent button.
+
+<!-- aui:snippet examples/ui/button1/src/main.cpp AButton_example -->
+
 ## Layout tab
 
 The most notable functionality of devtools is the `Layout` tab. Here you can discover your view hierarchy and check

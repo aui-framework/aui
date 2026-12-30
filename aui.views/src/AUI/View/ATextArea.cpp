@@ -451,25 +451,20 @@ glm::ivec2 ATextArea::getCursorPosition() {
 
 void ATextArea::onCursorIndexChanged() {
     mCursorPosition = getPosByIndex(mCursorIndex);
-    AUI_NULLSAFE(findScrollArea())->scrollTo(
+    AUI_NULLSAFE(aui::detail::findScrollAreaState(*this))->scrollTo(
                 ARect<int>::fromTopLeftPositionAndSize(getPositionInWindow() + mCursorPosition - mPadding.leftTop(),
                                                        {1, getFontStyle().size}));
 }
 
 void ATextArea::onLayout(glm::ivec2 size) {
     ATextBase::onLayout(size);
-    if (auto scrollArea = findScrollArea()) {
-        for (const auto& scrollbar: {scrollArea->horizontalScrollbar(), scrollArea->verticalScrollbar()}) {
-            if (!scrollbar) {
-                continue;
-            }
-
-            mUpdatedMaxScrollSignal = connect(scrollbar->updatedMaxScroll, this, [this] {
-                AObject::disconnect();
-                AUI_NULLSAFE(findScrollArea())->scrollTo(ARect<int>::fromTopLeftPositionAndSize(
-                            getPositionInWindow() + mCursorPosition - mPadding.leftTop(), {1, getFontStyle().size}));
-            });
-        }
+    if (auto state = aui::detail::findScrollAreaState(*this)) {
+        mUpdatedMaxScrollSignal = connect(state->dimensionsChanged, this, [this] {
+            AObject::disconnect();
+            AUI_NULLSAFE(aui::detail::findScrollAreaState(*this))
+                ->scrollTo(ARect<int>::fromTopLeftPositionAndSize(
+                    getPositionInWindow() + mCursorPosition - mPadding.leftTop(), {1, getFontStyle().size}));
+        });
     }
 }
 
@@ -547,15 +542,6 @@ ATextArea::EntityQueryResult ATextArea::getLeftEntity(size_t index, EntityQueryR
     return {entities().end(), 0};
 }
 
-AScrollArea* ATextArea::findScrollArea() {
-    for (auto parent = getParent(); parent != nullptr; parent = parent->getParent()) {
-        if (auto scrollArea = dynamic_cast<AScrollArea*>(parent)) {
-            return scrollArea;
-        }
-    }
-    return nullptr;
-}
-
 void ATextArea::fillStringCanvas(const _<IRenderer::IMultiStringCanvas>& canvas) {
 
     auto ascender = glm::ivec2 {0,
@@ -563,7 +549,7 @@ void ATextArea::fillStringCanvas(const _<IRenderer::IMultiStringCanvas>& canvas)
     };
     const int textHeight =
         this->measure(AConstraints::fixedInline(getContentWidth() + getPadding().horizontal())).y - getPadding().vertical();
-    if (mVerticalAlign == VerticalAlign::MIDDLE) {
+    if (mVerticalAlign != VerticalAlign::DEFAULT) {
         ascender.y += (getContentHeight() - textHeight) / 2;
     }
 

@@ -17,14 +17,15 @@
 
 namespace {
 
-class View : public AView {
+class StyleProbe : public AView {
 public:
 
 protected:
     void commitStyle() override { AView::commitStyle(); }
 };
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 
 class UIStyleTest : public testing::UITest {
 public:
@@ -36,9 +37,9 @@ protected:
         mWindow = _new<AWindow>();
         ALayoutInflater::inflate(
             mWindow,
-            Vertical {
-              mView = _new<View>() AUI_OVERRIDE_STYLE { MinSize { 10_dp } },
-              Label { "Some bullshit to complicate layout" },
+            Vertical {} += {
+              mView = _new<StyleProbe>() AUI_OVERRIDE_STYLE { MinSize { 10_dp } },
+              Label { .text = "Some bullshit to complicate layout" },
             });
         mWindow->show();
     }
@@ -76,13 +77,13 @@ TEST_F(UIStyleTest, MouseMoveNoClick) {
     setupStateStyles();
     testing::InSequence s;
 
-    By::type<View>().check(averageColor(AColor::BLACK));
+    By::type<StyleProbe>().check(averageColor(AColor::BLACK));
 
     mWindow->onPointerMove({ 10, 10 }, {});   // somewhere over the mView
-    By::type<View>().check(averageColor(AColor::RED));
+    By::type<StyleProbe>().check(averageColor(AColor::RED));
 
     mWindow->onPointerMove({ 100, 100 }, {});   // somewhere outside the mView
-    By::type<View>().check(averageColor(AColor::BLACK));
+    By::type<StyleProbe>().check(averageColor(AColor::BLACK));
 }
 
 /**
@@ -92,19 +93,19 @@ TEST_F(UIStyleTest, MouseMoveWithClick) {
     setupStateStyles();
     testing::InSequence s;
 
-    By::type<View>().check(averageColor(AColor::BLACK));
+    By::type<StyleProbe>().check(averageColor(AColor::BLACK));
 
     mWindow->onPointerMove({ 10, 10 }, {});   // somewhere over the mView
-    By::type<View>().check(averageColor(AColor::RED));
+    By::type<StyleProbe>().check(averageColor(AColor::RED));
 
     mWindow->onPointerPressed({ .position = { 10, 10 } });   // somewhere over the mView
-    By::type<View>().check(averageColor(AColor::GREEN));
+    By::type<StyleProbe>().check(averageColor(AColor::GREEN));
 
     mWindow->onPointerMove({ 100, 100 }, {});   // somewhere outside the mView
-    By::type<View>().check(averageColor(AColor::GREEN));
+    By::type<StyleProbe>().check(averageColor(AColor::GREEN));
 
     mWindow->onPointerReleased({ .position = { 100, 100 }, .triggerClick = false });   // somewhere outside the view
-    By::type<View>().check(averageColor(AColor::BLACK));
+    By::type<StyleProbe>().check(averageColor(AColor::BLACK));
 }
 
 /**
@@ -113,25 +114,23 @@ TEST_F(UIStyleTest, MouseMoveWithClick) {
 TEST_F(UIStyleTest, Opacity) {
     setupStateStyles();
     testing::InSequence s;
-    using namespace ass;
 
     mView AUI_OVERRIDE_STYLE {
         FixedSize(50_dp),
         BackgroundSolid(AColor::RED),
         Opacity(0),
     };
-    By::type<View>().check(averageColor(AColor::WHITE), "view should disappear");
+    By::type<StyleProbe>().check(averageColor(AColor::WHITE), "view should disappear");
     mView AUI_OVERRIDE_STYLE {
         FixedSize(50_dp),
         BackgroundSolid(AColor::RED),
         Opacity(1),
     };
-    By::type<View>().check(averageColor(AColor::RED), "view should appear");
+    By::type<StyleProbe>().check(averageColor(AColor::RED), "view should appear");
 }
 
 TEST_F(UIStyleTest, AndSelector) {
     testing::InSequence s;
-    using namespace ass;
 
     mWindow->setExtraStylesheet(AStylesheet { {
       ass::c(".one") && ass::c(".two"),
@@ -139,36 +138,34 @@ TEST_F(UIStyleTest, AndSelector) {
     } });
 
     mView->addAssName(".one");
-    By::type<View>().check(averageColor(AColor::WHITE), "view should be uncolored");
+    By::type<StyleProbe>().check(averageColor(AColor::WHITE), "view should be uncolored");
 
     mView->addAssName(".two");
-    By::type<View>().check(averageColor(AColor::RED), "view should be colored");
+    By::type<StyleProbe>().check(averageColor(AColor::RED), "view should be colored");
 }
 
 TEST_F(UIStyleTest, SetExtraStylesheet) {
     testing::InSequence s;
-    using namespace ass;
 
     mView->addAssName(".one");
-    By::type<View>().check(averageColor(AColor::WHITE), "view should be uncolored");
+    By::type<StyleProbe>().check(averageColor(AColor::WHITE), "view should be uncolored");
 
     mWindow->setExtraStylesheet(AStylesheet { {
       ass::c(".one"),
       BackgroundSolid { AColor::RED },
     } });
-    By::type<View>().check(averageColor(AColor::RED), "view should be colored");
+    By::type<StyleProbe>().check(averageColor(AColor::RED), "view should be colored");
 
     mWindow->setExtraStylesheet(AStylesheet { {
       ass::c(".one"),
       BackgroundSolid { AColor::BLUE },
     } });
-    By::type<View>().check(averageColor(AColor::BLUE), "view should be colored");
+    By::type<StyleProbe>().check(averageColor(AColor::BLUE), "view should be colored");
 }
 
 // [pixel_color]
 TEST_F(UIStyleTest, Merge) {
     testing::InSequence s;
-    using namespace ass;
 
     mWindow->setExtraStylesheet(AStylesheet {
       {
@@ -185,12 +182,12 @@ TEST_F(UIStyleTest, Merge) {
         BackgroundImage { {}, AColor::RED },
       },
     });
-    By::type<View>().check(pixelColorAt({0.5f, 0.5f}, AColor::BLACK)); // no white cross
+    By::type<StyleProbe>().check(pixelColorAt({0.5f, 0.5f}, AColor::BLACK)); // no white cross
     mView->addAssName("test1");
-    By::type<View>().check(pixelColorAt({0.f, 0.5f}, AColor::BLACK)); // outside of cross
-    By::type<View>().check(pixelColorAt({0.5f, 0.5f}, AColor::WHITE)); // within cross
+    By::type<StyleProbe>().check(pixelColorAt({0.f, 0.5f}, AColor::BLACK)); // outside of cross
+    By::type<StyleProbe>().check(pixelColorAt({0.5f, 0.5f}, AColor::WHITE)); // within cross
     mView->addAssName("test2");
-    By::type<View>().check(pixelColorAt({0.f, 0.5f}, AColor::BLACK)); // outside of cross
-    By::type<View>().check(pixelColorAt({0.5f, 0.5f}, AColor::RED)); // within cross, overlayed by red
+    By::type<StyleProbe>().check(pixelColorAt({0.f, 0.5f}, AColor::BLACK)); // outside of cross
+    By::type<StyleProbe>().check(pixelColorAt({0.5f, 0.5f}, AColor::RED)); // within cross, overlayed by red
 }
 // [pixel_color]

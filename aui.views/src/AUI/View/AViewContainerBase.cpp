@@ -64,7 +64,7 @@ void AViewContainerBase::drawView(const _<AView>& view, ARenderContext contextOf
         return;
     }
 
-    if (view->mSkipUntilLayoutUpdate) [[unlikely]] {
+    if (view->mPlacement != PlacementState::PLACED) [[unlikely]] {
         return;
     }
 
@@ -131,10 +131,12 @@ AViewContainerBase::AViewContainerBase() {}
 
 AViewContainerBase::~AViewContainerBase() {
     mLayout = nullptr;
-    for (auto& view : mViews) {
-        releaseView(*view);
+    // Teardown must not dispatch input callbacks into a partially destroyed hierarchy.
+    for (const auto& view : mViews) {
+        if (view->mParent == this) {
+            view->mParent = nullptr;
+        }
     }
-    // Stylesheet::inst().invalidateCache();
     std::unique_lock lock(mViewsSafeIteration, std::try_to_lock);
     AUI_ASSERTX(bool(lock), "destroying container while it's rendering?");
 }
@@ -147,7 +149,7 @@ void AViewContainerBase::addViews(AVector<_<AView>> views) {
     for (const auto& view : views) {
         adoptView(view, lock);
         view->mParent = this;
-        view->mSkipUntilLayoutUpdate = true;
+        view->mPlacement = PlacementState::PENDING;
         AUI_NULLSAFE(mLayout)->addView(view);
         view->onViewGraphSubtreeChanged();
     }
@@ -167,7 +169,7 @@ void AViewContainerBase::addView(const _<AView>& view) {
         throw AException("can't use addView when render/layout is in progress; please enqueue such operation");
     }
     AUI_NULLSAFE(view->mParent)->removeViewImpl(view, lock);
-    view->mSkipUntilLayoutUpdate = true;
+    view->mPlacement = PlacementState::PENDING;
     mViews << view;
     view->mParent = this;
     AUI_NULLSAFE(mLayout)->addView(view);
@@ -186,7 +188,7 @@ void AViewContainerBase::addViewCustomLayout(const _<AView>& view) {
     mViews << view;
     view->mParent = this;
     view->setSize(view->measure(AConstraints {}));
-    view->mSkipUntilLayoutUpdate = true;
+    view->mPlacement = PlacementState::PENDING;
     AUI_NULLSAFE(mLayout)->addView(view);
     view->onViewGraphSubtreeChanged();
     invalidateCaches();
@@ -199,7 +201,7 @@ void AViewContainerBase::addView(size_t index, const _<AView>& view) {
         throw AException("can't use addView when render/layout is in progress; please enqueue such operation");
     }
     adoptView(view, lock);
-    view->mSkipUntilLayoutUpdate = true;
+    view->mPlacement = PlacementState::PENDING;
     mViews.insert(mViews.begin() + index, view);
     view->mParent = this;
     AUI_NULLSAFE(mLayout)->addView(view, index);
@@ -226,6 +228,8 @@ void AViewContainerBase::setLayoutImpl(_unique<ALayout> layout, std::unique_lock
     mViews.clear();
     mLayout = std::move(layout);
     if (mLayout) {
+        mLayout->onAttached(*this);
+        onLayoutAttached();
         mViews = mLayout->getAllViews();
         for (const auto& v : mViews) {
             v->mParent = this;
@@ -267,6 +271,8 @@ void AViewContainerBase::adoptView(const _<AView>& view, std::unique_lock<ASpinl
 void AViewContainerBase::releaseView(AView& view) noexcept {
     if (view.mParent == this) {
         view.mParent = nullptr;
+        mPointerEventsMapping.removeIf([&](const auto& entry) { return entry.targetView.lock().get() == &view; });
+        view.cancelPointerInput();
     }
 }
 
@@ -317,11 +323,11 @@ void AViewContainerBase::onPointerMove(glm::vec2 pos, const APointerMoveEvent& e
     auto viewUnderPointer = getViewAt(pos);
     auto targetView = isPressed() ? pointerEventsMapping(event.pointerIndex) : viewUnderPointer;
 
-    if (viewUnderPointer && !viewUnderPointer->isMouseEntered()) {
+    if (viewUnderPointer && viewUnderPointer->enabled() && !viewUnderPointer->isMouseEntered()) {
         viewUnderPointer->onMouseEnter();
     }
 
-    if (targetView) {
+    if (targetView && targetView->enabled()) {
         auto mousePos = pos - glm::vec2(targetView->getPosition());
         targetView->onPointerMove(mousePos, event);
     }
@@ -344,26 +350,27 @@ void AViewContainerBase::onMouseLeave() {
 
 void AViewContainerBase::onPointerPressed(const APointerPressedEvent& event) {
     AView::onPointerPressed(event);
-
-    // discard focus chain target for proper updating of focus chain targets when moving from child to parent
-    mFocusChainTarget.reset();
+    if (!isPressed(event.pointerIndex)) {
+        return;
+    }
 
     auto p = getViewAt(event.position);
     if (p && p->enabled()) {
         mPointerEventsMapping.push_back(
             { event.pointerIndex, p, isBlockClicksWhenPressed() && p->isBlockClicksWhenPressed() });
-        auto& pointerEvent = mPointerEventsMapping.back();
-        pointerEvent.isBlockClicksWhenPressed &= isBlockClicksWhenPressed();
         if (p->capturesFocus()) {
             p->focus(false);
+            if (p->getParent() != this || !p->enabled()) {
+                return;
+            }
 
-            // updating focus chain targets for views between p and first (maybe indirect) parent view of p that
-            // captures focus
+            // A press on a passive decoration must leave the current editor's key route intact.
+            // Rebuild the entire path, since a previously focused branch can still remember its own child.
+            if (auto container = _cast<AViewContainerBase>(p)) {
+                container->setFocusChainTarget({});
+            }
             auto childView = p;
             for (auto view = p->getParent(); view; view = view->getParent()) {
-                if (view->focusChainTarget() == childView) {
-                    break;
-                }
                 view->setFocusChainTarget(childView);
                 childView = aui::ptr::shared_from_this(view);
             }
@@ -371,12 +378,19 @@ void AViewContainerBase::onPointerPressed(const APointerPressedEvent& event) {
         auto copy = event;
         copy.position -= p->getPosition();
         p->onPointerPressed(copy);
-        pointerEvent.isBlockClicksWhenPressed &= p->isBlockClicksWhenPressed();
-        if (auto parent = getParent(); parent && !pointerEvent.isBlockClicksWhenPressed) {
+        // A press handler may have removed the child and its pointer mapping.
+        auto pointerEvent = std::find_if(
+            mPointerEventsMapping.begin(), mPointerEventsMapping.end(),
+            [&](const auto& entry) { return entry.pointerIndex == event.pointerIndex && entry.targetView.lock() == p; });
+        if (pointerEvent == mPointerEventsMapping.end()) {
+            return;
+        }
+        pointerEvent->isBlockClicksWhenPressed &= p->isBlockClicksWhenPressed();
+        if (auto parent = getParent(); parent && !pointerEvent->isBlockClicksWhenPressed) {
             auto it = std::find_if(
                 parent->mPointerEventsMapping.begin(), parent->mPointerEventsMapping.end(),
                 [&](const auto& parentPointerEvent) {
-                    return parentPointerEvent.pointerIndex == pointerEvent.pointerIndex;
+                    return parentPointerEvent.pointerIndex == event.pointerIndex;
                 });
             if (it != parent->mPointerEventsMapping.end()) {
                 it->isBlockClicksWhenPressed = false;
@@ -394,7 +408,7 @@ void AViewContainerBase::onPointerReleased(const APointerReleasedEvent& event) {
         targetView = viewUnderPointer;
     }
 
-    if (targetView && targetView->enabled() && targetView->isPressed()) {
+    if (targetView && targetView->enabled() && targetView->isPressed(event.pointerIndex)) {
         auto copy = event;
         copy.position -= targetView->getPosition();
         copy.triggerClick &= viewUnderPointer == targetView;
@@ -430,13 +444,14 @@ void AViewContainerBase::onScroll(const AScrollEvent& event) {
 }
 
 bool AViewContainerBase::consumesClick(const glm::ivec2& pos) {
+    if (hasClickModifier()) {
+        return true;
+    }
     if (mConsumesClickCache) {
         if (mConsumesClickCache->position == pos) {
             return mConsumesClickCache->value;
         }
     }
-
-    AView::consumesClick(pos);
 
     bool result = false;
     ARaiiHelper onExit = [&] {
@@ -446,8 +461,8 @@ bool AViewContainerBase::consumesClick(const glm::ivec2& pos) {
         };
     };
 
-    // has layout check
-    if (mAss[int(ass::prop::PropertySlot::BACKGROUND_SOLID)] || mAss[int(ass::prop::PropertySlot::BACKGROUND_IMAGE)]) {
+    if (mAppliedModifier.hasBackground() || mAss[int(ass::legacy::PropertySlot::BACKGROUND_SOLID)] ||
+        mAss[int(ass::legacy::PropertySlot::BACKGROUND_IMAGE)]) {
         return result = true;
     }
     if (auto p = getViewAt(pos, AViewLookupFlags::ONLY_THAT_CONSUMES_CLICK)) {
@@ -460,6 +475,9 @@ _<AView> AViewContainerBase::getViewAt(glm::ivec2 pos, ABitField<AViewLookupFlag
     _<AView> possibleOutput = nullptr;
 
     for (auto view : aui::reverse_iterator_wrap(mViews)) {
+        if (view->mPlacement == PlacementState::OMITTED && !flags.test(AViewLookupFlags::IGNORE_VISIBILITY)) {
+            continue;
+        }
         auto targetPos = pos - view->getPosition();
 
         bool hitTest;
@@ -484,7 +502,7 @@ _<AView> AViewContainerBase::getViewAt(glm::ivec2 pos, ABitField<AViewLookupFlag
                 if (!possibleOutput && !flags.test(AViewLookupFlags::ONLY_THAT_CONSUMES_CLICK)) {
                     possibleOutput = view;
                 }
-                if (view->consumesClick(targetPos)) {
+                if (view->hasClickModifier() || view->consumesClick(targetPos)) {
                     return view;
                 }
             }
@@ -524,11 +542,11 @@ void AViewContainerBase::removeAllViewsImpl(std::unique_lock<ASpinlockMutex>& lo
         std::size_t i = getViews().size();
         for (auto& x : aui::reverse_iterator_wrap(getViews())) {
             mLayout->removeView(x, --i);
-            releaseView(*x);
         }
     }
     auto views = std::exchange(mViews, {});
     for (const auto& v : views) {
+        releaseView(*v);
         v->onViewGraphSubtreeChanged();
     }
     invalidateCaches();
@@ -565,18 +583,19 @@ void AViewContainerBase::setContents(const _<AViewContainer>& container) {
 }
 
 void AViewContainerBase::setEnabled(bool enabled) {
-    if (this->enabled() == enabled) [[unlikely]] {
-        return;
-    }
+    const bool wasEnabled = mEnabled;
     AView::setEnabled(enabled);
-    notifyParentEnabledStateChanged(enabled);
+    if (mEnabled != wasEnabled) {
+        for (const auto& child : mViews) {
+            child->notifyParentEnabledStateChanged(mEnabled);
+        }
+    }
 }
 
 void AViewContainerBase::notifyParentEnabledStateChanged(bool enabled) {
-    enabled &= mDirectlyEnabled;
     AView::notifyParentEnabledStateChanged(enabled);
-    for (auto& v : mViews) {
-        v->notifyParentEnabledStateChanged(enabled);
+    for (const auto& child : mViews) {
+        child->notifyParentEnabledStateChanged(mEnabled);
     }
 }
 
@@ -590,6 +609,24 @@ bool AViewContainerBase::onGesture(const glm::ivec2& origin, const AGestureEvent
     if (p && p->enabled())
         return p->onGesture(origin - p->getPosition(), event);
     return false;
+}
+
+void AViewContainerBase::invalidateHitTest() {
+    for (auto ancestor = this; ancestor; ancestor = ancestor->getParent()) {
+        ancestor->mConsumesClickCache.reset();
+    }
+}
+
+void AViewContainerBase::requestPlacement() {
+    AUI_ASSERT_UI_THREAD_ONLY();
+    if (std::exchange(mWantsLayoutUpdate, true)) {
+        return;
+    }
+    invalidateHitTest();
+    if (!enqueueAsLayoutRoot() && getParent()) {
+        getParent()->requestPlacement();
+    }
+    redraw();
 }
 
 void AViewContainerBase::requestLayout() {
@@ -669,21 +706,31 @@ void AViewContainerBase::setViews(AVector<_<AView>> views) {
     for (const auto& view : mViews) {
         adoptView(view, lock);
         view->mParent = this;
-        view->mSkipUntilLayoutUpdate = true;
+        view->mPlacement = PlacementState::PENDING;
         if (mLayout)
             mLayout->addView(view);
     }
 }
 
 glm::ivec2 AViewContainerBase::onIntrinsicMeasure(AConstraints constraints) {
-    if (mLayout)
+    if (mLayout) {
+        std::unique_lock lock(mViewsSafeIteration, std::try_to_lock);
+        if (!lock) {
+            throw AException("Cannot recursively measure a container while iterating its children");
+        }
         return mLayout->measure(constraints);
+    }
     return AView::onIntrinsicMeasure(constraints);
 }
 
 AMinMaxAxis AViewContainerBase::onComputeIntrinsicMinMaxAxis(int height) {
-    if (mLayout)
+    if (mLayout) {
+        std::unique_lock lock(mViewsSafeIteration, std::try_to_lock);
+        if (!lock) {
+            throw AException("Cannot recursively measure a container while iterating its children");
+        }
         return mLayout->computeMinMaxAxis(height);
+    }
     return AView::onComputeIntrinsicMinMaxAxis(height);
 }
 

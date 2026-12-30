@@ -51,8 +51,7 @@ public:
     inline void putPixel(const glm::uvec2& position, const glm::u8vec4& color) noexcept {
         AUI_ASSERTX(glm::all(glm::lessThan(position, mBitmapSize)), "image out of bounds");
 
-        auto dataPtr = reinterpret_cast<uint8_t*>(mBitmapBlob.data() + sizeof(BITMAPINFO)
-            + (mBitmapSize.x * position.y + position.x) * 4);
+        auto dataPtr = bitmapData() + (mBitmapSize.x * position.y + position.x) * 4;
         dataPtr[0] = color[2];
         dataPtr[1] = color[1];
         dataPtr[2] = color[0];
@@ -61,13 +60,12 @@ public:
     inline glm::u8vec4 getPixel(const glm::uvec2& position) noexcept {
         AUI_ASSERTX(glm::all(glm::lessThan(position, mBitmapSize)), "image out of bounds");
 
-        auto dataPtr = reinterpret_cast<uint8_t*>(mBitmapBlob.data() + sizeof(BITMAPINFO)
-                                                  + (mBitmapSize.x * position.y + position.x) * 4);
+        auto dataPtr = bitmapData() + (mBitmapSize.x * position.y + position.x) * 4;
 
         return { dataPtr[2], dataPtr[1], dataPtr[0], dataPtr[3] };
     }
     inline void clearBitmap() noexcept {
-        std::memset(mBitmapBlob.data() + sizeof(BITMAPINFO), 0, mBitmapSize.x * mBitmapSize.y * 4);
+        std::memset(bitmapData(), 0, mBitmapSize.x * mBitmapSize.y * 4);
     }
 #else
     inline void putPixel(const glm::uvec2& position, const glm::u8vec4& color) noexcept {
@@ -113,6 +111,11 @@ private:
 #if AUI_PLATFORM_WIN
     AByteBuffer mBitmapBlob;
     BITMAPINFO* mBitmapInfo;
+
+    // The blob reserves the full BITMAPINFO, including its first RGBQUAD, before the pixels.
+    [[nodiscard]] std::uint8_t* bitmapData() noexcept {
+        return reinterpret_cast<std::uint8_t*>(mBitmapBlob.data() + sizeof(BITMAPINFO));
+    }
 #endif
 #if AUI_PLATFORM_ANDROID || AUI_PLATFORM_APPLE || AUI_PLATFORM_EMSCRIPTEN
     std::uint8_t* mBitmapBlob = nullptr;

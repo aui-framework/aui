@@ -14,8 +14,8 @@
 #include <AUI/View/AButton.h>
 #include <AUI/View/ATextField.h>
 
+using namespace aui;
 using namespace ass;
-using namespace declarative;
 
 /**
  * This suite tests aui::uitests' ability to determine what's going on on the screen.
@@ -28,31 +28,35 @@ protected:
 
         class TestWindow: public AWindow {
         private:
-            _<ATextField> mTextField;
+            _<AAbstractTextField> mTextField;
             _<ALabel> mHelloLabel;
 
         public:
             TestWindow() {
-                setContents(Centered {
-                        Vertical {
-                                Horizontal {
-                                        mTextField = _new<ATextField>() << "#username",
-                                        _new<AButton>("Say hello").connect(&AView::clicked, this, [&] {
-                                            if (mTextField->text()->empty()) {
-                                                mHelloLabel->setVisibility(Visibility::INVISIBLE);
-                                                return;
-                                            }
-                                            mHelloLabel->text() = "Hello, {}!"_format(*mTextField->text());
-                                            mHelloLabel->setVisibility(Visibility::VISIBLE);
-                                        }) AUI_OVERRIDE_STYLE { BackgroundSolid { 0xff0000_rgb } } AUI_LET { it->setDefault(); },
-                                },
-                                mHelloLabel = _new<ALabel>() AUI_LET {
-                                    it->setVisibility(Visibility::INVISIBLE);
-                                    it << "#hello";
-                                },
-                                _new<AButton>("A basic button")
-                        }
-                });
+                setContents(
+                    Centered {} += {
+                      Vertical {} += {
+                        Horizontal {} += {
+                          mTextField = aui::makeView(aui::TextField {}) << "#username",
+                          (aui::Button { .isDefault = true } += { aui::Label { .text = "Say hello" }, })
+                                  .connect(&AView::clicked, this,
+                                           [&] {
+                                               if (mTextField->text()->empty()) {
+                                                   mHelloLabel->setVisibility(Visibility::INVISIBLE);
+                                                   return;
+                                               }
+                                               mHelloLabel->text() = "Hello, {}!"_format(*mTextField->text());
+                                               mHelloLabel->setVisibility(Visibility::VISIBLE);
+                                           }) AUI_OVERRIDE_STYLE { BackgroundSolid { 0xff0000_rgb } },
+                        },
+                        mHelloLabel =
+                            _new<ALabel>() AUI_LET {
+                                it->setVisibility(Visibility::INVISIBLE);
+                                it << "#hello";
+                            },
+                        aui::Button {} += { aui::Label { .text = "A basic button" }, },
+                      },
+                    });
 
                 pack();
             }

@@ -12,7 +12,7 @@
 #include <gtest/gtest.h>
 #include "AUI/View/ADrawableView.h"
 
-using namespace declarative;
+using namespace aui;
 
 namespace {
 constexpr auto COLLAPSED = ":uni/svg/tree-collapsed.svg";
@@ -20,19 +20,19 @@ constexpr auto EXPANDED = ":uni/svg/tree-expanded.svg";
 }   // namespace
 
 TEST(Icon, Url) {
-    _<ADrawableIconView> icon = Icon { COLLAPSED };
+    _<ADrawableIconView> icon = Icon { .url = COLLAPSED };
     EXPECT_EQ(icon->getDrawable(), IDrawable::fromUrl(COLLAPSED));
 }
 
 TEST(Icon, Drawable) {
     auto drawable = IDrawable::fromUrl(COLLAPSED);
-    _<ADrawableIconView> icon = Icon { drawable };
+    _<ADrawableIconView> icon = Icon { .drawable = drawable };
     EXPECT_EQ(icon->getDrawable(), drawable);
 }
 
 TEST(Icon, ReactiveUrl) {
     auto expanded = _new<AProperty<bool>>(false);
-    _<ADrawableIconView> icon = Icon { AUI_REACT(**expanded ? EXPANDED : COLLAPSED) };
+    _<ADrawableIconView> icon = Icon { .url = AUI_REACT(**expanded ? EXPANDED : COLLAPSED) };
     EXPECT_EQ(icon->getDrawable(), IDrawable::fromUrl(COLLAPSED));
     *expanded = true;
     EXPECT_EQ(icon->getDrawable(), IDrawable::fromUrl(EXPANDED));
@@ -40,7 +40,7 @@ TEST(Icon, ReactiveUrl) {
 
 TEST(Icon, ReactiveDrawable) {
     auto expanded = _new<AProperty<bool>>(false);
-    _<ADrawableIconView> icon = Icon { AUI_REACT(IDrawable::fromUrl(**expanded ? EXPANDED : COLLAPSED)) };
+    _<ADrawableIconView> icon = Icon { .drawable = AUI_REACT(IDrawable::fromUrl(**expanded ? EXPANDED : COLLAPSED)) };
     EXPECT_EQ(icon->getDrawable(), IDrawable::fromUrl(COLLAPSED));
     *expanded = true;
     EXPECT_EQ(icon->getDrawable(), IDrawable::fromUrl(EXPANDED));

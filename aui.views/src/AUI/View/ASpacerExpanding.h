@@ -10,6 +10,8 @@
  */
 
 #pragma once
+
+#include <AUI/Util/Declarative/Component.h>
 #include "AView.h"
 #include <AUI/Util/Declarative/Containers.h>
 
@@ -19,9 +21,10 @@
  * @details
  * AExpandingSpacer is an expanding blank view which tries acquire space as much as possible.
  *
- * See expanding in [layout managers](layout-managers.md) for more info.
+ * See [layout managers](layout-managers.md) for how expanding views share available space.
+ * Copy the component to supply a different default for your UI kit.
  *
- * @sa AView::setExpanding
+ * <!-- aui:component aui.views/src/AUI/View/ASpacerExpanding.h SpacerExpanding_component -->
  */
 class API_AUI_VIEWS ASpacerExpanding : public AView {
 public:
@@ -38,4 +41,20 @@ namespace declarative {
 struct SpacerExpanding: aui::ui_building::view<ASpacerExpanding> {
     SpacerExpanding() = default;
 };
-}
+}   // namespace declarative
+
+namespace aui {
+/**
+ * @brief Blank view that expands to fill the available space.
+ */
+/// [SpacerExpanding_component]
+struct SpacerExpanding {
+    contract::In<Modifier> modifier;
+
+    static _<ASpacerExpanding> render(SpacerExpanding p) {
+        auto view = _new<ASpacerExpanding>();
+        return aui::withModifier(std::move(view), std::move(p.modifier));
+    }
+};
+/// [SpacerExpanding_component]
+}   // namespace aui

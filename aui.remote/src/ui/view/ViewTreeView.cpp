@@ -6,7 +6,8 @@
 #include <AUI/View/ADrawableView.h>
 #include <AUI/View/ALabel.h>
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 using namespace aui_remote;
 
 namespace {
@@ -49,18 +50,24 @@ private:
 class ViewTreeView::Item : public AViewContainerBase {
 public:
     Item(ViewTreeView& tree, AString ref) : mTree(tree), ref(std::move(ref)) {
+        auto self = this;
+        auto disclosure = makeView(Icon {});
+        disclosure << ".list-item-icon";
+        connect(
+            AUI_REACT(
+                IDrawable::fromUrl(*self->expanded ? ":uni/svg/tree-expanded.svg" : ":uni/svg/tree-collapsed.svg")),
+            AUI_SLOT(disclosure)::setDrawable);
+        connect(AUI_REACT(*self->hasChildren ? Visibility::VISIBLE : Visibility::INVISIBLE),
+                AUI_SLOT(disclosure)::setVisibility);
+        connect(disclosure->clicked, me::toggle);
         row = _new<Row>(
             tree, this->ref,
-            Horizontal {
-              Icon { AUI_REACT(*expanded ? ":uni/svg/tree-expanded.svg" : ":uni/svg/tree-collapsed.svg") } AUI_LET {
-                  it << ".list-item-icon";
-                  connect(AUI_REACT(*hasChildren ? Visibility::VISIBLE : Visibility::INVISIBLE), it->visibility());
-                  connect(it->clicked, me::toggle);
-              },
-              Label { AUI_REACT(*title) },
+            Horizontal {} += {
+                disclosure,
+                Label { .text = AUI_REACT(self->title) },
             });
         group = Vertical {} << ".list-item-group";
-        connect(AUI_REACT(*expanded ? Visibility::VISIBLE : Visibility::GONE), group->visibility());
+        connect(AUI_REACT(*self->expanded ? Visibility::VISIBLE : Visibility::GONE), AUI_SLOT(group)::setVisibility);
 
         connect(row->clicked, [this] { mTree.selected = this->ref; });
         connect(row->doubleClicked, me::toggle);
@@ -76,7 +83,11 @@ public:
             }
         });
 
-        setContents(Vertical { row, group });
+        setContents(
+            Vertical {} += {
+                row,
+                group,
+            });
     }
 
     void toggle() { expanded = !*expanded; }
@@ -93,9 +104,14 @@ public:
 
 ViewTreeView::ViewTreeView() {
     mContent = Vertical {};
-    mScroll = AScrollArea::Builder().withContents(mContent).build();
-    mScroll->setExpanding();
-    setContents(Stacked { mScroll });
+    mScrollState = _new<AScrollAreaState>();
+    mScroll = ScrollArea { .state = mScrollState } += {
+        mContent,
+    };
+    setContents(
+        Stacked {} += {
+            mScroll,
+        });
 
     connect(selected.changed, [this, shown = AString {}](const AString& ref) mutable {
         if (auto item = findItem(shown)) {
@@ -175,7 +191,8 @@ void ViewTreeView::update(Item& item) {
         views.reserve(children.size());
         for (const auto& child : children) {
             auto childItem = itemFor(child);
-            if (auto parent = dynamic_cast<AViewContainer*>(childItem->getParent()); parent && parent != item.group.get()) {
+            if (auto parent = dynamic_cast<AViewContainer*>(childItem->getParent());
+                parent && parent != item.group.get()) {
                 parent->removeView(childItem);   // the view has moved
             }
             views << childItem;
@@ -210,7 +227,7 @@ void ViewTreeView::render(ARenderContext ctx) {
     // the items of a newly expanded branch get their positions with the layout, which is done by now
     if (auto item = findItem(std::exchange(mPendingScroll, {}))) {
         // vertically only: rows are wider than the panel, scrolling to their right end hides the names
-        mScroll->scrollTo(ARect<int>::fromTopLeftPositionAndSize(
+        mScrollState->scrollTo(ARect<int>::fromTopLeftPositionAndSize(
             { mScroll->getPositionInWindow().x, item->row->getPositionInWindow().y }, { 1, item->row->getHeight() }));
     }
 }

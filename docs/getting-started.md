@@ -59,7 +59,7 @@
         Search and select the following components:
         
         1. `Windows Universal C Runtime`
-        2. `MSVC v142` or newer
+        2. `MSVC v143 (Visual Studio 2022)` or newer
         3. `Windows 10 SDK` or newer
         4. `Windows Universal CRT SDK`
         

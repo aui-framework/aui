@@ -17,7 +17,16 @@
 #include "IProperty.h"
 
 
-void ass::prop::Property<ACursor>::applyFor(AView* view) {
+void ass::legacy::Property<ACursor>::applyFor(AView* view) {
     view->setCursor(mInfo);
 }
+
+namespace ass {
+Modifier operator|(Modifier thiz, ACursor value) {
+    thiz.then(detail::ModifierFields::CURSOR, [value](AView& view) {
+        view.setCursor(value);
+    });
+    return thiz;
+}
+}   // namespace ass
 

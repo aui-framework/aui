@@ -21,8 +21,8 @@
 #include <AUI/ASS/ASS.h>
 #include <AUI/Util/Declarative/Containers.h>
 
+using namespace aui;
 using namespace ass;
-using namespace declarative;
 
 class WrapperContainer: public AViewContainerBase {
 private:
@@ -40,20 +40,21 @@ ARulerArea::ARulerArea(const _<AView>& wrappedView) : mWrappedView(wrappedView) 
     auto wrapper = _new<WrapperContainer>(mWrappedView) << ".arulerarea-content" AUI_OVERRIDE_STYLE { Expanding { 2, 2 } };
 
     setContents(
-        Horizontal {
-            Vertical {
-                _container<AAdvancedGridLayout>({
-                    _new<ALabel>("dp") << ".arulerarea-unit",
-                    mHorizontalRuler = _new<ARulerView>(ALayoutDirection::HORIZONTAL),
-                    mVerticalRuler = _new<ARulerView>(ALayoutDirection::VERTICAL),
-                    wrapper AUI_OVERRIDE_STYLE {AOverflow::HIDDEN },
-                }, 2, 2) AUI_OVERRIDE_STYLE { Expanding { 2, 2 } },
-                _new<AScrollbar>(ALayoutDirection::HORIZONTAL),
+        Horizontal {} += {
+          (Vertical {} += {
+             aui::makeContainer<AAdvancedGridLayout>(
+                 {
+                   _new<ALabel>("dp") << ".arulerarea-unit",
+                   mHorizontalRuler = _new<ARulerView>(ALayoutDirection::HORIZONTAL),
+                   mVerticalRuler = _new<ARulerView>(ALayoutDirection::VERTICAL),
+                   wrapper AUI_OVERRIDE_STYLE { AOverflow::HIDDEN },
+                 },
+                 2, 2) AUI_OVERRIDE_STYLE { Expanding { 2, 2 } },
+             _new<AScrollbar>(ALayoutDirection::HORIZONTAL),
 
-            } AUI_OVERRIDE_STYLE { Expanding { 2, 2 } },
-            _new<AScrollbar>(),
-        }
-    );
+           }) AUI_OVERRIDE_STYLE { Expanding { 2, 2 } },
+          _new<AScrollbar>(),
+        });
 
     setExpanding({10, 10});
 
@@ -62,9 +63,7 @@ ARulerArea::ARulerArea(const _<AView>& wrappedView) : mWrappedView(wrappedView) 
 }
 
 void ARulerArea::onLayout(glm::ivec2 size) {
-    // the wrapper has no layout manager, so the wrapped view is laid out here; otherwise it would stay
-    // AView::mSkipUntilLayoutUpdate forever, would not consume clicks and views stacked above the ruler area would win
-    // the hit test
+    // The wrapper has no layout manager. Place its child explicitly so it participates in hit testing.
     // the wrapped view is positioned relative to the wrapper (the area without the rulers), so the wrapper is laid out
     // first
     AViewContainerBase::onLayout(size);

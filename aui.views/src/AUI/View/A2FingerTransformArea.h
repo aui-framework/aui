@@ -43,33 +43,43 @@ struct A2DTransform {
  * The transformation data is emitted on delta basis via `transform` signal. This allows to easily incorporate
  * A2FingerTransformArea to transforming routines, including limit handling.
  *
- * Consider the following example, where the transformation is applied through ASS styles:
+ * The following example updates the transform on a container around a styled label.
+ *
  * ```cpp
- * 
+ * #include <AUI/ASS/ASS.h>
+ * #include <AUI/ASS/Property/SolidFill.h>
+ * #include <AUI/Util/ALayoutInflater.h>
+ * #include <AUI/Util/Declarative/Containers.h>
+ * #include <AUI/View/A2FingerTransformArea.h>
+ * #include <AUI/View/ALabel.h>
+ *
  * _<AView> multitouchDemo() {
- *   return _new<A2FingerTransformArea>() AUI_LET {
- *       it->setCustomStyle({
- *         MinSize { 256_dp },
- *         Border { 1_px, AColor::BLACK },
- *       });
- *       _<AView> blackRect = Stacked { _new<ALabel>("A2FingerTransformArea") AUI_OVERRIDE_STYLE {
- *         FixedSize{200_dp, 100_dp},
- *         BackgroundSolid{AColor::BLACK},
- *         TextColor{AColor::WHITE},
- *         ATextAlign::CENTER,
- *       }};
- *       ALayoutInflater::inflate(it, Stacked { blackRect });
- *       connect(it->transformed, blackRect, [blackRect = blackRect.get(),
- *                                            keptTransform = _new<A2DTransform>()](const A2DTransform& transform) {
- *           keptTransform->applyDelta(transform);
- *           blackRect->setCustomStyle({
- *               TransformOffset{AMetric(keptTransform->offset.x, AMetric::T_PX),
- *                               AMetric(keptTransform->offset.y, AMetric::T_PX)},
- *               TransformScale{keptTransform->scale},
- *               TransformRotate{keptTransform->rotation},
- *           });
- *       });
- *   };
+ *     using namespace aui;
+ *     using namespace ass;
+ *
+ *     auto area = _new<A2FingerTransformArea>();
+ *     area->setModifier(Modifier {} | MinSize { 256_dp } | Border { 1_px, AColor::BLACK });
+ *     auto target = Stacked {} += {
+ *         Label {
+ *             .modifier = Modifier {} | FixedSize { 200_dp, 100_dp } | SolidFill { AColor::BLACK } |
+ *                         TextColor { AColor::WHITE } | ATextAlign::CENTER,
+ *             .text = "A2FingerTransformArea",
+ *         },
+ *     };
+ *     ALayoutInflater::inflate(*area, target);
+ *
+ *     AObject::connect(area->transformed, target,
+ *                      [&view = *target, keptTransform = _new<A2DTransform>()](const A2DTransform& delta) {
+ *                          keptTransform->applyDelta(delta);
+ *                          view.setModifier(
+ *                              Modifier {} |
+ *                              TransformOffset {
+ *                                  AMetric(keptTransform->offset.x, AMetric::T_PX),
+ *                                  AMetric(keptTransform->offset.y, AMetric::T_PX),
+ *                              } |
+ *                              TransformScale { keptTransform->scale } | TransformRotate { keptTransform->rotation });
+ *                      });
+ *     return area;
  * }
  * ```
  *

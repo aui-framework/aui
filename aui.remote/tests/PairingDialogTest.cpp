@@ -5,8 +5,6 @@
 
 #include "ui/window/PairingDialog.h"
 
-using namespace declarative;
-
 class PairingDialogTest : public testing::UITest {};
 
 /**
@@ -24,12 +22,12 @@ TEST_F(PairingDialogTest, CodeCanBeTypedRightAway) {
         dialog->onCharEntered(c);
         uitest::frame();
     }
-    By::type<ATextField>().check(text("123456"));
+    By::type<AAbstractTextField>().check(text("123456"));
 }
 
 /**
- * The contents are given to AWindow::setContents, which takes the views of the container and drops the container itself,
- * and still can close the window.
+ * The contents are given to AWindow::setContents, which takes the views of the container and drops the container
+ * itself, and still can close the window.
  */
 TEST_F(PairingDialogTest, CancelClosesTheWindow) {
     auto dialog = _new<AWindow>();

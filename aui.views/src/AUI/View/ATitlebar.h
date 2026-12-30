@@ -11,12 +11,12 @@
 
 #pragma once
 
+#include <AUI/Util/Declarative/Containers.h>
 #include <AUI/View/AViewContainer.h>
 #include <AUI/View/ALabel.h>
 #include <AUI/Platform/AWindow.h>
 
 class AWindow;
-class AButton;
 class ADrawableView;
 class ATitlebar;
 
@@ -63,16 +63,16 @@ public:
 private:
     Side mSide;
     AWindow* mWindow = nullptr;
-    _<AButton> mMinimize;
-    _<AButton> mMaximize;
-    _<AButton> mClose;
+    _<AViewContainer> mMinimize;
+    _<AViewContainer> mMaximize;
+    _<AViewContainer> mClose;
 
     void build(AWindow& window);
     void updateMaximizeIcon();
 };
 
 /**
- * Implementation detail of [declarative::WindowTitle]; create it with `WindowTitle {}`. The class is exposed only to
+ * Implementation detail of [aui::WindowTitle]; create it with `WindowTitle {}`. The class is exposed only to
  * be used in ASS selectors (`t<AWindowTitle>()`).
  */
 class API_AUI_VIEWS AWindowTitle : public ALabel {
@@ -95,8 +95,8 @@ private:
     friend class ATitlebar;
 };
 
-namespace declarative {
-struct Titlebar;
+namespace aui {
+API_AUI_VIEWS _<ATitlebar> makeTitlebar(_<AView> content);
 
 /**
  * @brief Displays the title of the window it is placed in, the way the OS displays it in its own titlebar.
@@ -106,12 +106,12 @@ struct Titlebar;
  * OS-visible title (taskbar, window switcher) and the title drawn inside the window. There is nothing to keep in sync.
  *
  * Where the OS can draw the title of a DecorationExtended window itself (see AWindow::hasNativeWindowTitle), it does:
- * WindowTitle placed into [declarative::Titlebar] is a blank space, and the native title is drawn over it with the
+ * WindowTitle placed into [aui::Titlebar] is a blank space, and the native title is drawn over it with the
  * system font, color and inactive window look. The native title is shown only while the window's titlebar contains a
  * WindowTitle.
  *
  * - macOS: the title is drawn by AppKit, centered over the whole window horizontally (the horizontal position of
- *   WindowTitle doesn't matter) and centered vertically in [declarative::Titlebar].
+ *   WindowTitle doesn't matter) and centered vertically in [aui::Titlebar].
  * - Linux GTK/adw: the title is a native header bar title. Like in a regular header bar, it is centered over the
  *   window while it fits into WindowTitle, and is shifted into WindowTitle otherwise.
  *
@@ -124,22 +124,27 @@ struct Titlebar;
  * `Titlebar {}` without contents contains WindowTitle. Put WindowTitle explicitly to combine it with other views:
  *
  * ```cpp
- * Titlebar {
- *   Horizontal {
- *     Icon { ":img/logo.svg" },
- *     WindowTitle {},
- *     Button { Label { "Settings" } },
- *   },
- * }
+ * aui::Titlebar {} += {
+ *     aui::Horizontal {} += {
+ *         aui::Icon { .url = ":img/logo.svg" },
+ *         aui::WindowTitle {},
+ *         aui::Button {} += { aui::Label { .text = "Settings" }, },
+ *     },
+ * };
  * ```
  */
 struct WindowTitle {
-    _<AWindowTitle> operator()() { return _new<AWindowTitle>(); }
+    contract::In<Modifier> modifier;
+
+    static _<AWindowTitle> render(WindowTitle p) {
+        auto view = _new<AWindowTitle>();
+        return aui::withModifier(std::move(view), std::move(p.modifier));
+    }
 };
-}   // namespace declarative
+}   // namespace aui
 
 /**
- * Implementation detail of [declarative::Titlebar]; create titlebars with `Titlebar { ... }`. The class is exposed
+ * Implementation detail of [aui::Titlebar]; create titlebars with `aui::Titlebar {} += { ... }`. The class is exposed
  * only to be used in ASS selectors (`t<ATitlebar>()`) and for hit-testing in AWindow.
  */
 class API_AUI_VIEWS ATitlebar : public AViewContainer {
@@ -168,7 +173,9 @@ public:
      * @return WindowTitle inside this titlebar, if any.
      */
     [[nodiscard]]
-    AWindowTitle* windowTitle() const noexcept { return mWindowTitle; }
+    AWindowTitle* windowTitle() const noexcept {
+        return mWindowTitle;
+    }
 
 private:
     explicit ATitlebar(_<AView> contents);
@@ -183,16 +190,16 @@ private:
     _<AWindowControls> mEnd;
     friend class AWindow;
     friend class AWindowTitle;
-    friend struct declarative::Titlebar;
+    friend _<ATitlebar> aui::makeTitlebar(_<AView> content);
 };
 
-namespace declarative {
+namespace aui {
 /**
  * @brief Titlebar of the window which contents extend into the titlebar area (AWindow::Init::DecorationExtended).
  * @ingroup views
  * @details
  * Titlebar is the AUI's equivalent of GtkWindowHandle + AdwHeaderBar. It lays out as
- * `Horizontal { window controls (start), contents (expanding), window controls (end) }`. Its height is the maximum of
+ * a row with window controls at either side and expanding contents in the middle. Its height is the maximum of
  * the contents' height and the window controls' height, so making the titlebar higher is as simple as putting a taller
  * view in it.
  *
@@ -200,27 +207,32 @@ namespace declarative {
  * `.override-title-dragging` ASS class, moves the window; double click maximizes/restores it.
  *
  * ```cpp
- * setContents(Stacked {
+ * using namespace aui;
+ * setContents(Stacked {} += {
  *     content,
- *     Vertical {
- *         Titlebar { Horizontal { Label { "My app" } } },
+ *     Vertical { .modifier = ass::Expanding {} } += {
+ *         Titlebar {} += {
+ *             Label { .text = "My app" },
+ *         },
  *         SpacerExpanding {},
  *     },
  * });
  * ```
  *
+ * <!-- aui:component aui.views/src/AUI/View/ATitlebar.h Titlebar_component -->
+ *
  * @specificto{android,ios,web} Titlebar just displays its contents; it does not drag the window and does not have
  * window controls.
  */
+/// [Titlebar_component]
 struct Titlebar {
-    /**
-     * @brief Contents of the titlebar. Defaults to [declarative::WindowTitle], so `Titlebar {}` looks like the
-     * titlebar the OS would draw.
-     */
-    _<AView> content = WindowTitle {}();
+    contract::In<Modifier> modifier;
 
-    _<AView> operator()() {
-        return aui::ptr::manage_shared(new ATitlebar(std::move(content)));
+    static _<ATitlebar> render(Titlebar p, Children content = {}) {
+        auto contents = content.empty() ? _<AView>(WindowTitle {}) : singleContent(std::move(content));
+        auto view = makeTitlebar(std::move(contents));
+        return aui::withModifier(std::move(view), std::move(p.modifier));
     }
 };
-}   // namespace declarative
+/// [Titlebar_component]
+}   // namespace aui

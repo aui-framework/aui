@@ -15,7 +15,9 @@
 
 #pragma once
 
+#include <AUI/Common/AOptional.h>
 #include <AUI/Image/IDrawable.h>
+#include <AUI/Url/AUrl.h>
 #include <AUI/Util/Declarative/Containers.h>
 #include <AUI/Util/Declarative/Contracts.h>
 #include "AView.h"
@@ -48,9 +50,11 @@
  * When applying ass::BackgroundImage, do not pass url to it, it's redundant for ADrawableView and would cause a debug
  * error.
  *
- * ## API surface
+ * ## Build an icon for your UI kit
  *
- * <!-- aui:steal_documentation declarative::Icon -->
+ * Copy `aui::Icon` to implement a project-specific resource lookup or to select an image from reactive state.
+ *
+ * <!-- aui:component aui.views/src/AUI/View/ADrawableView.h Icon_component -->
  */
 class API_AUI_VIEWS ADrawableView : public AView {
 public:
@@ -137,7 +141,8 @@ struct Icon : aui::ui_building::view<ADrawableIconView> {
      * @brief Icon that shows a drawable, possibly reactive.
      */
     Icon(contract::In<_<IDrawable>> drawable) : aui::ui_building::view<ADrawableIconView>() {
-        drawable.bindTo((*this)()->drawable().assignment());
+        auto view = (*this)();
+        std::move(drawable).bindTo(AUI_SLOT(view)::setDrawable);
     }
 
 private:
@@ -153,3 +158,28 @@ private:
     }
 };
 }   // namespace declarative
+
+namespace aui {
+/**
+ * @brief An icon loaded from a URL or drawn from a provided drawable.
+ */
+/// [Icon_component]
+struct Icon {
+    contract::In<Modifier> modifier;
+    AOptional<contract::In<AUrl>> url;
+    contract::In<_<IDrawable>> drawable = _<IDrawable> {};
+
+    static _<ADrawableIconView> render(Icon p) {
+        auto view = _new<ADrawableIconView>();
+        if (p.url) {
+            std::move(*p.url).bindTo(view, [target = view.get()](const AUrl& url) {
+                target->setDrawable(IDrawable::fromUrl(url));
+            });
+        } else {
+            std::move(p.drawable).bindTo(AUI_SLOT(view)::setDrawable);
+        }
+        return aui::withModifier(std::move(view), std::move(p.modifier));
+    }
+};
+/// [Icon_component]
+}   // namespace aui

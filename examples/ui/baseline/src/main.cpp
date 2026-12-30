@@ -11,6 +11,7 @@
 #include <AUI/Platform/Entry.h>
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Util/UIBuildingHelpers.h>
+#include <AUI/Util/Declarative/Component.h>
 #include <AUI/View/AButton.h>
 #include <AUI/View/AGroupBox.h>
 #include "AUI/View/AText.h"
@@ -20,22 +21,31 @@
 #include "AUI/View/ASpacerFixed.h"
 
 using namespace ass;
-using namespace declarative;
+using namespace aui;
 
 class MainWindow : public AWindow {
 public:
     MainWindow() : AWindow("Button", 600_dp, 300_dp) {
-        setContents(Vertical {
-          AText::fromString("Baselines of all views below must be on the same line."),
-          Horizontal {
-            Label { "Label" },
-            AText::fromString("Text"),
-            Button { Label { "Button" } },
-            Button { Horizontal { Icon { ":img/logo.svg" }, SpacerFixed { 2_dp }, Label { "Button" } } },
-            _new<ATextField>() AUI_LET { it->setText("Text field"); },
-            _new<ATextArea>() AUI_LET { it->setText("Text area"); },
-          },
-        });
+        setContents(
+            Vertical {} += {
+              AText::fromString("Baselines of all views below must be on the same line."),
+              Horizontal {} += {
+                Label { .text = "Label" },
+                AText::fromString("Text"),
+                Button {} += {
+                  Label { .text = "Button" },
+                },
+                Button {} += {
+                  Horizontal {} += {
+                    Icon { .url = ":img/logo.svg" },
+                    SpacerFixed { .space = 2_dp },
+                    Label { .text = "Button" },
+                  },
+                },
+                TextField { .text = "Text field" },
+                _new<ATextArea>() AUI_LET { it->setText("Text area"); },
+              },
+            });
     }
 };
 

@@ -30,33 +30,17 @@ def handle_autorefs(markdown: str, page : Page, files: Files):
             title = f"`{title}`"
         return f"[{title}]({entry.url})"
 
-    def tokenize():
-        iterator = iter(markdown)
-        for i in iterator:
-            match i:
-                case '`':
-                    i = next(iterator)
-                    if i == '`':
-                        i = next(iterator)
-                        if i == '`':
-                            yield '```'
-                        else:
-                            yield '`'
-                            yield '`'
-                            yield i
-                    else:
-                        yield '`'
-                        yield i
-                case _:
-                    yield i
-
     def parse():
-        iterator = iter(tokenize())
-        state_code = False
+        # A backtick in a C++ comment inside a fenced example must not end the code block.
+        iterator = iter(re.findall(r"```|`|.", markdown, re.DOTALL))
+        state_code = None
         for i in iterator:
-            if i == '```' or i == '`':
+            if i in ("```", "`"):
+                if not state_code:
+                    state_code = i
+                elif state_code == i:
+                    state_code = None
                 yield i
-                state_code = not state_code
             elif not state_code and i == '[':
                 link_first_part = ''
                 for i in iterator:

@@ -37,8 +37,6 @@
  * group of radio buttons, only one radio button at a time can be checked thus checking another radio button in a group
  * causes to switch off the previous one.
  *
- * <!-- aui:steal_documentation declarative::RadioButton -->
- *
  * ## Create a basic radio button
  *
  * The following code snippet renders a list of radio buttons:
@@ -61,11 +59,12 @@
  *
  * ![](imgs/Screenshot_20250929_075357.png)
  *
- * ## Styling
+ * ## Build a radio button for your UI kit
  *
- * Both `ARadioButton` and `ARadioButton::Circle` are exposed only for styling purposes.
+ * Copy the component and keep the selected option in a project property. You can then change the presentation
+ * and update that property in the way your application requires.
  *
- * <!-- aui:snippet aui.views/src/AUI/ASS/AStylesheet.cpp ARadioButton -->
+ * <!-- aui:component aui.views/src/AUI/View/ARadioButton.h RadioButton_component -->
  */
 class API_AUI_VIEWS ARadioButton
   : public AViewContainerBase {
@@ -117,7 +116,7 @@ public:
 
         void uncheckAll() {
             for (auto& b : mButtons) {
-                b.second->setChecked(false);
+                b.second->checked() = false;
             }
             mSelectedId = -1;
         }
@@ -162,7 +161,7 @@ struct RadioButton {
      * @details
      * Called when user activates the button.
      */
-    contract::Slot<> onClick;
+    std::function<void()> onClick;
 
     /**
      * @brief View associated with the radio button.
@@ -178,3 +177,25 @@ struct RadioButton {
     API_AUI_VIEWS _<AView> operator()();
 };
 }   // namespace declarative
+
+namespace aui {
+/**
+ * @brief A radio button driven by an input value and a selection handler.
+ */
+/// [RadioButton_component]
+struct RadioButton {
+    contract::In<Modifier> modifier;
+    contract::In<bool> checked = false;
+    std::function<void()> onClick;
+
+    static _<ARadioButton> render(RadioButton p, Children content = {}) {
+        auto radio = _new<ARadioButton>(singleContent(std::move(content)));
+        std::move(p.checked).bindTo(AUI_SLOT(radio->circle()->checked)::setValue);
+        if (p.onClick) {
+            AObject::connect(radio->clicked, AObject::GENERIC_OBSERVER, std::move(p.onClick));
+        }
+        return aui::withModifier(std::move(radio), std::move(p.modifier));
+    }
+};
+/// [RadioButton_component]
+}   // namespace aui

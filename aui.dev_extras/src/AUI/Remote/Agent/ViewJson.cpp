@@ -35,7 +35,16 @@ const AVector<_<AView>>& childrenOf(const _<AView>& view) {
     return none;
 }
 
-AString typeName(const _<AView>& view) { return AReflect::name(view.get()); }
+AString typeName(const _<AView>& view) {
+    // Preserve the wire names used by saved remote queries.
+    if (aui::isButtonSurface(*view)) {
+        return "AButton";
+    }
+    if (typeid(*view.get()) == typeid(AAbstractTextField)) {
+        return "ATextField";
+    }
+    return AReflect::name(view.get());
+}
 
 AString textOf(const _<AView>& view) {
     if (auto stringable = dynamic_cast<const IStringable*>(view.get())) {
@@ -60,17 +69,19 @@ AString labelOf(const _<AView>& view) {
 }
 
 AString interactiveRole(const _<AView>& view) {
-    if (!isVisible(view) || !*view->enabled()) {
+    if (view->getVisibilityRecursive() != Visibility::VISIBLE || !*view->enabled()) {
         return {};
     }
-    if (dynamic_cast<ADropdownList*>(view.get())) return "dropdown";   // before AButton, it is derived from it
-    if (dynamic_cast<AButton*>(view.get())) return "button";
+    if (dynamic_cast<ADropdownList*>(view.get())) return "dropdown";
+    if (aui::isButtonSurface(*view)) return "button";
     if (dynamic_cast<ACheckBox*>(view.get())) return "checkbox";
     if (dynamic_cast<ARadioButton*>(view.get())) return "radiobutton";
     if (dynamic_cast<AAbstractTextField*>(view.get())) return "textbox";
     // AView::capturesFocus is true for any view, labels and spacers included, and says nothing about the input it takes
     if (view->handlesNonMouseNavigation()) return "focusable";
-    if (view->clicked.hasOutgoingConnections() || view->clickedButton.hasOutgoingConnections()) return "clickable";
+    if (view->hasClickModifier() || view->clicked.hasOutgoingConnections() || view->clickedButton.hasOutgoingConnections()) {
+        return "clickable";
+    }
     return {};
 }
 
@@ -94,7 +105,7 @@ AJson geometry(const _<AView>& view) {
     };
 }
 
-bool isVisible(const _<AView>& view) { return view->getVisibilityRecursive() == Visibility::VISIBLE; }
+bool isVisible(const _<AView>& view) { return bool(view->getVisibilityRecursive() & Visibility::FLAG_RENDER_NEEDED); }
 
 AJson describe(RefTable& refs, const _<AView>& view) {
     AJson node {

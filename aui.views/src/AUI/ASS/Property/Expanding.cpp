@@ -16,9 +16,23 @@
 #include "Expanding.h"
 
 
-void ass::prop::Property<ass::Expanding>::applyFor(AView* view) {
+void ass::legacy::Property<ass::Expanding>::applyFor(AView* view) {
     view->setExpanding({
                                mInfo.expandingX.orDefault(view->getExpandingHorizontal()),
                                mInfo.expandingY.orDefault(view->getExpandingVertical()),
     });
 }
+
+namespace ass {
+Modifier operator|(Modifier thiz, Expanding value) {
+    using enum detail::ModifierFields::Field;
+    const auto fields = detail::ModifierFields::axes(EXPANDING_X, EXPANDING_Y, value.expandingX, value.expandingY);
+    thiz.then(fields, [value](AView& view) {
+        view.setExpanding({
+            value.expandingX.orDefault(view.getExpandingHorizontal()),
+            value.expandingY.orDefault(view.getExpandingVertical()),
+        });
+    });
+    return thiz;
+}
+}   // namespace ass

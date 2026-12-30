@@ -182,19 +182,19 @@ struct AWindowControlsInsets {
  *
  * ## Titlebar of Extended and Borderless windows
  *
- * [declarative::Titlebar] is a view you place into the window contents yourself; it is not created by the window. It is both a
+ * [aui::Titlebar] is a view you place into the window contents yourself; it is not created by the window. It is both a
  * *drag handle* and a *layout container for the titlebar contents*. What it does depends on the decoration:
  *
  * | | `DecorationExtended` | `DecorationBorderless` |
  * |---|---|---|
  * | Drags the window | yes | yes |
  * | Double click maximizes/restores | yes | yes |
- * | Window controls (close, minimize, maximize) | yes: native or drawn by AUI, according to `buttons` | no, [declarative::Titlebar] is just your contents |
+ * | Window controls (close, minimize, maximize) | yes: native or drawn by AUI, according to `buttons` | no, [aui::Titlebar] is just your contents |
  * | Space reserved for native controls | yes ([AWindow::windowControlsInsets]) | no, zero |
  *
- * Without [declarative::Titlebar] a Borderless window can't be moved by the user at all, and an Extended window has no draggable area.
+ * Without [aui::Titlebar] a Borderless window can't be moved by the user at all, and an Extended window has no draggable area.
  *
- * What can be put into [declarative::Titlebar] of a Borderless window: any view. Contents are laid out horizontally, the first and
+ * What can be put into [aui::Titlebar] of a Borderless window: any view. Contents are laid out horizontally, the first and
  * only child stretches over the full width. Put a label for a plain caption, or a `Horizontal` with a logo, title, search
  * field, tool buttons and so on:
  *
@@ -205,27 +205,32 @@ struct AWindowControlsInsets {
  *     .height = 300_dp,
  *     .decoration = AWindow::Init::DecorationBorderless {},
  * });
- * w->setContents(Vertical {
- *     // an opaque caption strip: the window is dragged by it
- *     Titlebar { Label { "Drag me" } AUI_OVERRIDE_STYLE { Padding { 4_dp } } },
- *     Centered { Label { "Window contents" } } AUI_LET { it->setExpanding(); },
+ * using namespace aui;
+ * w->setContents(Vertical {} += {
+ *     Titlebar {} += {
+ *         Label { .modifier = ass::Padding { 4_dp }, .text = "Drag me" },
+ *     },
+ *     Centered { .modifier = ass::Expanding {} } += {
+ *         Label { .text = "Window contents" },
+ *     },
  * });
  * w->show();
  * ```
  *
  * Nothing is drawn by the window itself, so everything about the look (background, height, padding, border) is up to you
- * and set by ASS on [declarative::Titlebar] or its contents. Interactive views inside the titlebar work as usual: buttons
- * ([AButton]) and views with `.override-title-dragging` ASS class are not drag areas, everything else under [declarative::Titlebar]
+ * and set by ASS on [aui::Titlebar] or its contents. Interactive views inside the titlebar work as usual: buttons
+ * ([AButton]) and views with `.override-title-dragging` ASS class are not drag areas, everything else under [aui::Titlebar]
  * (labels, spacers, empty space, text fields included) starts window dragging.
  *
- * With `DecorationExtended` the window contents extend under the system titlebar, so [declarative::Titlebar] is typically overlaid on
+ * With `DecorationExtended` the window contents extend under the system titlebar, so [aui::Titlebar] is typically overlaid on
  * top of the contents (see [example](custom-window-titlebar-blur.md) for a complete example with a blurred backdrop):
  *
  * ```cpp
- * setContents(Stacked {
+ * using namespace aui;
+ * setContents(Stacked {} += {
  *     content,
- *     Vertical {
- *         Titlebar { Horizontal { Label { "My app" } } },
+ *     Vertical { .modifier = ass::Expanding {} } += {
+ *         Titlebar {} += { Label { .text = "My app" }, },
  *         SpacerExpanding {},
  *     },
  * });
@@ -233,46 +238,49 @@ struct AWindowControlsInsets {
  *
  * ### Window title inside the titlebar
  *
- * You don't have to imitate the title of each OS yourself. Put [declarative::WindowTitle] into
- * [declarative::Titlebar] (`Titlebar {}` without contents contains it) to mark where the title is, and the OS draws it
+ * You don't have to imitate the title of each OS yourself. Put [aui::WindowTitle] into
+ * [aui::Titlebar] (`Titlebar {}` without contents contains it) to mark where the title is, and the OS draws it
  * there, the same way it does in its own titlebars, wherever it can:
  *
  * | | Who draws the title | Where |
  * |---|---|---|
- * | macOS | AppKit (the native title) | centered over the window horizontally, centered in [declarative::Titlebar] vertically |
- * | Linux GTK/adw | GTK (the native header bar title) | like in a header bar: centered over the window while it fits into [declarative::WindowTitle], otherwise shifted into it |
+ * | macOS | AppKit (the native title) | centered over the window horizontally, centered in [aui::Titlebar] vertically |
+ * | Linux GTK/adw | GTK (the native header bar title) | like in a header bar: centered over the window while it fits into [aui::WindowTitle], otherwise shifted into it |
  * | Windows | AUI: DWM does not draw the caption text of windows with the extended client area | left-aligned label |
  * | Linux X11, Borderless windows | AUI | centered label |
  *
  * The native title follows the system font, color and the inactive window look. It is drawn over the window contents,
- * so neither ASS nor other views can affect it; it is shown only while [declarative::WindowTitle] is present (see
+ * so neither ASS nor other views can affect it; it is shown only while [aui::WindowTitle] is present (see
  * `AWindow::hasNativeWindowTitle`). Where AUI draws the title, style it with `t<AWindowTitle>()`.
  *
  * The result looks like an ordinary titlebar, but you control its background and can place your own views around
  * the title:
  *
  * ```cpp
- * setContents(Stacked {
+ * using namespace aui;
+ * setContents(Stacked {} += {
  *     content,
- *     Vertical {
- *         Titlebar {},   // looks like the OS titlebar
+ *     Vertical { .modifier = ass::Expanding {} } += {
+ *         Titlebar {},
  *         SpacerExpanding {},
  *     },
  * });
  * ```
  *
  * The window is the single source of truth for the title: `AWindow::title` is a property; the native title is the
- * window title itself, and the AUI-drawn [declarative::WindowTitle] is bound to it. Change the title with `AWindow::setTitle` (or `title() = ...`), and the
+ * window title itself, and the AUI-drawn [aui::WindowTitle] is bound to it. Change the title with `AWindow::setTitle` (or `title() = ...`), and the
  * taskbar, window switcher and the title in your titlebar update together. Do not duplicate the title in a `Label`
  * with a string literal. If you need a label of your own (for example, with a prefix), bind it to the property:
  *
  * ```cpp
- * Titlebar {
- *     Horizontal {
- *         Icon { ":img/logo.svg" },
- *         Label { .text = AUI_REACT("{} - Editor"_format(*window->title())) },
+ * using namespace aui;
+ * auto weakWindow = window.weak();
+ * Titlebar {} += {
+ *     Horizontal {} += {
+ *         Icon { .url = ":img/logo.svg" },
+ *         Label { .text = AUI_REACT("{} - Editor"_format(*weakWindow.lock()->title())) },
  *     },
- * }
+ * };
  * ```
  *
  * If you don't need contents in the titlebar area at all, use `DecorationDefault`: the OS draws the titlebar
@@ -280,7 +288,7 @@ struct AWindowControlsInsets {
  *
  * ### What Titlebar is and how its size is determined
  *
- * [declarative::Titlebar] is not just a handle: it is a `Horizontal { window controls (start), contents, window controls (end) }`
+ * [aui::Titlebar] is not just a handle: it is a `Horizontal { window controls (start), contents, window controls (end) }`
  * container which stretches horizontally over the whole width of its parent. Its size is not set by the window or the
  * platform, it is regular AUI layout:
  *
@@ -289,7 +297,7 @@ struct AWindowControlsInsets {
  *   `AWindow::windowControlsInsets` or AUI-drawn buttons height). To make the titlebar taller, put a taller view or
  *   padding into it. In a Borderless window it is just the height of the contents.
  *
- * The rectangle occupied by [declarative::Titlebar] after layout is what the window treats as the caption area: it is used for
+ * The rectangle occupied by [aui::Titlebar] after layout is what the window treats as the caption area: it is used for
  * dragging and, on macOS and GTK, to vertically center the native window controls inside it.
  *
  * `AWindow::windowControlsInsets` is a property reporting the space occupied by native window controls (traffic lights on
@@ -383,8 +391,8 @@ struct AWindowControlsInsets {
  * | | Windows | macOS | Linux GTK/adw | Linux X11 | Android, iOS, web |
  * |---|---|---|---|---|---|
  * | `Default` buttons | window style bits; disabled close is greyed | style mask | `decoration-layout` of the header bar | Motif hints (window manager may ignore) | ignored |
- * | `Extended` window controls | drawn by AUI, hit-tested natively (snap layouts) | native traffic lights, aligned to [declarative::Titlebar] | native `GtkWindowControls` | drawn by AUI | none |
- * | `Extended` title ([declarative::WindowTitle]) | drawn by AUI | native, aligned to [declarative::Titlebar] vertically | native header bar title | drawn by AUI | drawn by AUI |
+ * | `Extended` window controls | drawn by AUI, hit-tested natively (snap layouts) | native traffic lights, aligned to [aui::Titlebar] | native `GtkWindowControls` | drawn by AUI | none |
+ * | `Extended` title ([aui::WindowTitle]) | drawn by AUI | native, aligned to [aui::Titlebar] vertically | native header bar title | drawn by AUI | drawn by AUI |
  * | `Borderless` shadow | DWM frame | system shadow | CSD shadow | **not available**, `shadow` is ignored | ignored |
  * | `parent` | owner window | child window | transient | transient | ignored |
  * | `modal` | parent is disabled | parent ignores input | `gtk_window_set_modal` | `_NET_WM_STATE_MODAL`, parent ignores input | ignored |
@@ -465,7 +473,7 @@ public:
             Buttons buttons = Buttons {};
 
             /**
-             * @brief Whether [declarative::Titlebar] draws the application icon (see `AWindow::windowIcon`) before
+             * @brief Whether [aui::Titlebar] draws the application icon (see `AWindow::windowIcon`) before
              *        its contents, the way a Windows titlebar does.
              * @details
              * Nothing is shown if the window has no icon.
@@ -590,7 +598,7 @@ public:
      * @brief Window title: shown by the OS in the titlebar, taskbar, window switcher and so on.
      * @details
      * The window is the single source of truth for its title. To display the title inside the window (in a
-     * [declarative::Titlebar] of an Extended or Borderless window), use [declarative::WindowTitle] or bind a label to
+     * [aui::Titlebar] of an Extended or Borderless window), use [aui::WindowTitle] or bind a label to
      * this property:
      *
      * ```cpp
@@ -648,7 +656,7 @@ public:
      * is the OS' one (`AWindow::Init::DecorationDefault`) or there is none (`AWindow::Init::DecorationBorderless`): the OS
      * (or you) already positions the content below the titlebar.
      *
-     * For `AWindow::Init::DecorationExtended`, `top` is the height of `AWindow::windowControlsInsets`; [declarative::Titlebar]
+     * For `AWindow::Init::DecorationExtended`, `top` is the height of `AWindow::windowControlsInsets`; [aui::Titlebar]
      * lives inside that strip. Use `AWindow::windowControlsInsets` when you need to know which corners of the strip are
      * occupied, since the controls take a corner of it, not the whole strip.
      *
@@ -665,7 +673,7 @@ public:
 
     /**
      * @return true if the platform draws the title text of `AWindow::Init::DecorationExtended` window itself, over
-     * [declarative::WindowTitle] placed into [declarative::Titlebar]. True on macOS and Linux GTK/adw.
+     * [aui::WindowTitle] placed into [aui::Titlebar]. True on macOS and Linux GTK/adw.
      */
     [[nodiscard]]
     bool hasNativeWindowTitle() const;
@@ -681,7 +689,7 @@ public:
     bool isCaptionAt(const glm::ivec2& pos);
 
     /**
-     * @brief Registers the titlebar of this window. Called by ATitlebar (implementation of [declarative::Titlebar]).
+     * @brief Registers the titlebar of this window. Called by ATitlebar (implementation of [aui::Titlebar]).
      */
     void setTitlebar(ATitlebar* titlebar) noexcept { mTitlebar = titlebar; }
 
@@ -690,7 +698,7 @@ public:
 
     /**
      * @return icon of the window: the one set by `AWindow::setIcon`, or the `MAINICON` resource of the executable. Used
-     * to draw the icon in [declarative::Titlebar].
+     * to draw the icon in [aui::Titlebar].
      * @specificto{windows} Null on the other platforms.
      */
     [[nodiscard]]

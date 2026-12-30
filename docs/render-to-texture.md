@@ -25,3 +25,22 @@ spins infinitely so it always highlighted.
 
 When enabled, gradually grays out pixel areas that were copied from previous frame. That is, redrawn views would appear
 bright and saturated and views that didn't requested repaint become grayed out.
+
+Enable **Highlight redraw requests** in Devtools and click **Count** in this example.
+The text changes each time you click.
+
+```cpp
+#include <AUI/View/AButton.h>
+#include <AUI/View/ALabel.h>
+
+_<AView> redrawDemo() {
+    using namespace aui;
+    auto count = _new<AProperty<int>>(0);
+    return Vertical {} += {
+        Label { .text = AUI_REACT("Count: {}"_format(**count)) },
+        Button { .onClick = [count] { *count += 1; } } += {
+            Label { .text = "Count" },
+        },
+    };
+}
+```

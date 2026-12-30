@@ -11,15 +11,13 @@
 
 #pragma once
 
-#include "AView.h"
-#include "AUI/Common/AString.h"
-#include "AUI/Render/IRenderer.h"
-#include "AUI/Layout/AHorizontalLayout.h"
-#include "ALabel.h"
-#include "AViewContainer.h"
-#include "AUI/ASS/Selector/AAssSelector.h"
-#include "AUI/Layout/AStackedLayout.h"
 #include <AUI/Util/Declarative/Containers.h>
+
+namespace aui {
+/** Create a transparent, clickable container. A default surface also handles Enter in its host window. */
+API_AUI_VIEWS _<AViewContainer> buttonSurface(bool isDefault = false);
+
+[[nodiscard]] API_AUI_VIEWS bool isButtonSurface(const AView& view) noexcept;
 
 /**
  * ---
@@ -33,45 +31,37 @@
  *
  * @ingroup views_actions
  * @details
- * Button is a fundamental view which can be pushed to make some action.
+ * ## Build your own Button
  *
- * <figure markdown="span">
- * ![](imgs/AButton.gif)
- * <figcaption>The button view being pressed.</figcaption>
- * </figure>
+ * Start with `aui::Button`. Copy this implementation into your UI kit when you need project-specific
+ * attributes or behavior. Change the namespace and keep using the other AUI components alongside it.
  *
- * Button is styled with background, box shadow, and a border that highlights on hover. When pushed, the shadow
- * disappears, making an illusion of pressing.
+ * <!-- aui:component aui.views/src/AUI/View/AButton.h Button_component -->
  *
- * Button can be made default. In such case, it is colored to user's accent color, making it stand out. Also, when the
- * user presses ++enter++, the button is pushed automatically.
+ * This version adds a gradient, hover feedback and a ripple on press.
  *
- * Button usually contains text only, but in practice any view can be put in it.
+ * <!-- aui:snippet examples/ui/design_system/Button.h projectButton -->
  *
- * Starting from AUI 8.0.0, AButton itself does not render text; instead, it's a styled container, which is populated
- * with any views by the user, i.e., ALabel. AButton used to have
- * Qt-like methods for customization like `setIcon`, but now a modern approach takes place, which allows extensive
- * options of customization.
+ * <!-- aui:snippet examples/ui/design_system/src/main.cpp projectButtonUse -->
  *
- * AButton supports both [retained and immediate modes](retained_immediate_ui.md).
+ * Use `aui::buttonSurface()` for an unstyled hit target. It receives clicks over the whole rectangle,
+ * including transparent padding. Pass `true` for a default button activated by ++enter++ in its window.
+ * The `.button` and `.default-button` classes below select AUI's visuals. Replace them with your own
+ * modifier chain when building a project-specific button.
  *
- * ## API surface
+ * ## Keyboard behavior
  *
- * <!-- aui:steal_documentation declarative::Button -->
+ * ++tab++ moves between visible, enabled text editors. A button surface does not insert a tab stop.
+ * Set `.isDefault = true` on one button to handle ++enter++ while the button is attached, visible and enabled.
+ * Setting the `.default-button` style class alone changes the appearance without installing a keyboard shortcut.
+ *
+ * <!-- aui:index_alias AButton -->
  *
  * ## Button with a lambda handler
  *
  * This button executes the lambda upon click.
  *
  * <!-- aui:snippet examples/ui/button1/src/main.cpp AButton_example -->
- *
- * ![](imgs/Screenshot_20250715_091801.png)
- *
- * ## Button with a signal-slot handler
- *
- * This button executes the member function upon click.
- *
- * <!-- aui:snippet examples/ui/button2/src/main.cpp AButton_example -->
  *
  * ![](imgs/Screenshot_20250715_091801.png)
  *
@@ -98,133 +88,32 @@
  *
  * ## Styling a button
  *
- * AButton is styled as follows:
+ * AUI's button rules use these selectors:
  *
  * <!-- aui:snippet aui.views/src/AUI/ASS/AStylesheet.cpp AButton -->
  */
-class API_AUI_VIEWS AButton : public AViewContainer {
-public:
-    AButton();
-
-    /**
-     * @brief Inflates a label with a text.
-     * @details
-     * !!! failure "Deprecated"
-     *
-     *     Left for compatibility.
-     *
-     * This setter would override any of existing content within button.
-     */
-    explicit AButton(AString text) {
-        setText(std::move(text));
-    }
-
-    /**
-     * @brief Inflates a label with a text.
-     * @details
-     *
-     * !!! failure "Deprecated"
-     *
-     *     Left for compatibility.
-     *
-     * This setter would override any of existing content within button.
-     */
-    void setText(AString text);
-
-    virtual ~AButton() = default;
-
-    [[nodiscard]]
-    bool isDefault() const noexcept {
-        return mDefault;
-    }
-
-    void setDefault(bool isDefault = true);
-
-    bool consumesClick(const glm::ivec2& pos) override;
-
-signals:
-    emits<bool> defaultState;
-    emits<> becameDefault;
-    emits<> noLongerDefault;
-
-private:
-    AFieldSignalEmitter<bool> mDefault = AFieldSignalEmitter<bool>(defaultState, becameDefault, noLongerDefault);
-};
-
-namespace declarative {
-
-/// [declarative_example]
-
-/**
- * <!-- aui:no_dedicated_page -->
- */
+/// [Button_component]
 struct Button {
-    /**
-     * @brief Content of the button.
-     * @details
-     * Can be any view, i.e., `Label` to display text.
-     */
-    _<AView> content;
-
-    /**
-     * @brief Handler for button click event.
-     * @details
-     * Called when user activates the button.
-     */
-    contract::Slot<> onClick;
-
-    /**
-     * @brief Determines if the button is default.
-     * @details
-     * Default buttons are colored with user's accent color and respond to ++enter++ key.
-     */
+    contract::In<Modifier> modifier;
+    std::function<void()> onClick;
     bool isDefault = false;
 
-    _<AButton> operator()() {
-        auto button = _new<AButton>();
-        onClick.bindTo(button->clicked);
-        if (isDefault) {
-            button->setDefault();
+    static _<AViewContainer> render(Button p, Children content = {}) {
+        auto button = buttonSurface(p.isDefault);
+        button->addAssName(".button");
+        if (p.isDefault) {
+            button->addAssName(".default-button");
         }
-        button->setContents(Centered { std::move(content) });
-        return button;
+        if (p.onClick) {
+            AObject::connect(button->clicked, AObject::GENERIC_OBSERVER, std::move(p.onClick));
+        }
+        if (!content.empty()) {
+            button->setContents(Centered {} += {
+                singleContent(std::move(content)),
+            });
+        }
+        return withModifier(std::move(button), std::move(p.modifier));
     }
 };
-/// [declarative_example]
-}   // namespace declarative
-
-namespace ass::button {
-struct Default : IAssSubSelector {
-private:
-    _unique<IAssSubSelector> mWrapped;
-
-    public:
-        template<typename T>
-        Default(T value): mWrapped(new T(std::move(value))) {}
-
-
-        bool isPossiblyApplicable(AView* view) override {
-            return mWrapped->isPossiblyApplicable(view) && dynamic_cast<AButton*>(view);
-        }
-
-        bool isStateApplicable(AView* view) override {
-            if (!mWrapped->isStateApplicable(view))
-                return false;
-
-            if (auto c = dynamic_cast<AButton*>(view)) {
-                return c->isDefault();
-            }
-            return false;
-        }
-
-        void setupConnections(AView* view, const _<AAssHelper>& helper) override {
-            IAssSubSelector::setupConnections(view, helper);
-            mWrapped->setupConnections(view, helper);
-
-            if (auto c = dynamic_cast<AButton*>(view)) {
-                c->defaultState.clearAllOutgoingConnectionsWith(helper.get());
-                AObject::connect(c->defaultState, AUI_SLOT(helper)::onInvalidateStateAss);
-            }
-        }
-    };
-}
+/// [Button_component]
+}   // namespace aui

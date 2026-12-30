@@ -17,7 +17,7 @@
 #include "AUI/Util/UIBuildingHelpers.h"
 
 using namespace ass;
-using namespace declarative;
+using namespace aui;
 
 namespace {
 constexpr unsigned INSET = 30;
@@ -89,12 +89,13 @@ protected:
 };
 
 TEST_F(UIOpenGLScreenshotTest, HasWindowResolutionAndContent) {
-    mWindow->setContents(Stacked {
-      _new<AView>() AUI_OVERRIDE_STYLE {
-        BackgroundSolid { AColor::RED },
-        Expanding(),
-      },
-    });
+    mWindow->setContents(
+        Stacked {} += {
+            _new<AView>() AUI_OVERRIDE_STYLE {
+                    BackgroundSolid { AColor::RED },
+                    Expanding(),
+                },
+        });
     mWindow->redraw();
 
     auto image = mWindow->getRenderingContext()->makeScreenshot();
@@ -111,16 +112,17 @@ TEST_F(UIOpenGLScreenshotTest, HasWindowResolutionAndContent) {
 
 TEST_F(UIOpenGLScreenshotTest, IsTopDown) {
     // red top half, blue bottom half
-    mWindow->setContents(Vertical {
-      _new<AView>() AUI_OVERRIDE_STYLE {
-        BackgroundSolid { AColor::RED },
-        Expanding(),
-      },
-      _new<AView>() AUI_OVERRIDE_STYLE {
-        BackgroundSolid { AColor::BLUE },
-        Expanding(),
-      },
-    });
+    mWindow->setContents(
+        Vertical {} += {
+            _new<AView>() AUI_OVERRIDE_STYLE {
+                    BackgroundSolid { AColor::RED },
+                    Expanding(),
+                },
+            _new<AView>() AUI_OVERRIDE_STYLE {
+                    BackgroundSolid { AColor::BLUE },
+                    Expanding(),
+                },
+        });
     mWindow->redraw();
 
     auto image = mWindow->getRenderingContext()->makeScreenshot();
@@ -130,12 +132,13 @@ TEST_F(UIOpenGLScreenshotTest, IsTopDown) {
 }
 
 TEST_F(UIOpenGLScreenshotTest, DoesNotDisturbRendering) {
-    mWindow->setContents(Stacked {
-      _new<AView>() AUI_OVERRIDE_STYLE {
-        BackgroundSolid { AColor::GREEN },
-        Expanding(),
-      },
-    });
+    mWindow->setContents(
+        Stacked {} += {
+            _new<AView>() AUI_OVERRIDE_STYLE {
+                    BackgroundSolid { AColor::GREEN },
+                    Expanding(),
+                },
+        });
     mWindow->redraw();
     auto first = mWindow->getRenderingContext()->makeScreenshot();
     mWindow->redraw();

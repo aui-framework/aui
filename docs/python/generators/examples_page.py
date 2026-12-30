@@ -166,6 +166,17 @@ def gen_pages():
             with mkdocs_gen_files.open(f"{id}.md", "w") as fos:
                 with io.open(page_path, 'r', encoding='utf-8') as fis:
                     contents = fis.read()
+                    # Keep screenshots next to their README on GitHub and namespace them on the docs site.
+                    for image in (page_path.parent / "imgs").glob("*"):
+                        if not image.is_file():
+                            continue
+                        relative = f"imgs/{image.name}"
+                        if f"]({relative})" not in contents:
+                            continue
+                        destination = f"imgs/examples/{id}/{image.name}"
+                        with mkdocs_gen_files.open(destination, "wb") as target:
+                            target.write(image.read_bytes())
+                        contents = contents.replace(f"]({relative})", f"]({destination})")
                     print(contents, file=fos, end='')
 
                     if not example['srcs']:
@@ -180,16 +191,10 @@ def gen_pages():
                         extension = common.determine_extension(f)
 
                         print(f'```{extension} linenums="1"', file=fos)
-                        def skip_license(iterator):
-                            if "/*" in next(iterator):
-                                for line in iterator:
-                                    if "*/" in line:
-                                        break
-
-                            for line in iterator:
-                                yield line
-
-                        for line in skip_license(iter(f.read_text().splitlines())):
+                        source = f.read_text(encoding="utf-8-sig")
+                        if source.lstrip().startswith("/*") and "SPDX-License-Identifier" in source.split("*/", 1)[0]:
+                            source = source.split("*/", 1)[1].lstrip("\n")
+                        for line in source.splitlines():
                             print(f'{line}', file=fos)
                         print(f'```', file=fos)
 

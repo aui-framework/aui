@@ -30,7 +30,7 @@ The following test checks that the label stays hidden until the button is clicke
 To check something that has no assertion (a state of a view), cast the view and use the GTest macros:
 
 ```cpp
-auto field = _cast<ATextField>(By::name("#username").one());
+auto field = _cast<AAbstractTextField>(By::name("#username").one());
 ASSERT_TRUE(field);
 EXPECT_EQ(field->getText(), "Steve");
 ```
@@ -62,7 +62,7 @@ way to check if something is scrolled out of an area:
 `isParentOf(view)` passes for the matched views that contain `view` somewhere inside.
 
 ```cpp
-By::type<AScrollArea>().check(isParentOf(label));
+By::name(".scroll-area").check(isParentOf(label));
 ```
 
 ## Negation
@@ -70,7 +70,7 @@ By::type<AScrollArea>().check(isParentOf(label));
 `uitest::impl::not$(assertion)` inverts an assertion. It lives in the `impl` namespace, but it is the way to say "not":
 
 ```cpp
-By::text("Content").check(uitest::impl::not$(isTopAboveTopOf(By::type<AScrollArea>())));
+By::text("Content").check(uitest::impl::not$(isTopAboveTopOf(By::name(".scroll-area"))));
 ```
 
 ## Colors
@@ -85,7 +85,7 @@ messages than a bare `false`:
 
 <!-- aui:snippet aui.uitests/tests/UITextFieldTest.cpp custom_assertion -->
 
-Use it as `By::type<ATextField>().check(selectionMatches(0, 5))`.
+Use it as `By::type<AAbstractTextField>().check(selectionMatches(0, 5))`.
 
 By default, an assertion is evaluated on visible views only. If it should see invisible ones (like `notVisible()`
 does), add `using IGNORE_VISIBILITY = std::true_type;` to the assertion type.

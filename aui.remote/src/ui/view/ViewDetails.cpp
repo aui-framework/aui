@@ -11,7 +11,8 @@
 
 #include "network/ViewTree.h"
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 using namespace aui_remote;
 
 namespace {
@@ -24,13 +25,13 @@ AString valueText(const AJson& value) {
 }
 
 _<AView> row(const AString& name, const AString& value) {
-    return Horizontal {
-        Label { name } AUI_OVERRIDE_STYLE { Opacity { 0.6f }, MinSize { 96_dp, {} } },
-        Label { value },
-    } AUI_OVERRIDE_STYLE { LayoutSpacing { 8_dp } };
+    return Horizontal { .modifier = LayoutSpacing { 8_dp } } += {
+        Label { .modifier = Modifier {} | Opacity { 0.6f } | MinSize { 96_dp, {} }, .text = name },
+        Label { .text = value },
+    };
 }
 
-_<AView> title(AString text) { return Label { std::move(text) } AUI_OVERRIDE_STYLE { FontSize { 14_pt } }; }
+_<AView> title(AString text) { return Label { .modifier = FontSize { 14_pt }, .text = std::move(text) }; }
 
 AString boxText(const std::array<int, 4>& fields) {
     // AUI's order is (top, right, bottom, left), as in CSS
@@ -40,9 +41,9 @@ AString boxText(const std::array<int, 4>& fields) {
 _<AView> propertiesView(const ViewDetailsModel& model) {
     AVector<_<AView>> views;
     if (!model.propertiesError.empty()) {
-        views << (Label { model.propertiesError } AUI_OVERRIDE_STYLE { TextColor { AColor::RED } });
+        views << (Label { .modifier = TextColor { AColor::RED }, .text = model.propertiesError });
     } else if (!model.properties) {
-        views << (Label { "Loading properties..." } AUI_OVERRIDE_STYLE { Opacity { 0.6f } });
+        views << (Label { .modifier = Opacity { 0.6f }, .text = "Loading properties..." });
     } else {
         for (const char* key : { "enabled", "focused", "role" }) {
             if (auto v = model.properties->containsOpt(key)) {
@@ -50,23 +51,26 @@ _<AView> propertiesView(const ViewDetailsModel& model) {
             }
         }
         if (auto inspector = model.properties->containsOpt("inspector"); inspector && inspector->isObject()) {
-            views << (Label { "Inspector" } AUI_OVERRIDE_STYLE { FontSize { 11_pt }, Margin { 4_dp, 0, 0, 0 } });
+            views << (Label {
+                .modifier = Modifier {} | FontSize { 11_pt } | Margin { 4_dp, 0, 0, 0 }, .text = "Inspector" });
             for (const auto& [name, value] : inspector->asObject()) {
                 views << row(name, valueText(value));
             }
         }
     }
-    auto result = Vertical {} AUI_OVERRIDE_STYLE { LayoutSpacing { 2_dp }, Margin { 8_dp, 0, 0, 0 } };
+    auto result = makeView(Vertical { .modifier = Modifier {} | LayoutSpacing { 2_dp } | Margin { 8_dp, 0, 0, 0 } });
     result->setViews(std::move(views));
     return result;
 }
 
 _<AView> content(const ViewDetailsModel& model) {
-    auto result = Vertical::Expanding {} AUI_OVERRIDE_STYLE { LayoutSpacing { 2_dp }, Padding { 4_dp } };
+    auto result =
+        makeView(Vertical { .modifier = Modifier {} | Expanding {} | LayoutSpacing { 2_dp } | Padding { 4_dp } });
     if (model.ref.empty()) {
-        result->setViews({ AText::fromString("Hover a view in the tree to see its box model, click it to see the "
-                                             "details. Hold CTRL over the frame to pick a view.")
-                               AUI_OVERRIDE_STYLE { Opacity { 0.6f } } });
+        result->setViews(
+            { AText::fromString(
+                  "Hover a view in the tree to see its box model, click it to see the "
+                  "details. Hold CTRL over the frame to pick a view.") AUI_OVERRIDE_STYLE { Opacity { 0.6f } } });
         return result;
     }
     const auto& fields = model.fields;
@@ -78,10 +82,12 @@ _<AView> content(const ViewDetailsModel& model) {
 
     AVector<_<AView>> views {
         title(ViewTree::prettyName(fields)),
-        Horizontal {
-          Label { model.ref },
-          Button { Label { "Copy" }, [ref = model.ref] { AClipboard::copyToClipboard(ref); } },
-        } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
+        Horizontal { .modifier = LayoutSpacing { 4_dp } } += {
+            Label { .text = model.ref },
+            Button { .onClick = [ref = model.ref] { AClipboard::copyToClipboard(ref); } } += {
+                Label { .text = "Copy" },
+            },
+        },
         row("Position", "{}, {} (in parent {}, {})"_format(box.position.x, box.position.y, field("x"), field("y"))),
         row("Size", "{}x{}"_format(box.size.x, box.size.y)),
         row("Padding", boxText(box.padding)),
@@ -102,9 +108,7 @@ _<AView> content(const ViewDetailsModel& model) {
 }   // namespace
 
 _<AView> viewDetails(_<AProperty<ViewDetailsModel>> model) {
-    return Stacked {
-        AScrollArea::Builder()
-            .withContents(experimental::Dynamic { AUI_REACT(content(**model)) } AUI_OVERRIDE_STYLE { Expanding() })
-            .build() AUI_LET { it->setExpanding(); },
+    return ScrollArea {} += {
+        Dynamic { .modifier = Expanding {}, .content = AUI_REACT(content(**model)) },
     };
 }

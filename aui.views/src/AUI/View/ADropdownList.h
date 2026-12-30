@@ -44,7 +44,7 @@
  *
  * The model can be replaced later with `setModel`. Like any other view, the list can be disabled with `setDisabled()`.
  */
-class API_AUI_VIEWS ADropdownList: public AButton {
+class API_AUI_VIEWS ADropdownList: public AViewContainer {
 private:
     _<IListModel<AString>> mModel;
     int mSelectionId = 0;
@@ -79,6 +79,7 @@ public:
     }
 
     void setModel(const _<IListModel<AString>>& model);
+    bool consumesClick(const glm::ivec2&) override { return true; }
     void render(ARenderContext context) override;
 
     [[nodiscard]] int getSelectionId() const {

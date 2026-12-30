@@ -17,6 +17,7 @@
 
 #include <AUI/Util/AMetric.h>
 #include "IProperty.h"
+#include <AUI/Util/Declarative/Modifier.h>
 #include "AUI/Common/IStringable.h"
 
 namespace ass {
@@ -27,9 +28,28 @@ namespace ass {
      */
     struct FontSize {
         AMetric size;
+
+        [[nodiscard]] detail::ModifierFields modifierFields() const {
+            return detail::ModifierFields::FONT_SIZE;
+        }
+        API_AUI_VIEWS void apply(AView& view) const;
     };
 
-    namespace prop {
+    API_AUI_VIEWS Modifier operator|(Modifier thiz, FontSize value);
+
+    /** Additional advance per character, applied to both measurement and drawing. */
+    struct LetterSpacing {
+        AMetric spacing;
+
+        [[nodiscard]] detail::ModifierFields modifierFields() const {
+            return detail::ModifierFields::LETTER_SPACING;
+        }
+        API_AUI_VIEWS void apply(AView& view) const;
+    };
+
+    API_AUI_VIEWS Modifier operator|(Modifier thiz, LetterSpacing value);
+
+    namespace legacy {
         template<>
         struct API_AUI_VIEWS Property<FontSize>: IPropertyBase, IStringable {
         private:

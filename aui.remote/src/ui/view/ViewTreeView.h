@@ -51,7 +51,8 @@ private:
     friend class Item;
 
     _<const aui_remote::ViewTree> mTree;
-    _<AScrollArea> mScroll;
+    _<AViewContainer> mScroll;
+    _<aui::AScrollAreaState> mScrollState;
     _<AViewContainer> mContent;
     _<Item> mRoot;
     std::unordered_map<std::string, _<Item>> mItems;

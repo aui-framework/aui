@@ -178,50 +178,22 @@ already. Your IDE should pick up it without further configuration.
 
 ### Always Use Trailing Comma in Initializer Lists
 
-When it comes to `clang-format` there's one an unobvious feature when using AUI's DSL. Consider the example:
+Use a trailing comma after the last child of each container. This tells clang-format to put each child
+on its own line and keeps diffs small when you add or reorder children.
 
-=== "With Trailing Comma"
-    
-    ```cpp
-    setContents(Vertical {
-      Label { "Up" },
-      Label { "Down" },
+```cpp
+setContents(
+    Vertical {} += {
+        GroupBox { .title = Label { .text = "View" } } += {
+            Label { .text = "Up" },
+            Label { .text = "Down" },
+        },
     });
-    ```
-    
-=== "Without Trailing Comma"
-    
-    ```cpp
-    setContents(Vertical {
-      Label { "Up" },
-      Label { "Down" }
-    });
-    ```
+```
 
-See the difference? The second example lacks one comma. If we try to trigger `clang-format`
-(<kbd>ALT</kbd>+<kbd>CTRL</kbd>+<kbd>L</kbd> in **CLion**), we'll get the following results (assuming AUI's
-[".clang-format"](#CLANG_FORMAT)):
-
-=== "With Trailing Comma"
-     
-    ```cpp
-    setContents(Vertical {
-      Label { "Up" },
-      Label { "Down" },
-    });
-    ```
-
-=== "Without Trailing Comma"
-    
-    ```cpp
-    setContents(Vertical {
-      Label { "Up" }, Label { "Down" } });
-    ```
-
-The first example left as is (correct), the second example formatted confusingly.
-
-When using any kind of AUI's DSL with initializer lists please always use trailing comma. Not only it helps with
-reordering, git diffs, etc..., but also `.clang-format` makes proper formatting for lists with trailing commas.
+AUI sets `ColumnLimit: 0` and `BreakBeforeBinaryOperators: All` to keep `+= {` together in nested
+containers. Keep lines within 120 columns manually. For long component headers, put each attribute
+on its own line and add a trailing comma after the last one.
 
 ### Use clang-format off/on
 

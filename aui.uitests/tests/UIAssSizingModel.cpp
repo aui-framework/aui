@@ -36,31 +36,35 @@ TEST_F(UIAssSizingModel, AllBoxesAreIdential) {
     // `FixedSize` will always acquire the specified size, `MinSize` specifies the minimum size that can potentially
     // grow further, and `MaxSize` restricts [EXPANDING] by specified size.
     // AUI_DOCS_CODE_BEGIN
-    using namespace declarative;
+    using namespace aui;
     using namespace ass;
 
     static auto testView = [] {
-        return Centered {
-            Label { "all boxes should be equal" } AUI_OVERRIDE_STYLE {
-                  Border { 1_px, AColor::BLACK },
-                  Margin { 0 },
-                  Padding { 0 },
-                  Expanding {},
-                },
-        } << ".test";
+        return (Centered {} += {
+                  Label { .text = "all boxes should be equal" } AUI_OVERRIDE_STYLE {
+                        Border { 1_px, AColor::BLACK },
+                        Margin { 0 },
+                        Padding { 0 },
+                        Expanding {},
+                      },
+                })
+               << ".test";
     };
 
-    mTestWindow->setContents(Vertical {
-      Centered {
-        testView() AUI_OVERRIDE_STYLE { Padding { 10_dp }, Border { 1_px, AColor::BLACK }, FixedSize { 200_dp, {} } },
-      },
-      Centered {
-        testView() AUI_OVERRIDE_STYLE { Padding { 10_dp }, Border { 1_px, AColor::BLACK }, MinSize { 200_dp, {} } },
-      },
-      Centered {
-        testView() AUI_OVERRIDE_STYLE { Padding { 10_dp }, Border { 1_px, AColor::BLACK }, MaxSize { 200_dp, {} }, Expanding {} },
-      },
-    });
+    mTestWindow->setContents(
+        Vertical {} += {
+          Centered {} += {
+            testView()
+                AUI_OVERRIDE_STYLE { Padding { 10_dp }, Border { 1_px, AColor::BLACK }, FixedSize { 200_dp, {} } },
+          },
+          Centered {} += {
+            testView() AUI_OVERRIDE_STYLE { Padding { 10_dp }, Border { 1_px, AColor::BLACK }, MinSize { 200_dp, {} } },
+          },
+          Centered {} += {
+            testView()
+                AUI_OVERRIDE_STYLE { Padding { 10_dp }, Border { 1_px, AColor::BLACK }, MaxSize { 200_dp, {} }, Expanding {} },
+          },
+        });
     // AUI_DOCS_CODE_END
     auto selector = By::name(".test");
     selector.check(sameWidth(), "width is not the same").check(sameHeight(), "height is not the same");

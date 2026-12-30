@@ -13,9 +13,10 @@
 
 #include "IProperty.h"
 #include <AUI/Enum/Visibility.h> // defined here
+#include <AUI/Util/Declarative/Modifier.h>
 #include "AUI/Common/IStringable.h"
 
-namespace ass::prop {
+namespace ass::legacy {
     template<>
     struct API_AUI_VIEWS Property<Visibility>: IPropertyBase, IStringable {
     private:
@@ -37,4 +38,9 @@ namespace ass::prop {
             return "Visibility({})"_format(mInfo);
         }
     };
-}
+
+    }   // namespace ass::legacy
+
+    namespace ass {
+    API_AUI_VIEWS Modifier operator|(Modifier thiz, Visibility value);
+    }

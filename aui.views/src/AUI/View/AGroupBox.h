@@ -11,46 +11,74 @@
 
 #pragma once
 
-#include <AUI/View/AViewContainer.h>
+#include <AUI/ASS/Property/Expanding.h>
+#include <AUI/ASS/Property/Overflow.h>
 #include <AUI/Util/Declarative/Containers.h>
+#include <AUI/View/ACheckBox.h>
+
+namespace aui {
+/** A container that cuts the title's rectangle out of its children's clipping mask. */
+API_AUI_VIEWS _<AViewContainer> groupBoxFrame(_<AView> title);
 
 /**
- * @brief A titled frame
+ * ---
+ * title: Group box
+ * ---
  *
- * ![](imgs/views/AGroupBox.png)
- *
+ * @brief A titled frame around related controls.
  * @ingroup views_containment
  * @details
- * Group box provides a frame and a customizable title on top.
+ * ![](imgs/views/AGroupBox.png)
  *
- * If the title is a checkbox then it's checked state used to enable/disable the elements of this group box.
+ * Use a label for a static title. A check box title enables or disables the contents while the title
+ * itself remains interactive.
  *
- * Frame of the groupbox can be customized by `".agroupbox-inner"` class as like the title is customized by
- * `".agroupbox-title"` class.
+ * <!-- aui:snippet aui.views/tests/AGroupBoxTest.cpp checkBoxTitle -->
  *
- * Frame of the groupbox is not drawn under the title; this behaviour can be overridden by the Overflow::VISIBLE style
- * rule applied for `".agroupbox-inner"`.
+ * ## Build a group box for your UI kit
  *
- * Title is done by hacking the vertical layout and forcing the frame top side to the center of the title view.
+ * Copy this component to change the title, layout or behavior. The frame clips its children around
+ * the title, so put the border on the inner view. Keep the title outside that frame.
+ *
+ * <!-- aui:index_alias AGroupBox -->
+ * <!-- aui:component aui.views/src/AUI/View/AGroupBox.h GroupBox_component -->
  */
-class API_AUI_VIEWS AGroupBox : public AViewContainerBase {
-public:
-    AGroupBox(_<AView> titleView, _<AView> contentView);
+/// [GroupBox_component]
+struct GroupBox {
+    contract::In<Modifier> modifier;
+    _<AView> title;
 
-private:
-    _<AView> mTitle;
-    _<AView> mContent;
-    _<AView> mFrame;
+    static _<AViewContainer> render(GroupBox p, Children content = {}) {
+        auto title = p.title ? std::move(p.title) : _new<AView>();
+        auto heading = Horizontal {} += {
+            title,
+        };
+        heading->addAssName(".agroupbox-title");
 
-    void updateCheckboxState(bool checked);
+        auto body = singleContent(std::move(content));
+        body->setExpanding();
+        auto inner = Vertical { .modifier = ass::Expanding {} } += {
+            std::move(body),
+        };
+        inner->addAssName(".agroupbox-inner");
+        auto frame = groupBoxFrame(title);
+        frame->setContents(Vertical {} += {
+            std::move(inner),
+        });
+        frame->setModifier(Modifier {} | ass::Expanding {} | AOverflow::HIDDEN);
+        if (auto checkbox = _cast<ACheckBox>(title)) {
+            AObject::connect(checkbox->checked(), AUI_SLOT(frame)::setEnabled);
+        } else if (auto box = _cast<ACheckBox::Box>(title)) {
+            AObject::connect(box->checked, AUI_SLOT(frame)::setEnabled);
+        }
+
+        auto group = Vertical { .modifier = std::move(p.modifier) } += {
+            std::move(heading),
+            std::move(frame),
+        };
+        group->addAssName(".agroupbox");
+        return group;
+    }
 };
-
-namespace declarative {
-/**
- * @declarativeformof{AGroupBox}
- */
-struct GroupBox : aui::ui_building::view<AGroupBox> {
-    GroupBox(_<AView> titleView, _<AView> contentView)
-        : aui::ui_building::view<AGroupBox>(std::move(titleView), std::move(contentView)) {}
-};
-}   // namespace declarative
+/// [GroupBox_component]
+}   // namespace aui

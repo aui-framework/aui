@@ -15,10 +15,11 @@
 ACheckBox::ACheckBox(_<AView> content)
 {
     mBox = _new<ACheckBox::Box>();
-    setContents(declarative::Horizontal {
-      declarative::Centered { mBox },
-      std::move(content),
-    });
+    setContents(
+        aui::Horizontal {} += {
+          aui::Centered {} += { mBox },
+          std::move(content),
+        });
 
     // legacy behavior
     connect(clicked, [this]() {
@@ -31,14 +32,8 @@ ACheckBox::Box::Box() {
 }
 
 _<AView> declarative::CheckBox::operator()() {
-    auto checkbox = _new<ACheckBox>(std::move(content));
-    checkbox->clicked.clearAllOutgoingConnectionsWith(checkbox); // removes default legacy behavior
-    AObject::connect(checkbox->clicked, checkbox, [&checkbox = *checkbox]() {
-        AUI_EMIT_FOREIGN(checkbox.box(), userCheckedChange, !checkbox.box()->checked);
-    });
-    checked.bindTo(checkbox->box()->checked.assignment());
-    onCheckedChange.bindTo(checkbox->box()->userCheckedChange);
-    return checkbox;
+    return aui::CheckBox::render(
+        { .checked = std::move(checked), .onCheckedChange = std::move(onCheckedChange) }, { std::move(content) });
 }
 
 IInspectable::DebugInspectorInfo ACheckBox::debugInspectorInfo() {

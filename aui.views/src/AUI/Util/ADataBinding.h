@@ -66,19 +66,6 @@ public:
     }
 };
 
-template<aui::derived_from<AViewContainer> Container>
-struct [[deprecated("test")]] ADataBindingDefault<Container, _<AView>> {
-    static void setup(const _<AViewContainer>& container) {}
-    static auto property(const _<AViewContainer>& container) {
-        return ASlotDef {
-            container.get(),
-            [&container = *container](const _<AView>& viewToInflate) {
-                ALayoutInflater::inflate(container, viewToInflate);
-            },
-        };
-    }
-};
-
 template <typename Model>
 class ADataBinding;
 
@@ -149,7 +136,7 @@ public:
  *
  * <p>Example:</p>
  * ```cpp
- * _new<ATextField>() && dataBinding(&User::username)
+ * aui::makeView(aui::TextField {}) && dataBinding(&User::username)
  * ```
  * <p>This code will bind ATextField with username field in the User model.</p>
  *
@@ -157,44 +144,50 @@ public:
  * <img src="https://github.com/aui-framework/aui/raw/master/docs/imgs/Screenshot_20230705_173329.png">
  * <img src="https://github.com/aui-framework/aui/raw/master/docs/imgs/Recording_20230705_at_17.51.14.gif">
  * ```cpp
- * class MyWindow: public AWindow {
+ * #include <AUI/Util/ADataBinding.h>
+ * #include <AUI/View/AButton.h>
+ * #include <AUI/View/ALabel.h>
+ * #include <AUI/Platform/AWindow.h>
+ *
+ * class MyWindow : public AWindow {
  * public:
- *     MyWindow(): AWindow("Test") {
+ *     MyWindow() : AWindow("Test") {
+ *         using namespace aui;
  *
  *         struct Model {
  *             int value = 0;
  *         };
  *
- *         auto data = _new<ADataBinding<Model>>(Model{});
- *
- *         data->addObserver(&Model::value, [](int v) {
- *             ALogger::info("Debug") << "New value: " << v;
+ *         auto data = _new<ADataBinding<Model>>(Model {});
+ *         auto value = makeView(Label { .text = "0" });
+ *         data->addObserver(&Model::value, [value](int v) {
+ *             value->setText("{}"_format(v));
  *         });
  *
- *         setContents(Centered {
- *             Vertical {
- *                 Label { } AUI_LET {
- *                     data->addObserver(&Model::value, [it](int v) {
- *                         it->setText("{}"_format(v));
- *                     });
- *                 },
- *                 Horizontal{
- *                     Button{"+"}.clicked(this, [data] {
+ *         setContents(Centered {} += {
+ *             Vertical {} += {
+ *                 std::move(value),
+ *                 Horizontal {} += {
+ *                     Button { .onClick = [data] {
  *                         data->getEditableModel().value += 1;
  *                         data->notifyUpdate();
- *                     }),
- *                     Button{"-"}.clicked(this, [data] {
+ *                     } } += {
+ *                         Label { .text = "+" },
+ *                     },
+ *                     Button { .onClick = [data] {
  *                         data->getEditableModel().value -= 1;
  *                         data->notifyUpdate();
- *                     }),
+ *                     } } += {
+ *                         Label { .text = "-" },
+ *                     },
  *                 },
- *             }
+ *             },
  *         });
  *     }
  * };
  * ```
- * <p>Here, we use getEditableModel() in order to change data in our model and notifyUpdate() to notify.</p>
- * <p>Also, we use [AUI_LET] construction to define custom format for label.</p>
+ *
+ * Use `getEditableModel()` to change the value and `notifyUpdate()` to refresh observers.
  *
  */
 template <typename Model>
@@ -248,7 +241,7 @@ public:
      *   AString text;
      * };
      * auto model = _new<ADataBinding<Model>>(Model{});
-     * _new<ALabel>() && model(&Model::text, [](ALabel& view, const AString& data) {
+     * aui::makeView(aui::Label {}) && model(&Model::text, [](ALabel& view, const AString& data) {
      *    view.setText(data);
      * });
      * ```
@@ -509,11 +502,6 @@ inline const _<Object>& operator&(const _<Object>& object, Connectable&& binding
     aui::tuple_visitor<
         typename AAnySignalOrPropertyTraits<std::decay_t<Connectable>>::args>::for_each_all([&]<typename... T>() {
         using Binding = ADataBindingDefault<std::decay_t<Object>, std::decay_t<T>...>;
-        static_assert(
-            requires { { Binding::property(object) } -> AAnyProperty; } ||
-                requires { { Binding::property(object) } -> aui::derived_from<ASlotDefBase>; },
-            "ADataBindingDefault is required to have property() function to return any property or slot def; either "
-            "define proper ADataBindingDefault specialization or explicitly specify the destination property.");
         static_assert(
             requires { { Binding::setup(object) }; },
             "ADataBindingDefault is required to have setup(const _<Object>&) function; either define proper "

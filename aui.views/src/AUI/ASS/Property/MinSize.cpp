@@ -15,9 +15,20 @@
 
 #include "MinSize.h"
 
-void ass::prop::Property<ass::MinSize>::applyFor(AView* view) {
-    view->setMinSize({
-                               mInfo.width ? mInfo.width->getValuePx() : view->getMinSize().x,
-                               mInfo.height ? mInfo.height->getValuePx() : view->getMinSize().y
-                       });
+void ass::legacy::Property<ass::MinSize>::applyFor(AView* view) {
+    mInfo.apply(*view);
 }
+
+namespace ass {
+void MinSize::apply(AView& view) const {
+    view.setMinSize({
+        width ? width->getValuePx() : view.getMinSize().x,
+        height ? height->getValuePx() : view.getMinSize().y
+    });
+}
+
+Modifier operator|(Modifier thiz, MinSize value) {
+    thiz.then(value.modifierFields(), [value](AView& view) { value.apply(view); });
+    return thiz;
+}
+}   // namespace ass

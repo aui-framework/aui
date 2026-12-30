@@ -18,6 +18,7 @@
 #include <AUI/Traits/values.h>
 #include <AUI/Common/IStringable.h>
 #include "IProperty.h"
+#include <AUI/Util/Declarative/Modifier.h>
 
 #if defined(FMT_VERSION) && (FMT_VERSION >= 100000)
 template <> struct fmt::formatter<aui::float_within_0_1> : fmt::formatter<float> {
@@ -37,9 +38,14 @@ namespace ass {
         aui::float_within_0_1 opacity;
 
         explicit Opacity(float opacity) : opacity(opacity) {}
+
+        [[nodiscard]] detail::ModifierFields modifierFields() const {
+            return detail::ModifierFields::OPACITY;
+        }
+        API_AUI_VIEWS void apply(AView& view) const;
     };
 
-    namespace prop {
+    namespace legacy {
         template<>
         struct API_AUI_VIEWS Property<Opacity>: IPropertyBase, IStringable {
         private:
@@ -62,4 +68,6 @@ namespace ass {
             }
         };
     }
+
+    API_AUI_VIEWS Modifier operator|(Modifier thiz, Opacity value);
 }

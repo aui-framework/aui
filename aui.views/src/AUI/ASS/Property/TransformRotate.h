@@ -18,6 +18,7 @@
 
 #include <AUI/Util/AAngleRadians.h>
 #include "IProperty.h"
+#include <AUI/Util/Declarative/Modifier.h>
 #include "AUI/Common/IStringable.h"
 
 #if defined(FMT_VERSION)
@@ -35,11 +36,14 @@ namespace ass {
      * @ingroup ass_properties
      */
     struct TransformRotate {
+        static constexpr bool IS_BACKGROUND = false;
+        API_AUI_VIEWS void draw(Modifier::RenderCtx ctx) const;
+
         AAngleRadians angle;
     };
 
 
-    namespace prop {
+    namespace legacy {
         template<>
         struct API_AUI_VIEWS Property<TransformRotate>: IPropertyBase, IStringable {
         private:
@@ -61,4 +65,6 @@ namespace ass {
             }
         };
     }
+
+    API_AUI_VIEWS Modifier operator|(Modifier thiz, TransformRotate value);
 }

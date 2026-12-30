@@ -25,7 +25,8 @@
 #include "AUI/Model/AListModel.h"
 #include "AUI/View/ANumberPicker.h"
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 
 class UIDataBindingTest : public testing::UITest {
 };
@@ -91,19 +92,23 @@ TEST_F(UIDataBindingTest, TextField1) {
     };
 
     auto user = aui::ptr::manage_shared(new User { .name = "Robert" });
-    auto tf = _new<ATextField>();
+    auto tf = aui::makeView(aui::TextField {});
     AObject::biConnect(user->name, tf->text());
     auto window = _new<AWindow>();
-    window->setContents(Centered { tf });
+    window->setContents(
+        Centered {} += {
+          tf,
+        });
     window->show();
     // AUI_DOCS_CODE_END
     // Or simpler:
     if constexpr (false) {
         // AUI_DOCS_CODE_BEGIN
         // ...
-        window->setContents(Centered {
-          tf && user->name,
-        });
+        window->setContents(
+            Centered {} += {
+              tf && user->name,
+            });
         // ...
         // AUI_DOCS_CODE_END
     }
@@ -178,7 +183,6 @@ TEST_F(UIDataBindingTest, Label_via_let) { // HEADER_H3
     // Use `AUI_LET` expression to connect the model's username property to the label's [text()](ALabel::text)
     // property.
     // AUI_DOCS_CODE_BEGIN
-    using namespace declarative;
 
     struct User {
         AProperty<AString> name;
@@ -189,23 +193,24 @@ TEST_F(UIDataBindingTest, Label_via_let) { // HEADER_H3
     class MyWindow: public AWindow {
     public:
         MyWindow(const _<User>& user) {
-            setContents(Centered {
-                _new<ALabel>() AUI_LET {
-                  // Data goes from left to right:
-                  // current value (pre fire) or changed event
-                  // goes to assignment operation of it->text()
-                  AObject::connect(user->name, it->text());
-                  //                ->  ->  ->  ->  ->
-                  // in other words, this connection is essentially the
-                  // same as
-                  // AObject::connect(user->name, AUI_SLOT(it)::setText);
-                  //
-                  // if you want user->name to be aware or it->text()
-                  // changes (i.e., if it were an editable view
-                  // like ATextField) use AObject::biConnect instead
-                  // (see "Bidirectional connection" sample).
-                },
-            });
+            setContents(
+                Centered {} += {
+                  _new<ALabel>() AUI_LET {
+                          // Data goes from left to right:
+                          // current value (pre fire) or changed event
+                          // goes to assignment operation of it->text()
+                          AObject::connect(user->name, [&it = *it](const AString& value) { it.text() = value; });
+                          //                ->  ->  ->  ->  ->
+                          // in other words, this connection is essentially the
+                          // same as
+                          // AObject::connect(user->name, AUI_SLOT(it)::setText);
+                          //
+                          // if you want user->name to be aware or it->text()
+                          // changes (i.e., if it were an editable view
+                          // like ATextField) use AObject::biConnect instead
+                          // (see "Bidirectional connection" sample).
+                      },
+                });
         }
     };
     _new<MyWindow>(user)->show();
@@ -237,7 +242,6 @@ TEST_F(UIDataBindingTest, Label_via_let) { // HEADER_H3
 
 TEST_F(UIDataBindingTest, Label_via_let_projection) { // HEADER_H3
     // It's fairly easy to define a projection because one-sided connection requires exactly one projection, obviously.
-    using namespace declarative;
 
     struct User {
         AProperty<AString> name;
@@ -248,18 +252,21 @@ TEST_F(UIDataBindingTest, Label_via_let_projection) { // HEADER_H3
     class MyWindow: public AWindow {
     public:
         MyWindow(const _<User>& user) {
-            setContents(Centered {
-              // AUI_DOCS_CODE_BEGIN
-              _new<ALabel>() AUI_LET {
-                  // Data goes from left to right:
-                  // current value (pre fire) or changed event
-                  // goes through projection (&AString::uppercase) first
-                  // then it goes to assignment operation of it->text()
-                  // property.
-                  AObject::connect(AUI_REACT(user->name->uppercase()), it->text());
-              },
-              // AUI_DOCS_CODE_END
-            });
+            setContents(
+                Centered {} += {
+                  // AUI_DOCS_CODE_BEGIN
+                  _new<ALabel>() AUI_LET {
+                          // Data goes from left to right:
+                          // current value (pre fire) or changed event
+                          // goes through projection (&AString::uppercase) first
+                          // then it goes to assignment operation of it->text()
+                          // property.
+                          AObject::connect(AUI_REACT(user->name->uppercase()), it, [&it = *it](const AString& value) {
+                              it.text() = value;
+                          });
+                      },
+                  // AUI_DOCS_CODE_END,
+                });
         }
     };
     _new<MyWindow>(user)->show();
@@ -297,7 +304,6 @@ TEST_F(UIDataBindingTest, Bidirectional_connection) { // HEADER_H3
     // For this example, let's use ATextField instead of ALabel as it's an editable view. In this case, we'd want to use
     // `AObject::biConnect` because we do want `user->name` to be aware of changes of the view.
 
-    using namespace declarative;
 
     struct User {
         AProperty<AString> name;
@@ -308,21 +314,22 @@ TEST_F(UIDataBindingTest, Bidirectional_connection) { // HEADER_H3
     class MyWindow: public AWindow {
     public:
         MyWindow(const _<User>& user) {
-            setContents(Centered {
-                // AUI_DOCS_CODE_BEGIN
-                _new<ATextField>() AUI_LET {
-                  // Data goes from left to right in the first place
-                  // (i.e., user->name current value overrides it->text())
-                  // if view's property gets changed (i.e., by user),
-                  // these changes reflect on model
-                  // as we requested biConnect here
+            setContents(
+                Centered {} += {
+                  // AUI_DOCS_CODE_BEGIN
+                  aui::makeView(aui::TextField {}) AUI_LET {
+                          // Data goes from left to right in the first place
+                          // (i.e., user->name current value overrides it->text())
+                          // if view's property gets changed (i.e., by user),
+                          // these changes reflect on model
+                          // as we requested biConnect here
 
-                  //                -> value + changes ->
-                  AObject::biConnect(user->name, it->text());
-                  //                <-  changes only   <-
-                },
-                // AUI_DOCS_CODE_END
-            });
+                          //                -> value + changes ->
+                          AObject::biConnect(user->name, it->text());
+                          //                <-  changes only   <-
+                      },
+                  // AUI_DOCS_CODE_END,
+                });
         }
     };
     _new<MyWindow>(user)->show();
@@ -332,7 +339,7 @@ TEST_F(UIDataBindingTest, Bidirectional_connection) { // HEADER_H3
     // ![](imgs/UIDataBindingTest.Declarative_bidirectional_connection_1.png)
     //
 
-    auto tf = _cast<ATextField>(By::type<ATextField>().one());
+    auto tf = _cast<AAbstractTextField>(By::type<AAbstractTextField>().one());
 
     //
     // Let's change the name programmatically:
@@ -379,7 +386,6 @@ AUI_ENUM_VALUES(Gender,
 // The example below is essentially the same as [UIDataBindingTest_Label_via_let] but uses declarative connection set up syntax.
 TEST_F(UIDataBindingTest, Label_via_declarative) { // HEADER_H3
     // AUI_DOCS_CODE_BEGIN
-    using namespace declarative;
     struct User {
         AProperty<AString> name;
     };
@@ -389,9 +395,10 @@ TEST_F(UIDataBindingTest, Label_via_declarative) { // HEADER_H3
     class MyWindow: public AWindow {
     public:
         MyWindow(const _<User>& user) {
-            setContents(Centered {
-              Label { AUI_REACT(user->name) },
-            });
+            setContents(
+                Centered {} += {
+                  Label { .text = AUI_REACT(user->name) },
+                });
         }
     };
     auto window = _new<MyWindow>(user);
@@ -428,177 +435,11 @@ TEST_F(UIDataBindingTest, Label_via_declarative) { // HEADER_H3
 
     // In this example, we've achieved the same intuitive behaviour of data binding of `user->name` (like in
     // [UIDataBindingTest_Label_via_let] example) but using declarative syntax.
-
-    {
-        auto l = Label {} & user->name > &ALabel::text;
-        EXPECT_EQ(l->text(), "World");
-    }
-}
-
-TEST_F(UIDataBindingTest, ADataBindingDefault_for_omitting_view_property) { // HEADER_H3
-    //
-    // !!! failure "Deprecated"
-    //
-    //     Use [declarative contracts](retained_immediate_ui.md) instead.
-    //
-    // In the previous example we have explicitly specified ALabel's property to connect with.
-    //
-    // One of notable features of declarative way (in comparison to procedural `AUI_LET` way) is that we can omit the view's
-    // property to connect with if such `ADataBindingDefault` specialization exist for the target view and the property
-    // type. Some views have already predefined such specialization for their underlying types. For instance, ALabel has
-    // such specialization:
-    //
-    // ```cpp
-    // /* PREDEFINED! You don't need to define it! This listing is an example */
-    // template<>
-    // struct ADataBindingDefault<ALabel, AString> {
-    // public:
-    //     static auto property(const _<ALabel>& view) { return view->text(); }
-    // };
-    // ```
-    //
-    // We can use this predefined specialization to omit the destination property:
-    using namespace declarative;
-    struct User {
-        AProperty<AString> name;
-    };
-
-    auto user = aui::ptr::manage_shared(new User { .name = "Roza" });
-
-    class MyWindow: public AWindow {
-    public:
-        MyWindow(const _<User>& user) {
-            setContents(Centered {
-                // AUI_DOCS_CODE_BEGIN
-                _new<ALabel>() & user->name
-                // AUI_DOCS_CODE_END
-            });
-        }
-    };
-    auto window = _new<MyWindow>(user);
-    window->show();
-
-    auto label = _cast<ALabel>(By::type<ALabel>().one());
-
-    EXPECT_EQ(user->name, "Roza");
-    EXPECT_EQ(label->text(), "Roza");
-
-    //
-    // Behaviour of such connection is equal to [UIDataBindingTest_Label_via_declarative]:
-    //
-    // ![](imgs/UIDataBindingTest.Label_via_declarative_1.png)
-    //
-
-    // Note that the label already displays the value stored in User.
-    //
-    // Let's change the name:
-    // AUI_DOCS_CODE_BEGIN
-    user->name = "Vasil";
-    // AUI_DOCS_CODE_END
-
-    EXPECT_EQ(user->name, "Vasil");
-    EXPECT_EQ(label->text(), "Vasil");
-    //
-    // ![](imgs/UIDataBindingTest.Label_via_declarative_2.png)
-    //
-
-    user->name = "World";
-    EXPECT_EQ(label->text(), "World");
-
-    // In this example, we've omitted the destination property of the connection while maintaining the same behaviour
-    // as in [UIDataBindingTest_Label_via_declarative].
-
-    {
-        auto l = Label {} & user->name;
-        EXPECT_EQ(l->text(), "World");
-    }
-}
-
-TEST_F(UIDataBindingTest, ADataBindingDefault_strong_type_propagation) { // HEADER_H3
-    using namespace declarative;
-
-    //
-    // !!! failure "Deprecated"
-    //
-    //     Use [declarative contracts](retained_immediate_ui.md) instead.
-    //
-    // Think of `ADataBindingDefault` as we're not only connecting properties to properties, but also creating a
-    // "property to view" relationship. This philosophy covers the following scenario.
-    //
-    // In AUI, there's aui::ranged_number template which stores valid value range right inside the type:
-    // AUI_DOCS_CODE_BEGIN
-    struct User {
-        AProperty<aui::ranged_number<int, 1, 99>> age;
-    };
-    // AUI_DOCS_CODE_END
-
-    //
-    // These strong types can be used to propagate their traits on views, i.e., ANumberPicker. When using declarative
-    // syntax, the property system calls `ADataBindingDefault::setup` to apply some extra traits of the bound value on
-    // the view. Here's an abstract on how `ANumberPicker` defines specialization of `ADataBingingDefault` with
-    // `aui::ranged_number`:
-    // ```cpp
-    // /* PREDEFINED! You don't need to define it! This listing is an example */
-    // template <aui::arithmetic UnderlyingType, auto min, auto max>
-    // struct ADataBindingDefault<ANumberPicker, aui::ranged_number<UnderlyingType, min, max>> {
-    // public:
-    //     static auto property(const _<ANumberPicker>& view) {
-    //         return view->value();
-    //     }
-    //     static void setup(const _<ANumberPicker>& view) {
-    //         view->setMin(aui::ranged_number<UnderlyingType, min, max>::MIN);
-    //         view->setMax(aui::ranged_number<UnderlyingType, min, max>::MAX);
-    //     }
-    //     // ...
-    // };
-    // ```
-    //
-    // As you can see, this specialization pulls the min and max values from `aui::ranged_number` type and sets them
-    // to `ANumberPicker`. This way `ANumberPicker` finds out the valid range of values by simply being bound to value
-    // that has constraints encoded inside its type.
-
-
-    auto user = aui::ptr::manage_shared(new User { .age = 18 });
-
-    class MyWindow: public AWindow {
-    public:
-        MyWindow(const _<User>& user) {
-            static constexpr auto& GENDERS = aui::enumerate::ALL_VALUES<Gender>;
-            setContents(Centered {
-              // AUI_DOCS_CODE_BEGIN
-              _new<ANumberPicker>() && user->age,
-              // AUI_DOCS_CODE_END
-              // !!! note
-              //
-              //     We're using `operator&&` here to set up bidirectional connection. For more info, go to
-              //     [UIDataBindingTest_Declarative_bidirectional_connection].
-              //
-            });
-        }
-    };
-    _new<MyWindow>(user)->show();
-    auto single = _new<ANumberPicker>() & user->age;
-    auto numberPicker = _cast<ANumberPicker>(By::type<ANumberPicker>().one());
-
-    //
-    // By creating this connection, we've done a little bit more. We've set ANumberPicker::setMin and
-    // ANumberPicker::setMax as well:
-    // AUI_DOCS_CODE_BEGIN
-    EXPECT_EQ(numberPicker->getMin(), 1);
-    EXPECT_EQ(numberPicker->getMax(), 99);
-    // AUI_DOCS_CODE_END
-
-    EXPECT_EQ(single->getMin(), 1);
-    EXPECT_EQ(single->getMax(), 99);
-    //
-    // This example demonstrates how to use declarative binding to propagate strong types. `aui::ranged_number`
-    // propagates its constraints on `ANumberPicker` thanks to `ADataBindingDefault` specialization.
 }
 
 TEST_F(UIDataBindingTest, Label_via_declarative_projection) { // HEADER_H3
     // We can use projections in the same way as with `AUI_LET`.
     // AUI_DOCS_CODE_BEGIN
-    using namespace declarative;
     struct User {
         AProperty<AString> name;
     };
@@ -608,9 +449,10 @@ TEST_F(UIDataBindingTest, Label_via_declarative_projection) { // HEADER_H3
     class MyWindow: public AWindow {
     public:
         MyWindow(const _<User>& user) {
-            setContents(Centered {
-                Label { AUI_REACT(user->name->uppercase()) },
-            });
+            setContents(
+                Centered {} += {
+                  Label { .text = AUI_REACT(user->name->uppercase()) },
+                });
         }
     };
     auto window = _new<MyWindow>(user);
@@ -637,68 +479,7 @@ TEST_F(UIDataBindingTest, Label_via_declarative_projection) { // HEADER_H3
     EXPECT_EQ(label->text(), "WORLD");
 }
 
-TEST_F(UIDataBindingTest, Declarative_custom_slot1) {
-    using namespace declarative;
-    struct User {
-        AProperty<AString> name;
-    };
-
-    auto user = aui::ptr::manage_shared(new User { .name = "Roza" });
-
-    class MyWindow: public AWindow {
-    public:
-        MyWindow(const _<User>& user) {
-            _<ALabel> label;
-            setContents(Centered {
-                _new<ALabel>() & user->name > [](ALabel& label, const AString& s) {
-                  label.setText("custom slot! {}"_format(s));
-                }
-            });
-        }
-    };
-    auto window = _new<MyWindow>(user);
-    window->show();
-    window->setScalingParams({ .scalingFactor = 2.f });
-    auto label = _cast<ALabel>(By::type<ALabel>().one());
-    user->name = "Vasil";
-
-    EXPECT_EQ(user->name, "Vasil");
-    EXPECT_EQ(label->text(), "custom slot! Vasil");
-    user->name = "World";
-    EXPECT_EQ(label->text(), "custom slot! World");
-}
-
-TEST_F(UIDataBindingTest, Declarative_custom_slot2) {
-    using namespace declarative;
-    struct User {
-        AProperty<AString> name;
-    };
-
-    auto user = aui::ptr::manage_shared(new User { .name = "Roza" });
-
-    class MyWindow: public AWindow {
-    public:
-        MyWindow(const _<User>& user) {
-            _<ALabel> label;
-            setContents(Centered {
-                _new<ALabel>() & user->name > &ALabel::setText
-            });
-        }
-    };
-    auto window = _new<MyWindow>(user);
-    window->show();
-    window->setScalingParams({ .scalingFactor = 2.f });
-    auto label = _cast<ALabel>(By::type<ALabel>().one());
-    user->name = "Vasil";
-
-    EXPECT_EQ(user->name, "Vasil");
-    EXPECT_EQ(label->text(), "Vasil");
-    user->name = "World";
-    EXPECT_EQ(label->text(), "World");
-}
-
 TEST_F(UIDataBindingTest, Declarative_custom_slot3) {
-    using namespace declarative;
     struct User {
         AProperty<AString> name;
     };
@@ -709,11 +490,14 @@ TEST_F(UIDataBindingTest, Declarative_custom_slot3) {
     public:
         MyWindow(const _<User>& user) {
             _<ALabel> label;
-            setContents(Centered {
-              _new<ALabel>() AUI_LET {
-                  AObject::connect(user->name, it, [&it = *it](const AString& s) { it.setVisible(s != "hide"); });
-              },
-            });
+            setContents(
+                Centered {} += {
+                  _new<ALabel>() AUI_LET {
+                          AObject::connect(user->name, it, [&it = *it](const AString& s) {
+                              it.setVisible(s != "hide");
+                          });
+                      },
+                });
         }
     };
     auto window = _new<MyWindow>(user);
@@ -734,7 +518,6 @@ TEST_F(UIDataBindingTest, Declarative_bidirectional_connection) { // HEADER_H3
     // In some cases, you might want to use property-to-property as it's bidirectional. It's used for populating view
     // from model and obtaining data from view back to the model.
 
-    using namespace declarative;
 
     struct User {
         AProperty<AString> name;
@@ -745,11 +528,12 @@ TEST_F(UIDataBindingTest, Declarative_bidirectional_connection) { // HEADER_H3
     class MyWindow: public AWindow {
     public:
         MyWindow(const _<User>& user) {
-            setContents(Centered {
-              // AUI_DOCS_CODE_BEGIN
-              _new<ATextField>() && user->name
-              // AUI_DOCS_CODE_END
-            });
+            setContents(
+                Centered {} += {
+                  // AUI_DOCS_CODE_BEGIN
+                  aui::makeView(aui::TextField {}) && user->name
+                  // AUI_DOCS_CODE_END,
+                });
         }
     };
     auto window = _new<MyWindow>(user);
@@ -762,7 +546,7 @@ TEST_F(UIDataBindingTest, Declarative_bidirectional_connection) { // HEADER_H3
     // ![](imgs/UIDataBindingTest.Declarative_bidirectional_connection_1.png)
     //
 
-    auto tf = _cast<ATextField>(By::type<ATextField>().one());
+    auto tf = _cast<AAbstractTextField>(By::type<AAbstractTextField>().one());
 
     //
     // Let's change the name programmatically:

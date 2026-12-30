@@ -9,14 +9,17 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
+#include <AUI/ASS/Property/SolidFill.h>
 #include <AUI/Platform/Entry.h>
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Util/UIBuildingHelpers.h>
+#include <AUI/Util/Declarative/Component.h>
 #include "AUI/View/AProgressBar.h"
 #include "AUI/View/ASlider.h"
 #include "AUI/View/AButton.h"
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 
 struct Circle {
     glm::vec2 position;
@@ -78,12 +81,8 @@ static constexpr auto MAX_RADIUS = 128.f;
 class CircleDrawArea : public AView {
 public:
     CircleDrawArea(_<State> state) : mState(std::move(state)) {
-        setCustomStyle({
-          Expanding(),
-          BackgroundSolid(AColor::WHITE),
-          Border(1_px, AColor::GRAY),
-          AOverflow::HIDDEN_FROM_THIS,
-        });
+        setModifier(Modifier {} | Expanding {} | SolidFill { AColor::WHITE } |
+                    Border { 1_px, AColor::GRAY } | AOverflow::HIDDEN_FROM_THIS);
         connect(mState->circles.changed, me::redraw);
         connect(mHoveredCircle.changed, me::redraw);
     }
@@ -134,56 +133,58 @@ protected:
         return {
             {},
             {
-              .name = "Adjust radius...",
-              .onAction =
-                  [this, circle] {
-                      auto parent = dynamic_cast<AWindow*>(ASurface::current());
-                      auto radiusPopup = _new<AWindow>(AWindow::Init {
-                        .title = "",
-                        .width = 200_dp,
-                        .height = 50_dp,
-                        .parent = parent ? AOptional<AWindow::Init::Parent>(
-                                               AWindow::Init::Parent { .window = *parent, .modal = true })
-                                         : std::nullopt,
-                        .decoration =
-                            AWindow::Init::DecorationDefault { .buttons = { .minimize = false, .maximize = false } },
-                        .resizable = false,
-                      });
-                      radiusPopup->setContents(Vertical {
-                        Label { "Adjust diameter of circle at {}."_format(circle->position) },
-                        Slider {
-                          .value = AUI_REACT(circle->radius / MAX_RADIUS),
-                          .onValueChanged =
-                              [this, circle](aui::float_within_0_1 s) {
-                                  circle->radius = s * MAX_RADIUS;
-                                  mState->circles.notify();
-                              },
-                        },
-                      });
-                      connect(radiusPopup->closed, [this, circle, oldRadius = circle->radius] {
-                          if (oldRadius == circle->radius) {
-                              return;
-                          }
-                          class ActionChangeRadius : public IAction {
-                          public:
-                              ActionChangeRadius(Circle* circle, float prevRadius, float newRadius)
-                                : mCircle(circle), mPrevRadius(prevRadius), mNewRadius(newRadius) {}
+                .name = "Adjust radius...",
+                .onAction =
+                    [this, circle] {
+                        auto parent = dynamic_cast<AWindow*>(ASurface::current());
+                        auto radiusPopup = _new<AWindow>(AWindow::Init {
+                            .title = "",
+                            .width = 200_dp,
+                            .height = 50_dp,
+                            .parent =
+                                parent ? AOptional<AWindow::Init::Parent>(
+                                             AWindow::Init::Parent { .window = *parent, .modal = true })
+                                       : std::nullopt,
+                            .decoration = AWindow::Init::
+                                DecorationDefault { .buttons = { .minimize = false, .maximize = false } },
+                            .resizable = false,
+                        });
+                        radiusPopup->setContents(
+                            Vertical {} += {
+                                Label { .text = "Adjust diameter of circle at {}."_format(circle->position) },
+                                Slider {
+                                    .value = AUI_REACT(circle->radius / MAX_RADIUS),
+                                    .onValueChanged =
+                                        [this, circle](aui::float_within_0_1 s) {
+                                            circle->radius = s * MAX_RADIUS;
+                                            mState->circles.notify();
+                                        } },
+                            });
+                        connect(radiusPopup->closed, [this, circle, oldRadius = circle->radius] {
+                            if (oldRadius == circle->radius) {
+                                return;
+                            }
+                            class ActionChangeRadius : public IAction {
+                            public:
+                                ActionChangeRadius(Circle* circle, float prevRadius, float newRadius)
+                                    : mCircle(circle), mPrevRadius(prevRadius), mNewRadius(newRadius) {}
 
-                              ~ActionChangeRadius() override = default;
+                                ~ActionChangeRadius() override = default;
 
-                              void undo() override { mCircle->radius = mPrevRadius; }
+                                void undo() override { mCircle->radius = mPrevRadius; }
 
-                              void redo() override { mCircle->radius = mNewRadius; }
+                                void redo() override { mCircle->radius = mNewRadius; }
 
-                          private:
-                              Circle* mCircle;
-                              float mPrevRadius;
-                              float mNewRadius;
-                          };
-                          mState->history.add(std::make_unique<ActionChangeRadius>(circle, oldRadius, circle->radius));
-                      });
-                      radiusPopup->show();
-                  },
+                            private:
+                                Circle* mCircle;
+                                float mPrevRadius;
+                                float mNewRadius;
+                            };
+                            mState->history.add(
+                                std::make_unique<ActionChangeRadius>(circle, oldRadius, circle->radius));
+                        });
+                        radiusPopup->show();
+                    },
             },
         };
     }
@@ -216,30 +217,29 @@ private:
 class CircleDrawerWindow : public AWindow {
 public:
     CircleDrawerWindow() : AWindow("AUI - 7GUIs - Circle Drawer", 300_dp, 250_dp) {
-        setContents(
-            Vertical {
-              Centered {
-                Horizontal {
-                  Button { Label { "Undo" }, { me::undo } } AUI_LET {
-                          connect(
-                              AUI_REACT(mState.history.nextAction != mState.history.begin()), AUI_SLOT(it)::setEnabled);
-                      },
-                  Button { Label { "Redo" }, { me::redo } } AUI_LET {
-                          connect(
-                              AUI_REACT(mState.history.nextAction != mState.history.end()), AUI_SLOT(it)::setEnabled);
-                      },
+        auto state = _new<State>();
+        setContent(
+            *this,
+            Vertical { .modifier = LayoutSpacing { 4_dp } } += {
+                Centered {} += {
+                    Horizontal {} += {
+                        (Button { .onClick = [state] { state->history.undo(); } } += {
+                             Label { .text = "Undo" },
+                         }) AUI_LET {
+                                connect(AUI_REACT(state->history.nextAction != state->history.begin()),
+                                        AUI_SLOT(it)::setEnabled);
+                            },
+                        (Button { .onClick = [state] { state->history.redo(); } } += {
+                             Label { .text = "Redo" },
+                         }) AUI_LET {
+                                connect(AUI_REACT(state->history.nextAction != state->history.end()),
+                                        AUI_SLOT(it)::setEnabled);
+                            },
+                    },
                 },
-              },
-              _new<CircleDrawArea>(aui::ptr::fake_shared(&mState)),
-            } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } });
+                _new<CircleDrawArea>(state),
+            });
     }
-
-private:
-    State mState;
-
-    void undo() { mState.history.undo(); }
-
-    void redo() { mState.history.redo(); }
 };
 
 AUI_ENTRY {

@@ -85,7 +85,7 @@ protected:
     }
 };
 
-using namespace declarative;
+using namespace aui;
 using namespace ass;
 
 struct Item {
@@ -94,12 +94,12 @@ struct Item {
 
 TEST_F(UIDeclarativeForTest, Example) {
     static const std::array users = { "Foo", "Bar", "Lol" };
-    mWindow->setContents(Centered {
-        AScrollArea::Builder().withContents(
-            AUI_DECLARATIVE_FOR(user, users, AVerticalLayout) {
-                return Label { fmt::format("{}", user) };
-            }
-        ).build() AUI_OVERRIDE_STYLE { FixedSize { 150_dp, 200_dp } },
+    mWindow->setContents(Centered {} += {
+        ScrollArea { .modifier = FixedSize { 150_dp, 200_dp } } += {
+            Vertical {} += AUI_FOR(user, users) {
+                return Label { .text = fmt::format("{}", user) };
+            },
+        },
     });
     uitest::frame();
     EXPECT_TRUE(By::text("Foo").one());
@@ -115,17 +115,16 @@ TEST_F(UIDeclarativeForTest, Performance) {
     EXPECT_CALL(mTestObserver, onViewCreated(testing::_)).Times(testing::Between(10, 100));
 
     mWindow-> // HIDE
-    setContents(Vertical {
-      AScrollArea::Builder()
-              .withContents(
-              AUI_DECLARATIVE_FOR_EX(i, ranges::views::ints, AVerticalLayout, &) {
-                  mTestObserver.onViewCreated("");
-                  return Label { "Item {}"_format(i) };
-              })
-              .build() AUI_OVERRIDE_STYLE { FixedSize { 150_dp, 200_dp } },
+    setContents(Vertical {} += {
+        ScrollArea { .modifier = FixedSize { 150_dp, 200_dp } } += {
+            Vertical {} += AUI_FOR_EX(i, ranges::views::ints, &) {
+                mTestObserver.onViewCreated("");
+                return Label { .text = "Item {}"_format(i) };
+            },
+        },
     });
     // A static range like in the example above will not blow up the machine because AForEachUI is wrapped with a
-    // [AScrollArea], thus it is not required to evaluate the whole range, which is infinite in our case.
+    // `aui::ScrollArea`, thus it is not required to evaluate the whole range, which is infinite in our case.
     //
     // An attempt to update AForEachUI with a large range still can lead to high resource consumption, due to need of
     // recomposition.
@@ -143,21 +142,12 @@ TEST_F(UIDeclarativeForTest, Performance) {
 //
 // ## Initialization { #AFOREACHUI_UPDATE }
 //
-// This section explains how to initialize [AUI_DECLARATIVE_FOR], manage lifetime of containers and how to make them
+// This section explains how to initialize [AUI_FOR], manage lifetime of containers and how to make them
 // reactive.
 //
-// In [AUI_DECLARATIVE_FOR], a potentially reactive expression evaluating to *range* and the lambda
-// that creates a new views are both lambdas with capture default by value `[=]`. This means that:
-//
-// 1. All mentioned *local* variables are captured by copying.
-// 2. All mentioned class member variables (fields) are captured by reference.
-//
-// Both lambdas can be evaluated at any point during lifetime of a AForEachUI, so the by-value capture makes it's hard
-// to introduce dangling references, by either copying locals or referencing class members.
-//
-// Most modern compilers are capable to optimize out copying and initialize \*copied\* locals just in place.
-//
-// An attempt to go out of the scenarios listed below will likely lead to a `static_assert` with a link to this section.
+// The range expression and the row body of [AUI_FOR] are separate lambdas. Both capture locals by value.
+// A member access implicitly captures the `this` pointer. Keep its owner alive for the lifetime of the list,
+// or capture a shared state object instead. Both lambdas can run again on a model update or when scrolling.
 
 TEST_F(UIDeclarativeForTest, Constant_global_data) { // HEADER_H3
     // The most straightforward way is using constant global data:
@@ -171,10 +161,10 @@ TEST_F(UIDeclarativeForTest, Constant_global_data) { // HEADER_H3
     class MyWindow: public AWindow {
     public:
         MyWindow() {
-            setContents(Vertical {
-                AUI_DECLARATIVE_FOR(i, COLORS, AVerticalLayout) {
-                  return Label { "{}"_format(i) };
-                }
+            setContents(Vertical {} += {
+                Vertical {} += AUI_FOR(i, COLORS) {
+                    return Label { .text = "{}"_format(i) };
+                },
             });
         }
     };
@@ -193,16 +183,15 @@ TEST_F(UIDeclarativeForTest, Constant_global_data) { // HEADER_H3
 
 TEST_F(UIDeclarativeForTest, Constant_global_data2) {
     static constexpr auto COLORS = { "Red", "Green", "Blue", "Black", "White" };
-    // It's a good idea to wrap AForEachUI with an [AScrollArea].
+    // It's a good idea to wrap AForEachUI with an `aui::ScrollArea`.
     // AUI_DOCS_CODE_BEGIN
     mWindow-> // HIDE
-    setContents(Vertical {
-        AScrollArea::Builder()
-            .withContents(
-                AUI_DECLARATIVE_FOR(i, COLORS, AVerticalLayout) {
-                  return Label { "{}"_format(i) };
-                })
-            .build() AUI_OVERRIDE_STYLE { FixedSize { 150_dp, 200_dp } },
+    setContents(Vertical {} += {
+        ScrollArea { .modifier = FixedSize { 150_dp, 200_dp } } += {
+            Vertical {} += AUI_FOR(i, COLORS) {
+                return Label { .text = "{}"_format(i) };
+            },
+        },
     });
     // AUI_DOCS_CODE_END
 
@@ -222,12 +211,12 @@ TEST_F(UIDeclarativeForTest, Infinite_ranges_and_views) { // HEADER_H3
     // Most generators, ranges and views are expected to work.
     // AUI_DOCS_CODE_BEGIN
     mWindow-> // HIDE
-    setContents(Vertical {
-        AScrollArea::Builder().withContents(
-            AUI_DECLARATIVE_FOR(i, ranges::views::ints, AVerticalLayout) {
-                return Label { "{}"_format(i) };
-            }
-        ).build() AUI_OVERRIDE_STYLE { FixedSize { 150_dp, 200_dp } },
+    setContents(Vertical {} += {
+        ScrollArea { .modifier = FixedSize { 150_dp, 200_dp } } += {
+            Vertical {} += AUI_FOR(i, ranges::views::ints) {
+                return Label { .text = "{}"_format(i) };
+            },
+        },
     });
     // AUI_DOCS_CODE_END
 
@@ -241,16 +230,16 @@ TEST_F(UIDeclarativeForTest, Infinite_ranges_and_views) { // HEADER_H3
 }
 
 TEST_F(UIDeclarativeForTest, Transferring_ownership_by_copying) { // HEADER_H3
-    // When using locals, their immediate values are copied during initialization of AUI_DECLARATIVE_FOR.
+    // When using locals, their immediate values are copied during initialization of AUI_FOR.
     // AUI_DOCS_CODE_BEGIN
     auto items = AVector<AString> { "Hello", "World", "Test" };
     mWindow-> // HIDE
-    setContents(Vertical {
-        AScrollArea::Builder().withContents(
-            AUI_DECLARATIVE_FOR(i, items, AVerticalLayout) {
-               return Label { i };
-            }
-        ).build() AUI_OVERRIDE_STYLE { FixedSize { 150_dp, 200_dp } },
+    setContents(Vertical {} += {
+        ScrollArea { .modifier = FixedSize { 150_dp, 200_dp } } += {
+            Vertical {} += AUI_FOR(i, items) {
+                return Label { .text = i };
+            },
+        },
     });
     // AUI_DOCS_CODE_END
 
@@ -275,17 +264,17 @@ TEST_F(UIDeclarativeForTest, Transferring_ownership_by_copying) { // HEADER_H3
 
 TEST_F(UIDeclarativeForTest, Borrowing_constant_containers) {// HEADER_H3
     // If your container lives inside your class, its value is not copied but referenced. To avoid unobserved iterator
-    // invalidation and content changes, [AUI_DECLARATIVE_FOR] requires borrowed containers to be constant. There's a
+    // invalidation and content changes, [AUI_FOR] requires borrowed containers to be constant. There's a
     // compile-time check to verify this requirement that does work in most cases, like this one.
     //
     // AUI_DOCS_CODE_BEGIN
     class MyWindow: public AWindow {
     public:
         MyWindow(AVector<AString> colors): mColors(std::move(colors)) {
-            setContents(Vertical {
-                AUI_DECLARATIVE_FOR(i, mColors, AVerticalLayout) {
-                  return Label { "{}"_format(i) };
-                }
+            setContents(Vertical {} += {
+                Vertical {} += AUI_FOR(i, mColors) {
+                    return Label { .text = "{}"_format(i) };
+                },
             });
         }
     private:
@@ -310,36 +299,38 @@ TEST_F(UIDeclarativeForTest, Borrowing_constant_containers) {// HEADER_H3
 
     //
     // Marking the borrowed container as const effectively saves you from unintended borrowed data changes. If you'd
-    // like to change the container or view options and [AUI_DECLARATIVE_FOR] to respond to the changes, read the section
+    // like to change the container or view options and [AUI_FOR] to respond to the changes, read the section
     // below.
 }
 
 TEST_F(UIDeclarativeForTest, Reactive_lists) { // HEADER_H3
-    // The reason why [AUI_DECLARATIVE_FOR] is so restrictive about using borrowed non-const data is because it stores
+    // The reason why [AUI_FOR] is so restrictive about using borrowed non-const data is because it stores
     // *range*'s iterators under the hood. Various containers have different rules on iterator invalidation, but, since
     // it accepts any type of *range*, we consider using its iterators after a modifying access to the container or a
     // view as unsafe:
     //
-    // - visual presentation by [AUI_DECLARATIVE_FOR] might seem unresponsive to borrowed data changes,
+    // - visual presentation by [AUI_FOR] might seem unresponsive to borrowed data changes,
     // - may lead to program crash.
     //
     // To address this issue, we provide a convenient [way](property-system.md) to make iterator invalidation
     // *observable*:
     //
     // - wrap the container with `AProperty`,
-    // - dereference `mColors` in [AUI_DECLARATIVE_FOR] clause.
+    // - dereference `mColors` in [AUI_FOR] clause.
     //
     // AUI_DOCS_CODE_BEGIN
     class MyWindow: public AWindow {
     public:
         MyWindow(AVector<AString> colors): mColors(std::move(colors)) {
-            setContents(Vertical {
-                _new<AButton>("Add A new color").connect(&AView::clicked, me::addColor),
-                AScrollArea::Builder().withContents(
-                  AUI_DECLARATIVE_FOR(i, *mColors, AVerticalLayout) {
-                    return Label { "{}"_format(i) };
-                  }
-                ).build() AUI_OVERRIDE_STYLE { FixedSize { 150_dp, 200_dp } },
+            setContents(Vertical {} += {
+                aui::Button { .onClick = [this] { addColor(); } } += {
+                    aui::Label { .text = "Add A new color" },
+                },
+                ScrollArea { .modifier = FixedSize { 150_dp, 200_dp } } += {
+                    Vertical {} += AUI_FOR(i, *mColors) {
+                        return Label { .text = "{}"_format(i) };
+                    },
+                },
             });
         }
     private:
@@ -408,19 +399,14 @@ TEST_F(UIDeclarativeForTest, DynamicPerformance) {
 
     auto testObserver = &mTestObserver;
 
-    mWindow->setContents(Vertical {
-      AScrollArea::Builder()
-              .withContents(
-              AUI_DECLARATIVE_FOR(i, *state->items, AVerticalLayout) {
-                  testObserver->onViewCreated(i); // HIDE
-                  ALogger::info("Test") << "Created view: " << i;
-                  return Label { i };
-              } AUI_LET {
-                  it->setKeyFunction([](const AString& k) {
-                      return std::hash<AString>{}(k);
-                  });
-              })
-              .build() AUI_OVERRIDE_STYLE { FixedSize { 150_dp, 200_dp } },
+    auto rows = Vertical {} += AUI_FOR(i, *state->items) {
+        testObserver->onViewCreated(i); // HIDE
+        ALogger::info("Test") << "Created view: " << i;
+        return Label { .text = i };
+    };
+    rows->setKeyFunction(std::hash<AString> {});
+    setContent(*mWindow, ScrollArea { .modifier = FixedSize { 150_dp, 200_dp } } += {
+        rows,
     });
     // AUI_DOCS_CODE_END
     saveScreenshot("1");
@@ -463,11 +449,10 @@ TEST_F(UIDeclarativeForTest, DynamicPerformance) {
 
 TEST_F(UIDeclarativeForTest, IntBasic2) {
     const AVector<int> mInts = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 };
-    mWindow->setContents(Vertical {
-      AScrollArea::Builder()
-              .withContents(
-              AUI_DECLARATIVE_FOR(i, mInts, AVerticalLayout) { return Label { "{}"_format(i) }; })
-              .build() AUI_OVERRIDE_STYLE { FixedSize { 150_dp, 200_dp } },
+    mWindow->setContents(Vertical {} += {
+        ScrollArea { .modifier = FixedSize { 150_dp, 200_dp } } += {
+            Vertical {} += AUI_FOR(i, mInts) { return Label { .text = "{}"_format(i) }; },
+        },
     });
 
     validateOrder();
@@ -476,18 +461,17 @@ TEST_F(UIDeclarativeForTest, IntBasic2) {
 TEST_F(UIDeclarativeForTest, IntGrouping) {
     const AVector<int> mInts = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 };
 
-    mWindow->setContents(Vertical {
-      AScrollArea::Builder()
-              .withContents(
-              AUI_DECLARATIVE_FOR(
-                  group, mInts | ranges::views::chunk_by([](int l, int r) { return l / 10 == r / 10; }),
-                  AVerticalLayout) {
-                  return Vertical {
-                      Label { "Group {}"_format(*ranges::begin(group) / 10 * 10) } AUI_OVERRIDE_STYLE { FontSize{10_pt} },
-                      AUI_DECLARATIVE_FOR(i, group, AVerticalLayout) { return Label { "{}"_format(i) }; }
-                  };
-              })
-              .build() AUI_OVERRIDE_STYLE { FixedSize { 150_dp, 200_dp } },
+    auto byTens = ranges::views::chunk_by([](int l, int r) { return l / 10 == r / 10; });
+    setContent(*mWindow, ScrollArea { .modifier = FixedSize { 150_dp, 200_dp } } += {
+        Vertical {} += AUI_FOR(group, mInts | byTens) {
+            auto name = "Group {}"_format(*ranges::begin(group) / 10 * 10);
+            return Vertical {} += {
+                Label { .modifier = FontSize { 10_pt }, .text = name },
+                Vertical {} += AUI_FOR(i, group) {
+                      return Label { .text = "{}"_format(i) };
+                },
+            };
+        },
     });
 
     validateOrder();
@@ -512,36 +496,26 @@ TEST_F(UIDeclarativeForTest, IntGroupingDynamic1) {
 
     testing::InSequence s;
 
-    mWindow->setContents(Vertical {
-      AScrollArea::Builder()
-              .withContents(
-                  /* group foreach */
-                  AUI_DECLARATIVE_FOR(
-                  group, *state->ints | ranges::views::chunk_by([](int l, int r) { return l / 10 == r / 10; }),
-                  AVerticalLayout) {
-                      /* group foreach data to view transformer callback, aka group's view callback */
-                      auto groupName = "Group {}"_format(*ranges::begin(group) / 10 * 10);
-                      mTestObserver.onViewCreated(groupName);
-                      return Vertical {
-                          Label { groupName } AUI_OVERRIDE_STYLE { FontSize{10_pt} },
-                          /* single item foreach */
-                          AUI_DECLARATIVE_FOR(i, group, AVerticalLayout) {
-                              /* single item data to view transformer callback, aka item's view callback */
-                              auto str = "{}"_format(i);
-                              mTestObserver.onViewCreated(str);
-                              return Label { std::move(str) };
-                          } AUI_LET {
-                              it->setKeyFunction([](int k) {
-                                  return k;
-                              });
-                          }
-                      };
-                  } AUI_LET {
-                      it->setKeyFunction([](const auto& rng) {
-                          return aui::hash_range(ranges::begin(rng), ranges::end(rng));;
-                      });
-                  })
-              .build() AUI_OVERRIDE_STYLE { FixedSize { 150_dp, 300_dp } },
+    auto byTens = ranges::views::chunk_by([](int l, int r) { return l / 10 == r / 10; });
+    auto groups = Vertical {} += AUI_FOR(group, *state->ints | byTens) {
+        auto groupName = "Group {}"_format(*ranges::begin(group) / 10 * 10);
+        mTestObserver.onViewCreated(groupName);
+        auto rows = Vertical {} += AUI_FOR(i, group) {
+            auto str = "{}"_format(i);
+            mTestObserver.onViewCreated(str);
+            return Label { .text = std::move(str) };
+        };
+        rows->setKeyFunction([](int k) { return k; });
+        return Vertical {} += {
+            Label { .modifier = FontSize { 10_pt }, .text = groupName },
+            rows,
+        };
+    };
+    groups->setKeyFunction([](const auto& group) {
+        return aui::hash_range(ranges::begin(group), ranges::end(group));
+    });
+    setContent(*mWindow, ScrollArea { .modifier = FixedSize { 150_dp, 300_dp } } += {
+        groups,
     });
     // AUI_DOCS_CODE_END
     //
@@ -674,17 +648,19 @@ TEST_F(UIDeclarativeForTest, AbsoluteLayoutInScrollAreaPresentsEverything) {
     // column is not at the left edge of the scroll area), so lazy semantics can't decide which of them are visible.
     // AForEachUI must present all of them.
     static constexpr auto COUNT = 200; // more than AForEachUI materializes for a measurement
-    mWindow->setContents(Centered {
-      AScrollArea::Builder()
-          .withContents(Horizontal {
-              _new<ASpacerFixed>(300_dp),
-              AUI_DECLARATIVE_FOR(i, ranges::views::iota(0, COUNT) | ranges::views::reverse, AAbsoluteLayout) {
-                  _<AView> view = Label { "Item {} with a long title"_format(i) };
-                  view->layout({ 0, i * 10 }, { 50, 10 });
-                  return view;
-              } AUI_OVERRIDE_STYLE { Expanding(), MinSize { 50_dp, 2000_dp } },
-          })
-          .build() AUI_OVERRIDE_STYLE { FixedSize { 400_dp, 100_dp } },
+    mWindow->setContents(Centered {} += {
+        ScrollArea { .modifier = ass::FixedSize { 400_dp, 100_dp } } += {
+            Horizontal {} += {
+                aui::SpacerFixed { .space = 300_dp },
+                Absolute {
+                    .modifier = Modifier {} | Expanding {} | MinSize { 50_dp, 2000_dp },
+                } += AUI_FOR(i, ranges::views::iota(0, COUNT) | ranges::views::reverse) {
+                    _<AView> view = Label { .text = "Item {} with a long title"_format(i) };
+                    view->layout({ 0, i * 10 }, { 50, 10 });
+                    return view;
+                },
+            },
+        },
     });
     uitest::frame();
     for (int i = 0; i < COUNT; ++i) {

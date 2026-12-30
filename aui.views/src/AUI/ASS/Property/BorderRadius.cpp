@@ -15,6 +15,15 @@
 
 #include "BorderRadius.h"
 
-void ass::prop::Property<ass::BorderRadius>::applyFor(AView* view) {
+void ass::legacy::Property<ass::BorderRadius>::applyFor(AView* view) {
     view->setBorderRadius(mInfo.radius);
 }
+
+namespace ass {
+Modifier operator|(Modifier thiz, BorderRadius value) {
+    thiz.then(detail::ModifierFields::BORDER_RADIUS, [value](AView& view) {
+        view.setBorderRadius(value.radius);
+    });
+    return thiz;
+}
+}   // namespace ass

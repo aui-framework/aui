@@ -125,6 +125,12 @@ public:
     void preventClickOnPointerRelease();
 
     /**
+     * @brief Stops all presses and scrolling when the platform takes over a gesture.
+     * @details No pointer release is expected after cancellation.
+     */
+    void cancelPointerInput();
+
+    /**
      * @see ASurface::preventClickOnPointerRelease
      */
     [[nodiscard]]
@@ -252,21 +258,23 @@ public:
      * @return a new surface.
      * @details
      * ```cpp
-     * auto surfaceContainer = ASurface::current()->createOverlappingSurface({0, 0}, {100, 100});
+     * using namespace aui;
      *
-     * ALayoutInflater::inflate(surfaceContainer, Vertical {
-     *     Button { Label { "Item1" } },
-     *     Button { Label "Item2" } },
-     *     Button { Label { "Item3" } },
+     * auto surfaceContainer = ASurface::current()->createOverlappingSurface({ 0, 0 }, { 100, 100 });
+     *
+     * ALayoutInflater::inflate(surfaceContainer, Vertical {} += {
+     *     Button {} += { Label { .text = "Item 1" }, },
+     *     Button {} += { Label { .text = "Item 2" }, },
+     *     Button {} += { Label { .text = "Item 3" }, },
      * });
      *
      * surfaceContainer->pack();
      * ```
      *
-     * To create overlapping surface below some `view`, use AView::getPositionInWindow:
+     * To create an overlapping surface below a view, add its height to its position in the window.
      * ```cpp
-     * auto surfaceContainer = ASurface::current()->createOverlappingSurface(view->getPositionInWindow() +
-     * view->getSize(), {100, 100});
+     * auto position = view->getPositionInWindow() + glm::ivec2 { 0, view->getHeight() };
+     * auto surfaceContainer = ASurface::current()->createOverlappingSurface(position, { 100, 100 });
      * ```
      */
     _<AOverlappingSurface>

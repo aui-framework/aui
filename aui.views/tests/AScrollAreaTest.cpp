@@ -12,7 +12,7 @@
 #include <gtest/gtest.h>
 #include <AUI/ASS/ASS.h>
 #include <AUI/Util/AMetric.h>
-#include <AUI/View/AScrollArea.h>
+#include "ScrollAreaTestHelper.h"
 #include <AUI/View/AScrollAreaViewport.h>
 #include <AUI/View/AScrollbar.h>
 
@@ -101,9 +101,7 @@ class FixedContentView : public AView {
 public:
     explicit FixedContentView(glm::ivec2 size) : mSize(size) {}
 
-    glm::ivec2 onIntrinsicMeasure(AConstraints) override {
-        return mSize;
-    }
+    glm::ivec2 onIntrinsicMeasure(AConstraints) override { return mSize; }
 
     AMinMaxAxis onComputeIntrinsicMinMaxAxis(int) override {
         return {
@@ -126,15 +124,24 @@ glm::ivec2 marginBoxSize(const _<AView>& view) {
     return measured + view->getMargin().occupiedSize();
 }
 
+auto makeScrollArea(_<AView> content, aui::contract::In<aui::Modifier> modifier = aui::Modifier {}) {
+    return aui::ScrollArea { .modifier = std::move(modifier) } += {
+        std::move(content),
+    };
+}
+
+_<AScrollAreaViewport> viewport(const _<AViewContainer>& area) {
+    return _cast<AScrollAreaViewport>(_cast<AViewContainer>(area->getViews().at(0))->getViews().at(0));
+}
+
 }   // namespace
 
 TEST(AScrollArea, MeasureGrowsToAvoidVerticalScrollbarWhenHeightIsUnbounded) {
     auto content = _new<TrackingWrappingView>();
 
-    AScrollArea scrollArea;
-    scrollArea.setContents(content);
+    auto scrollArea = makeScrollArea(content);
 
-    const auto measured = scrollArea.measure({
+    const auto measured = scrollArea->measure({
         .maxInline = 100,
         .maxBlock = -1,
     });
@@ -145,10 +152,9 @@ TEST(AScrollArea, MeasureGrowsToAvoidVerticalScrollbarWhenHeightIsUnbounded) {
 TEST(AScrollArea, MeasureWithUnboundedConstraintsReturnsNaturalContentSize) {
     auto content = _new<TrackingWrappingView>();
 
-    AScrollArea scrollArea;
-    scrollArea.setContents(content);
+    auto scrollArea = makeScrollArea(content);
 
-    const auto measured = scrollArea.measure({});
+    const auto measured = scrollArea->measure({});
 
     EXPECT_EQ(measured, glm::ivec2(200, 20));
 }
@@ -156,10 +162,9 @@ TEST(AScrollArea, MeasureWithUnboundedConstraintsReturnsNaturalContentSize) {
 TEST(AScrollArea, MeasureWithZeroWidthUsesWrappedContentHeight) {
     auto content = _new<TrackingWrappingView>();
 
-    AScrollArea scrollArea;
-    scrollArea.setContents(content);
+    auto scrollArea = makeScrollArea(content);
 
-    const auto measured = scrollArea.measure(AConstraints::fixedInline(0));
+    const auto measured = scrollArea->measure(AConstraints::fixedInline(0));
 
     EXPECT_EQ(measured, glm::ivec2(0, 80));
 }
@@ -167,10 +172,9 @@ TEST(AScrollArea, MeasureWithZeroWidthUsesWrappedContentHeight) {
 TEST(AScrollArea, MeasureKeepsBoundedOuterHeightWhenHorizontalOverflowNeedsScrollbars) {
     auto content = _new<FixedHeightOverflowingWidthView>();
 
-    AScrollArea scrollArea;
-    scrollArea.setContents(content);
+    auto scrollArea = makeScrollArea(content);
 
-    const auto measured = scrollArea.measure({
+    const auto measured = scrollArea->measure({
         .maxInline = 100,
         .maxBlock = -1,
     });
@@ -181,16 +185,15 @@ TEST(AScrollArea, MeasureKeepsBoundedOuterHeightWhenHorizontalOverflowNeedsScrol
 TEST(AScrollArea, MeasureWithZeroSizedViewportProbeReturnsMinimumChromeSizePlusPadding) {
     auto content = _new<TrackingWrappingView>();
 
-    AScrollArea scrollArea;
-    scrollArea.setPadding({ .left = 3, .right = 5, .top = 7, .bottom = 11 });
-    scrollArea.setContents(content);
+    auto scrollArea = makeScrollArea(content, ass::Padding { 7_px, 5_px, 11_px, 3_px });
 
     // a scrollbar occupies its measured size plus its margin, see ALayout.h "Margins and manual layout".
-    const int expectedWidth = marginBoxSize(scrollArea.verticalScrollbar()).x * 2 + scrollArea.getPadding().horizontal();
+    const int expectedWidth =
+        marginBoxSize(scrollbar(scrollArea, ALayoutDirection::VERTICAL)).x * 2 + scrollArea->getPadding().horizontal();
     const int expectedHeight =
-        marginBoxSize(scrollArea.horizontalScrollbar()).y * 2 + scrollArea.getPadding().vertical();
+        marginBoxSize(scrollbar(scrollArea, ALayoutDirection::HORIZONTAL)).y * 2 + scrollArea->getPadding().vertical();
 
-    const auto measured = scrollArea.measure({
+    const auto measured = scrollArea->measure({
         .maxInline = 0,
         .maxBlock = 0,
     });
@@ -201,34 +204,42 @@ TEST(AScrollArea, MeasureWithZeroSizedViewportProbeReturnsMinimumChromeSizePlusP
 TEST(AScrollArea, MeasureCapsBoundedWidthToNaturalContentWidth) {
     auto content = _new<FixedContentView>(glm::ivec2(200, 200));
 
-    AScrollArea scrollArea;
-    scrollArea.setContents(content);
+    auto scrollArea = makeScrollArea(content);
 
-    EXPECT_EQ(scrollArea.measure({
-                  .maxInline = 40,
-                  .maxBlock = -1,
-              }).x,
-              40);
-    EXPECT_EQ(scrollArea.measure({
-                  .maxInline = 80,
-                  .maxBlock = -1,
-              }).x,
-              80);
-    EXPECT_EQ(scrollArea.measure({
-                  .maxInline = 300,
-                  .maxBlock = -1,
-              }).x,
-              200);
+    EXPECT_EQ(
+        scrollArea
+            ->measure({
+                .maxInline = 40,
+                .maxBlock = -1,
+            })
+            .x,
+        40);
+    EXPECT_EQ(
+        scrollArea
+            ->measure({
+                .maxInline = 80,
+                .maxBlock = -1,
+            })
+            .x,
+        80);
+    EXPECT_EQ(
+        scrollArea
+            ->measure({
+                .maxInline = 300,
+                .maxBlock = -1,
+            })
+            .x,
+        200);
 }
 
 TEST(AScrollArea, LayoutPrefersViewportWidthWhenContentCanShrinkWithoutOverflow) {
     auto content = _new<FlexibleWideView>();
 
-    AScrollArea scrollArea;
-    scrollArea.setContents(content);
-    scrollArea.layout({ 0, 0 }, { 100, 40 });
+    auto scrollArea = makeScrollArea(content);
+    scrollArea->layout({ 0, 0 }, { 100, 40 });
 
-    EXPECT_FALSE(bool(scrollArea.horizontalScrollbar()->getVisibility() & Visibility::FLAG_RENDER_NEEDED));
+    EXPECT_FALSE(
+        bool(scrollbar(scrollArea, ALayoutDirection::HORIZONTAL)->getVisibility() & Visibility::FLAG_RENDER_NEEDED));
     EXPECT_EQ(content->lastMeasuredWidth(), 100);
     EXPECT_EQ(content->getWidth(), 100);
 }
@@ -236,15 +247,13 @@ TEST(AScrollArea, LayoutPrefersViewportWidthWhenContentCanShrinkWithoutOverflow)
 TEST(AScrollArea, LayoutRespectsPadding) {
     auto content = _new<TrackingWrappingView>();
 
-    AScrollArea scrollArea;
-    scrollArea.setPadding({ .left = 3, .right = 5, .top = 7, .bottom = 11 });
-    scrollArea.setContents(content);
-    scrollArea.layout({ 0, 0 }, { 100, 58 });
+    auto scrollArea = makeScrollArea(content, ass::Padding { 7_px, 5_px, 11_px, 3_px });
+    scrollArea->layout({ 0, 0 }, { 100, 58 });
 
-    auto viewport = _cast<AScrollAreaViewport>(scrollArea.getViews()[0]);
-    ASSERT_NE(viewport, nullptr);
-    EXPECT_EQ(viewport->getPosition(), glm::ivec2(3, 7));
-    EXPECT_EQ(viewport->getSize(), glm::ivec2(92, 40));
+    auto scrollViewport = viewport(scrollArea);
+    ASSERT_NE(scrollViewport, nullptr);
+    EXPECT_EQ(scrollViewport->getPositionInWindow(), glm::ivec2(3, 7));
+    EXPECT_EQ(scrollViewport->getSize(), glm::ivec2(92, 40));
     EXPECT_EQ(content->lastMeasuredWidth(), 92);
     EXPECT_EQ(content->getWidth(), 92);
 }
@@ -252,22 +261,24 @@ TEST(AScrollArea, LayoutRespectsPadding) {
 TEST(AScrollArea, VerticalOverflowRespectsPadding) {
     auto content = _new<TrackingWrappingView>();
 
-    AScrollArea scrollArea;
-    scrollArea.setPadding({ .left = 3, .right = 5, .top = 7, .bottom = 11 });
-    scrollArea.setContents(content);
-    scrollArea.layout({ 0, 0 }, { 100, 30 });
+    auto scrollArea = makeScrollArea(content, ass::Padding { 7_px, 5_px, 11_px, 3_px });
+    scrollArea->layout({ 0, 0 }, { 100, 30 });
 
-    EXPECT_TRUE(bool(scrollArea.verticalScrollbar()->getVisibility() & Visibility::FLAG_RENDER_NEEDED));
-    EXPECT_FALSE(bool(scrollArea.horizontalScrollbar()->getVisibility() & Visibility::FLAG_RENDER_NEEDED));
+    EXPECT_TRUE(
+        bool(scrollbar(scrollArea, ALayoutDirection::VERTICAL)->getVisibility() & Visibility::FLAG_RENDER_NEEDED));
+    EXPECT_FALSE(
+        bool(scrollbar(scrollArea, ALayoutDirection::HORIZONTAL)->getVisibility() & Visibility::FLAG_RENDER_NEEDED));
 
-    const glm::ivec2 contentBoxSize = glm::ivec2(100, 30) - scrollArea.getPadding().occupiedSize();
-    const auto scrollbarMargin = scrollArea.verticalScrollbar()->getMargin();
-    const int viewportWidth = contentBoxSize.x - scrollArea.verticalScrollbar()->getWidth() - scrollbarMargin.horizontal();
+    const glm::ivec2 contentBoxSize = glm::ivec2(100, 30) - scrollArea->getPadding().occupiedSize();
+    const auto scrollbarMargin = scrollbar(scrollArea, ALayoutDirection::VERTICAL)->getMargin();
+    const int viewportWidth =
+        contentBoxSize.x - scrollbar(scrollArea, ALayoutDirection::VERTICAL)->getWidth() - scrollbarMargin.horizontal();
     EXPECT_EQ(content->lastMeasuredWidth(), viewportWidth);
     EXPECT_EQ(
-        scrollArea.verticalScrollbar()->getPosition(),
+        scrollbar(scrollArea, ALayoutDirection::VERTICAL)->getPositionInWindow(),
         glm::ivec2(3 + viewportWidth + scrollbarMargin.left, 7 + scrollbarMargin.top));
-    EXPECT_EQ(scrollArea.verticalScrollbar()->getHeight(), contentBoxSize.y - scrollbarMargin.vertical());
+    EXPECT_EQ(
+        scrollbar(scrollArea, ALayoutDirection::VERTICAL)->getHeight(), contentBoxSize.y - scrollbarMargin.vertical());
 }
 
 TEST(AScrollAreaViewport, MeasureUsesContentSize) {
@@ -299,60 +310,65 @@ TEST(AScrollAreaViewport, MeasureWithZeroWidthReturnsZeroViewportSize) {
 TEST(AScrollArea, VerticalOverflowReducesViewportWidthWithoutHorizontalScroll) {
     auto content = _new<TrackingWrappingView>();
 
-    AScrollArea scrollArea;
-    scrollArea.setContents(content);
-    scrollArea.layout({ 0, 0}, { 100, 30 });
+    auto scrollArea = makeScrollArea(content);
+    scrollArea->layout({ 0, 0 }, { 100, 30 });
 
-    EXPECT_TRUE(bool(scrollArea.verticalScrollbar()->getVisibility() & Visibility::FLAG_RENDER_NEEDED));
-    EXPECT_FALSE(bool(scrollArea.horizontalScrollbar()->getVisibility() & Visibility::FLAG_RENDER_NEEDED));
+    EXPECT_TRUE(
+        bool(scrollbar(scrollArea, ALayoutDirection::VERTICAL)->getVisibility() & Visibility::FLAG_RENDER_NEEDED));
+    EXPECT_FALSE(
+        bool(scrollbar(scrollArea, ALayoutDirection::HORIZONTAL)->getVisibility() & Visibility::FLAG_RENDER_NEEDED));
 
-    const auto scrollbarMargin = scrollArea.verticalScrollbar()->getMargin();
+    const auto scrollbarMargin = scrollbar(scrollArea, ALayoutDirection::VERTICAL)->getMargin();
     const int viewportWidth =
-        scrollArea.getWidth() - scrollArea.verticalScrollbar()->getWidth() - scrollbarMargin.horizontal();
+        scrollArea->getWidth() - scrollbar(scrollArea, ALayoutDirection::VERTICAL)->getWidth() -
+        scrollbarMargin.horizontal();
     EXPECT_EQ(content->lastMeasuredWidth(), viewportWidth);
-    EXPECT_EQ(scrollArea.verticalScrollbar()->getPosition().x, viewportWidth + scrollbarMargin.left);
+    EXPECT_EQ(
+        scrollbar(scrollArea, ALayoutDirection::VERTICAL)->getPositionInWindow().x,
+        viewportWidth + scrollbarMargin.left);
 
     // the scrollbar gets exactly the thickness it was measured with; anything less squeezes its handle below
     // ass::MinSize.
     EXPECT_EQ(
-        scrollArea.verticalScrollbar()->getWidth(),
-        scrollArea.verticalScrollbar()->measure(AConstraints::fixedBlock(scrollArea.verticalScrollbar()->getHeight())).x);
+        scrollbar(scrollArea, ALayoutDirection::VERTICAL)->getWidth(),
+        scrollbar(scrollArea, ALayoutDirection::VERTICAL)
+            ->measure(AConstraints::fixedBlock(scrollbar(scrollArea, ALayoutDirection::VERTICAL)->getHeight()))
+            .x);
 }
 
 TEST(AScrollArea, MinimumWidthContentUsesHorizontalScrollbar) {
     auto content = _new<MinimumWidthView>();
-    content->setCustomStyle({
-        ass::MinSize { AMetric(150, AMetric::T_PX), AMetric(20, AMetric::T_PX) }
-    });
+    content->setCustomStyle({ ass::MinSize { AMetric(150, AMetric::T_PX), AMetric(20, AMetric::T_PX) } });
 
-    AScrollArea scrollArea;
-    scrollArea.setContents(content);
-    scrollArea.layout({ 0, 0}, { 100, 40 });
+    auto scrollArea = makeScrollArea(content);
+    scrollArea->layout({ 0, 0 }, { 100, 40 });
 
-    EXPECT_TRUE(static_cast<bool>(scrollArea.horizontalScrollbar()->getVisibility() & Visibility::FLAG_RENDER_NEEDED));
-    EXPECT_FALSE(static_cast<bool>(scrollArea.verticalScrollbar()->getVisibility() & Visibility::FLAG_RENDER_NEEDED));
-    const auto scrollbarMargin = scrollArea.horizontalScrollbar()->getMargin();
+    EXPECT_TRUE(static_cast<bool>(
+        scrollbar(scrollArea, ALayoutDirection::HORIZONTAL)->getVisibility() & Visibility::FLAG_RENDER_NEEDED));
+    EXPECT_FALSE(static_cast<bool>(
+        scrollbar(scrollArea, ALayoutDirection::VERTICAL)->getVisibility() & Visibility::FLAG_RENDER_NEEDED));
+    const auto scrollbarMargin = scrollbar(scrollArea, ALayoutDirection::HORIZONTAL)->getMargin();
     EXPECT_EQ(
-        scrollArea.horizontalScrollbar()->getPosition().y,
-        scrollArea.getHeight() - scrollArea.horizontalScrollbar()->getHeight() - scrollbarMargin.bottom);
+        scrollbar(scrollArea, ALayoutDirection::HORIZONTAL)->getPositionInWindow().y,
+        scrollArea->getHeight() - scrollbar(scrollArea, ALayoutDirection::HORIZONTAL)->getHeight() -
+            scrollbarMargin.bottom);
 
     // the scrollbar's margin box spans the whole width of the scroll area.
-    EXPECT_EQ(scrollArea.horizontalScrollbar()->getWidth() + scrollbarMargin.horizontal(), scrollArea.getWidth());
-    EXPECT_EQ(scrollArea.horizontalScrollbar()->getPosition().x, scrollbarMargin.left);
+    EXPECT_EQ(
+        scrollbar(scrollArea, ALayoutDirection::HORIZONTAL)->getWidth() + scrollbarMargin.horizontal(),
+        scrollArea->getWidth());
+    EXPECT_EQ(scrollbar(scrollArea, ALayoutDirection::HORIZONTAL)->getPositionInWindow().x, scrollbarMargin.left);
 }
 
 TEST(AScrollArea, MaxSizeIsLargerThanMinSize) {
-  class SmallView : public AView {
-  public:
-    SmallView() {
-      setFixedSize({200, 200});
-    }
-  };
+    class SmallView : public AView {
+    public:
+        SmallView() { setFixedSize({ 200, 200 }); }
+    };
 
-  auto scrollArea = _new<AScrollArea>();
-  scrollArea->setContents(_new<SmallView>());
+    auto scrollArea = makeScrollArea(_new<SmallView>());
 
-  auto minMax = scrollArea->computeMinMaxAxis();
+    auto minMax = scrollArea->computeMinMaxAxis();
 
-  EXPECT_GT(minMax.max, minMax.min);
+    EXPECT_GT(minMax.max, minMax.min);
 }

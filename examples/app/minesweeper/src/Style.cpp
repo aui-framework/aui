@@ -120,7 +120,7 @@ struct GlobalStyle {
             class_of(".frame"),
             Border { 1_dp, 0x444444_rgb },
           },
-          { class_of(".frame") > t<AButton>(), Margin { 4_dp } },
+          { class_of(".frame") > class_of(".button"), Margin { 4_dp } },
           { t<NewGameWindow>(), Padding { 4_dp } },
         });
     }

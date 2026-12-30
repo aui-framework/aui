@@ -29,13 +29,21 @@
  *
  * Example usage:
  * ```cpp
- * Horizontal {
- *   Label { "Hello" },
- *   SpacerFixed(100_dp),
- *   Label { "world" },
- * }
+ * #include <AUI/View/ALabel.h>
+ * #include <AUI/View/ASpacerFixed.h>
+ *
+ * using namespace aui;
+ * auto row = Horizontal {} += {
+ *     Label { .text = "Hello" },
+ *     SpacerFixed { .space = 100_dp },
+ *     Label { .text = "world" },
+ * };
  * ```
- * In this case, SpacerFixed occupies `100_dp` in horizontal but nothing in vertical.
+ * In this case, SpacerFixed occupies `100_dp` of horizontal space.
+ *
+ * Copy the component to give your UI kit standard spacing values.
+ *
+ * <!-- aui:component aui.views/src/AUI/View/ASpacerFixed.h SpacerFixed_component -->
  */
 class API_AUI_VIEWS ASpacerFixed : public AView {
 public:
@@ -63,12 +71,6 @@ namespace declarative {
 
 /**
  * @declarativeformof{ASpacerFixed}
- * @details
- * The space can be [reactive](reactive.md):
- *
- * ```cpp
- * SpacerFixed { AUI_REACT(AMetric(height, AMetric::T_PX)) },
- * ```
  */
 struct SpacerFixed {
     /**
@@ -76,10 +78,35 @@ struct SpacerFixed {
      */
     contract::In<AMetric> space;
 
-    _<ASpacerFixed> operator()() {
-        auto view = _new<ASpacerFixed>(AMetric {});
-        space.bindTo(ASlotDef { AUI_SLOT(view.get())::setSpace });
-        return view;
-    }
+    _<ASpacerFixed> operator()();
 };
 }   // namespace declarative
+
+namespace aui {
+/**
+ * @brief Blank space along the axis of the parent layout.
+ * @details
+ * The space can be [reactive](reactive.md).
+ *
+ * ```cpp
+ * aui::SpacerFixed { .space = AUI_REACT(AMetric(height, AMetric::T_PX)) },
+ * ```
+ */
+/// [SpacerFixed_component]
+struct SpacerFixed {
+    contract::In<Modifier> modifier;
+    contract::In<AMetric> space = 0_dp;
+
+    static _<ASpacerFixed> render(SpacerFixed p) {
+        auto view = _new<ASpacerFixed>(0_dp);
+        std::move(p.space).bindTo(AUI_SLOT(view)::setSpace);
+        return aui::withModifier(std::move(view), std::move(p.modifier));
+    }
+};
+/// [SpacerFixed_component]
+}   // namespace aui
+
+
+inline _<ASpacerFixed> declarative::SpacerFixed::operator()() {
+    return aui::SpacerFixed::render({ .space = std::move(space) });
+}

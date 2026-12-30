@@ -13,6 +13,19 @@
 
 void AAbsoluteLayout::layout(int x, int y, int width, int height) {
     for (const auto& i : mViews) {
+        if (auto offset = i.view->absoluteOffset()) {
+            const int dx = offset->x.getValuePx();
+            const int dy = offset->y.getValuePx();
+            const auto available = glm::max(glm::ivec2(width - dx, height - dy), glm::ivec2(0));
+            const auto size = i.view->measure({
+                .minInline = i.view->getExpandingHorizontal() ? available.x : 0,
+                .maxInline = available.x,
+                .minBlock = i.view->getExpandingVertical() ? available.y : 0,
+                .maxBlock = available.y,
+            });
+            i.view->layout(x + dx, y + dy, size.x, size.y);
+            continue;
+        }
         if (i.pivotX && i.pivotY) {
             const int measuredHeight =
                 i.sizeY ? static_cast<int>(i.sizeY->getValuePx()) : i.view->measure(AConstraints {}).y;
@@ -29,6 +42,16 @@ void AAbsoluteLayout::layout(int x, int y, int width, int height) {
 glm::ivec2 AAbsoluteLayout::onIntrinsicMeasure(AConstraints constraints) {
     glm::ivec2 size = {};
     for (const auto& i : mViews) {
+        if (auto offset = i.view->absoluteOffset()) {
+            const int dx = offset->x.getValuePx();
+            const int dy = offset->y.getValuePx();
+            const auto measured = i.view->measure({
+                .maxInline = constraints.isUnlimitedInline() ? -1 : std::max(0, constraints.maxInline - dx),
+                .maxBlock = constraints.isUnlimitedBlock() ? -1 : std::max(0, constraints.maxBlock - dy),
+            });
+            size = glm::max(size, glm::ivec2(dx, dy) + measured);
+            continue;
+        }
         if (!i.pivotX || !i.pivotY) {
             // positioned manually (see layout()); doesn't contribute to our size, as before the layout rework.
             continue;
@@ -50,6 +73,13 @@ glm::ivec2 AAbsoluteLayout::onIntrinsicMeasure(AConstraints constraints) {
 AMinMaxAxis AAbsoluteLayout::onComputeIntrinsicMinMaxAxis(int) {
     AMinMaxAxis result;
     for (const auto& i : mViews) {
+        if (auto offset = i.view->absoluteOffset()) {
+            const int dx = offset->x.getValuePx();
+            const auto axis = i.view->computeMinMaxAxis();
+            result.min = std::max(result.min, dx + axis.min);
+            result.max = std::max(result.max, dx + axis.max);
+            continue;
+        }
         if (!i.pivotX || !i.pivotY) {
             continue;
         }

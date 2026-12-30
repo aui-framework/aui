@@ -20,8 +20,8 @@
 #include <AUI/Render/IRenderer.h>
 
 /**
- * @brief Text field implementation
- * @details ATextField is separated into the different class in order to simplify styling.
+ * @brief Single-line editor with cursor, selection and clipboard support.
+ * @details Use `aui::BasicTextField` for an unstyled editor or `aui::TextField` for AUI’s standard appearance.
  */
 class API_AUI_VIEWS AAbstractTextField : public AAbstractTypeableView<AView>, public IStringable {
 public:
@@ -74,6 +74,9 @@ public:
 
     AString getText() const override;
 
+    /** Read the editor's current emptiness in AUI_REACT without making a copy of the text. */
+    [[nodiscard]] bool empty() const;
+
     DebugInspectorInfo debugInspectorInfo() override;
 
     void onCharEntered(AChar c) override;
@@ -124,6 +127,7 @@ private:
     int mHorizontalScroll = 0; // positive only
     unsigned mAbsoluteCursorPos = 0;
     ATextLayoutHelper mTextLayoutHelper;
+    emits<> mEmptyChanged;
 
     void invalidateFont() override;
 

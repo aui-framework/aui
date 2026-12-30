@@ -17,36 +17,33 @@
 #include "AUI/Platform/AMessageBox.h"
 #include "AUI/View/ACheckBox.h"
 #include <AUI/Util/UIBuildingHelpers.h>
+#include <AUI/Util/Declarative/Component.h>
 #include <AUI/View/AButton.h>
 #include <AUI/View/AView.h>
 
 using namespace ass;
-using namespace declarative;
+using namespace aui;
 
 namespace {
-class TestRender: public AView {
+class TestRender : public AView {
 public:
     TestRender() {
-        setCustomStyle({
-          FixedSize { 100_dp, 100_dp },
-        });
+        setModifier(FixedSize { 100_dp, 100_dp });
     }
     void render(ARenderContext ctx) override {
         AView::render(ctx);
         // things that render every frame don't even require observing AHotCodeReload::inst().patchEnd.
         ctx.render.setColor(AColor::RED);
-        static int frame = 0; // bss test
-        ctx.render.string({0, 60}, fmt::format("frame = {}", frame++));
+        static int frame = 0;   // bss test
+        ctx.render.string({ 0, 60 }, fmt::format("frame = {}", frame++));
     }
 };
-}
-
+}   // namespace
 
 // [AHotCodeReload_example]
 #if __has_include(<AUI/Remote/AHotCodeReload.h>)
 #include <AUI/Remote/AHotCodeReload.h>
 #endif
-
 
 MyWindow::MyWindow() : AWindow("Hot code reload", 600_dp, 300_dp) {
     inflate();
@@ -57,20 +54,19 @@ MyWindow::MyWindow() : AWindow("Hot code reload", 600_dp, 300_dp) {
 
 void MyWindow::inflate() {
     // you can update any things here because inflate is connected to AHotCodeReload::inst().patchEnd.
-    setContents(
-        Vertical {
+    auto state = mState;
+    setContent(
+        *this,
+        Vertical { .modifier = LayoutSpacing { 4_dp } } += {
           _new<TestRender>(),
-          Label { "Hello, world" },
-          _new<AButton>("Click me") AUI_LET {
-                  AObject::connect(it->clicked, AObject::GENERIC_OBSERVER, [] {
-                      AMessageBox::show(nullptr, "Hello", "Hello, world!");
-                  });
-              },
-          CheckBox {
-            .checked = AUI_REACT(mChecked),
-            .onCheckedChange = [this](bool v) { mChecked = v; },
-            .content = Label { "Try check me" },
+          Label { .text = "Hello, world" },
+          Button { .onClick = [] { AMessageBox::show(nullptr, "Hello", "Hello, world!"); } } += {
+            Label { .text = "Click me" },
           },
-        } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } });
+          CheckBox {
+            .checked = AUI_REACT(state->checked), .onCheckedChange = [state](bool v) { state->checked = v; } } += {
+            Label { .text = "Try check me" },
+          },
+        });
 }
 // [AHotCodeReload_example]

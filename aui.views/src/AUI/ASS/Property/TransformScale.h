@@ -18,6 +18,7 @@
 
 
 #include "IProperty.h"
+#include <AUI/Util/Declarative/Modifier.h>
 #include "AUI/Common/IStringable.h"
 
 namespace ass {
@@ -27,6 +28,9 @@ namespace ass {
      * @ingroup ass_properties
      */
     struct TransformScale {
+        static constexpr bool IS_BACKGROUND = false;
+        API_AUI_VIEWS void draw(Modifier::RenderCtx ctx) const;
+
         glm::vec2 scale;
 
         TransformScale(float scaleX, float scaleY) : scale(scaleX, scaleY) {}
@@ -34,7 +38,7 @@ namespace ass {
     };
 
 
-    namespace prop {
+    namespace legacy {
         template<>
         struct API_AUI_VIEWS Property<TransformScale>: IPropertyBase, IStringable {
         private:
@@ -58,4 +62,6 @@ namespace ass {
             }
         };
     }
+
+    API_AUI_VIEWS Modifier operator|(Modifier thiz, TransformScale value);
 }

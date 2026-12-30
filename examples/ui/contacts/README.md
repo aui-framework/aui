@@ -1,12 +1,16 @@
 # AUI Contacts
 
 <!-- aui:example ui -->
-Usage of [AUI_DECLARATIVE_FOR] to make a contacts-like application.
+Usage of [AUI_FOR] to make a contacts-like application.
 
 ![](imgs/Screenshot_20250328_153702.png)
 
-UI is defined using a declarative syntax, where the structure and layout of the UI are specified as a series of function
-calls.
+The search field filters the same range that supplies the alphabetical index. When a search is active,
+all matches belong to a single group, so the result skips the letter heading.
 
-The application uses an [AProperty] named `mContacts` to store a vector of contact objects. Each contact object has
-properties like `displayName`, `note`, etc.
+<!-- aui:snippet examples/ui/contacts/src/main.cpp contactsList -->
+
+The selected contact is a range with zero or one element. Opening the editor creates a copy of the contact.
+**Done** writes the copy back to the original and **Discard** drops the copy.
+
+<!-- aui:snippet examples/ui/contacts/src/view/ContactDetailsView.cpp contactDetails -->

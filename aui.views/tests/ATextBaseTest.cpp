@@ -101,3 +101,54 @@ TEST(AText, MinContentWidthUsesLongestWordForNormalWordBreak) {
     EXPECT_GE(minMax.min, text.getFontStyle().getWidth(U"longest"));
     EXPECT_GE(minMax.max, minMax.min);
 }
+
+TEST(ATextBaseTest, FractionalLetterSpacingMatchesPaintAndMeasurement) {
+    AFontStyle style;
+    const auto width = style.getWidth(U"Я ЯЯ");
+    style.letterSpacing = 0.75f;
+    EXPECT_EQ(style.getWidth(U"Я ЯЯ"), width + 3);
+    EXPECT_EQ(style.getWidth(AStringView("Я ЯЯ")), width + 3);
+    EXPECT_EQ(style.getWidth(U"Я ЯЯ\nA"), width + 3);
+    struct Visitor {
+        void onSymbolAdded(glm::ivec2) {}
+        void onNextLine() {}
+        void onGlyph(glm::ivec2, AFont::Character&, AFont::FontEntry&, AChar) {}
+    } visitor;
+    int x = 0;
+    int y = 0;
+    style.walkString({}, std::u32string_view(U"Я ЯЯ"), x, y, visitor);
+    EXPECT_EQ(x, width + 3);
+}
+
+TEST(ATextBaseTest, FractionalSizeKeepsDistinctGlyphsAndMatchesPlacement) {
+    AFontStyle style { .size = 17.f, .fontRendering = FontRendering::FRACTIONAL };
+    constexpr auto text = std::u32string_view(U"WWW WWW WWW WWW");
+    const auto integral = style.getWidth(text);
+    const auto wholeKey = style.getFontEntry().first;
+    style.size = 17.5f;
+    const auto fractional = style.getWidth(text);
+    const auto halfKey = style.getFontEntry().first;
+    EXPECT_GT(fractional, integral);
+    EXPECT_LT(wholeKey, halfKey);
+    EXPECT_EQ(halfKey.size64(), 17 * 64 + 32);
+    struct Visitor {
+        void onSymbolAdded(glm::ivec2) {}
+        void onNextLine() {}
+        void onGlyph(glm::ivec2, AFont::Character&, AFont::FontEntry&, AChar) {}
+    } visitor;
+    int x = 0;
+    int y = 0;
+    style.walkString({}, text, x, y, visitor);
+    EXPECT_EQ(x, fractional);
+    style.size = 17.f;
+    EXPECT_EQ(style.getWidth(text), integral);
+    style.size = 17.5f;
+    EXPECT_EQ(style.getWidth(text), fractional);
+}
+
+TEST(ATextBaseTest, IntegerRasterizationModesKeepWholePixelSizes) {
+    for (auto mode : { FontRendering::NEAREST, FontRendering::ANTIALIASING, FontRendering::SUBPIXEL }) {
+        const auto key = AFont::FontKey::fromPixels(17.5f, mode);
+        EXPECT_EQ(key.size64(), 17 * 64);
+    }
+}

@@ -18,7 +18,6 @@
 #include "TestUtil.h"
 
 using namespace aui_remote;
-using namespace declarative;
 using namespace std::chrono_literals;
 
 namespace {
@@ -97,9 +96,12 @@ protected:
         return result;
     }
 
-    _<AWindow> showWindow(_<AView> contents) {
+    _<AWindow> showWindow(auto contents) {
         auto window = _new<AWindow>("End to end", 400_px, 300_px);
-        window->setContents(Centered { std::move(contents) });
+        window->setContents(
+            aui::Centered {} += {
+                std::move(contents),
+            });
         window->show();
         uitest::frame();
         return window;
@@ -108,9 +110,13 @@ protected:
 
 TEST_F(EndToEndTest, WindowsTreeAndClick) {
     int clicks = 0;
-    auto button = _new<AButton>("Press me");
+    auto button = aui::Button {} += { aui::Label { .text = "Press me" }, };
     AObject::connect(button->clicked, button, [&] { ++clicks; });
-    auto window = showWindow(Vertical { Label { "Hello" }, button });
+    auto window = showWindow(
+        aui::Vertical {} += {
+            aui::Label { .text = "Hello" },
+            button,
+        });
 
     auto windows = cli({ "windows" });
     ASSERT_EQ(windows.exitCode, 0) << windows.text;
@@ -135,7 +141,7 @@ TEST_F(EndToEndTest, WindowsTreeAndClick) {
 }
 
 TEST_F(EndToEndTest, ScreenshotIsSaved) {
-    auto window = showWindow(Label { "picture" });
+    auto window = showWindow(aui::Label { .text = "picture" });
     auto screenshot = cli({ "screenshot", "--annotate" });
     ASSERT_EQ(screenshot.exitCode, 0) << screenshot.text;
     EXPECT_TRUE(APath(screenshot.json["path"].asString()).isRegularFileExists()) << screenshot.text;
@@ -143,7 +149,7 @@ TEST_F(EndToEndTest, ScreenshotIsSaved) {
 }
 
 TEST_F(EndToEndTest, ErrorsOfTheAgentReachTheCli) {
-    auto window = showWindow(Label { "x" });
+    auto window = showWindow(aui::Label { .text = "x" });
     auto r = cli({ "props", "v0:99999" });
     EXPECT_NE(r.exitCode, 0);
     EXPECT_TRUE(r.json["error"]["data"].contains("hint")) << r.text;

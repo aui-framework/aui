@@ -27,35 +27,54 @@ public:
           .decoration = Init::DecorationDefault { .buttons = { .minimize = false, .maximize = false } },
           .resizable = false,
         }) {
-        using namespace declarative;
-        setContents(Vertical {
-          AText::fromString(message),
-          Centered {
-            [&]() -> _<AView> {
-                switch (b) {
-                    case AMessageBox::Button::OK:
-                        return Button { .content = Label { "OK"_i18n }, .onClick = { me::onOk } };
-                    case AMessageBox::Button::OK_CANCEL:
-                        return Horizontal {
-                            Button { .content = Label { "OK"_i18n }, .onClick = { me::onOk } },
-                            Button { .content = Label { "Cancel"_i18n }, .onClick = { me::onCancel } },
-                        };
-                    case AMessageBox::Button::YES_NO:
-                        return Horizontal {
-                            Button { .content = Label { "Yes"_i18n }, .onClick = { me::onYes } },
-                            Button { .content = Label { "No"_i18n }, .onClick = { me::onNo } },
-                        };
-                    case AMessageBox::Button::YES_NO_CANCEL:
-                        return Horizontal {
-                            Button { .content = Label { "Yes"_i18n }, .onClick = { me::onYes } },
-                            Button { .content = Label { "No"_i18n }, .onClick = { me::onNo } },
-                            Button { .content = Label { "Cancel"_i18n }, .onClick = { me::onCancel } },
-                        };
-                    default:
-                        throw AException("invalid AMessageBox::Button");
-                }
-            },
-          } });
+        using namespace aui;
+        using namespace ass;
+        setContents(
+            Vertical {} += {
+              AText::fromString(message),
+              Centered {} += {
+                [&]() -> _<AView> {
+                    switch (b) {
+                        case AMessageBox::Button::OK:
+                            return Button { .onClick = [this] { onOk(); } } += {
+                                Label { .text = "OK"_i18n },
+                            };
+                        case AMessageBox::Button::OK_CANCEL:
+                            return Horizontal {} += {
+                                Button { .onClick = [this] { onOk(); } } += {
+                                  Label { .text = "OK"_i18n },
+                                },
+                                Button { .onClick = [this] { onCancel(); } } += {
+                                  Label { .text = "Cancel"_i18n },
+                                },
+                            };
+                        case AMessageBox::Button::YES_NO:
+                            return Horizontal {} += {
+                                Button { .onClick = [this] { onYes(); } } += {
+                                  Label { .text = "Yes"_i18n },
+                                },
+                                Button { .onClick = [this] { onNo(); } } += {
+                                  Label { .text = "No"_i18n },
+                                },
+                            };
+                        case AMessageBox::Button::YES_NO_CANCEL:
+                            return Horizontal {} += {
+                                Button { .onClick = [this] { onYes(); } } += {
+                                  Label { .text = "Yes"_i18n },
+                                },
+                                Button { .onClick = [this] { onNo(); } } += {
+                                  Label { .text = "No"_i18n },
+                                },
+                                Button { .onClick = [this] { onCancel(); } } += {
+                                  Label { .text = "Cancel"_i18n },
+                                },
+                            };
+                        default:
+                            throw AException("invalid AMessageBox::Button");
+                    }
+                },
+              },
+            });
     }
 signals:
     emits<AMessageBox::ResultButton /* result */> status;

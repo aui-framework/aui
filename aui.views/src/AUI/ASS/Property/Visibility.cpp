@@ -12,6 +12,15 @@
 
 #include "Visibility.h"
 
-void ass::prop::Property<Visibility>::applyFor(AView* view) {
+void ass::legacy::Property<Visibility>::applyFor(AView* view) {
     view->setVisibility(mInfo);
 }
+
+namespace ass {
+Modifier operator|(Modifier thiz, Visibility value) {
+    thiz.then(detail::ModifierFields::VISIBILITY, [value](AView& view) {
+        view.setVisibility(value);
+    });
+    return thiz;
+}
+}   // namespace ass

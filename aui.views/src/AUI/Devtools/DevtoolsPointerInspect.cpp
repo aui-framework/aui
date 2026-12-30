@@ -56,8 +56,8 @@
 #include "Devtools.h"
 #include "glm/vector_relational.hpp"
 
+using namespace aui;
 using namespace ass;
-using namespace declarative;
 
 static constexpr auto LOG_TAG = "DevtoolsPointerInspect";
 
@@ -117,7 +117,10 @@ private:
 class ParentHelper: public AViewContainerBase {
 public:
     ParentHelper(_<FakeContainer> fake): mFake(std::move(fake)) {
-        setContents(Centered { mButton = _new<AButton>("Reinflate to parent") });
+        setContents(
+            Centered {} += {
+              mButton = aui::Button {} += { aui::Label { .text = "Reinflate to parent" }, },
+            });
         connect(mButton->clicked, me::reinflateToParent);
     }
 
@@ -132,7 +135,7 @@ signals:
 
 private:
     _<FakeContainer> mFake;
-    _<AButton> mButton;
+    _<AViewContainer> mButton;
 
     void reinflateToParent() {
         auto v = mFake->view();
@@ -150,42 +153,55 @@ private:
 };
 }
 
-using namespace declarative;
-
 DevtoolsPointerInspect::DevtoolsPointerInspect(ASurface* targetWindow) : mTargetWindow(targetWindow) {
-    setContents(Vertical {
-        Centered {
-          Horizontal {
-            Label { "Address (AView*):" },
-            mAddress,
-            Button { Label { "Inspect" }, [this] {
-                try {
-                    auto ptr = [&] {
-                        auto ptr = (*mAddress->text()).toStdString();
-                        char* end = nullptr;
-                        return (AView*)uintptr_t(std::strtoull(ptr.data(), &end, 16));
-                    }();
-                    if (!ptr) {
-                        ALayoutInflater::inflate(mResultView, Label { "nullptr" });
-                        return;
-                    }
-                    inspect(ptr);
-                } catch (const AException& e) {
-                    ALayoutInflater::inflate(mResultView, Label { e.getMessage() });
-                    ALogger::err(LOG_TAG) << "Unable to inspect: " << e;
-                }
-            }},
+    setContents(
+        Vertical {} += {
+          Centered {} += {
+            Horizontal {} += {
+              Label { .text = "Address (AView*):" },
+              mAddress,
+              Button {
+                .onClick =
+                    [this] {
+                        try {
+                            auto ptr = [&] {
+                                auto ptr = (*mAddress->text()).toStdString();
+                                char* end = nullptr;
+                                return (AView*) uintptr_t(std::strtoull(ptr.data(), &end, 16));
+                            }();
+                            if (!ptr) {
+                                ALayoutInflater::inflate(mResultView, Label { .text = "nullptr" });
+                                return;
+                            }
+                            inspect(ptr);
+                        } catch (const AException& e) {
+                            ALayoutInflater::inflate(mResultView, Label { .text = e.getMessage() });
+                            ALogger::err(LOG_TAG) << "Unable to inspect: " << e;
+                        }
+                    } } += {
+                Label { .text = "Inspect" },
+              },
+            },
           },
-        },
-        Centered { mResultView },
-    });
+          Centered {} += {
+            mResultView,
+          },
+        });
 }
 
 void DevtoolsPointerInspect::inspect(AView* ptr) {
     ALogger::info(LOG_TAG) << "Inspecting: " << ptr;
     mResultView->setLayout(std::make_unique<AVerticalLayout>());
-    mResultView->addView(Horizontal { Label { "AReflect::name = " }, Label { AReflect::name(ptr) } });
-    mResultView->addView(Horizontal { Label { "Ass names = " }, Label { AStringVector(ptr->getAssNames()).join(", ") } });
+    mResultView->addView(
+        Horizontal {} += {
+          Label { .text = "AReflect::name = " },
+          Label { .text = AReflect::name(ptr) },
+        });
+    mResultView->addView(
+        Horizontal {} += {
+          Label { .text = "Ass names = " },
+          Label { .text = AStringVector(ptr->getAssNames()).join(", ") },
+        });
     auto fake = _new<FakeContainer>(aui::ptr::shared_from_this(ptr));
     auto parentHelper = _new<ParentHelper>(fake);
     connect(parentHelper->reinflate, [this](AView* ptr) {

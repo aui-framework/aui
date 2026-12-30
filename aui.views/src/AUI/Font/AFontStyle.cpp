@@ -15,12 +15,12 @@
 
 size_t AFontStyle::getWidth(AStringView text) const
 {
-	return font->length(*this, text);
+	return getWidth(text.utf8().begin(), text.utf8().end());
 }
 
 size_t AFontStyle::getWidth(std::u32string_view text) const
 {
-	return font->length(*this, text);
+	return getWidth(text.begin(), text.end());
 }
 
 size_t AFontStyle::getLineHeight() const {
@@ -104,6 +104,9 @@ int AFontStyle::getTextBlockHeight() const {
 }
 
 int AFontStyle::getBaselineY(int top, int height, VerticalAlign verticalAlign) const {
+    if (verticalAlign == VerticalAlign::FONT_CENTER) {
+        return top + int(glm::round(0.5f * float(height) + font->getBaselineOffset(size)));
+    }
     // adding height of descender, see the explanation above.
     int y = top + getAscenderHeight() + getDescenderHeight();
 

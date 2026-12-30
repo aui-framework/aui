@@ -18,6 +18,7 @@
 #include <AUI/Util/AMetric.h>
 #include "AUI/Common/IStringable.h"
 #include "IProperty.h"
+#include <AUI/Util/Declarative/Modifier.h>
 
 namespace ass {
 
@@ -29,7 +30,7 @@ namespace ass {
         AColor borderColor;
     };
 
-    namespace prop {
+    namespace legacy {
         template<>
         struct API_AUI_VIEWS Property<TextBorder>: IPropertyBase, IStringable {
         private:
@@ -54,4 +55,6 @@ namespace ass {
             }
         };
     }
+
+    API_AUI_VIEWS Modifier operator|(Modifier thiz, TextBorder value);
 }

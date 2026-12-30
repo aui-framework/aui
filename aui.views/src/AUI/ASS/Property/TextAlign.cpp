@@ -17,6 +17,15 @@
 #include "TextAlign.h"
 
 
-void ass::prop::Property<ATextAlign>::applyFor(AView* view) {
+void ass::legacy::Property<ATextAlign>::applyFor(AView* view) {
     AUI_NULLSAFE(dynamic_cast<IFontView*>(view))->getFontStyle().align = mInfo;
 }
+
+namespace ass {
+Modifier operator|(Modifier thiz, ATextAlign value) {
+    thiz.then(detail::ModifierFields::TEXT_ALIGN, [value](AView& view) {
+        AUI_NULLSAFE(dynamic_cast<IFontView*>(&view))->getFontStyle().align = value;
+    });
+    return thiz;
+}
+}   // namespace ass

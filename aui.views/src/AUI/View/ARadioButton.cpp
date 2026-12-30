@@ -16,10 +16,11 @@
 ARadioButton::ARadioButton(_<AView> content)
 {
     mCircle = _new<ARadioButton::Circle>();
-    setContents(declarative::Horizontal {
-      declarative::Centered { mCircle },
-      std::move(content),
-    });
+    setContents(
+        aui::Horizontal {} += {
+          aui::Centered {} += { mCircle },
+          std::move(content),
+        });
 
     // legacy behavior
     connect(clicked, [this]() {
@@ -36,15 +37,9 @@ ARadioButton::Circle::Circle() {
 }
 
 _<AView> declarative::RadioButton::operator()() {
-    auto radiobutton = _new<ARadioButton>(std::move(content));
-//    radiobutton->clicked.clearAllOutgoingConnectionsWith(radiobutton); // removes default legacy behavior
-    checked.bindTo(radiobutton->circle()->checked.assignment());
-    onClick.bindTo(radiobutton->clicked);
-    return radiobutton;
+    return aui::RadioButton::render(
+        { .checked = std::move(checked), .onClick = std::move(onClick) }, { std::move(content) });
 }
-
-
-
 // legacy stuff, subject to be removed =================================================================================
 _<ARadioButton> ARadioButton::Group::addRadioButton(const _<ARadioButton>& radio, int id) {
     if (id == -1) id = int(mButtons.size());

@@ -13,6 +13,8 @@
 // Created by alex2 on 06.12.2020.
 //
 
+#include <AUI/Util/ARaiiHelper.h>
+#include <AUI/View/AScrollArea.h>
 #include <AUI/Util/UIBuildingHelpers.h>
 #include <AUI/ASS/ASS.h>
 #include <AUI/View/AButton.h>
@@ -564,4 +566,31 @@ void AScrollbar::scrollToEnd() {
     AUI_ASSERT(mCurrentScroll == getMaxScroll());
 }
 
-void AScrollbar::onScroll(const AScrollEvent& event) { AViewContainerBase::onScroll(event); }
+void AScrollbar::onScroll(const AScrollEvent& event) {
+    AViewContainerBase::onScroll(event);
+}
+
+
+void AScrollbar::setAppearance(ass::ScrollbarAppearance::AxisValue appearance) {
+    if (mAppearance != appearance) {
+        mAppearance = appearance;
+        updateScrollHandleSize();
+    }
+}
+
+void AScrollbar::bindToScrollArea(const _<aui::AScrollAreaState>& state) {
+    auto& axis = mDirection == ALayoutDirection::VERTICAL ? state->vertical : state->horizontal;
+    auto synchronize = [this](const aui::ScrollMetrics& metrics) {
+        mSynchronizingScrollArea = true;
+        ARaiiHelper reset = [this] { mSynchronizingScrollArea = false; };
+        setScrollDimensions(metrics.viewportSize, metrics.contentSize);
+        setScroll(metrics.position);
+    };
+    connect(scrolled, this, [this, state](int position) {
+        if (!mSynchronizingScrollArea) {
+            (mDirection == ALayoutDirection::VERTICAL ? state->vertical : state->horizontal).scrollTo(position);
+        }
+    });
+    connect(axis.metrics().changed, this, synchronize);
+    synchronize(*axis.metrics());
+}

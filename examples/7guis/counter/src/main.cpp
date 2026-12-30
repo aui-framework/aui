@@ -12,25 +12,32 @@
 #include <AUI/Platform/Entry.h>
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Util/UIBuildingHelpers.h>
+#include <AUI/Util/Declarative/Component.h>
 #include <AUI/View/AButton.h>
 #include "AUI/View/ATextField.h"
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 
 /// [counter]
+struct CounterState {
+    AProperty<int> counter;
+};
+
 class CounterWindow : public AWindow {
 public:
     CounterWindow() : AWindow("AUI - 7GUIs - Counter", 200_dp, 100_dp) {
-        setContents(Centered {
-          Horizontal {
-            Label { AUI_REACT("Count: {}"_format(mCounter)) },
-            Button { Label { "Count" }, [this] { mCounter += 1; } },
-          } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
-        });
+        auto state = _new<CounterState>();
+        setContents(
+            Centered {} += {
+              Horizontal { .modifier = LayoutSpacing { 4_dp } } += {
+                Label { .text = AUI_REACT("Count: {}"_format(state->counter)) },
+                Button { .onClick = [state] { state->counter += 1; } } += {
+                  Label { .text = "Count" },
+                },
+              },
+            });
     }
-
-private:
-    AProperty<int> mCounter;
 };
 /// [counter]
 

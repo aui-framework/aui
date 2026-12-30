@@ -17,8 +17,7 @@
 #include <algorithm>
 
 using namespace ass;
-using namespace declarative;
-
+using namespace aui;
 
 class UIText: public testing::UITest {
 public:
@@ -30,9 +29,10 @@ public:
 TEST_F(UIText, Contents) {
     auto window = _new<AWindow>();
     auto text = AText::fromString("Привет мир\nвторая строка");
-    window->setContents(Centered {
-        text
-    });
+    window->setContents(
+        Centered {} += {
+            text,
+        });
     window->pack();
     window->show();
     auto& entries = text->mEngine.entries();
@@ -63,9 +63,10 @@ TEST_F(UIText, Basic) {
         FixedSize { 200_dp }
     };
 
-    w->setContents(Centered {
-        text,
-    });
+    w->setContents(
+        Centered {} += {
+            text,
+        });
     w->pack();
     w->show();
     uitest::frame();
@@ -78,7 +79,7 @@ TEST_F(UIText, Basic) {
 
 TEST_F(UIText, Visibility) {
     auto w = _new<AWindow>();
-    _<AView> label = Label { "Hello" };
+    _<AView> label = Label { .text = "Hello" };
     auto mock = _new<ViewMock>();
     auto text = AText::fromItems({
         label, mock,
@@ -89,9 +90,10 @@ TEST_F(UIText, Visibility) {
 
     testing::InSequence s;
 
-    w->setContents(Centered {
-        text,
-    });
+    w->setContents(
+        Centered {} += {
+            text,
+        });
     w->pack();
     w->show();
     uitest::frame();

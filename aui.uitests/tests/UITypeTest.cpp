@@ -14,7 +14,8 @@
 #include <AUI/View/AButton.h>
 #include <AUI/View/ATextField.h>
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 
 /**
  * There's a text field and a button:
@@ -44,30 +45,34 @@ protected:
 
         class TestWindow: public AWindow {
         private:
-            _<ATextField> mTextField;
+            _<AAbstractTextField> mTextField;
             _<ALabel> mHelloLabel;
 
         public:
             TestWindow() {
-                setContents(Centered {
-                        Vertical {
-                                Horizontal {
-                                        mTextField = _new<ATextField>() << "#username",
-                                        _new<AButton>("Say hello").connect(&AView::clicked, this, [&] {
-                                            if (mTextField->getText().empty()) {
-                                                mHelloLabel->setVisibility(Visibility::INVISIBLE);
-                                                return;
-                                            }
-                                            mHelloLabel->text() = "Hello, {}!"_format(mTextField->getText());
-                                            mHelloLabel->setVisibility(Visibility::VISIBLE);
-                                        }) AUI_LET { it->setDefault(); },
-                                },
-                                mHelloLabel = _new<ALabel>() AUI_LET {
-                                    it->setVisibility(Visibility::INVISIBLE);
-                                    it << "#hello";
-                                }
-                        }
-                });
+                setContents(
+                    Centered {} += {
+                      Vertical {} += {
+                        Horizontal {} += {
+                          mTextField = aui::makeView(aui::TextField {}) << "#username",
+                          (aui::Button { .isDefault = true } += { aui::Label { .text = "Say hello" }, })
+                                  .connect(&AView::clicked, this,
+                                           [&] {
+                                               if (mTextField->getText().empty()) {
+                                                   mHelloLabel->setVisibility(Visibility::INVISIBLE);
+                                                   return;
+                                               }
+                                               mHelloLabel->text() = "Hello, {}!"_format(mTextField->getText());
+                                               mHelloLabel->setVisibility(Visibility::VISIBLE);
+                                           }),
+                        },
+                        mHelloLabel =
+                            _new<ALabel>() AUI_LET {
+                                it->setVisibility(Visibility::INVISIBLE);
+                                it << "#hello";
+                            },
+                      },
+                    });
 
                 pack();
             }

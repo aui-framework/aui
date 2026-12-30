@@ -24,7 +24,7 @@ _<MyClass> a;     // same as AArc<MyClass>
 `_new<T>(args...)` is `std::make_shared` that returns an [aui::Arc]:
 
 ```cpp
-auto view = _new<AButton>("Click me");
+auto view = _new<ALabel>("Hello");
 ```
 
 An [aui::Arc] cannot be constructed from a raw pointer by accident: that constructor is deleted. Say how the memory is
@@ -100,7 +100,7 @@ _<AProperty<bool>> checked = AUI_PTR_ALIAS(state, checked);
 `_cast<To>(ptr)` is `dynamic_pointer_cast` for [aui::Arc]:
 
 ```cpp
-if (auto button = _cast<AButton>(view)) {
-    // view is actually a button
+if (auto label = _cast<ALabel>(view)) {
+    // view is a label
 }
 ```

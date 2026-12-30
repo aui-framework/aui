@@ -17,6 +17,26 @@
 #include "AUI/Font/IFontView.h"
 
 
-void ass::prop::Property<ass::FontSize>::applyFor(AView* view) {
-    AUI_NULLSAFE(dynamic_cast<IFontView*>(view))->getFontStyle().size = mInfo.size.getValuePx();
+void ass::legacy::Property<ass::FontSize>::applyFor(AView* view) {
+    mInfo.apply(*view);
 }
+
+namespace ass {
+void FontSize::apply(AView& view) const {
+    AUI_NULLSAFE(dynamic_cast<IFontView*>(&view))->getFontStyle().size = size.getValuePx();
+}
+
+Modifier operator|(Modifier thiz, FontSize value) {
+    thiz.then(value.modifierFields(), [value](AView& view) { value.apply(view); });
+    return thiz;
+}
+
+void LetterSpacing::apply(AView& view) const {
+    AUI_NULLSAFE(dynamic_cast<IFontView*>(&view))->getFontStyle().letterSpacing = spacing.getValuePx();
+}
+
+Modifier operator|(Modifier thiz, LetterSpacing value) {
+    thiz.then(value.modifierFields(), [value](AView& view) { value.apply(view); });
+    return thiz;
+}
+}   // namespace ass

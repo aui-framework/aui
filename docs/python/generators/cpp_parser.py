@@ -486,32 +486,25 @@ def _parse(input: str, location = None | Path):
     return _Parser(input=input, location=location).parse()
 def _scan():
     contents = []
-    for root, dirs, files in os.walk('.'):
-        root_path = Path(root)
+    for module in Path('.').glob('aui.*'):
+        if not module.is_dir() or module.name.startswith(('aui.toolbox', 'aui.remote')):
+            continue
+        for root, dirs, files in os.walk(module / 'src'):
+            # Scan this checkout's API. Ignore vendored headers.
+            dirs[:] = [name for name in dirs if name != '3rdparty']
+            for file in files:
+                if not file.endswith(('.h', '.hpp')):
+                    continue
 
-        for file in files:
-            if not any(part.startswith('aui.') for part in root_path.parts):
-                continue
-            if any(part == 'test' for part in root_path.parts):
-                # root-level test projects; note that AUI/Test (aui.uitests) is a part of the public API
-                continue
-            if "aui.toolbox" in root_path.as_posix() or "aui.remote" in root_path.as_posix():
-                # tools, not API
-                continue
-            if not file.endswith(('.h', '.hpp')):
-                continue
-            if "3rdparty" in root_path.as_posix():
-                continue
-
-            full_path = root_path / file
-            try:
-                parsed = list(_parse(
-                    full_path.read_text(encoding='utf-8', errors='ignore'),
-                    location=full_path
-                ))
-                contents.extend(parsed)
-            except Exception as e:
-                log.exception(f'Source file "{full_path.absolute()}" could not be parsed')
+                full_path = Path(root) / file
+                try:
+                    parsed = list(_parse(
+                        full_path.read_text(encoding='utf-8', errors='ignore'),
+                        location=full_path
+                    ))
+                    contents.extend(parsed)
+                except Exception:
+                    log.exception(f'Source file "{full_path.absolute()}" could not be parsed')
     return contents
 
 index = _scan()

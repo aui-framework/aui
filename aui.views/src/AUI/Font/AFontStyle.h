@@ -24,7 +24,8 @@ class AString;
 
 struct API_AUI_VIEWS AFontStyle {
     mutable _<AFont> font = AFontManager::inst().getDefaultFont();
-    unsigned size = 12;
+    // Pixels. Keep the fractional part through layout for FontRendering::FRACTIONAL.
+    float size = 12.f;
     bool formatting = false;
     ATextAlign align = ATextAlign::LEFT;
     bool bold = false;
@@ -32,6 +33,8 @@ struct API_AUI_VIEWS AFontStyle {
 
     FontRendering fontRendering = FontRendering::SUBPIXEL;
     float lineSpacing = 0.5f;
+    // Extra advance per character in pixels, including spaces. Keep fractional pixels until rasterization.
+    float letterSpacing = 0.f;
 
 
     size_t getWidth(AStringView text) const;
@@ -40,7 +43,7 @@ struct API_AUI_VIEWS AFontStyle {
 
     template<class Iterator>
     size_t getWidth(Iterator begin, Iterator end) const {
-        return font->length(*this, std::move(begin), std::move(end));
+        return font->length(*this, std::move(begin), std::move(end), letterSpacing);
     }
     template<class UnicodeString, class Callback>
     void walkString(const glm::ivec2& position, const UnicodeString& text, int& outAdvanceX, int& outAdvanceY, Callback& callback) const {
@@ -49,15 +52,15 @@ struct API_AUI_VIEWS AFontStyle {
         const float spaceWidth = float(getSpaceWidth());
         const int lineHeight = int(getLineHeight());
 
-        // Positions are floored, not truncated: advance can be negative when
-        // text is scrolled/clipped off the left edge. Matches SoftwareRenderer.
-        const auto toPixel = [](float v) { return int(glm::floor(v)); };
+        // Round fractional advances once per glyph. Preserve floor for scrolled legacy text at negative X.
+        const float bias = fontRendering == FontRendering::FRACTIONAL ? 0.5f : 0.f;
+        const auto toPixel = [bias](float v) { return int(glm::floor(v + bias)); };
 
         const auto kerningFor = [&](auto i, AChar c) -> float {
             if (!hasKerning) return 0.f;
             auto next = std::next(i);
             if (next == text.end()) return 0.f;
-            return font->getKerning(c, *next, size).x;
+            return font->getKerning(c, *next, fe.first).x;
         };
 
         int advanceX = position.x;
@@ -75,7 +78,7 @@ struct API_AUI_VIEWS AFontStyle {
                 AFont::Character& ch = font->getCharacter(fe, c);
                 if (ch.empty()) {
                     callback.onSymbolAdded({toPixel(advance), advanceY});
-                    advance += kerningFor(i, c);
+                    advance += kerningFor(i, c) + letterSpacing;
                     advance += ch.emptyAdvance(spaceWidth);
                     continue;
                 }
@@ -87,7 +90,7 @@ struct API_AUI_VIEWS AFontStyle {
                     callback.onGlyph(pos, ch, fe, c);
                 }
 
-                advance += kerningFor(i, c);
+                advance += kerningFor(i, c) + letterSpacing;
 
                 advance += ch.horizontal.advance;
             }
@@ -136,7 +139,7 @@ struct API_AUI_VIEWS AFontStyle {
     size_t getLineHeight() const;
 
     AFont::FontEntry getFontEntry() const {
-        return font->getFontEntry({size, fontRendering});
+        return font->getFontEntry(AFont::FontKey::fromPixels(size, fontRendering));
     }
 
     operator AFont::FontEntry() const {

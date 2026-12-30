@@ -17,12 +17,14 @@
 #include "AUI/Util/UIBuildingHelpers.h"
 #include "AUI/Platform/ADragNDrop.h"
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 
 ADragNDropView::ADragNDropView() {
-    setContents(Centered {
-        Label { "d&d test" },
-    });
+    setContents(
+        Centered {} += {
+          Label { .text = "d&d test" },
+        });
 }
 
 void ADragNDropView::onPointerMove(glm::vec2 pos, const APointerMoveEvent& event) {

@@ -17,7 +17,7 @@
 #include <AUI/View/AViewContainer.h>
 
 
-void ass::prop::Property<ass::LayoutSpacing>::applyFor(AView* view) {
+void ass::legacy::Property<ass::LayoutSpacing>::applyFor(AView* view) {
     auto container = dynamic_cast<AViewContainerBase*>(view);
     if (container) {
         if (const auto& l = container->getLayout()) {
@@ -25,3 +25,17 @@ void ass::prop::Property<ass::LayoutSpacing>::applyFor(AView* view) {
         }
     }
 }
+
+namespace ass {
+Modifier operator|(Modifier thiz, LayoutSpacing value) {
+    thiz.then(detail::ModifierFields::LAYOUT_SPACING, [value](AView& view) {
+        auto container = dynamic_cast<AViewContainerBase*>(&view);
+        if (container) {
+            if (const auto& l = container->getLayout()) {
+                l->setSpacing(value.spacing);
+            }
+        }
+    });
+    return thiz;
+}
+}   // namespace ass

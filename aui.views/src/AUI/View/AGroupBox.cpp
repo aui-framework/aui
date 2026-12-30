@@ -9,74 +9,27 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-//
-// Created by Alex2772 on 7/14/2022.
-//
-
 #include "AGroupBox.h"
-#include "AUI/Util/UIBuildingHelpers.h"
-#include "ACheckBox.h"
-
-using namespace declarative;
+#include <AUI/Render/RenderHints.h>
 
 namespace {
-    class Inner: public AViewContainerBase {
-    friend class AGroupBox;
-    public:
-        Inner(_<AView> title, const _<AViewContainer>& contents) : mTitle(std::move(title)) {
-            setContents(contents);
+class Inner final : public AViewContainer {
+public:
+    explicit Inner(_<AView> title) : mTitle(std::move(title)) {}
+
+    void drawStencilMask(ARenderContext ctx) override {
+        AView::drawStencilMask(ctx);
+        RenderHints::PushMatrix transform(ctx.render);
+        const auto offset = mTitle->getPositionInWindow() - getPositionInWindow();
+        // Keep the overlap outside the frame's stencil level on both push and pop.
+        AUI_REPEAT(2) {
+            ctx.render.rectangle(ASolidBrush {}, offset, mTitle->getSize());
         }
-
-        void drawStencilMask(ARenderContext ctx) override {
-            AView::drawStencilMask(ctx);
-
-            RenderHints::PushMatrix transform(ctx.render);
-            auto d = mTitle->getPositionInWindow() - getPositionInWindow();
-            AUI_REPEAT(2) { // render twice to definitely avoid stencil issues
-                ctx.render.rectangle(ASolidBrush{},
-                                     d,
-                                     mTitle->getSize());
-            }
-        }
-
-    private:
-        _<AView> mTitle;
-    };
-}
-
-AGroupBox::AGroupBox(_<AView> titleView, _<AView> contentView):
-    mTitle(std::move(titleView)),
-    mContent(std::move(contentView)) {
-
-
-    setLayout(std::make_unique<AVerticalLayout>());
-
-    using namespace declarative;
-    setContents(Vertical {
-        Horizontal { mTitle } << ".agroupbox-title",
-        mFrame = _new<Inner>(mTitle,
-                            /*
-                             * Using two nested container because view's masking does not affect it's background (style), but does for
-                             * its children.
-                             */
-                             Vertical {
-                                 Vertical::Expanding {
-                                     mContent AUI_LET { it->setExpanding(); }
-                                 }  << ".agroupbox-inner"
-                             } AUI_OVERRIDE_STYLE {
-                                     Expanding {},
-                                     AOverflow::HIDDEN, // forces to call drawStencilMask
-                             }) AUI_LET {
-        },
-    });
-
-    if (auto asCheckbox = _cast<ACheckBox>(mTitle)) {
-        connect(asCheckbox->checked(), me::updateCheckboxState);
-    } else if (auto asCheckbox = _cast<ACheckBox::Box>(mTitle)) {
-        connect(asCheckbox->checked, me::updateCheckboxState);
     }
-}
 
-void AGroupBox::updateCheckboxState(bool checked) {
-    mFrame->setEnabled(checked);
-}
+private:
+    _<AView> mTitle;
+};
+}   // namespace
+
+_<AViewContainer> aui::groupBoxFrame(_<AView> title) { return _new<Inner>(std::move(title)); }

@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include <cmath>
 #include <cstdint>
 #include <string>
 #include <iterator>
@@ -153,9 +154,26 @@ public:
     struct FontKey {
         unsigned size;
         FontRendering fr;
+        std::uint8_t fraction = 0;
 
-        int hash() const {
-            return (size << 2) | int(fr);
+        /** Cache at FreeType's 1/64 px precision. Keep integer rasterization modes on their original grid. */
+        [[nodiscard]] static FontKey fromPixels(float pixels, FontRendering rendering) {
+            // FreeType stores pixels per em in FT_UShort. Validate before converting a float to unsigned.
+            if (!(pixels >= 0.f && pixels <= 65535.f)) {
+                throw AException("Font size is outside the supported pixel range");
+            }
+            const auto size = static_cast<unsigned>(pixels);
+            if (rendering != FontRendering::FRACTIONAL) {
+                return { size, rendering };
+            }
+            const auto units = static_cast<unsigned>(std::lround(pixels * 64.f));
+            return { units / 64, rendering, static_cast<std::uint8_t>(units % 64) };
+        }
+
+        [[nodiscard]] unsigned size64() const noexcept { return size * 64 + fraction; }
+
+        [[nodiscard]] std::uint64_t hash() const noexcept {
+            return (std::uint64_t(size64()) << 2) | static_cast<unsigned>(fr);
         }
 
         bool operator<(const FontKey& f) const {
@@ -177,7 +195,7 @@ private:
     AFontManager* mFontManager = nullptr;
 
     AMap<FontKey, FontData> mCharData;
-    unsigned mFacePixelSize = 0;
+    unsigned mFaceSize64 = 0;
 
     bool hasGlyph(char32_t codepoint) const;
 
@@ -198,6 +216,7 @@ public:
     }
 
     glm::vec2 getKerning(char32_t left, char32_t right, unsigned size);
+    glm::vec2 getKerning(char32_t left, char32_t right, FontKey key);
 
     ~AFont();
 
@@ -212,7 +231,7 @@ public:
     int length(const FontEntry& charset, std::u32string_view text);
 
     template<class Iterator>
-    int length(const FontEntry& charset, Iterator begin, Iterator end) {
+    int length(const FontEntry& charset, Iterator begin, Iterator end, float letterSpacing = 0.f) {
         int size = charset.first.size;
         float prevLineAdvance = 0;
         float advance = 0;
@@ -220,21 +239,20 @@ public:
         const float spaceWidth = getSpaceWidth(size);
 
         for (Iterator i = begin; i != end; ++i) {
-            if (*i == U' ') {
-                advance += getSpaceWidth(size);
-            } else if (*i == U'\n') {
-                advance = 0;
+            if (*i == U'\n') {
                 prevLineAdvance = glm::max(prevLineAdvance, advance);
-            } else {
-                const GlyphMetrics m = getCharacterMetrics(charset, *i);
-                if (hasKerning) {
-                    auto next = std::next(i);
-                    if (next != end) {
-                        advance += getKerning(*i, *next, size).x;
-                    }
-                }
-                advance += m.effectiveAdvance(spaceWidth);
+                advance = 0;
+                continue;
             }
+            advance += letterSpacing;
+            const GlyphMetrics m = getCharacterMetrics(charset, *i);
+            if (hasKerning) {
+                auto next = std::next(i);
+                if (next != end) {
+                    advance += getKerning(*i, *next, charset.first).x;
+                }
+            }
+            advance += m.effectiveAdvance(spaceWidth);
         }
         return int(glm::ceil(glm::max(prevLineAdvance, advance)));
     }
@@ -250,7 +268,7 @@ public:
             auto next = std::next(i);
             float charWidth = length(charset, i, next);
             if (next != end && hasKerning) {
-                charWidth += getKerning(*i, *next, charset.first.size).x;
+                charWidth += getKerning(*i, *next, charset.first).x;
             }
             if (width + charWidth > maxWidth) {
                 return AString(begin, i);
@@ -267,6 +285,9 @@ public:
 
     [[nodiscard]]
     AFontFamily::Weight getFontWeight() const;
+
+    /** Signed distance from the center of the font's em-scaled ascent/descent box to the baseline. */
+    float getBaselineOffset(unsigned size) const;
 
     int getAscenderHeight(unsigned size) const;
 

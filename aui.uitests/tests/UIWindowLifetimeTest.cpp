@@ -14,7 +14,7 @@
 #include "AUI/Util/ALayoutInflater.h"
 #include "AUI/View/ALabel.h"
 
-using namespace declarative;
+using namespace aui;
 
 namespace {
 class UIWindowLifetime : public testing::UITest {};
@@ -24,7 +24,7 @@ class UIWindowLifetime : public testing::UITest {};
 // the window is still alive when the event loop gets to it — a dialog may well be closed and released in between.
 TEST_F(UIWindowLifetime, DestroyedBeforeItsQueuedTasksRun) {
     auto window = _new<AWindow>();
-    ALayoutInflater::inflate(window, Label { "hello" });
+    ALayoutInflater::inflate(window, Label { .text = "hello" });
 
     _weak<AWindow> observer = window;
     window = nullptr;

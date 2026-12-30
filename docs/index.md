@@ -11,6 +11,34 @@ The project is inspired by Qt and aims to provide developers with the best possi
 to: dependency management, packaging, ui building, styling, debugger visualizing) with pure C++, without custom
 programming languages and external compilers.
 
+## A window with a button
+
+AUI components build native view trees. Start with `aui::Button` and `aui::Label` in your application's
+entry point. See [getting started](getting-started.md) for project setup.
+
+```cpp
+#include <AUI/Common/AProperty.h>
+#include <AUI/Platform/AWindow.h>
+#include <AUI/Platform/Entry.h>
+#include <AUI/Util/UIBuildingHelpers.h>
+#include <AUI/View/AButton.h>
+#include <AUI/View/ALabel.h>
+
+AUI_ENTRY {
+    using namespace aui;
+
+    auto window = _new<AWindow>("Hello, AUI", 320_dp, 180_dp);
+    auto count = _new<AProperty<int>>(0);
+    window->setContents(Centered {} += {
+        Button { .onClick = [count] { *count += 1; } } += {
+            Label { .text = AUI_REACT("Clicks: {}"_format(*count)) },
+        },
+    });
+    window->show();
+    return 0;
+}
+```
+
 ## Modules
 
 <div class="grid cards" markdown>

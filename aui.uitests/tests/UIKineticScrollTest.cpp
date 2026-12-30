@@ -12,8 +12,10 @@
 #include <AUI/UITest.h>
 #include <AUI/Util/UIBuildingHelpers.h>
 #include <AUI/View/AScrollArea.h>
+#include <AUI/ASS/Property/FixedSize.h>
+#include <AUI/View/ALabel.h>
 
-using namespace declarative;
+using namespace aui;
 
 /**
  * A touch that comes while a flung scroll area is still gliding stops it, whatever its pointer index: iOS Safari gives
@@ -26,12 +28,12 @@ protected:
         mWindow = _new<AWindow>("Test window", 200_dp, 200_dp);
         auto rows = AVector<_<AView>>();
         for (int i = 0; i < 50; ++i) {
-            rows << (Label { "Row" } AUI_OVERRIDE_STYLE { FixedSize { 150_dp, 40_dp } });
+            rows << makeView(Label { .modifier = ass::FixedSize { 150_dp, 40_dp }, .text = "Row" });
         }
-        mWindow->setContents(Vertical {
-          mScrollArea = AScrollArea::Builder().withContents(Vertical { std::move(rows) }).build()
-              AUI_OVERRIDE_STYLE { FixedSize { 150_dp, 200_dp } },
-        });
+        setContent(*mWindow, makeView(ScrollArea {
+            .modifier = ass::FixedSize { 150_dp, 200_dp },
+            .state = mScrollArea,
+        }, std::move(rows)));
         mWindow->show();
         uitest::frame();
     }
@@ -62,14 +64,14 @@ protected:
     }
 
     _<AWindow> mWindow;
-    _<AScrollArea> mScrollArea;
+    _<AScrollAreaState> mScrollArea = _new<AScrollAreaState>();
 };
 
 TEST_F(UIKineticScrollTest, FlingKeepsScrolling) {
     fling();
-    const auto released = mScrollArea->scroll().y;
+    const auto released = mScrollArea->vertical.metrics()->position;
     frames(5);
-    EXPECT_GT(mScrollArea->scroll().y, released) << "no inertia: the test would prove nothing";
+    EXPECT_GT(mScrollArea->vertical.metrics()->position, released) << "no inertia: the test would prove nothing";
 }
 
 TEST_F(UIKineticScrollTest, NextTouchStopsInertia) {
@@ -78,8 +80,8 @@ TEST_F(UIKineticScrollTest, NextTouchStopsInertia) {
     const auto touch = APointerIndex::finger(1);
     const glm::vec2 pos { 75_dp, 100_dp };
     mWindow->onPointerPressed({ .position = pos, .pointerIndex = touch });
-    const auto stopped = mScrollArea->scroll().y;
+    const auto stopped = mScrollArea->vertical.metrics()->position;
     frames(10);
-    EXPECT_EQ(mScrollArea->scroll().y, stopped) << "the scroll area keeps gliding under the finger";
+    EXPECT_EQ(mScrollArea->vertical.metrics()->position, stopped) << "the scroll area keeps gliding under the finger";
     mWindow->onPointerReleased({ .position = pos, .pointerIndex = touch });
 }

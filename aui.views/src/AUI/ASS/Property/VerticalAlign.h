@@ -18,9 +18,10 @@
 
 #include <AUI/Enum/VerticalAlign.h> // defined here
 #include "IProperty.h"
+#include <AUI/Util/Declarative/Modifier.h>
 #include "AUI/Common/IStringable.h"
 
-namespace ass::prop {
+namespace ass::legacy {
     template<>
     struct API_AUI_VIEWS Property<VerticalAlign>: IPropertyBase, IStringable {
     private:
@@ -42,4 +43,9 @@ namespace ass::prop {
             return "VerticalAlign({})"_format(mInfo);
         }
     };
-}
+
+}   // namespace ass::legacy
+
+namespace ass {
+API_AUI_VIEWS Modifier operator|(Modifier thiz, VerticalAlign value);
+}   // namespace ass

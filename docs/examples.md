@@ -1,8 +1,13 @@
 # Examples
 
-This document lists a collection of code samples and tutorials designed to help both newcomers and experienced
-developers with AUI Framework app development. These projects cover diversity of topics, from fundamental views usage
-through to complete application assembly.
+Start with a working screen. Each example includes its source files and a build target.
+
+| [Prism](prism-design-system.md) | [Material Design 3](material-design-3.md) |
+| --- | --- |
+| ![Prism](imgs/examples/prism-design-system/design-system.png) | ![Workshop signup](imgs/examples/material-design-3/workshop.png) |
+| Extract a theme and a gradient button. | Combine filled fields, buttons and selection controls. |
+
+See [Animated buttons](animated-buttons.md) to trace a pointer press from input to paint.
 
 ## Building the Examples
 

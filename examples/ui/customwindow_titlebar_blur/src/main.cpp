@@ -13,6 +13,7 @@
 #include "AUI/View/AButton.h"
 #include "AUI/View/ASpacerFixed.h"
 
+#include <AUI/ASS/Property/SolidFill.h>
 #include <AUI/Platform/Entry.h>
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Util/UIBuildingHelpers.h>
@@ -20,29 +21,24 @@
 #include <AUI/View/ATitlebar.h>
 #include <AUI/View/ADrawableView.h>
 
-using namespace declarative;
+using namespace aui;
 using namespace ass;
 
 static AArc<AView> actualContent() {
-    auto scrollarea =
-        AScrollArea::Builder()
-            .withContents(Centered {
-                Icon { ":logo.svg" } AUI_OVERRIDE_STYLE { FixedSize { 1024_dp } },
-            })
-            .withExpanding()
-            .build();
+    auto scrollArea = ScrollArea {} += {
+        Centered {} += {
+            Icon { .modifier = FixedSize { 1024_dp }, .url = ":logo.svg" },
+        },
+    };
 
-    // important: for scrollarea, we hjacking its AScrollAreaViewport so it shows its overflow
-    // TODO: declarative version of ScrollArea should provide viewport modifier so we don't need to mess up
-    // with the stylesheets
-    scrollarea << ".scrollarea-viewport-hack";
-    scrollarea->setExtraStylesheet(AStylesheet {
+    // Let the content remain visible underneath the titlebar.
+    scrollArea->setExtraStylesheet(AStylesheet {
         {
-            c(".scrollarea-viewport-hack") >> t<AScrollAreaViewport>(),
+            c(".scroll-viewport"),
             AOverflow::VISIBLE,
         },
     });
-    return scrollarea;
+    return scrollArea;
 }
 
 AUI_ENTRY {
@@ -52,43 +48,47 @@ AUI_ENTRY {
         .height = 500_dp,
         .decoration = AWindow::Init::DecorationExtended {},
     });
-
-    AArc<AView> titlebar =
+    auto weakWindow = window.weak();
+    auto showMessage = [weakWindow] {
+        if (auto window = weakWindow.lock()) {
+            AMessageBox::show(window.get(), "Test", "Test");
+        }
+    };
+    auto titlebar =
         Titlebar {
-            Horizontal {
-                Centered {
-                    Button {
-                        .content = Label { "Before" },
-                        .onClick = [w = window.get()] { AMessageBox::show(w, "Test", "Test"); },
+            .modifier = Modifier {} | Backdrop { Backdrop::GaussianBlur { 32_dp } } |
+                        SolidFill { AColor::WHITE.transparentize(0.5f) },
+        } += {
+            Horizontal {} += {
+                Centered {} += {
+                    Button { .onClick = showMessage } += {
+                        Label { .text = "Before" },
                     },
                 },
-                // shows window->title() and is aligned the way the OS aligns titles.
                 WindowTitle {},
-                Centered {
-                    Button {
-                        .content = Label { "After" },
-                        .onClick = [w = window.get()] { AMessageBox::show(w, "Test", "Test"); },
+                Centered {} += {
+                    Button { .onClick = showMessage } += {
+                        Label { .text = "After" },
                     },
                 },
             },
-        } AUI_OVERRIDE_STYLE {
-            Backdrop {
-                Backdrop::GaussianBlur { 32_dp },
-            },
-            BackgroundSolid { AColor::WHITE.transparentize(0.5f) },
         };
+    auto contentLayer = Vertical { .modifier = Expanding {} } += {
+        // Keep the content below the native window controls.
+        SpacerFixed {
+            .space = AUI_REACT(AMetric(weakWindow.lock()->safeAreaInsets->top, AMetric::T_PX)),
+        },
+        actualContent(),
+    };
 
-    window->setContents(Stacked {
-        Vertical::Expanding { // content layer
-            // keep contents out of the system UI (titlebar controls strip)
-            SpacerFixed { AUI_REACT(AMetric(window->safeAreaInsets->top, AMetric::T_PX)) },
-            actualContent(),
-        },
-        Vertical::Expanding {  // titlebar layer
-            titlebar,
-            SpacerExpanding {},   // blank space
-        },
-    });
+    window->setContents(
+        Stacked {} += {
+            contentLayer,
+            Vertical { .modifier = Expanding {} } += {
+                titlebar,
+                SpacerExpanding {},
+            },
+        });
 
     window->show();
     return 0;

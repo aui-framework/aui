@@ -22,18 +22,17 @@
  *
  * |             |                               |
  * |-------------|-------------------------------|
- * | Declarative notation | ` Horizontal { }` |
+ * | Declarative notation | `aui::Horizontal {} += { ... }` |
  *
  * Horizontal layout manager places views in a row, fitting their height to the container's height.
- * Has a `Horizontal` shortcut that allows easy usage in UI building:
+ * Use `aui::Horizontal` to place children in a declarative tree.
  * ```cpp
- * setContents(
- *   Horizontal {
- *     _new<AButton>("1"),
- *     _new<AButton>("2"),
- *     _new<AButton>("3"),
- *   }
- * );
+ * using namespace aui;
+ * setContents(Horizontal {} += {
+ *     Button {} += { Label { .text = "1" }, },
+ *     Button {} += { Label { .text = "2" }, },
+ *     Button {} += { Label { .text = "3" }, },
+ * });
  * ```
  *
  * <img src="https://github.com/aui-framework/aui/raw/master/docs/imgs/Screenshot_20210714_035347.png">
@@ -62,7 +61,7 @@ public:
     void setSpacing(int spacing) override;
 
     [[nodiscard]]
-    int getSpacing() const { return mSpacing; }
+    int getSpacing() const override { return mSpacing; }
 
     ALayoutDirection getLayoutDirection() override;
 };

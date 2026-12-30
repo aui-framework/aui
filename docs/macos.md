@@ -40,3 +40,12 @@ development for all supported platforms at once:
   cleanup of your `AUI_ENTRY` run normally.
 - The app does not terminate when the last window is closed if it is held with `AApplication::hold` or
   `AApplication::quitOnLastWindowClosed` is disabled.
+
+## Build the examples on macOS
+
+Install Xcode and Ninja, then run CMake from an AUI checkout.
+
+```sh
+cmake -S . -B build-macos -G Ninja -DCMAKE_BUILD_TYPE=Release -DAUI_BUILD_EXAMPLES=TRUE
+cmake --build build-macos --target aui.example.button1
+```

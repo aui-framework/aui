@@ -18,9 +18,10 @@
 
 #include <AUI/Enum/TextTransform.h> // defined here
 #include "IProperty.h"
+#include <AUI/Util/Declarative/Modifier.h>
 #include "AUI/Common/IStringable.h"
 
-namespace ass::prop {
+namespace ass::legacy {
     template<>
     struct API_AUI_VIEWS Property<TextTransform>: IPropertyBase, IStringable {
     private:
@@ -42,4 +43,9 @@ namespace ass::prop {
             return "TextTransform({})"_format(mInfo);
         }
     };
-}
+
+}   // namespace ass::legacy
+
+namespace ass {
+API_AUI_VIEWS Modifier operator|(Modifier thiz, TextTransform value);
+}   // namespace ass

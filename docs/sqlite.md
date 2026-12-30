@@ -13,5 +13,12 @@ The module's tests (`aui.sqlite/tests`) cover the query builder, the migration m
 table, but they are not built either, and the ORM test is commented out. `ASqlite` has no documentation comment, so no
 reference page is generated.
 
-For SQLite in an application, import the official library with `auib_import` (see [aui.boot]) and keep database calls
-off the UI thread.
+To use SQLite in an application, install SQLite's development package and add these lines
+after the declaration of your application target. Replace `my_app` with that target's name.
+
+```cmake
+find_package(SQLite3 REQUIRED)
+target_link_libraries(my_app PRIVATE SQLite::SQLite3)
+```
+
+Keep database calls off the UI thread. See [data] for a read-only connection example.

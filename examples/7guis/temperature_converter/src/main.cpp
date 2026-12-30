@@ -12,11 +12,13 @@
 #include <AUI/Platform/Entry.h>
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Util/UIBuildingHelpers.h>
+#include <AUI/Util/Declarative/Component.h>
 #include <AUI/View/AButton.h>
 #include "AUI/View/ATextField.h"
 #include "AUI/View/ANumberPicker.h"
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 
 auto myPicker() {
     return _new<ANumberPicker>() AUI_LET {
@@ -29,18 +31,19 @@ auto myPicker() {
 class TemperatureConverterWindow : public AWindow {
 public:
     TemperatureConverterWindow() : AWindow("AUI - 7GUIs - TempConv", 300_dp, 50_dp) {
-        setContents(Centered {
-          Horizontal {
-            myPicker() AUI_LET {
-                biConnect(it->value(), mCelsius);
-                it->focus();
-            },
-            Label { "°C" },
-            Label { "=" } AUI_OVERRIDE_STYLE { Margin { {}, 16_dp } },
-            myPicker() AUI_LET { biConnect(it->value(), mFahrenheit); },
-            Label { "°F" },
-          } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
-        });
+        setContents(
+            Centered {} += {
+              Horizontal { .modifier = LayoutSpacing { 4_dp } } += {
+                myPicker() AUI_LET {
+                        biConnect(it->value(), mCelsius);
+                        it->focus();
+                    },
+                Label { .text = "°C" },
+                Label { .modifier = Margin { {}, 16_dp }, .text = "=" },
+                myPicker() AUI_LET { biConnect(it->value(), mFahrenheit); },
+                Label { .text = "°F" },
+              },
+            });
 
         connect(mFahrenheit.changed, [&] { mCelsius = (*mFahrenheit - 32.f) * (5.f / 9.f); });
         connect(mCelsius.changed, [&] { mFahrenheit = *mCelsius * (9.f / 5.f) + 32.f; });

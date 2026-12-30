@@ -152,13 +152,15 @@ void AWindow::showTouchscreenKeyboardImpl() {
         ATextInputType type = ATextInputType::DEFAULT;
         ATextInputActionIcon action = ATextInputActionIcon::DEFAULT;
         bool isPassword = false;
-        if (auto textField = _cast<AAbstractTypeable>(AWindow::getFocusedView())) {
+        auto focused = getFocusedView();
+        if (auto textField = _cast<AAbstractTypeable>(focused)) {
             type = textField->textInputType();
             action = textField->textInputActionIcon();
             isPassword = textField->isPasswordField();
         }
-        com::github::aui::android::Platform::showKeyboard(static_cast<int>(type),
-                                                        static_cast<int>(action), isPassword);
+        const int top = focused ? focused->getPositionInWindow().y : 0;
+        com::github::aui::android::Platform::showKeyboard(
+            static_cast<int>(type), static_cast<int>(action), isPassword, top, focused ? top + focused->getHeight() : 0);
     });
 }
 

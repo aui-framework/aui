@@ -18,6 +18,7 @@
 #include <AUI/Util/AMetric.h>
 #include "AUI/Common/IStringable.h"
 #include "IProperty.h"
+#include <AUI/Util/Declarative/Modifier.h>
 
 namespace ass {
 
@@ -64,9 +65,14 @@ namespace ass {
             bottom(bottom)
         {
         }
+
+        [[nodiscard]] detail::ModifierFields modifierFields() const {
+            return detail::ModifierFields::margin(*this);
+        }
+        API_AUI_VIEWS void apply(AView& view) const;
     };
 
-    namespace prop {
+    namespace legacy {
         template<>
         struct API_AUI_VIEWS Property<Margin>: IPropertyBase, IStringable {
         private:
@@ -91,4 +97,6 @@ namespace ass {
             }
         };
     }
+
+    API_AUI_VIEWS Modifier operator|(Modifier thiz, Margin value);
 }

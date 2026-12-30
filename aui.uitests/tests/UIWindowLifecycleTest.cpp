@@ -18,14 +18,12 @@
 #include <AUI/View/AButton.h>
 #include <AUI/View/ALabel.h>
 
-using namespace declarative;
+using namespace aui;
 
 namespace {
 class UIWindowLifecycle : public testing::UITest {};
 
-bool isManaged(const _<AWindow>& window) {
-    return AWindow::getWindowManager().getWindows().contains(window);
-}
+bool isManaged(const _<AWindow>& window) { return AWindow::getWindowManager().getWindows().contains(window); }
 }   // namespace
 
 TEST_F(UIWindowLifecycle, InitDefaults) {
@@ -67,11 +65,16 @@ TEST_F(UIWindowLifecycle, TitleChangedEmittedOnlyOnChange) {
 
 TEST_F(UIWindowLifecycle, WindowTitleFollowsWindow) {
     auto window = _new<AWindow>(AWindow::Init {
-      .title = "Hello",
-      .decoration = AWindow::Init::DecorationExtended {},
+        .title = "Hello",
+        .decoration = AWindow::Init::DecorationExtended {},
     });
-    _<AWindowTitle> title = WindowTitle {}();
-    window->setContents(Vertical { Titlebar { title } });
+    _<AWindowTitle> title = makeView(WindowTitle {});
+    window->setContents(
+        Vertical {} += {
+            Titlebar {} += {
+                title,
+            },
+        });
     EXPECT_EQ(*title->text(), "Hello");
     window->setTitle("World");
     EXPECT_EQ(*title->text(), "World");
@@ -79,20 +82,30 @@ TEST_F(UIWindowLifecycle, WindowTitleFollowsWindow) {
 
 TEST_F(UIWindowLifecycle, TitlebarWithoutContentsShowsTitle) {
     auto window = _new<AWindow>(AWindow::Init {
-      .title = "Hello",
-      .decoration = AWindow::Init::DecorationExtended {},
+        .title = "Hello",
+        .decoration = AWindow::Init::DecorationExtended {},
     });
-    window->setContents(Vertical { Titlebar {} });
+    window->setContents(
+        Vertical {} += {
+            Titlebar {},
+        });
     window->show();
     By::type<AWindowTitle>().check(text("Hello"));
 }
 
 TEST_F(UIWindowLifecycle, WindowTitleRegistersInTitlebar) {
     auto window = _new<AWindow>(AWindow::Init {
-      .decoration = AWindow::Init::DecorationExtended {},
+        .decoration = AWindow::Init::DecorationExtended {},
     });
-    _<AWindowTitle> title = WindowTitle {}();
-    window->setContents(Vertical { Titlebar { Horizontal { title } } });
+    _<AWindowTitle> title = makeView(WindowTitle {});
+    window->setContents(
+        Vertical {} += {
+            Titlebar {} += {
+                Horizontal {} += {
+                    title,
+                },
+            },
+        });
     window->show();
     auto titlebar = _cast<ATitlebar>(By::type<ATitlebar>().one());
     ASSERT_TRUE(titlebar);
@@ -100,16 +113,24 @@ TEST_F(UIWindowLifecycle, WindowTitleRegistersInTitlebar) {
     EXPECT_EQ(title->isNative(), window->hasNativeWindowTitle());
 
     title = nullptr;
-    window->setContents(Vertical { Titlebar { Label { "No title" } } });
+    window->setContents(
+        Vertical {} += {
+            Titlebar {} += {
+                Label { .text = "No title" },
+            },
+        });
     titlebar = _cast<ATitlebar>(By::type<ATitlebar>().one());
     EXPECT_EQ(titlebar->windowTitle(), nullptr);
 }
 
 TEST_F(UIWindowLifecycle, ExtendedWindowHasNoPadding) {
     auto window = _new<AWindow>(AWindow::Init {
-      .decoration = AWindow::Init::DecorationExtended {},
+        .decoration = AWindow::Init::DecorationExtended {},
     });
-    window->setContents(Vertical { Titlebar {} });
+    window->setContents(
+        Vertical {} += {
+            Titlebar {},
+        });
     window->show();
     EXPECT_EQ(window->getPadding(), ABoxFields {}) << "contents must extend to the window edges";
 }
@@ -190,8 +211,8 @@ TEST_F(UIWindowLifecycle, ModalWindowClosesBeforeParent) {
     auto parent = _new<AWindow>();
     parent->show();
     auto child = _new<AWindow>(AWindow::Init {
-      .parent = AWindow::Init::Parent { .window = *parent, .modal = true },
-      .resizable = false,
+        .parent = AWindow::Init::Parent { .window = *parent, .modal = true },
+        .resizable = false,
     });
     EXPECT_EQ(child->parentWindow(), parent.get());
     child->show();
@@ -203,25 +224,32 @@ TEST_F(UIWindowLifecycle, ModalWindowClosesBeforeParent) {
 TEST_F(UIWindowLifecycle, ResizableOnlyIsNotModal) {
     auto parent = _new<AWindow>();
     auto child = _new<AWindow>(AWindow::Init {
-      .parent = AWindow::Init::Parent { .window = *parent },
-      .resizable = false,
+        .parent = AWindow::Init::Parent { .window = *parent },
+        .resizable = false,
     });
     EXPECT_FALSE(child->init().parent->modal);
 }
 
 TEST_F(UIWindowLifecycle, TitlebarCaptionHitTest) {
     auto window = _new<AWindow>(AWindow::Init {
-      .decoration = AWindow::Init::DecorationExtended {},
+        .decoration = AWindow::Init::DecorationExtended {},
     });
     auto label = _new<ALabel>("Title");
-    auto button = _new<AButton>("Button");
+    auto button = aui::Button {} += { aui::Label { .text = "Button" }, };
     auto dragExcluded = _new<ALabel>("Excluded");
     dragExcluded->addAssName(".override-title-dragging");
     auto outside = _new<ALabel>("Outside");
-    window->setContents(Vertical {
-      Titlebar { Horizontal { label, button, dragExcluded } },
-      outside,
-    });
+    window->setContents(
+        Vertical {} += {
+            Titlebar {} += {
+                Horizontal {} += {
+                    label,
+                    button,
+                    dragExcluded,
+                },
+            },
+            outside,
+        });
     window->show();
     window->pack();
     window->setSize({ 400, 300 });
@@ -236,12 +264,18 @@ TEST_F(UIWindowLifecycle, TitlebarCaptionHitTest) {
 
 TEST_F(UIWindowLifecycle, TitlebarHeightIsMaxOfContentsAndControls) {
     auto window = _new<AWindow>(AWindow::Init {
-      .decoration = AWindow::Init::DecorationExtended {},
+        .decoration = AWindow::Init::DecorationExtended {},
     });
     window->windowControlsInsets = AWindowControlsInsets { .left = 70, .right = 0, .height = 40 };
     auto content = _new<ALabel>("Title");
-    _<AView> titlebar = Titlebar { content };
-    window->setContents(Vertical { titlebar, SpacerExpanding {} });
+    _<AView> titlebar = Titlebar {} += {
+        content,
+    };
+    window->setContents(
+        Vertical {} += {
+            titlebar,
+            SpacerExpanding {},
+        });
     window->show();
     window->layout(glm::ivec2(0), glm::ivec2(400, 300));
     EXPECT_GE(titlebar->getHeight(), content->getHeight());
@@ -249,7 +283,7 @@ TEST_F(UIWindowLifecycle, TitlebarHeightIsMaxOfContentsAndControls) {
 
 TEST_F(UIWindowLifecycle, SafeAreaTopFollowsWindowControlsHeight) {
     auto window = _new<AWindow>(AWindow::Init {
-      .decoration = AWindow::Init::DecorationExtended {},
+        .decoration = AWindow::Init::DecorationExtended {},
     });
     window->windowControlsInsets = AWindowControlsInsets { .left = 70, .right = 0, .height = 40 };
 #if !(AUI_PLATFORM_ANDROID || AUI_PLATFORM_IOS)
@@ -268,12 +302,18 @@ TEST_F(UIWindowLifecycle, SafeAreaIsZeroForDefaultDecoration) {
 #if !(AUI_PLATFORM_MACOS || AUI_PLATFORM_ANDROID || AUI_PLATFORM_IOS || AUI_PLATFORM_EMSCRIPTEN)
 TEST_F(UIWindowLifecycle, DrawnWindowControlsAreReportedInInsets) {
     auto window = _new<AWindow>(AWindow::Init {
-      .decoration = AWindow::Init::DecorationExtended {},
+        .decoration = AWindow::Init::DecorationExtended {},
     });
     if (window->hasNativeWindowControls()) {
         GTEST_SKIP() << "native controls";
     }
-    window->setContents(Vertical { Titlebar { _new<ALabel>("Title") }, SpacerExpanding {} });
+    window->setContents(
+        Vertical {} += {
+            Titlebar {} += {
+                Label { .text = "Title" },
+            },
+            SpacerExpanding {},
+        });
     window->show();
     window->layout(glm::ivec2(0), glm::ivec2(400, 300));
     window->redraw();

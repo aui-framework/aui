@@ -5,27 +5,47 @@ This page is about views that hold and organize other content. To create views f
 
 ## Scrolling
 
-Wrap contents with [AScrollArea] to make them scrollable. The area expands by default, so give it room in the parent
-layout (or limit it with `MaxSize` / `FixedSize`).
+Wrap contents with [aui::ScrollArea] to make them scrollable. The area expands by default, so give it room
+in the parent layout or limit its size with `MaxSize` or `FixedSize`.
 
 ```cpp
-AScrollArea::Builder().withContents(
-    Vertical {
-        Label { "Lots of..." },
-        Label { "...content" },
-    }
-).build()
+#include <AUI/View/ALabel.h>
+#include <AUI/View/AScrollArea.h>
+
+using namespace aui;
+
+auto state = _new<AScrollAreaState>();
+auto activity = ScrollArea { .stickToEnd = true, .state = state } += {
+    Label { .text = "Older activity" },
+    Label { .text = "Latest activity" },
+};
 ```
 
-- `setStickToEnd(true)` keeps the area scrolled to the end as the content grows, which fits chats and logs;
-- `scrollTo(view)` scrolls so that the given view is visible;
+Set `.stickToEnd` for feeds such as chats and logs. A shared `AScrollAreaState` provides scroll metrics
+and a `scrollTo(view)` action for bringing a child into view.
 
-[ATextArea] does not scroll by itself, to avoid nested scrolling: put it into a scroll area, as the notes example does.
+[ATextArea] relies on its parent to scroll. Place it in a scroll area, as the notes example does.
 
 ## List of views from data
 
-[AForEachUI] and the `AUI_DECLARATIVE_FOR` macro create one view per item of an `AProperty<AVector<...>>` and keep them
-in sync with it.. See [aforeachui].
+Use `+= AUI_FOR(item, range)` in place of a fixed list of children. Put the modifier on the layout component.
+AUI applies it to [AForEachUI] directly. You can switch from `Vertical` to `Horizontal` or `WordWrap`
+without changing the loop.
+
+```cpp
+using namespace aui;
+using namespace ass;
+
+const AVector<AString> tags = { "C++", "UI", "AUI" };
+auto chips = WordWrap { .modifier = Padding { 8_dp } } += AUI_FOR(tag, tags) {
+    return Label { .modifier = Margin { 2_dp }, .text = tag };
+};
+```
+
+Place a large vertical or horizontal list inside a `ScrollArea` so AUI can instantiate rows near the viewport.
+The example uses stable, unique labels as keys to keep the current row in place when a new page arrives.
+
+<!-- aui:snippet examples/ui/infinite_lazy_list/src/main.cpp lazyList -->
 
 ## Model-based list
 
@@ -64,8 +84,8 @@ _new<ATreeView>(_new<ATreeModel<AString>>(AVector<ATreeModel<AString>::Item>{
 
 ```cpp
 auto tabs = _new<ATabView>();
-tabs->addTab(Centered { Label { "General settings" } }, "General");
-tabs->addTab(Centered { Label { "About the app" } }, "About");
+tabs->addTab(aui::Centered {} += { aui::Label { .text = "General settings" } }, "General");
+tabs->addTab(aui::Centered {} += { aui::Label { .text = "About the app" } }, "About");
 ```
 
 If tabs should be switched by something else (a sidebar, a wizard's "Next" button), use `APageView` and its
@@ -84,5 +104,5 @@ See the notes example, which has a list of notes and an editor in a splitter.
 
 ## Group boxes and dragging
 
-[AGroupBox] draws a titled frame around related controls. [ADragArea] lets the user drag views around inside it:
+[aui::GroupBox] draws a titled frame around related controls. [ADragArea] lets the user drag views around inside it:
 `ADragArea::convertToDraggable(view, false)` makes a view draggable.

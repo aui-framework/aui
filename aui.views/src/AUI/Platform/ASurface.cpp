@@ -124,76 +124,36 @@ void ASurface::updateFocusChain() {
 }
 
 void ASurface::focusNextView() {
-    AView* beginPoint = getFocusedView().get();
+    auto focused = getFocusedView();
+    bool afterFocus = !focused;
+    AView* first = nullptr;
 
-    bool triedToSearchFromBeginning = false;
-
-    if (beginPoint == nullptr) {
-        beginPoint = this;
-        triedToSearchFromBeginning = true;
-    }
-    auto target = beginPoint;
-    while (target != nullptr) {
-        if (auto asContainer = dynamic_cast<AViewContainer*>(target)) {
-            // container
-            if (!asContainer->getViews().empty()) {
-                target = asContainer->getViews().first().get();
-                continue;
+    // Visit each view at most once. Remember the first eligible view for wraparound.
+    auto next = [&](auto&& visit, AView& view) -> AView* {
+        if (&view == focused.get()) {
+            afterFocus = true;
+        } else if (view.handlesNonMouseNavigation() && *view.enabled() &&
+                   view.getVisibilityRecursive() == Visibility::VISIBLE) {
+            if (afterFocus) {
+                return &view;
+            }
+            if (!first) {
+                first = &view;
             }
         }
-        if (target == beginPoint || !target->handlesNonMouseNavigation() ||
-            target->getVisibilityRecursive() == Visibility::GONE) {
-            // we should jump to the next element
-            if (target->getParent()) {
-                // up though hierarchy
-                while (auto parent = target->getParent()) {
-                    auto& parentViews = parent->getViews();
-
-                    auto index = [&]() -> size_t {
-                        for (size_t i = 0; i < parentViews.size(); ++i) {
-                            if (parentViews[i].get() == target)
-                                return i;
-                        }
-
-                        return static_cast<size_t>(-1);
-                    }() + 1;
-                    if (index >= parentViews.size()) {
-                        // jump to the next container since we already visited all the elements in current container
-                        target = target->getParent();
-                        if (target == nullptr) {
-                            if (triedToSearchFromBeginning) {
-                                break;
-                            } else {
-                                beginPoint = target = this;
-                                triedToSearchFromBeginning = true;
-                                break;
-                            }
-                        }
-                    } else {
-                        target = parentViews[index].get();
-                        break;
-                    }
-                }
-            } else {
-                // root element
-                if (triedToSearchFromBeginning) {
-                    // already tried searching from beginning, breaking loop
-                    target = nullptr;
-                    break;
-                } else {
-                    // try to search from beginning
-                    beginPoint = target = this;
-                    triedToSearchFromBeginning = true;
+        if (auto container = dynamic_cast<AViewContainerBase*>(&view)) {
+            for (const auto& child : container->getViews()) {
+                if (auto target = visit(visit, *child)) {
+                    return target;
                 }
             }
-        } else {
-            // found something what is not beginPoint
-            break;
         }
-    }
-
-    if (target != this) {
+        return nullptr;
+    };
+    if (auto target = next(next, *this)) {
         target->focus();
+    } else if (first) {
+        first->focus();
     }
 }
 
@@ -273,10 +233,11 @@ void ASurface::onPointerPressed(const APointerPressedEvent& event) {
         }
 
         if (currentFocusedView == focusCopy && mKeyboardPolicy == ATouchscreenKeyboardPolicy::SHOWN_IF_NEEDED) {
-            if (currentFocusedView && currentFocusedView->wantsTouchscreenKeyboard()) {
-                mKeyboardRequestedState = KeyboardRequest::SHOW;
-            } else {
+            if (!currentFocusedView || !currentFocusedView->wantsTouchscreenKeyboard()) {
                 mKeyboardRequestedState = KeyboardRequest::HIDE;
+            } else if (currentFocusedView->isPressed(event.pointerIndex)) {
+                // A tap on another control should not reopen a keyboard dismissed with Done.
+                mKeyboardRequestedState = KeyboardRequest::SHOW;
             }
         }
 
@@ -313,7 +274,7 @@ void ASurface::onPointerReleased(const APointerReleasedEvent& event) {
             pointerEventsMapping().begin(), pointerEventsMapping().end(),
             [](const auto& event) { return !event.isBlockClicksWhenPressed; });
         // in case of multitouch, we should not treat pointer release event as a click.
-        copy.triggerClick =
+        copy.triggerClick = event.triggerClick &&
             pointerEventsMapping().size() - nonBlockingClicksPointers < 2 &&
             !mPreventClickOnPointerRelease.valueOr(true);
         mPreventClickOnPointerRelease.reset();
@@ -341,7 +302,7 @@ void ASurface::onPointerReleased(const APointerReleasedEvent& event) {
         }
 
         AViewContainer::onPointerReleased(copy);
-        if (mPerformDoubleClickOnPointerRelease) {
+        if (copy.triggerClick && mPerformDoubleClickOnPointerRelease) {
             onPointerDoubleClicked(
                 { .position = event.position, .pointerIndex = event.pointerIndex, .asButton = event.asButton });
         }
@@ -615,6 +576,18 @@ void ASurface::showTouchscreenKeyboardImpl() {
 
 void ASurface::hideTouchscreenKeyboardImpl() {
     // stub
+}
+
+void ASurface::cancelPointerInput() {
+    mScrolls.clear();
+    mPerformDoubleClickOnPointerRelease = false;
+    mLastButtonPressed.reset();
+    mLastButtonPressedTime = std::chrono::milliseconds::zero();
+    mPreventClickOnPointerRelease.reset();
+#if AUI_SHOW_TOUCHES
+    mShowTouches.clear();
+#endif
+    AViewContainer::onClickPrevented();
 }
 
 void ASurface::preventClickOnPointerRelease() {

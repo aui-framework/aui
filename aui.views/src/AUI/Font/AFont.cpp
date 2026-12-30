@@ -25,27 +25,31 @@ namespace {
 /**
  * @brief Programs the pixel size on the currently selected face.
  *
- * The primary face's size is cached (primaryPixelSize) so the metric-
- * recomputing FT_Set_Pixel_Sizes call is skipped when the size is already
- * programmed (getKerning uses the same guard). Fallback bitmap faces get
- * the strike closest to the requested size.
+ * Glyph loading and kerning share the cached primary face size in 1/64 px units.
+ * Bitmap fallback faces still select an integer strike.
  */
 bool programPixelSize(FT_Face& face,
                       FT_Face primaryFace,
-                      unsigned& primaryPixelSize,
-                      int size) {
-    const bool sizeAlreadyProgrammed = (face == primaryFace && primaryPixelSize == unsigned(size));
+                      unsigned& primarySize64,
+                      AFont::FontKey key) {
+    const bool sizeAlreadyProgrammed = (face == primaryFace && primarySize64 == key.size64());
     if (sizeAlreadyProgrammed) {
         return true;
     }
-    if (FT_Set_Pixel_Sizes(face, 0, size) != 0) {
+    const auto setSize = [&] {
+        if (key.fraction && FT_IS_SCALABLE(face)) {
+            return FT_Set_Char_Size(face, 0, key.size64(), 72, 72);
+        }
+        return FT_Set_Pixel_Sizes(face, 0, key.size);
+    };
+    if (setSize() != 0) {
         bool strikeSelected = false;
         if (face != primaryFace && !(face->face_flags & FT_FACE_FLAG_SCALABLE) && face->num_fixed_sizes > 0) {
             long bestStrike = 0;
             long bestDelta = std::numeric_limits<long>::max();
             for (FT_Int i = 0; i < face->num_fixed_sizes; ++i) {
                 const long strikePx = face->available_sizes[i].y_ppem >> 6;
-                const long delta = std::abs(strikePx - long(size));
+                const long delta = std::abs(strikePx - long(key.size));
                 if (delta < bestDelta) {
                     bestDelta = delta;
                     bestStrike = i;
@@ -57,7 +61,7 @@ bool programPixelSize(FT_Face& face,
         }
         if (!strikeSelected && face != primaryFace) {
             face = primaryFace;
-            if (FT_Set_Pixel_Sizes(face, 0, size) != 0) {
+            if (setSize() != 0) {
                 return false;
             }
         } else if (!strikeSelected) {
@@ -65,7 +69,7 @@ bool programPixelSize(FT_Face& face,
         }
     }
     if (face == primaryFace) {
-        primaryPixelSize = size;
+        primarySize64 = key.size64();
     }
     return true;
 }
@@ -116,11 +120,13 @@ bool AFont::hasGlyph(char32_t codepoint) const {
 }
 
 glm::vec2 AFont::getKerning(char32_t left, char32_t right, unsigned size) {
-    if (size != mFacePixelSize) {
-        if (FT_Set_Pixel_Sizes(mFace, 0, size) != 0) {
-            return {0.f, 0.f};
-        }
-        mFacePixelSize = size;
+    return getKerning(left, right, { size, FontRendering::SUBPIXEL });
+}
+
+glm::vec2 AFont::getKerning(char32_t left, char32_t right, FontKey key) {
+    auto face = mFace;
+    if (!programPixelSize(face, mFace, mFaceSize64, key)) {
+        return { 0.f, 0.f };
     }
 
     FT_UInt leftIndex = FT_Get_Char_Index(mFace, left);
@@ -138,7 +144,6 @@ glm::vec2 AFont::getKerning(char32_t left, char32_t right, unsigned size) {
 }
 
 AFont::Character AFont::renderGlyph(const FontEntry& fs, AChar glyph) {
-    int size = fs.first.size;
     FontRendering fr = fs.first.fr;
 
     AByteBuffer data;
@@ -160,7 +165,7 @@ AFont::Character AFont::renderGlyph(const FontEntry& fs, AChar glyph) {
         face = mFace;
     }
 
-    if (!programPixelSize(face, mFace, mFacePixelSize, size)) {
+    if (!programPixelSize(face, mFace, mFaceSize64, fs.first)) {
         return Character{
             .glyphFailed = true,
         };
@@ -172,6 +177,9 @@ AFont::Character AFont::renderGlyph(const FontEntry& fs, AChar glyph) {
         flags |= FT_LOAD_TARGET_LCD;
     if (fr == FontRendering::NEAREST)
         flags |= FT_LOAD_TARGET_MONO;
+
+    if (fr == FontRendering::FRACTIONAL)
+        flags |= FT_LOAD_TARGET_LIGHT;
 
     FT_Error e = FT_Load_Char(face, glyph.codepoint(), flags);
     if (e) {
@@ -213,7 +221,9 @@ AFont::Character AFont::renderGlyph(const FontEntry& fs, AChar glyph) {
 
     charSize = { div * g->metrics.width, div * g->metrics.height };
     hBearing = { static_cast<float>(g->bitmap_left), static_cast<float>(g->bitmap_top) };
-    hAdvance = div * g->metrics.horiAdvance;
+    hAdvance = fr == FontRendering::FRACTIONAL && FT_IS_SCALABLE(face)
+                   ? float(g->linearHoriAdvance) / 65536.f
+                   : div * g->metrics.horiAdvance;
     vBearing = { div * g->metrics.vertBearingX, div * g->metrics.vertBearingY };
     vAdvance = div * g->metrics.vertAdvance;
 
@@ -285,6 +295,13 @@ AFontFamily::Weight AFont::getFontWeight() const {
     if (mFace->style_flags & FT_STYLE_FLAG_BOLD)
         return AFontFamily::BOLD;
     return AFontFamily::NORMAL;
+}
+
+float AFont::getBaselineOffset(unsigned size) const {
+    if (mFace->units_per_EM == 0) {
+        return 0.f;
+    }
+    return float(mFace->ascender + mFace->descender) * float(size) / (2.f * mFace->units_per_EM);
 }
 
 int AFont::getAscenderHeight(unsigned size) const {

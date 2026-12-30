@@ -113,7 +113,7 @@ class AViewContainer;
  *
  * `AView::measure()` returns the size of the view **without** its margin, and `AView::layout(pos, size)` expects the
  * position and size of the view **without** its margin as well. Margin is the parent's business: a container that
- * measures or positions its children by hand (i.e. [AScrollArea], [AScrollbar]) must handle it itself:
+ * measures or positions its children by hand (i.e. [aui::ScrollArea], [AScrollbar]) must handle it itself:
  *
  * - **Measuring:** add the child's margin to the measured size: `child->measure(...).x + margin.horizontal()`,
  *   `child->measure(...).y + margin.vertical()`.
@@ -396,6 +396,15 @@ class AViewContainer;
  *
  * ## Layout Examples
  *
+ * Use these examples in an `AWindow` method. Include the layout and component headers in the source file.
+ *
+ * ```cpp
+ * #include <AUI/ASS/Property/SolidFill.h>
+ * #include <AUI/Util/UIBuildingHelpers.h>
+ * #include <AUI/View/AButton.h>
+ * #include <AUI/View/ASpacerExpanding.h>
+ * ```
+ *
  * [Horizontal](ahorizontallayout.md) layout:
  * <table>
  *   <tr>
@@ -405,11 +414,12 @@ class AViewContainer;
  *   <tr>
  *     <td>
  *       ```cpp
+ *       using namespace aui;
  *       setContents(
- *         Horizontal {
- *           _new<AButton>("1"),
- *           _new<AButton>("2"),
- *           _new<AButton>("3"),
+ *         Horizontal {} += {
+ *           Button {} += { Label { .text = "1" }, },
+ *           Button {} += { Label { .text = "2" }, },
+ *           Button {} += { Label { .text = "3" }, },
  *         }
  *       );
  *       ```
@@ -427,11 +437,12 @@ class AViewContainer;
  *   <tr>
  *     <td>
  *       ```cpp
+ *       using namespace aui;
  *       setContents(
- *         Vertical {
- *           _new<AButton>("1"),
- *           _new<AButton>("2"),
- *           _new<AButton>("3"),
+ *         Vertical {} += {
+ *           Button {} += { Label { .text = "1" }, },
+ *           Button {} += { Label { .text = "2" }, },
+ *           Button {} += { Label { .text = "3" }, },
  *         }
  *       );
  *       ```
@@ -449,14 +460,15 @@ class AViewContainer;
  *   <tr>
  *     <td>
  *       ```cpp
+ *       using namespace aui;
  *       setContents(
- *         Vertical {
- *           _new<AButton>("Up"),
- *           Horizontal {
- *               _new<AButton>("Left"),
- *               _new<AButton>("Right"),
+ *         Vertical {} += {
+ *           Button {} += { Label { .text = "Up" }, },
+ *           Horizontal {} += {
+ *               Button {} += { Label { .text = "Left" }, },
+ *               Button {} += { Label { .text = "Right" }, },
  *           },
- *           _new<AButton>("Down"),
+ *           Button {} += { Label { .text = "Down" }, },
  *         }
  *       );
  *       ```
@@ -474,10 +486,11 @@ class AViewContainer;
  *   <tr>
  *     <td>
  *       ```cpp
+ *       using namespace aui;
  *       setContents(
- *         Stacked {
- *           _new<AView>() AUI_OVERRIDE_STYLE { BackgroundSolid(0xff0000_rgb), Expanding() },
- *           Label { "Test" },
+ *         Stacked {} += {
+ *           Stacked { .modifier = Modifier {} | ass::SolidFill { 0xff0000_rgb } | ass::Expanding {} },
+ *           Label { .text = "Test" },
  *         }
  *       );
  *       ```
@@ -510,15 +523,14 @@ class AViewContainer;
  * (container size minus the sum of all children's measured minimum sizes) and distributes it proportionally to the
  * expanding weights.
  *
- * Expanding a child does **not** affect the parent's own size or expanding property. To make the container itself
- * grow, use [AView::setExpanding()] on the parent, or the `Expanding` variant of declarative container notation
- * (`Vertical::Expanding`, `Horizontal::Expanding`, `Stacked::Expanding`).
+ * Set `.modifier = ass::Expanding {}` on the parent if it should also fill the available space in its own layout.
  *
  * Free space of a container is its size minus the sum of its children's measured minimum sizes. Note that a
  * container normally shrinks to the minimum size required by its children. To give the container extra space to
  * distribute, set `ass::FixedSize`, `ass::MinSize`, or `Expanding` on the container itself.
  *
- * You can use ass::Expanding [ASS](ass.md) property, or AView::setExpanding method to specify Expanding:
+ * Set the expanding factor with the [ass::Expanding] modifier. Use `aui::setContent` when the window
+ * needs to keep the root component's modifier.
  * <table>
  *   <tr>
  *     <th>Code</th>
@@ -527,17 +539,18 @@ class AViewContainer;
  *   <tr>
  *     <td>
  *       ```cpp
- *       setContents(
- *         Vertical {
- *           _new<AButton>("Up"),
- *           Horizontal {
- *             _new<AButton>("Left"),
- *             _new<AButton>("Center"),
- *             _new<AButton>("Right") AUI_LET { it->setExpanding(); },
- *                  // alias to it->setExpanding(2) ^^^^^^
+ *       using namespace aui;
+ *       aui::setContent(
+ *         *this,
+ *         Vertical { .modifier = ass::MinSize { 300_dp, {} } } += {
+ *           Button {} += { Label { .text = "Up" }, },
+ *           Horizontal {} += {
+ *             Button {} += { Label { .text = "Left" }, },
+ *             Button {} += { Label { .text = "Center" }, },
+ *             Button { .modifier = ass::Expanding {} } += { Label { .text = "Right" }, },
  *           },
- *           _new<AButton>("Down"),
- *         } AUI_OVERRIDE_STYLE { MinSize { 300_dp, {} } },
+ *           Button {} += { Label { .text = "Down" }, },
+ *         }
  *       );
  *       ```
  *     </td>
@@ -554,16 +567,18 @@ class AViewContainer;
  *   <tr>
  *     <td>
  *       ```cpp
- *       setContents(
- *         Vertical {
- *           _new<AButton>("Up"),
- *           Horizontal {
- *               _new<AButton>("Left"),
- *               _new<AButton>("Center") AUI_LET { it->setExpanding(); },
- *               _new<AButton>("Right"),
+ *       using namespace aui;
+ *       aui::setContent(
+ *         *this,
+ *         Vertical { .modifier = ass::MinSize { 300_dp, {} } } += {
+ *           Button {} += { Label { .text = "Up" }, },
+ *           Horizontal {} += {
+ *               Button {} += { Label { .text = "Left" }, },
+ *               Button { .modifier = ass::Expanding {} } += { Label { .text = "Center" }, },
+ *               Button {} += { Label { .text = "Right" }, },
  *           },
- *           _new<AButton>("Down"),
- *         } AUI_OVERRIDE_STYLE { MinSize { 300_dp, {} } },
+ *           Button {} += { Label { .text = "Down" }, },
+ *         }
  *       );
  *       ```
  *     </td>
@@ -576,24 +591,55 @@ class AViewContainer;
  * another view with expanding equal to 2 the first view would occupy one third of free space, the second view would
  * occupy two thirds of free space:
  * ```cpp
- * Vertical {
- *   _new<AButton>("Left") AUI_LET { it->setExpanding(1); },
- *   _new<AButton>("Right") AUI_LET { it->setExpanding(2); }, // will be twice as big as "Left"
- * }
+ * using namespace aui;
+ * Horizontal {} += {
+ *   Button { .modifier = ass::Expanding { 1 } } += { Label { .text = "Left" }, },
+ *   Button { .modifier = ass::Expanding { 2 } } += { Label { .text = "Right" }, },
+ * };
  * ```
  *
- * You can use ASpacerExpanding as blank expanding view:
+ * Use `aui::SpacerExpanding` as a blank expanding view.
  * ```cpp
- * Vertical {
- *   _new<AButton>("Left"),
- *   SpacerExpanding(),
- *   _new<AButton>("Right"),
- * }
+ * using namespace aui;
+ * Horizontal {} += {
+ *   Button {} += { Label { .text = "Left" }, },
+ *   SpacerExpanding {},
+ *   Button {} += { Label { .text = "Right" }, },
+ * };
  * ```
  *
  * !!! note
  *
  *     FixedSize nullifies Expanding's action (on per axis basic).
+ *
+ * ## Define a layout component
+ *
+ * Copy this declaration into your project's UI kit and select a layout manager for it.
+ *
+ * <!-- aui:component aui.views/src/AUI/Util/Declarative/Containers.h LayoutView_component -->
+ *
+ * ## Implementation details
+ *
+ * The process of applying position and size involves several key functions:
+ * ```
+ * AWindow::redraw()
+ * └─> AWindow::applyGeometryToChildrenIfNecessary()
+ *     └─> AWindow::applyGeometryToChildren()
+ *         └─> ALayout::onResize()                                                  ┐
+ *             └─> AViewContainerBase::getMinimumSize()              ┐              │
+ *                 └─> AViewContainerBase::getContentMinimumWidth()  │              │
+ *                     └─> ALayout::getMinimumWidth()                │              │
+ *                         └─> AView::getMinimumWidth()              │ cached       │
+ *                 └─> AViewContainerBase::getContentMinimumHeight() │              │ potentially
+ *                     └─> ALayout::getMinimumHeight()               │              │ recursive
+ *                         └─> AView::getMinimumHeight()             ┘              │
+ *             └─> AViewContainerBase::setGeometry()                                │
+ *                 └─> AViewContainerBase::setSize()                                │
+ *                     └─> AViewContainerBase::applyGeometryToChildrenIfNecessary() │
+ *                         └─> AViewContainerBase::applyGeometryToChildren()        │
+ *                             └─> ALayout::onResize()                              ┘
+ *                                 └─> AView::setGeometry()
+ * ```
  *
  * ### Applying size
  *
@@ -635,7 +681,7 @@ class AViewContainer;
  *
  * ### Special cases
  *
- * - **[AScrollArea]**: requires special handling for viewport positioning and size compensation
+ * - **[aui::ScrollArea]**: requires special handling for viewport positioning and size compensation
  * - **[AForEachUI]**: manages view inflation/deflation based on visibility
  * - **Performance Optimizations**: Views outside viewport may be left unupdated to improve performance
  */
@@ -667,6 +713,9 @@ public:
      *     manager only if you maintain extra internal caches that also need clearing.
      */
     virtual void requestLayout();
+
+    /** Called on attachment and when setContents transfers this manager to a new host. */
+    virtual void onAttached(AViewContainerBase& host) {}
 
     /**
      * @brief Applies geometry to children.
@@ -772,6 +821,9 @@ public:
      * @param spacing spacing in px.
      */
     virtual void setSpacing(int spacing);
+
+    /** Return the current gap in pixels so a temporary LayoutSpacing modifier can restore it. */
+    [[nodiscard]] virtual int getSpacing() const { return 0; }
 
 protected:
     AFixedSizeCache<AConstraints, glm::ivec2, 8> mMeasureCache;

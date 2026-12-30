@@ -16,12 +16,14 @@
 #include <AUI/Common/SharedPtrTypes.h>
 #include <AUI/Enum/Visibility.h>
 #include <AUI/Layout/AHorizontalLayout.h>
+#include <AUI/Layout/AStackedLayout.h>
 #include <AUI/Layout/AVerticalLayout.h>
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Util/AMetric.h>
 #include <AUI/Util/UIBuildingHelpers.h>
 
 #include "ALabel.h"
+#include "AScrollArea.h"
 
 class AListViewContainer : public AViewContainer {
    private:
@@ -90,19 +92,36 @@ class AListItem : public ALabel, public ass::ISelectable {
     void onPointerPressed(const APointerPressedEvent& event) override {
         AView::onPointerPressed(event);
 
-        dynamic_cast<AListView*>(getParent()->getParent()->getParent()->getParent())->handleMousePressed(this);
+        if (auto list = owner()) {
+            list->handleMousePressed(this);
+        }
     }
 
     void onPointerDoubleClicked(const APointerPressedEvent& event) override {
         AView::onPointerDoubleClicked(event);
 
-        dynamic_cast<AListView*>(getParent()->getParent()->getParent()->getParent())->handleMouseDoubleClicked(this);
+        if (auto list = owner()) {
+            list->handleMouseDoubleClicked(this);
+        }
     }
+
+private:
+    AListView* owner() {
+        for (auto parent = getParent(); parent; parent = parent->getParent()) {
+            if (auto list = dynamic_cast<AListView*>(parent)) {
+                return list;
+            }
+        }
+        return nullptr;
+    }
+
 };
 
 AListView::~AListView() {}
 
 AListView::AListView(_<IListModel<AString>> model) {
+    setExpanding();
+    setLayout(std::make_unique<AStackedLayout>());
     setCustomStyle({
         ass::MinSize { AMetric(0, AMetric::T_PX), AMetric(0, AMetric::T_PX) },
     });
@@ -111,8 +130,14 @@ AListView::AListView(_<IListModel<AString>> model) {
 }
 
 void AListView::setModel(_<IListModel<AString>> model) {
-    horizontalScrollbar()->setAppearance(ass::ScrollbarAppearance::NEVER);
-    setContents(mContent = _new<AListViewContainer>());
+    mContent = _new<AListViewContainer>();
+    setViews({
+        aui::ScrollArea {
+            .scrollbarAppearance = { ass::ScrollbarAppearance::ON_DEMAND, ass::ScrollbarAppearance::NEVER },
+        } += {
+            mContent,
+        },
+    });
 
     mContent->setLayout(std::make_unique<AVerticalLayout>());
     mContent->setExpanding();

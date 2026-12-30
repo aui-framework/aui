@@ -167,7 +167,7 @@ class AObject;
  * ## UI example
  * Knowing basics of signal slots, you can now utilize UI signals:
  * ```cpp
- * mOkButton = _new<AButton>("OK");
+ * mOkButton = aui::Button {} += { aui::Label { .text = "OK" }, };
  * ...
  * connect(mOkButton->clicked, [] { // the signal is connected to "this" object
  *     ALogger::info("Example") << "The button was clicked";
@@ -179,18 +179,18 @@ class AObject;
  *     In lambda, do not capture shared pointer (AUI's _) of signal emitter or receiver object by value. This would cause
  *     a memory leak:
  *     ```
- *     mOkButton = _new<AButton>("OK");
+ *     mOkButton = aui::Button {} += { aui::Label { .text = "OK" }, };
  *     ...
- *     connect(mOkButton->clicked, [view] { // WRONG!!!
- *         view->setText("clicked");
+ *     connect(mOkButton->clicked, [view = mOkButton] { // WRONG!!!
+ *         view->setDisabled();
  *     });
  *     ```
  *     Do this way:
  *     ```
- *     mOkButton = _new<AButton>("OK");
+ *     mOkButton = aui::Button {} += { aui::Label { .text = "OK" }, };
  *     ...
- *     connect(mOkButton->clicked, [view = view.get()] { // ok
- *         view->setText("clicked");
+ *     connect(mOkButton->clicked, [view = mOkButton.get()] { // ok
+ *         view->setDisabled();
  *     });
  *     ```
  *
@@ -209,7 +209,7 @@ class AObject;
  *   }
  *
  *   void increase() {
- *     setValue(mCounter + 1);
+ *     setValue(mValue + 1);
  *   }
  *
  * signals:
@@ -223,10 +223,10 @@ class AObject;
  * public:
  *   MyApp() {
  *     auto label = _new<ALabel>("-");
- *     auto button = _new<AButton>("Increase");
+ *     auto button = aui::Button {} += { aui::Label { .text = "Increase" }, };
  *
- *     using namespace declarative;
- *     setContents(Vertical {
+ *     using namespace aui;
+ *     setContents(Vertical {} += {
  *       label,
  *       button,
  *     });
@@ -253,15 +253,15 @@ class AObject;
  * Let's make things more declarative and use [AUI_LET] syntax to set up connections:
  * ```cpp
  * MyApp() {
- *   using namespace declarative;
- *   setContents(Vertical {
+ *   using namespace aui;
+ *   setContents(Vertical {} += {
  *     _new<ALabel>("-") AUI_LET {
- *       connect(counter->valueChanged, label, [label = it.get()](int value) {
+ *       connect(mCounter->valueChanged, it, [label = it.get()](int value) {
  *         label->setText("{}"_format(value));
  *       });
  *     },
- *     _new<AButton>("Increase") AUI_LET {
- *       connect(it->clicked, AUI_SLOT(mCounter)::increase);
+ *     Button { .onClick = [this] { mCounter->increase(); } } += {
+ *       Label { .text = "Increase" },
  *     },
  *   });
  * }
@@ -272,7 +272,7 @@ class AObject;
  * ## Arguments
  * If signal declares arguments (i.e, like AView::keyPressed), you can accept them:
  * ```cpp
- * view = _new<ATextField>();
+ * view = aui::makeView(aui::TextField {});
  * ...
  * connect(view->keyPressed, [](AInput::Key k) { // the signal is connected to "this" object
  *     ALogger::info("Example") << "Key was pressed: " << k;
@@ -282,7 +282,7 @@ class AObject;
  * The signals and slots mechanism is type safe: The signature of a signal must match the signature of the receiving
  * slot. Also, a slot may have a shorter signature than the signal it receives because it can ignore extra arguments:
  * ```cpp
- * view = _new<ATextField>();
+ * view = aui::makeView(aui::TextField {});
  * ...
  * connect(view->keyPressed, [] { // the signal is connected to "this" object
  *     ALogger::info("Example") << "Key was pressed";
@@ -379,6 +379,9 @@ public:
          * @brief Breaks connection.
          */
         virtual void disconnect() = 0;
+
+        /** Remains true during synchronous delivery, even while the sender iterates a detached slot list. */
+        [[nodiscard]] virtual bool isConnected() const noexcept = 0;
 
     private:
         /**

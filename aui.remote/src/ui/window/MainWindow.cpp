@@ -8,6 +8,7 @@
 #include <AUI/Util/UIBuildingHelpers.h>
 #include <AUI/View/ALabel.h>
 #include <AUI/View/ATitlebar.h>
+#include <AUI/ASS/Property/SolidFill.h>
 #include <AUI/View/Dynamic.h>
 
 #include "PairingDialog.h"
@@ -15,7 +16,8 @@
 #include "ui/tab/WelcomePage.h"
 #include "network/KeyStore.h"
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 using namespace aui_remote;
 using namespace std::chrono_literals;
 
@@ -23,11 +25,16 @@ namespace {
 
 AColor dotColor(AppTabModel::State state) {
     switch (state) {
-        case AppTabModel::State::READY: return AColor::GREEN.darker(0.3f);
-        case AppTabModel::State::CONNECTING: return 0xffe0a000_argb;
-        case AppTabModel::State::NEEDS_PAIRING: return 0xffe0a000_argb;
-        case AppTabModel::State::FAILED: return AColor::RED;
-        case AppTabModel::State::EXITED: return 0xff999999_argb;
+        case AppTabModel::State::READY:
+            return AColor::GREEN.darker(0.3f);
+        case AppTabModel::State::CONNECTING:
+            return 0xffe0a000_argb;
+        case AppTabModel::State::NEEDS_PAIRING:
+            return 0xffe0a000_argb;
+        case AppTabModel::State::FAILED:
+            return AColor::RED;
+        case AppTabModel::State::EXITED:
+            return 0xff999999_argb;
     }
     return 0xff999999_argb;
 }
@@ -92,13 +99,13 @@ struct State : AObject {
             return;
         }
         auto dialog = _new<AWindow>(AWindow::Init {
-          .title = "Pair with " + app.displayName(),
-          .width = 380_dp,
-          .height = 170_dp,
-          .parent = AWindow::Init::Parent { .window = *parent, .modal = true },
-          .resizable = false,
+            .title = "Pair with " + app.displayName(),
+            .width = 380_dp,
+            .height = 170_dp,
+            .parent = AWindow::Init::Parent { .window = *parent, .modal = true },
+            .resizable = false,
         });
-        dialog->setContents(pairingDialog(app, std::move(onPaired)));
+        aui::setContent(*dialog, pairingDialog(app, std::move(onPaired)));
         dialog->show();
     }
 
@@ -106,10 +113,11 @@ struct State : AObject {
         if (!findTab(app.pid)) {
             auto model = aui::ptr::manage_shared(new AppTabModel { .app = app });
             tabs.writeScope()->push_back(Tab {
-              model,
-              appTab(model, [this](const AppInfo& target, std::function<void()> onPaired) {
-                  pair(target, std::move(onPaired));
-              }),
+                model,
+                appTab(model,
+                       [this](const AppInfo& target, std::function<void()> onPaired) {
+                           pair(target, std::move(onPaired));
+                       }),
             });
             updateWelcome();
         }
@@ -126,31 +134,35 @@ struct State : AObject {
 
     [[nodiscard]] _<AView> tabStrip() {
         auto tabItem = [this](_<AView> content, bool selected, std::function<void()> onClick) {
-            auto tab = Horizontal { std::move(content) } AUI_OVERRIDE_STYLE {
-                LayoutSpacing { 4_dp },
-                Padding { 4_dp, 8_dp },
-                BorderRadius { 6_dp },
-                BackgroundSolid { selected ? AColor::BLUE.transparentize(0.75f) : AColor(0x14000000_argb) },
-            };
+            auto tab =
+                (Horizontal {} += {
+                     std::move(content),
+                 }) AUI_OVERRIDE_STYLE {
+                    LayoutSpacing { 4_dp },
+                    Padding { 4_dp, 8_dp },
+                    BorderRadius { 6_dp },
+                    BackgroundSolid { selected ? AColor::BLUE.transparentize(0.75f) : AColor(0x14000000_argb) },
+                };
             tab->addAssName(".override-title-dragging");
             connect(tab->clicked, this, std::move(onClick));
             return tab;
         };
 
-        auto strip = Horizontal {
-            tabItem(Label { "Welcome" }, !currentPid->hasValue(), [this] { currentPid = std::nullopt; }),
-        } AUI_OVERRIDE_STYLE { LayoutSpacing { 2_dp }, Padding { 4_dp, 4_dp, 0, 4_dp } };
+        auto strip =
+            Horizontal { .modifier = Modifier {} | LayoutSpacing { 2_dp } | Padding { 4_dp, 4_dp, 0, 4_dp } } += {
+                tabItem(Label { .text = "Welcome" }, !currentPid->hasValue(), [this] { currentPid = std::nullopt; }),
+            };
 
         for (const auto& tab : *tabs) {
             const auto pid = tab.model->app.pid;
-            auto close = Label { "×" } AUI_OVERRIDE_STYLE { Padding { 0, 4_dp } };
+            auto close = makeView(Label { .modifier = Padding { 0, 4_dp }, .text = "×" });
             connect(close->clicked, this, [this, pid] { closeTab(pid); });
             strip->addView(tabItem(
-                Horizontal {
-                  Label { "●" } AUI_OVERRIDE_STYLE { TextColor { dotColor(*tab.model->state) } },
-                  Label { tab.model->title() },
-                  close,
-                } AUI_OVERRIDE_STYLE { LayoutSpacing { 6_dp } },
+                Horizontal { .modifier = LayoutSpacing { 6_dp } } += {
+                    Label { .modifier = TextColor { dotColor(*tab.model->state) }, .text = "●" },
+                    Label { .text = tab.model->title() },
+                    close,
+                },
                 *currentPid == pid, [this, pid] { currentPid = pid; }));
         }
         return strip;
@@ -183,15 +195,15 @@ _<AViewContainer> mainWindowContents() {
         },
         [state = state.get()](AppInfo app) { state->openTab(app); });
 
-    return Vertical {
-      Titlebar {
-        experimental::Dynamic { AUI_REACT(state->tabStrip()) },   // owns the state
-      } AUI_OVERRIDE_STYLE { BackgroundSolid { nullptr } },
-      experimental::Dynamic { AUI_REACT(state->currentPage()) } AUI_OVERRIDE_STYLE { Expanding() },
-    } AUI_LET {
-        state->timer = _new<ATimer>(2s);
-        AObject::connect(state->timer->fired, state, [state = state.get()] { state->refreshApps(); });
-        state->timer->start();
-        state->refreshApps();
-    };
+    return (Vertical {} += {
+                (Titlebar {} += {
+                     Dynamic { .content = AUI_REACT(state->tabStrip()) },
+                 }) AUI_OVERRIDE_STYLE { BackgroundSolid { nullptr } },
+                Dynamic { .modifier = Expanding(), .content = AUI_REACT(state->currentPage()) },
+            }) AUI_LET {
+               state->timer = _new<ATimer>(2s);
+               AObject::connect(state->timer->fired, state, [state = state.get()] { state->refreshApps(); });
+               state->timer->start();
+               state->refreshApps();
+           };
 }

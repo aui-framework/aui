@@ -9,15 +9,17 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
+#include <AUI/ASS/Property/SolidFill.h>
 #include "AUI/GL/State.h"
 #include "AUI/Platform/ARenderingContextOptions.h"
 
 #include <AUI/Platform/Entry.h>
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Util/UIBuildingHelpers.h>
+#include <AUI/Util/Declarative/Component.h>
 
 using namespace ass;
-using namespace declarative;
+using namespace aui;
 
 namespace {
 
@@ -141,21 +143,20 @@ AUI_ENTRY {
 
     auto window = _new<AWindow>("OpenGL Demo", 600_dp, 300_dp);
     auto state = _new<State>();
-    window->setContents(
-        Stacked {
-          _new<MyRenderer>(state) AUI_OVERRIDE_STYLE { Expanding() },
-          Horizontal::Expanding {
-            Vertical {
-              Vertical {
-                Label { AUI_REACT(fmt::format("FPS: {:.1f}", *state->fps)) },
-              } AUI_OVERRIDE_STYLE {
-                    Padding(16_dp),
-                    BackgroundSolid { AColor::WHITE.transparentize(0.5f) },
-                    MinSize { 150_dp, {} },
-                  },
+    aui::setContent(*window, Stacked { .modifier = Padding { 0 } } += {
+        withModifier(_new<MyRenderer>(state), Expanding {}),
+        Horizontal { .modifier = Expanding {} } += {
+            Vertical {} += {
+                Vertical {
+                    .modifier = Modifier {} | Padding { 16_dp } |
+                                SolidFill { AColor::WHITE.transparentize(0.5f) } |
+                                MinSize { 150_dp, {} },
+                } += {
+                    Label { .text = AUI_REACT(fmt::format("FPS: {:.1f}", *state->fps)) },
+                },
             },
-          },
-        } AUI_OVERRIDE_STYLE { Padding(0) });
+        },
+    });
     window->show();
     return 0;
 }

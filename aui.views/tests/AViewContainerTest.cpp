@@ -13,7 +13,7 @@
 #include <AUI/Util/UIBuildingHelpers.h>
 #include <AUI/View/AViewContainer.h>
 
-using namespace declarative;
+using namespace aui;
 
 // A view moved into another container, the way a declarative container takes an existing view: the old container must
 // let it go, and its death must not reset the parent of the view (otherwise the redraw() of the view goes nowhere and
@@ -21,8 +21,12 @@ using namespace declarative;
 
 TEST(AViewContainer, DeclarativeContainerTakesTheViewFromTheOldOne) {
     auto view = _new<AView>();
-    _<AViewContainer> old = Stacked { view };
-    _<AViewContainer> moved = Stacked { view };
+    _<AViewContainer> old = Stacked {} += {
+        view,
+    };
+    _<AViewContainer> moved = Stacked {} += {
+        view,
+    };
     EXPECT_TRUE(old->getViews().empty());
     EXPECT_EQ(view->getParent(), moved.get());
     old = nullptr;
@@ -54,7 +58,10 @@ TEST(AViewContainer, AddViewAtIndexTakesTheViewFromTheOldOne) {
 TEST(AViewContainer, SetViewsKeepsTheViewsOfItsOwn) {
     auto a = _new<AView>();
     auto b = _new<AView>();
-    _<AViewContainer> container = Stacked { a, b };
+    _<AViewContainer> container = Stacked {} += {
+        a,
+        b,
+    };
     container->setViews({ b, a });
     ASSERT_EQ(container->getViews().size(), 2);
     EXPECT_EQ(container->getViews()[0], b);
@@ -65,7 +72,9 @@ TEST(AViewContainer, SetViewsKeepsTheViewsOfItsOwn) {
 
 TEST(AViewContainer, ClearingTheOldOneDoesNotResetTheNewParent) {
     auto view = _new<AView>();
-    _<AViewContainer> old = Stacked { view };
+    _<AViewContainer> old = Stacked {} += {
+        view,
+    };
     auto moved = _new<AViewContainer>();
     moved->addView(view);
     old->removeAllViews();

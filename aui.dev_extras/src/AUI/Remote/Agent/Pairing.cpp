@@ -27,13 +27,14 @@
 #include "AUI/View/AButton.h"
 
 namespace aui::remote {
+using namespace ass;
 
 namespace {
 constexpr auto LOG_TAG = "ARemoteDebug";
 
 _<AView> codeLabel(const std::string& code) {
-    using namespace declarative;
-    return Label { AString::fromUtf8(code) } AUI_OVERRIDE_STYLE { TextColor { 0xffffff_rgb }, FontSize { 28_pt } };
+    using namespace aui;
+    return Label { .text = AString::fromUtf8(code) } AUI_OVERRIDE_STYLE { TextColor { 0xffffff_rgb }, FontSize { 28_pt } };
 }
 
 bool constantTimeEquals(const std::string& a, const std::string& b) {
@@ -257,17 +258,17 @@ void Pairing::showOverlay(std::string code) {
         }
         constexpr glm::ivec2 SIZE { 380, 130 };
         state->surface = window->createOverlappingSurface((window->getSize() - SIZE) / 2, SIZE);
-        using namespace declarative;
-        ALayoutInflater::inflate(state->surface,
-                                 Vertical {
-                                   Label { "An AUI debugger wants to attach to this application" } AUI_OVERRIDE_STYLE { TextColor { 0xffffff_rgb } },
-                                   codeLabel(code),
-                                   Label { "Enter the code to aui-remote" } AUI_OVERRIDE_STYLE { TextColor { 0xffffff_rgb } },
-                                   Button {
-                                       Label { "Dismiss" },
-                                       [overlay = state->surface.weak()] { AUI_NULLSAFE(overlay.lock())->close(); },
-                                   },
-                                 } AUI_OVERRIDE_STYLE { Padding { 12_dp }, BackgroundSolid { 0x303030_rgb }, Border { 1_px, 0x808080_rgb } });
+        using namespace aui;
+        ALayoutInflater::inflate(
+            state->surface,
+            (Vertical {} += {
+                 Label { .text = "An AUI debugger wants to attach to this application" } AUI_OVERRIDE_STYLE { TextColor { 0xffffff_rgb } },
+                 codeLabel(code),
+                 Label { .text = "Enter the code to aui-remote" } AUI_OVERRIDE_STYLE { TextColor { 0xffffff_rgb } },
+                 Button { .onClick = [overlay = state->surface.weak()] { AUI_NULLSAFE(overlay.lock())->close(); } } += {
+                     Label { .text = "Dismiss" },
+                 },
+             }) AUI_OVERRIDE_STYLE { Padding { 12_dp }, BackgroundSolid { 0x303030_rgb }, Border { 1_px, 0x808080_rgb } });
         state->surface->pack();
         state->window = window;
     });

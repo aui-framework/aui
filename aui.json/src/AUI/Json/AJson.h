@@ -387,4 +387,16 @@ public:
 /**
 * @defgroup json aui::json
 * @brief aui::json is a json parser/writer.
+ * @details
+ *
+ * Parse a JSON object and read its name field.
+ *
+ * ```cpp
+ * #include <AUI/Json/AJson.h>
+ *
+ * AString readName() {
+ *     auto document = AJson::fromString(R"({"name":"AUI"})");
+ *     return document["name"].asString();
+ * }
+ * ```
 */

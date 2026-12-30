@@ -17,22 +17,41 @@
 #include "BackgroundGradient.h"
 #include "IProperty.h"
 
-
-
-void ass::prop::Property<ass::BackgroundGradient>::renderFor(AView* view, const ARenderContext& ctx) {
-    if (!mInfo.gradient) { return; }
+void ass::legacy::Property<ass::BackgroundGradient>::renderFor(AView* view, const ARenderContext& ctx) {
+    if (!mInfo.gradient) {
+        return;
+    }
     RenderHints::PushColor x(ctx.render);
 
     if (view->getBorderRadius() > 0) {
-        ctx.render.roundedRectangle(ABrush(*mInfo.gradient), {0, 0}, view->getSize(), view->getBorderRadius());
-    } else  {
-        ctx.render.rectangle(ABrush(*mInfo.gradient), {0, 0}, view->getSize());
+        ctx.render.roundedRectangle(ABrush(*mInfo.gradient), { 0, 0 }, view->getSize(), view->getBorderRadius());
+    } else {
+        ctx.render.rectangle(ABrush(*mInfo.gradient), { 0, 0 }, view->getSize());
     }
     IPropertyBase::renderFor(view, ctx);
 }
 
-ass::prop::PropertySlot ass::prop::Property<ass::BackgroundGradient>::getPropertySlot() const {
-    return ass::prop::PropertySlot::BACKGROUND_SOLID;
+ass::legacy::PropertySlot ass::legacy::Property<ass::BackgroundGradient>::getPropertySlot() const {
+    return ass::legacy::PropertySlot::BACKGROUND_SOLID;
+}
+namespace ass {
+void BackgroundGradient::draw(Modifier::RenderCtx ctx) const {
+    if (!gradient) {
+        return;
+    }
+    RenderHints::PushColor x(ctx.render);
+
+    if (ctx.view && ctx.view->getBorderRadius() > 0) {
+        ctx.render.roundedRectangle(ABrush(*gradient), {}, ctx.size, ctx.view->getBorderRadius());
+    } else {
+        ctx.render.rectangle(ABrush(*gradient), {}, ctx.size);
+    }
 }
 
-
+Modifier operator|(Modifier thiz, BackgroundGradient value) {
+    thiz.background([value = std::move(value)](ass::Modifier::RenderCtx ctx) {
+        value.draw(ctx);
+    });
+    return thiz;
+}
+}   // namespace ass

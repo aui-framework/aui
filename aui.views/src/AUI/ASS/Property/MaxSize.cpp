@@ -15,9 +15,20 @@
 
 #include "MaxSize.h"
 
-void ass::prop::Property<ass::MaxSize>::applyFor(AView* view) {
-  view->setMaxSize({
-    mInfo.width ? mInfo.width->getValuePx() : view->getMaxSize().x,
-    mInfo.height ? mInfo.height->getValuePx() : view->getMaxSize().y
-  });
+void ass::legacy::Property<ass::MaxSize>::applyFor(AView* view) {
+    mInfo.apply(*view);
 }
+
+namespace ass {
+void MaxSize::apply(AView& view) const {
+    view.setMaxSize({
+        width ? width->getValuePx() : view.getMaxSize().x,
+        height ? height->getValuePx() : view.getMaxSize().y
+    });
+}
+
+Modifier operator|(Modifier thiz, MaxSize value) {
+    thiz.then(value.modifierFields(), [value](AView& view) { value.apply(view); });
+    return thiz;
+}
+}   // namespace ass

@@ -107,14 +107,14 @@ Read the relevant doc before making non-trivial changes:
   message). Do NOT put algorithm-necessary logic inside asserts (they are stripped in release).
 - **Always use a trailing comma in AUI DSL initializer lists** so `clang-format` formats them nicely:
   ```cpp
-  setContents(Vertical {
-      Label { "Up" },
-      Label { "Down" },   // <- trailing comma
+  setContents(Vertical {} += {
+      Label { .text = "Up" },
+      Label { .text = "Down" },   // <- trailing comma
   });
   ```
-- In AUI's own sources, initialize declarative views positionally: `Button { Label { "OK" }, [] {} }`, not
-  `Button { .content = Label { "OK" }, ... }`. The latter crashes MSVC v142, which CI builds with; see `MSVC_C1001` in
-  `docs/troubleshoot-list.md`. `examples/` are exempt.
+- Use C++20 designated initializers for components. Put `.modifier` first, then component-specific fields.
+  Supply children with `+=`, for example `Button { .onClick = save } += { Label { .text = "Save" }, }`.
+  Windows builds require MSVC v143 or newer.
 - In `aui.remote` and other AUI applications, don't subclass `AWindow`: expose a function that returns the contents and
   keep the state in an anonymous `struct State { AProperty... }`; creating the window is up to the caller. Note that
   `AWindow::setContents` takes the views of the given container and drops the container itself.
@@ -185,7 +185,7 @@ When working in a consumer project:
 - Edit the **consumer's** `src/`, `tests/`, `CMakeLists.txt`, `assets/` — never AUI's own source that
   was pulled into the cache/deps folder.
 - Entry point is `AUI_ENTRY { ... }` (from `<AUI/Platform/Entry.h>`); build UI declaratively with the
-  DSL (`using namespace declarative;`, `Vertical { ... }`, `Centered { ... }`, `Label`, `_new<AButton>()`),
+  DSL (`using namespace aui;`, `Vertical {} += { ... }`, `Centered {} += { ... }`, `Label`, `Button`),
   and follow the same code style as above.
 - Use `_new<T>(...)` / `_<T>` smart pointers, signal-slot `connect(...)`, and the property/data-binding
   system as shown in `examples/` and the consumer's own `MainWindow`.
@@ -220,6 +220,11 @@ upstream, follow the fork/branch workflow in `docs/contributing.md` (`feat/<feat
 full flag reference.
 
 ## Documentation
+
+Document breaking changes in the same PR under `docs/migration/7-to-8/`. Update the relevant topic
+(`ui-dsl.md`, `window-init.md`, `logging.md`, `strings.md` or `async.md`). Keep each guide self-contained
+with AUI 7 and AUI 8 examples. Highlight behavior changes that still compile and link to reference docs
+for API details. Add new topics to the migration checklist in `index.md` and to `mkdocs.yml`.
 
 AUI documentation is built by MkDocs (`mkdocs build --strict --use-directory-urls`) with custom Python generators in
 `docs/python/` (see "Documentation" in `docs/contributing.md`). Doxygen itself is **not** used: C++ comments are parsed

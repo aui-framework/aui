@@ -19,10 +19,8 @@
 
 #include "AViewContainer.h"
 #include "AAbstractTextField.h"
-#include "AScrollbar.h"
 #include "ATextBase.h"
-
-class API_AUI_VIEWS AScrollArea;
+#include <AUI/Util/ADataBinding.h>
 
 /**
  * @brief Multiline text input area.
@@ -38,15 +36,14 @@ class API_AUI_VIEWS AScrollArea;
  * In contrast to ATextField, ATextArea is not scrollable. It is often preferable to use a dedicated scroll area to make
  * the entire application pages scrollable with other content rather than using nested scrolls just for text area.
  *
- * If you want to make AScrollArea scrollable, it can be placed inside a AScrollArea:
+ * Place a multiline text area inside [aui::ScrollArea] if the document needs to scroll.
  * ```cpp
- * AScrollArea::Builder().withContents(_new<AScrollArea>())
+ * aui::ScrollArea {} += {
+ *     _new<ATextArea>(),
+ * };
  * ```
  *
- * This is why it does not offer default styling - you would probably want to style AScrollArea as if it were text
- * input.
- *
- * ATextArea offers integrations and optimizations for AScrollArea specifically.
+ * The scroll area keeps the text cursor visible while editing.
  */
 class API_AUI_VIEWS ATextArea: public AAbstractTypeableView<ATextBase<AWordWrappingEngine<std::list<_unique<aui::detail::TextBaseEntry>>>>>, public IStringable {
 public:
@@ -113,7 +110,6 @@ private:
     EntityQueryResult getLeftEntity(size_t index);
     Iterator splitIfNecessary(EntityQueryResult at);
 
-    AScrollArea* findScrollArea();
 };
 
 template<>

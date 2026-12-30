@@ -118,6 +118,14 @@ nav:
   - Home: index.md
 
   - getting-started.md
+  - Migration:
+    - '7 to 8':
+      - Overview: migration/7-to-8/index.md
+      - UI DSL: migration/7-to-8/ui-dsl.md
+      - Window initialization: migration/7-to-8/window-init.md
+      - Logging: migration/7-to-8/logging.md
+      - Strings and character input: migration/7-to-8/strings.md
+      - Ownership and background tasks: migration/7-to-8/async.md
   - examples.md
 
   - 'UI':
@@ -126,10 +134,12 @@ nav:
     - 'Window Management': awindow.md
     - 'Views':
       - 'Overview': views-overview.md
-      - 'Button': abutton.md
+      - 'Button': aui_button.md
       - 'Check box': acheckbox.md
+      - 'Group box': aui_groupbox.md
       - 'Label': alabel.md
       - 'List': aforeachui.md
+      - 'Scroll area': aui_scrollarea.md
       - 'Radio button': aradiobutton.md
     - 'Building a form': ui-forms.md
     - 'Lists, scrolling and tabs': ui-lists-and-containers.md
@@ -143,7 +153,6 @@ nav:
     - signal_slot.md
     - property-system.md
     - 'Handling HiDPI': ametric.md
-    - migration-window-init.md
     - retained_immediate_ui.md
     - render-to-texture.md
 

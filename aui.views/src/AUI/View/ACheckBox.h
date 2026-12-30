@@ -11,6 +11,8 @@
 
 #pragma once
 
+#include <AUI/Util/Declarative/Containers.h>
+
 #include "ALabel.h"
 #include "AViewContainer.h"
 #include <AUI/ASS/Selector/Selected.h>
@@ -46,7 +48,7 @@
  *    UI updates reactively.
  * - The `CheckBox` view binds `.checked` to the state's property, so the check mark is kept in sync with the data.
  * - `.onCheckedChange` toggles the state when the check box is clicked.
- * - Content (label or any view) can be provided using `.content`.
+ * - Put the label or other views in the child block after `+=`.
  * - The UI updates automatically based on the state because of AUI's reactive system.
  *
  * ### Result
@@ -102,11 +104,12 @@
  *
  * ![](imgs/Screenshot_20250929_095243.png)
  *
- * ## Styling
+ * ## Build a check box for your UI kit
  *
- * Both `ACheckBox` and `ACheckBox::Box` are exposed only for styling purposes.
+ * Copy this component into your application's UI kit to add project-specific fields or change how checking works.
+ * Keep `checked` bound to your state so programmatic updates still reach the check box.
  *
- * <!-- aui:snippet aui.views/src/AUI/ASS/AStylesheet.cpp ACheckBox -->
+ * <!-- aui:component aui.views/src/AUI/View/ACheckBox.h CheckBox_component -->
  */
 class API_AUI_VIEWS ACheckBox : public AViewContainerBase {
 public:
@@ -142,7 +145,7 @@ public:
      *
      * Exposed for styling purposes.
      */
-    class Box : public AView, public ass::ISelectable {
+    class API_AUI_VIEWS Box : public AView, public ass::ISelectable {
     public:
         AProperty<bool> checked;
         emits<bool> userCheckedChange;
@@ -174,7 +177,7 @@ struct CheckBox {
      * @details
      * Called when user checks/unchecks the check box.
      */
-    contract::Slot<bool /* checked */> onCheckedChange;
+    std::function<void(bool /* checked */)> onCheckedChange;
 
     /**
      * @brief View associated with the check box.
@@ -203,3 +206,29 @@ public:
     static auto getSetter() { return &ACheckBox::setChecked; }
 };
 
+namespace aui {
+/**
+ * @brief A check box driven by an input value and a change handler.
+ */
+/// [CheckBox_component]
+struct CheckBox {
+    contract::In<Modifier> modifier;
+    contract::In<bool> checked = false;
+    std::function<void(bool)> onCheckedChange;
+
+    static _<ACheckBox> render(CheckBox p, Children content = {}) {
+        auto checkBox = _new<ACheckBox>(singleContent(std::move(content)));
+        checkBox->clicked.clearAllOutgoingConnectionsWith(checkBox);
+        AObject::connect(checkBox->clicked, checkBox, [&checkBox = *checkBox] {
+            AUI_EMIT_FOREIGN(checkBox.box(), userCheckedChange, !checkBox.box()->checked);
+        });
+        std::move(p.checked).bindTo(AUI_SLOT(checkBox->box()->checked)::setValue);
+        if (p.onCheckedChange) {
+            AObject::connect(
+                checkBox->box()->userCheckedChange, AObject::GENERIC_OBSERVER, std::move(p.onCheckedChange));
+        }
+        return aui::withModifier(std::move(checkBox), std::move(p.modifier));
+    }
+};
+/// [CheckBox_component]
+}   // namespace aui

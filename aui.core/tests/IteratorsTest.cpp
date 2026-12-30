@@ -66,6 +66,22 @@ TEST(Iterators, DynRange1) {
     EXPECT_EQ(ints | ranges::to_vector, std::vector({0, 1, 2, 3, 4, 5, 6, 7, 8, 9}));
 }
 
+TEST(Iterators, DynRangeSeek) {
+    aui::any_view<int> ints = ranges::views::ints;
+    EXPECT_TRUE(ints.capabilities().infinite);
+    EXPECT_EQ(*ints.iteratorAt(12'345), 12'345);
+
+    const AVector<int> values { 1, 2, 3 };
+    aui::any_view<int> finite = values;
+    EXPECT_FALSE(finite.capabilities().infinite);
+    EXPECT_EQ(*finite.iteratorAt(1), 2);
+    EXPECT_EQ(finite.iteratorAt(20), finite.end());
+
+    aui::any_view<int> filtered = values | ranges::views::filter([](int i) { return i % 2 == 1; });
+    EXPECT_EQ(*filtered.iteratorAt(1), 3);
+    EXPECT_EQ(filtered.iteratorAt(2), filtered.end());
+}
+
 TEST(Iterators, DynRange2) {
     aui::any_view<int> ints = ranges::views::ints | ranges::views::take(10) | ranges::views::filter([](int i) { return i % 2 == 0; });
     EXPECT_EQ(ints | ranges::to_vector, std::vector({0, 2, 4, 6, 8 }));

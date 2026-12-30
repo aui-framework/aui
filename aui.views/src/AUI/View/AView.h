@@ -31,6 +31,7 @@
 #include <AUI/Util/AFieldSignalEmitter.h>
 #include <AUI/Render/ARenderContext.h>
 #include <AUI/Util/IBackgroundEffect.h>
+#include <AUI/Util/Declarative/Modifier.h>
 #include <AUI/ASS/PropertyListRecursive.h>
 #include <AUI/Enum/AOverflow.h>
 #include <AUI/Enum/Visibility.h>
@@ -54,7 +55,6 @@
 class AWindow;
 class ASurface;
 class AViewContainerBase;
-class AAnimator;
 class AAssHelper;
 class AStylesheet;
 class ViewPropertiesView;
@@ -402,6 +402,8 @@ public:
      */
     virtual bool consumesClick(const glm::ivec2& pos);
 
+    [[nodiscard]] bool hasClickModifier() const noexcept { return mAppliedModifier.clickable(); }
+
     /**
      * @brief Returns the [padding](AView::mPadding).
      * @return padding
@@ -515,9 +517,6 @@ public:
     void setExpanding(int expanding) { setExpanding(glm::ivec2(expanding)); }
     void setExpanding() { setExpanding(2); }
 
-    const _<AAnimator>& getAnimator() const { return mAnimator; }
-
-    void setAnimator(const _<AAnimator>& animator);
     void getTransform(glm::mat4& transform) const;
 
     [[nodiscard]]
@@ -536,7 +535,7 @@ public:
     void setPosition(glm::ivec2 position);
 
     /**
-     * Set size ignoring all restrictions (i.e. min size, max size, fixed size, etc...). Used by AAnimator.
+     * Set size ignoring all restrictions (i.e. min size, max size, fixed size, etc...).
      * @param size
      */
     void setSizeForced(glm::ivec2 size) { mSize = size; }
@@ -585,13 +584,9 @@ public:
      * @param x,y position relative to the parent.
      * @param w,h size, subject to fixed/max size restrictions (@see AView::setSize).
      * @details
-     * Sets position and size, then calls AView::onLayout (which positions children of containers), and finally clears
-     * AView::mSkipUntilLayoutUpdate. Does nothing if neither position, size nor layout request changed.
-     *
-     * This is the **only** place that clears AView::mSkipUntilLayoutUpdate; AView::setPosition and AView::setSize do
-     * not. A view which is positioned by hand (i.e., not by a layout manager of its parent), e.g., rendered manually or
-     * attached to something outside the regular view hierarchy, must be placed with layout() otherwise it (and all its
-     * children, as AView::setSize does not lay them out) stays hidden:
+     * Sets position and size, calls AView::onLayout and marks the view as placed. A view positioned manually
+     * must also call layout() to place its children and become visible. Calling setPosition and setSize alone
+     * leaves it pending.
      * ```cpp
      * auto size = view->measure(AConstraints {});
      * view->layout(pos, size);
@@ -870,10 +865,8 @@ public:
     [[nodiscard]]
     virtual bool wantsTouchscreenKeyboard();
 
-    /**
-     * @see AView::mSkipUntilLayoutUpdate
-     */
-    void setSkipUntilLayoutUpdate(bool skipUntilLayoutUpdate) { mSkipUntilLayoutUpdate = skipUntilLayoutUpdate; }
+    /** Omitted children stop receiving pointer input until placed again. */
+    void setSkipUntilLayoutUpdate(bool skip);
 
     /**
      * @brief Set floating value for AText.
@@ -886,6 +879,18 @@ public:
     [[nodiscard]]
     AFloat getFloating() const noexcept {
         return mFloating;
+    }
+
+    /**
+     * @brief Apply a modifier to this view.
+     * @param modifier modifier to apply
+     * @details
+     * Stores the modifier and re-applies it after style updates to ensure it takes precedence over ASS styles.
+     */
+    void setModifier(ass::Modifier modifier);
+
+    [[nodiscard]] std::optional<ass::AbsoluteOffset> absoluteOffset() const {
+        return mAppliedModifier.data().absoluteOffset;
     }
 
 signals:
@@ -976,7 +981,7 @@ protected:
     /**
      * @brief Drawing list, or baking drawing commands so that you don't have to parse the ASS every time.
      */
-    std::array<ass::prop::IPropertyBase*, int(ass::prop::PropertySlot::COUNT)> mAss;
+    std::array<ass::legacy::IPropertyBase*, int(ass::legacy::PropertySlot::COUNT)> mAss;
 
     /**
      * @brief Custom ASS Rules
@@ -1077,19 +1082,10 @@ protected:
      */
     AVector<AString> mAssNames;
 
-    /**
-     * @brief If set to true, AViewContainer is obligated ignore this view. This value is set to false by
-     * AView::layout.
-     * @details
-     * This flag addresses the issue when some container is filled with views by addView during several frames, causing
-     * to draw them in wrong place (then their layout is not processed yet).
-     *
-     * !!! note
-     *
-     *     Cleared **only** by AView::layout. AView::setSize and AView::setPosition do not clear it. While it is set,
-     *     the view is neither drawn nor does it consume clicks, without any error or warning.
-     */
-    bool mSkipUntilLayoutUpdate = true;
+    /** PENDING allows explicit targeting before the first frame. OMITTED children have been deliberately
+     * excluded by a placement policy and must not receive pointer events at their previous coordinates. */
+    enum class PlacementState : std::uint8_t { PENDING, PLACED, OMITTED };
+    PlacementState mPlacement = PlacementState::PENDING;
 
     /**
      * @brief Computes the preferred size of the **content area** under the given constraints.
@@ -1208,17 +1204,15 @@ protected:
     virtual void commitStyle();
 
 private:
+    void cancelPointerInput();
+    void onLayoutAttached();
+
     /**
      * @brief Asks our surface to lay this view out as a layout root.
      * @return true if the surface accepted the request, i.e. the request doesn't have to travel up the hierarchy.
      * @see AView::isLayoutBoundary
      */
     bool enqueueAsLayoutRoot();
-
-    /**
-     * @brief Animation.
-     */
-    _<AAnimator> mAnimator;
 
     /**
      * @brief Controls how does the overflow (stencil) mask is produced.
@@ -1269,6 +1263,15 @@ private:
      * Extra stylesheet overrides the global stylesheet on conflicts.
      */
     _<AStylesheet> mExtraStylesheet;
+
+    /**
+     * @brief Applied modifier that takes precedence over ASS styles.
+     * @details
+     * Stored and re-applied after style updates to ensure it always takes effect.
+     */
+    ass::Modifier mAppliedModifier;
+    struct ModifierState;
+    std::unique_ptr<ModifierState> mModifierState;
 
     /**
      * @brief Called when parent's enable state is changed. Overridden in AViewContainer.
@@ -1335,6 +1338,10 @@ private:
     virtual void invalidateStateStylesImpl();
 
     bool mApplyingStyles = false;
+    bool mUsingModifier = false;
+
+    void replaceModifier(ass::Modifier modifier);
+    void applyModifierElements();
 
     void notifyParentChildFocused(const _<AView>& view);
 };

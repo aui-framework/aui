@@ -167,8 +167,10 @@ In addition to the previous example, we'd create some window:
 class TestWindow: public AWindow {
 public:
     TestWindow() {
-        setContents(Centered {
-            _new<AButton>("Hello!")
+        setContents(aui::Centered {} += {
+            aui::Button {} += {
+                aui::Label { .text = "Hello!" },
+            },
         });
     }
 };
@@ -180,8 +182,8 @@ protected:
     class TestWindow: public AWindow {
     public:
         TestWindow(): AWindow("Test window", 200_dp, 100_dp) {
-            setContents(Vertical {
-                    AScrollArea::Builder().withContents(_new<MockedViewContainer>()).withExpanding().build()
+            aui::setContent(*this, aui::ScrollArea {} += {
+                _new<MockedViewContainer>(),
             });
         }
     };

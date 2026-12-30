@@ -15,8 +15,8 @@
 #include "AUI/Thread/AThread.h"
 #include "AUI/Util/UIBuildingHelpers.h"
 
+using namespace aui;
 using namespace ass;
-using namespace declarative;
 
 class UIOpenGLRendererTest : public testing::Test {
 public:
@@ -51,13 +51,13 @@ protected:
 };
 
 TEST_F(UIOpenGLRendererTest, CheckRenderer) {
-    GTEST_SKIP() << "pixel check is unreliable on real GPUs; skipped";
     EXPECT_TRUE(dynamic_cast<OpenGLRenderer*>(&ASurface::current()->getRenderingContext()->renderer()));
-    mWindow->setContents(Centered {
-      _new<AView>() << ".test" AUI_OVERRIDE_STYLE {
+    auto square = _new<AView>() << ".test" AUI_OVERRIDE_STYLE {
         BackgroundSolid { AColor::RED },
         FixedSize { 32_dp },
-      },
+    };
+    mWindow->setContents(Centered {} += {
+        square,
     });
     By::name(".test").check(averageColor(AColor::RED));
 }

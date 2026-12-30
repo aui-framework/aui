@@ -29,13 +29,12 @@ struct State {
 };
 
 using namespace ass;
-using namespace declarative;
+using namespace aui;
 
 static _<AView> link(const AString& url) {
-    return Label { url } AUI_OVERRIDE_STYLE {
-        TextColor { AColor::BLUE },
-        BorderBottom { 1_px, AColor::BLUE },
-        ACursor::POINTER,
+    return Label {
+        .modifier = Modifier {} | TextColor { AColor::BLUE } | BorderBottom { 1_px, AColor::BLUE } | ACursor::POINTER,
+        .text = url,
     } AUI_LET { AObject::connect(it->clicked, AObject::GENERIC_OBSERVER, [url] { APlatform::openUrl(url); }); };
 }
 
@@ -55,16 +54,20 @@ AUI_ENTRY {
 
     auto window = _new<AWindow>("Remote debug", 600_dp, 300_dp);
     auto state = _new<State>();
-    window->setContents(Centered {
-      Vertical {
-        Label { AUI_REACT("Value: {}"_format(*state->value)) },
-        Button {
-          .content = Label { "Click me" },
-          .onClick = [state]() mutable { state->value += 1; },
-        },
-        AText::fromItems({ "Use aui-remote (", link("https://aui-framework.github.io/master/agentic-development"), ") to connect to this application." })
-      } AUI_OVERRIDE_STYLE { LayoutSpacing { 8_dp } },
-    });
+    window->setContents(
+        Centered {} += {
+            Vertical { .modifier = LayoutSpacing { 8_dp } } += {
+                Label { .text = AUI_REACT("Value: {}"_format(*state->value)) },
+                Button { .onClick = [state] { state->value += 1; } } += {
+                    Label { .text = "Click me" },
+                },
+                AText::fromItems({
+                    "Use aui-remote (",
+                    link("https://aui-framework.github.io/master/agentic-development"),
+                    ") to connect to this application.",
+                }),
+            },
+        });
     window->show();
     return 0;
 }

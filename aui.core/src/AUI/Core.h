@@ -44,10 +44,19 @@
  * - [binary data, compression, UUIDs](core-binary-data.md)
  * - [i18n](ai18n.md)
  * - [logging](alogger.md)
- * - [urls](aurl.md)
  * - [reflection](reflection.md)
  * - data models
  * - trait classes
+ *
+ * Report a startup event through the application logger.
+ *
+ * ```cpp
+ * #include <AUI/Logging/ALogger.h>
+ *
+ * void reportStartup() {
+ *     ALogger::info("Startup") << "Application ready";
+ * }
+ * ```
  */
 
 
@@ -73,4 +82,16 @@
  * <!-- aui:experimental -->
  * This component provides functionality for reflection and introspection of classes and their members in compile-time.
  * Some runtime methods are also available.
+ *
+ * Use `AClass<T>::nameWithoutNamespace()` for a diagnostic name without its namespace.
+ *
+ * ```cpp
+ * #include <AUI/Reflect/AClass.h>
+ *
+ * namespace app {
+ * struct Settings {};
+ * }
+ *
+ * constexpr AStringView settingsType = AClass<app::Settings>::nameWithoutNamespace();
+ * ```
  */

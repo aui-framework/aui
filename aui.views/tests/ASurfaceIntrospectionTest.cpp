@@ -16,13 +16,16 @@
 #include "AUI/View/ATextField.h"
 #include "AUI/Platform/AOverlappingSurface.h"
 
-using namespace declarative;
+using namespace aui;
 
 class ASurfaceIntrospectionTest : public testing::UITest {};
 
 TEST_F(ASurfaceIntrospectionTest, PendingLayoutIsReported) {
     auto window = _new<AWindow>();
-    window->setContents(Centered { Label { "text" } });
+    window->setContents(
+        Centered {} += {
+            Label { .text = "text" },
+        });
     window->show();
     uitest::frame();
     EXPECT_FALSE(window->hasPendingLayout());
@@ -36,7 +39,10 @@ TEST_F(ASurfaceIntrospectionTest, PendingLayoutIsReported) {
 
 TEST_F(ASurfaceIntrospectionTest, OverlappingSurfacesAreListed) {
     auto window = _new<AWindow>();
-    window->setContents(Centered { Label { "text" } });
+    window->setContents(
+        Centered {} += {
+            Label { .text = "text" },
+        });
     window->show();
     uitest::frame();
     EXPECT_TRUE(window->overlappingSurfaces().empty());
@@ -52,7 +58,10 @@ TEST_F(ASurfaceIntrospectionTest, OverlappingSurfacesAreListed) {
 
 TEST_F(ASurfaceIntrospectionTest, WindowWithOverlappingSurfaceIsDestroyed) {
     auto window = _new<AWindow>();
-    window->setContents(Centered { Label { "text" } });
+    window->setContents(
+        Centered {} += {
+            Label { .text = "text" },
+        });
     window->show();
     uitest::frame();
     auto popup = window->createOverlappingSurface({ 10, 10 }, { 50, 50 });

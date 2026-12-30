@@ -18,6 +18,8 @@
 #include <AUI/Traits/concepts.h>
 #include <AUI/Util/Assert.h>
 #include <algorithm>
+#include <concepts>
+#include <utility>
 #include <ostream>
 
 #include <fmt/core.h>
@@ -35,11 +37,25 @@ namespace ass {
         {
         }
 
-        template<typename V>
-        unset_wrap(const V& v);
+        template <std::convertible_to<T> V>
+            requires (!requires { typename std::remove_cvref_t<V>::unset_wrap_tag; })
+        unset_wrap(V&& value) : stored(std::forward<V>(value)), set(true) {}
 
-        template<typename V>
-        unset_wrap(V&& v);
+        template <std::convertible_to<T> U>
+        unset_wrap(const unset_wrap<U>& other) {
+            if (other) {
+                stored = *other;
+                set = true;
+            }
+        }
+
+        template <std::convertible_to<T> U>
+        unset_wrap(unset_wrap<U>&& other) {
+            if (other) {
+                stored = std::move(*other);
+                set = true;
+            }
+        }
 
         T& operator*() {
             AUI_ASSERT(bool(*this));
@@ -108,39 +124,6 @@ namespace ass {
                 set = true;
             }
         }
-        template<typename T, aui::convertible_to<T> U>
-        void init(unset_wrap<T>& wrap, T& dst, bool& set, unset_wrap<U>&& value) {
-            if (value) {
-                dst = static_cast<T&&>(*value);
-                set = true;
-            }
-        }
-        template<typename T, aui::convertible_to<T> U>
-        void init(unset_wrap<T>& wrap, T& dst, bool& set, U&& value) {
-            dst = static_cast<T&&>(value);
-            set = true;
-        }
-        template<typename T, aui::convertible_to<T> U>
-        void init(unset_wrap<T>& wrap, T& dst, bool& set, const U& value) {
-            dst = static_cast<T>(value);
-            set = true;
-        }
-    }
-
-
-    template<typename T>
-    template<typename V>
-    unset_wrap<T>::unset_wrap(const V& v)
-    {
-        detail::unset::init(*this, stored, set, v);
-    }
-
-
-    template<typename T>
-    template<typename V>
-    unset_wrap<T>::unset_wrap(V&& v)
-    {
-        detail::unset::init(*this, stored, set, std::forward<V>(v));
     }
 
     template<typename T>

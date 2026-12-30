@@ -17,4 +17,15 @@
 /**
  *@defgroup network aui::network
 * @brief Provides raw network capabilities.
+ * @details
+ *
+ * Construct an IPv4 endpoint for a local service.
+ *
+ * ```cpp
+ * #include <AUI/Network/AInet4Address.h>
+ *
+ * AInet4Address localEndpoint() {
+ *     return AInet4Address::fromString("127.0.0.1", 8080);
+ * }
+ * ```
 */

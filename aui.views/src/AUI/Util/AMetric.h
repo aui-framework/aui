@@ -24,9 +24,8 @@ class AString;
  * @brief Stores dimensions in scalable units (dp, pt, etc...).
  * @ingroup views
  * @details
- * It's highly recommended to use only Density-independent Pixel unit (`_dp`) to make your application correctly handle
- * systems with high DPI. In AUI, all units are density independent except `_px`. The only purpose of the `_px` unit is to
- * define lines of exact one or two pixels wide.
+ * Use `_dp` for layout, `_pt` for typography and `_px` for exact pixel widths such as hairlines.
+ * Both points and density-independent pixels scale with the display. For example, `10.5_pt` equals `14_dp`.
  *
  * To handle high-density displays in AUI properly, business logic operates on `AMetric` (logical pixels) level only.
  * `AMetric` values are translated to physical pixels on [layout-managers] and [AView] level.
@@ -76,8 +75,6 @@ class AString;
  * | Typography point           | T_PT | _pt     | px * `scale_factor` * 4 / 3 |
  * | Pixels                     | T_PX | _px     | px                          |
  *
- * It's highly recommended to use only Density-independent Pixel unit (_dp). DP guarantees that your application
- * will correctly handle systems with hidpi screens.
  */
 class API_AUI_VIEWS AMetric
 {
@@ -128,12 +125,12 @@ public:
 
     AMetric(const AString& text);
 
-    [[nodiscard]] float getRawValue() const
+    [[nodiscard]] constexpr float getRawValue() const
     {
         return mValue;
     }
 
-    [[nodiscard]] Unit getUnit() const
+    [[nodiscard]] constexpr Unit getUnit() const
     {
         return mUnit;
     }
@@ -246,6 +243,10 @@ constexpr inline AMetric operator""_dp(unsigned long long v)
 constexpr inline AMetric operator""_pt(unsigned long long v)
 {
     return AMetric(static_cast<float>(static_cast<long long>(v)), AMetric::T_PT);
+}
+
+constexpr inline AMetric operator""_pt(long double v) {
+    return AMetric(static_cast<float>(v), AMetric::T_PT);
 }
 
 inline std::ostream& operator<<(std::ostream& o, const AMetric& value) {

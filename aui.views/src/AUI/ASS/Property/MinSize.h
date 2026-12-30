@@ -18,6 +18,7 @@
 #include <AUI/Util/AMetric.h>
 #include "AUI/Common/IStringable.h"
 #include "IProperty.h"
+#include <AUI/Util/Declarative/Modifier.h>
 
 namespace ass {
 
@@ -32,9 +33,15 @@ namespace ass {
         MinSize(const unset_wrap <AMetric>& width, const unset_wrap <AMetric>& height) : width(width), height(height) {}
 
         explicit MinSize(const AMetric& side) : width(side), height(side) {}
+
+        [[nodiscard]] detail::ModifierFields modifierFields() const {
+            using enum detail::ModifierFields::Field;
+            return detail::ModifierFields::axes(MIN_WIDTH, MIN_HEIGHT, width, height);
+        }
+        API_AUI_VIEWS void apply(AView& view) const;
     };
 
-    namespace prop {
+    namespace legacy {
         template<>
         struct API_AUI_VIEWS Property<MinSize>: IPropertyBase, IStringable {
         private:
@@ -56,4 +63,6 @@ namespace ass {
             }
         };
     }
+
+    API_AUI_VIEWS Modifier operator|(Modifier thiz, MinSize value);
 }

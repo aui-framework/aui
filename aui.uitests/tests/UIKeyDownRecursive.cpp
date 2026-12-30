@@ -15,8 +15,8 @@
 #include <AUI/View/AButton.h>
 #include <AUI/View/ATextField.h>
 
-
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 
 namespace {
     class InnerDialogBox : public AViewContainerBase {
@@ -30,18 +30,20 @@ namespace {
 
     class TestWindow : public AWindow {
     public:
-        _<ATextField> mTextField;
+        _<AAbstractTextField> mTextField;
         _<InnerDialogBox> mInnerDialogBox;
 
         TestWindow() {
-            setContents(Centered{
-                    mInnerDialogBox = _new<InnerDialogBox>(Vertical{
-                            Horizontal{
-                                    mTextField = _new<ATextField>() << "#username",
-                                    _new<AButton>("Say hello"),
-                            },
-                    })
-            });
+            setContents(
+                Centered {} += {
+                  mInnerDialogBox = _new<InnerDialogBox>(
+                      Vertical {} += {
+                        Horizontal {} += {
+                          mTextField = aui::makeView(aui::TextField {}) << "#username",
+                          aui::Button {} += { aui::Label { .text = "Say hello" }, },
+                        },
+                      }),
+                });
 
             pack();
         }
@@ -79,5 +81,5 @@ protected:
 TEST_F(UIKeyDownRecursive, TextField) {
     EXPECT_CALL(*mTestWindow->mInnerDialogBox, onKeyDown(AInput::RETURN)).Times(1);
 
-    By::type<ATextField>().perform(keyDownAndUp(AInput::RETURN));
+    By::type<AAbstractTextField>().perform(keyDownAndUp(AInput::RETURN));
 }

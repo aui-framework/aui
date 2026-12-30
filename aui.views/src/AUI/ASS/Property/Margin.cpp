@@ -15,20 +15,29 @@
 
 #include "Margin.h"
 
-void ass::prop::Property<ass::Margin>::applyFor(AView* view) {
-    auto margin = view->getMargin();
-
-    mInfo.left.bindTo(margin.left);
-    mInfo.top.bindTo(margin.top);
-    mInfo.right.bindTo(margin.right);
-    mInfo.bottom.bindTo(margin.bottom);
-
-    view->setMargin(margin);
+void ass::legacy::Property<ass::Margin>::applyFor(AView* view) {
+    mInfo.apply(*view);
 }
 
-void ass::prop::Property<ass::Margin>::updateInvalidPixelRect(ARect<int>& invalidRect) const {
+void ass::legacy::Property<ass::Margin>::updateInvalidPixelRect(ARect<int>& invalidRect) const {
     invalidRect.p1.x -= mInfo.left.orDefault(0).getValuePx();
     invalidRect.p1.y -= mInfo.top.orDefault(0).getValuePx();
     invalidRect.p2.x -= mInfo.right.orDefault(0).getValuePx();
     invalidRect.p2.y -= mInfo.bottom.orDefault(0).getValuePx();
 }
+
+namespace ass {
+void Margin::apply(AView& view) const {
+    auto margin = view.getMargin();
+    left.bindTo(margin.left);
+    top.bindTo(margin.top);
+    right.bindTo(margin.right);
+    bottom.bindTo(margin.bottom);
+    view.setMargin(margin);
+}
+
+Modifier operator|(Modifier thiz, Margin value) {
+    thiz.then(value.modifierFields(), [value](AView& view) { value.apply(view); });
+    return thiz;
+}
+}   // namespace ass

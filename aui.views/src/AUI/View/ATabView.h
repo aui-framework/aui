@@ -67,7 +67,7 @@ public:
  * tabs->setTabId(1);   // switch programmatically
  * ```
  *
- * Put tab contents in an [AScrollArea] if they may not fit.
+ * Put tab contents in an [aui::ScrollArea] if they may not fit.
  */
 class API_AUI_VIEWS ATabView: public AViewContainerBase {
 private:

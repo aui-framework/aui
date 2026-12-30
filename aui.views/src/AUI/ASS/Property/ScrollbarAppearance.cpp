@@ -16,8 +16,15 @@
 #include "ScrollbarAppearance.h"
 #include <AUI/View/AScrollArea.h>
 
-void ass::prop::Property<ass::ScrollbarAppearance>::applyFor(AView* view) {
-    if (auto scrollArea = _cast<AScrollArea>(aui::ptr::shared_from_this(view))) {
-        scrollArea->setScrollbarAppearance(mInfo);
-    }
+void ass::legacy::Property<ass::ScrollbarAppearance>::applyFor(AView* view) {
+    aui::detail::setScrollAreaScrollbarAppearance(*view, mInfo);
 }
+
+namespace ass {
+Modifier operator|(Modifier thiz, ScrollbarAppearance value) {
+    thiz.then([value](AView& view) {
+        aui::detail::setScrollAreaScrollbarAppearance(view, value);
+    });
+    return thiz;
+}
+}   // namespace ass

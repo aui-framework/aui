@@ -15,7 +15,7 @@
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Util/UIBuildingHelpers.h>
 
-using namespace declarative;
+using namespace aui;
 
 /**
  * UI tests run with system dpi 1 unless told otherwise; these check the dpi pipeline on a simulated hidpi screen.
@@ -24,7 +24,10 @@ class UIDpiTest : public testing::UITest {
 protected:
     _<AWindow> makeWindow() {
         auto window = _new<AWindow>("dpi", 400_px, 300_px);
-        window->setContents(Centered { _new<AView>() << ".box" });
+        window->setContents(
+            Centered {} += {
+                _new<AView>() << ".box",
+            });
         window->show();
         return window;
     }

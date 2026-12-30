@@ -215,6 +215,7 @@ const AVector<CommandHelp>& commandHelp() {
         { R"(windows)", R"(windows and their ids)" },
         { R"(resize <width> <height> [--window W])", R"(resizes the window, prints the size it got)" },
         { R"(scale <factor|reset> [--window W])", R"(DPI scale on top of the system one (0.25..4; `reset` = 1))" },
+        { R"(animations [pause|resume|step ms|scale factor])", R"(read or control the app's animation clock)" },
         { R"(vsync [on|off|N] [--window W])", R"(vertical sync: without an argument prints the state, `N` is the swap interval (0 = off); prints {supported, interval})" },
         { R"(tree [--ref R] [--depth N] [--json] [--inspector] [--window W])", R"(view hierarchy, compact text (`--json` or `--inspector`: JSON))" },
         { R"(find [--type T] [--text S] [--ass NAME] [--ref R] [--interactive] [--include-invisible] [--window W])", R"(search views)" },
@@ -252,7 +253,8 @@ AString commandHelpTable() {
 }
 
 AStringVector commandNames() {
-    return { "list",     "pair",  "hello",    "windows", "resize", "scale", "vsync", "scroll-into-view", "tree",      "find",     "props",     "hit",
+    return { "list", "pair", "hello", "windows", "resize", "scale", "animations", "vsync",
+             "scroll-into-view", "tree", "find", "props", "hit",
              "screenshot", "capture", "interactive", "click", "dblclick", "press", "release", "drag",       "scroll",
              "long-press", "fling", "pinch", "rotate", "touch",
              "move",     "type",  "key",      "wait-idle", "wait-view", "logs",     "functions", "call",
@@ -286,6 +288,26 @@ AOptional<CommandRequest> buildRequest(const ParsedArgs& args) {
             request.timeout = std::chrono::milliseconds(timeout) + WAIT_MARGIN;
         }
         copyWindow(args, params);
+    } else if (cmd == "animations") {
+        request.method = "animation.clock";
+        const auto& values = args.positional;
+        if (values.size() == 1 && (values[0] == "pause" || values[0] == "resume")) {
+            params["paused"] = values[0] == "pause";
+        } else if (values.size() == 2 && values[0] == "step") {
+            auto ms = values[1].toInt();
+            if (!ms || *ms < 0) {
+                throw ArgsError("expected a nonnegative integer number of milliseconds");
+            }
+            params["stepMs"] = *ms;
+        } else if (values.size() == 2 && values[0] == "scale") {
+            auto factor = values[1].toDouble();
+            if (!factor || !(*factor >= 0.01 && *factor <= 100)) {
+                throw ArgsError("animation scale must be within 0.01..100");
+            }
+            params["scale"] = *factor;
+        } else if (!values.empty()) {
+            throw ArgsError("expected animations [pause|resume|step ms|scale factor]");
+        }
     } else if (cmd == "vsync") {
         request.method = "window.vsync";
         if (!args.positional.empty()) {

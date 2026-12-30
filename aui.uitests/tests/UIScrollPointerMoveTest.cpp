@@ -10,10 +10,12 @@
  */
 
 #include <gmock/gmock.h>
+#include <AUI/ASS/Property/MinSize.h>
+#include <AUI/ASS/Property/FixedSize.h>
 #include <AUI/UITest.h>
 #include <AUI/Util/UIBuildingHelpers.h>
 #include <AUI/View/AButton.h>
-#include "AUI/Util/ALayoutInflater.h"
+#include <AUI/View/ALabel.h>
 #include "AUI/View/AScrollArea.h"
 
 namespace {
@@ -41,39 +43,36 @@ class UIScrollPointerMove: public testing::UITest {
 public:
 protected:
     void SetUp() override {
+        using namespace ass;
         UITest::SetUp();
 
         mWindow = _new<AWindow>("Test window", 200_dp, 100_dp);
-        using namespace declarative;
-        ALayoutInflater::inflate(mWindow,
-                                 Vertical {
-                                   Centered {
-                                     mScrollArea = AScrollArea::Builder().withContents(Vertical {
-                                       Label { "Some bullshit" },
-                                       Label { "Some bullshit" },
-                                       Label { "Some bullshit" },
-                                       mView = _new<ViewMock>() AUI_OVERRIDE_STYLE {
-                                         MinSize { 16_dp },
-                                         BackgroundSolid { AColor::BLACK },
-                                         on_state::Hovered {
-                                             BackgroundSolid { AColor::RED },
-                                         },
-                                       },
-                                       Label { "Some bullshit" },
-                                       Label { "Some bullshit" },
-                                       Label { "Some bullshit" },
-                                       Label { "Some bullshit" },
-                                       Label { "Some bullshit" },
-                                       Label { "Some bullshit" },
-                                     }).build() AUI_OVERRIDE_STYLE {
-                                       FixedSize { 150_dp, 100_dp },
-                                     }
-                                   }
-                                 }
-        );
+        using namespace aui;
+        auto area = ScrollArea { .modifier = FixedSize { 150_dp, 100_dp }, .state = mScrollState } += {
+            Label { .text = "Before" },
+            Label { .text = "Before" },
+            Label { .text = "Before" },
+            mView = _new<ViewMock>() AUI_OVERRIDE_STYLE {
+                MinSize { 16_dp },
+                BackgroundSolid { AColor::BLACK },
+                on_state::Hovered {
+                    BackgroundSolid { AColor::RED },
+                },
+            },
+            Label { .text = "After" },
+            Label { .text = "After" },
+            Label { .text = "After" },
+            Label { .text = "After" },
+            Label { .text = "After" },
+            Label { .text = "After" },
+        };
+        mWindow->setContents(Centered {} += {
+            std::move(area),
+        });
         mWindow->show();
         uitest::frame();
-        ASSERT_TRUE(bool(mScrollArea->verticalScrollbar()->getVisibility() & Visibility::FLAG_RENDER_NEEDED));
+        ASSERT_GT(mScrollState->vertical.metrics()->maximum(), 0);
+        ASSERT_TRUE(By::type<AScrollbar>().one());
     }
 
     void TearDown() override {
@@ -83,7 +82,7 @@ protected:
     }
 
     _<AWindow> mWindow;
-    _<AScrollArea> mScrollArea;
+    _<aui::AScrollAreaState> mScrollState = _new<aui::AScrollAreaState>();
     _<ViewMock> mView;
 };
 
@@ -206,8 +205,9 @@ TEST_F(UIScrollPointerMove, MouseDownMoveAndBack) {
         testing::InSequence s;
         EXPECT_CALL(*mView, onMouseLeave);
         EXPECT_CALL(*mView, onMouseEnter);
+        EXPECT_CALL(*mView, onMouseLeave);
         mWindow->onPointerMove(posOutOfView, {});
         mWindow->onPointerMove(mView->getCenterPointInWindow(), {});
+        mWindow->onPointerMove(posOutOfView, {});
     }
-
 }

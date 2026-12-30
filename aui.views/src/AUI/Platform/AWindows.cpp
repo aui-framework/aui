@@ -39,7 +39,8 @@
 #include <AUI/Platform/linux/IPlatformAbstraction.h>
 #endif
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 
 namespace {
 /**
@@ -294,7 +295,10 @@ _<AWindow> AWindow::wrapViewToWindow(const _<AView>& view, Init init) {
     view->setExpanding();
 
     auto window = _new<AWindow>(std::move(init));
-    window->setContents(Stacked { view });
+    window->setContents(
+        Stacked {} += {
+            view,
+        });
     return window;
 }
 
@@ -399,7 +403,7 @@ bool AWindow::isCaptionAt(const glm::ivec2& pos) {
     // the deepest view is usually a part of an interactive widget (i.e., a label inside a button), so we check all
     // views from it up to the titlebar.
     for (AView* cur = v.get(); cur != nullptr && cur != this; cur = cur->getParent()) {
-        if (dynamic_cast<AButton*>(cur) || cur->getAssNames().contains(".override-title-dragging")) {
+        if (aui::isButtonSurface(*cur) || cur->getAssNames().contains(".override-title-dragging")) {
             return false;
         }
         if (dynamic_cast<ATitlebar*>(cur)) {

@@ -19,10 +19,11 @@
 #include <AUI/Util/AMetric.h>
 #include <AUI/Enum/AOverflow.h> // defined here
 #include "IProperty.h"
+#include <AUI/Util/Declarative/Modifier.h>
 #include "AUI/Common/IStringable.h"
 
 namespace ass {
-    namespace prop {
+    namespace legacy {
         template<>
         struct API_AUI_VIEWS Property<ATextOverflow>: IPropertyBase, IStringable {
         private:
@@ -45,4 +46,6 @@ namespace ass {
             }
         };
     }
+
+    API_AUI_VIEWS Modifier operator|(Modifier thiz, ATextOverflow value);
 }

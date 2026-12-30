@@ -41,8 +41,7 @@ object Platform {
     }
 
     @JvmStatic
-    private fun showKeyboard(iKeyboardType: Int, iKeyboardAction: Int, isPassword: Boolean) {
-        // TODO
+    private fun showKeyboard(iKeyboardType: Int, iKeyboardAction: Int, isPassword: Boolean, top: Int, bottom: Int) {
         var keyboardType = when (iKeyboardType) {
             /* EMAIL */ 1 -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
             /* MULTILINE */ 2 -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
@@ -51,7 +50,11 @@ object Platform {
             /* default */ else -> InputType.TYPE_CLASS_TEXT
         }
         if (isPassword) {
-            keyboardType = keyboardType or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            keyboardType = if (iKeyboardType == 3) {
+                InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            } else {
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            }
         }
 
         val keyboardAction = when (iKeyboardAction) {
@@ -62,12 +65,18 @@ object Platform {
             /* NEXT */ 5 -> EditorInfo.IME_ACTION_NEXT
             /* default */ else -> EditorInfo.IME_ACTION_UNSPECIFIED
         }
+        ourContext?.runOnUiThread {
+            AuiView.ourCurrentSurface?.showKeyboard(keyboardType, keyboardAction, top, bottom)
+        }
     }
 
     @JvmStatic
     private fun hideKeyboard() {
-        // TODO
+        ourContext?.runOnUiThread {
+            AuiView.ourCurrentSurface?.hideKeyboard()
+        }
     }
+
     @JvmStatic
     private fun openUrl(url: String) {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))

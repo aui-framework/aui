@@ -10,11 +10,13 @@
  */
 
 #include "common.h"
+#include <AUI/ASS/Property/SolidFill.h>
 #include <AUI/Util/UIBuildingHelpers.h>
+#include <AUI/Util/Declarative/Component.h>
 
 using namespace ass;
-using namespace declarative;
+using namespace aui;
 
 _<AView> common_views::divider() {
-    return _new<AView>() AUI_OVERRIDE_STYLE { FixedSize { {}, 1_px }, BackgroundSolid { AColor::GRAY } };
+    return View { .modifier = Modifier {} | FixedSize { {}, 1_px } | SolidFill { AColor::GRAY } };
 }

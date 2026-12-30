@@ -36,6 +36,8 @@ def handle_comment_macros(markdown: str, file: File):
             return _badge_for_icon(args)
         if type == "include":
             return fix_indentation(_include(args))
+        if type == "component":
+            return fix_indentation(_snippet(args, component=True))
         if type == "snippet":
             return fix_indentation(_snippet(args))
         if type == "steal_documentation":
@@ -81,7 +83,7 @@ def _include(args: str):
 """
 
 
-def _snippet(args: str):
+def _snippet(args: str, *, component: bool = False):
     args = re.match(r"(\S+) (\S+)(.*)", args)
     file_path = Path(args.group(1))
     section_name = Path(args.group(2))
@@ -101,6 +103,11 @@ def _snippet(args: str):
         section = [f"/* can't find section: {args} in {file_path} */"]
 
     section = "\n".join(common.strip_indentation(section))
+    if component:
+        header = file_path.relative_to(Path(file_path.parts[0]) / "src").as_posix()
+        section = (f"#include <{header}>\n\n"
+                   "namespace my_org {\nusing namespace aui;\n\n"
+                   f"{section}\n}}   // namespace my_org")
 
 
     return f"""

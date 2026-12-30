@@ -18,7 +18,7 @@
 #include <AUI/View/AViewContainer.h>
 
 using namespace ass;
-using namespace declarative;
+using namespace aui;
 
 // ─── IInspectableValueBase default impl ──────────────────────────────────────
 
@@ -41,15 +41,15 @@ AString AInspectableValue<AColor>::renderAsString() const {
 }
 
 AArc<AView> AInspectableValue<AColor>::renderAsView() const {
-    return Horizontal {
-        Stacked {} AUI_OVERRIDE_STYLE {
-            FixedSize { 12_dp, 12_dp },
-            BackgroundSolid { value },
-            Border { 1_px, 0x505050_rgb },
-            BorderRadius { 2_dp },
-        },
-        _new<ALabel>(value.toString()),
-    } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } };
+    return (Horizontal {} += {
+                Stacked {} AUI_OVERRIDE_STYLE {
+                        FixedSize { 12_dp, 12_dp },
+                        BackgroundSolid { value },
+                        Border { 1_px, 0x505050_rgb },
+                        BorderRadius { 2_dp },
+                    },
+                _new<ALabel>(value.toString()),
+            }) AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } };
 }
 
 // ─── aui::inspector free functions ───────────────────────────────────────────
@@ -61,10 +61,11 @@ _<AView> aui::inspector::render(const AInspectable& value) {
 _<AView> aui::inspector::render(const IInspectable::DebugInspectorInfo& info) {
     auto rows = Vertical {} AUI_OVERRIDE_STYLE { LayoutSpacing { 2_dp } };
     for (const auto& [name, value] : info) {
-        rows->addView(Horizontal {
-            _new<ALabel>(name + ":") AUI_OVERRIDE_STYLE { Opacity { 0.7f } },
-            aui::inspector::render(value),
-        } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } });
+        rows->addView(
+            (Horizontal {} += {
+                 _new<ALabel>(name + ":") AUI_OVERRIDE_STYLE { Opacity { 0.7f } },
+                 aui::inspector::render(value),
+             }) AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } });
     }
     return rows;
 }

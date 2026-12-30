@@ -15,7 +15,7 @@
 #include "InkGaps.h"
 
 using namespace ass;
-using namespace declarative;
+using namespace aui;
 using namespace uitest_util;
 
 /**
@@ -57,7 +57,10 @@ protected:
         class TestWindow : public AWindow {
         public:
             explicit TestWindow(_<AView> v) {
-                setContents(Vertical { std::move(v) } AUI_OVERRIDE_STYLE { BackgroundSolid { 0xffffff_rgb } });
+                setContents(
+                    (Vertical {} += {
+                         std::move(v),
+                     }) AUI_OVERRIDE_STYLE { BackgroundSolid { 0xffffff_rgb } });
                 setSize({ 600, 800 });
             }
         };

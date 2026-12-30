@@ -18,6 +18,7 @@
 #include <AUI/Util/AMetric.h>
 #include "AUI/Common/IStringable.h"
 #include "IProperty.h"
+#include <AUI/Util/Declarative/Modifier.h>
 
 namespace ass {
     /**
@@ -30,10 +31,16 @@ namespace ass {
 
         FixedSize(const unset_wrap<AMetric>& width, const unset_wrap<AMetric>& height) : width(width), height(height) {}
         explicit FixedSize(const AMetric& side) : width(side), height(side) {}
+
+        [[nodiscard]] detail::ModifierFields modifierFields() const {
+            using enum detail::ModifierFields::Field;
+            return detail::ModifierFields::axes(FIXED_WIDTH, FIXED_HEIGHT, width, height);
+        }
+        API_AUI_VIEWS void apply(AView& view) const;
     };
 
 
-    namespace prop {
+    namespace legacy {
         template<>
         struct API_AUI_VIEWS Property<FixedSize>: IPropertyBase, IStringable {
         private:
@@ -55,4 +62,6 @@ namespace ass {
             }
         };
     }
+
+    API_AUI_VIEWS Modifier operator|(Modifier thiz, FixedSize value);
 }

@@ -12,7 +12,8 @@
 #include "network/Pairing.h"
 #include "network/RpcClient.h"
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 using namespace aui_remote;
 
 namespace {
@@ -21,8 +22,10 @@ AString describe(const RpcError& e) {
     AString result = e.getMessage();
     if (e.data().isObject()) {
         if (auto left = e.data().containsOpt("attemptsLeft"); left && left->isInt()) {
-            result += left->asInt() > 0 ? " (attempts left: {})"_format(left->asInt())
-                                        : " (the code is void, a new one is shown in the application)";
+            result +=
+                left->asInt() > 0
+                    ? " (attempts left: {})"_format(left->asInt())
+                    : " (the code is void, a new one is shown in the application)";
         }
     }
     return result;
@@ -34,7 +37,7 @@ struct State : AObject {
     AProperty<AString> code;
     AProperty<AString> status = "Asking the application to show a code...";
     AProperty<bool> busy = false;
-    AView* field = nullptr;   // a child of the window; the container returned to the caller doesn't stay in it
+    AView* field = nullptr;   // owned by the dialog contents
     AAsyncHolder async;
 
     void close() {
@@ -71,9 +74,10 @@ struct State : AObject {
                 ok = true;
             } catch (const RpcError& e) {
                 result = describe(e);
-                needNewCode = e.data().isObject() && e.data().containsOpt("attemptsLeft") &&
-                              (*e.data().containsOpt("attemptsLeft")).isInt() &&
-                              (*e.data().containsOpt("attemptsLeft")).asInt() <= 0;
+                needNewCode =
+                    e.data().isObject() && e.data().containsOpt("attemptsLeft") &&
+                    (*e.data().containsOpt("attemptsLeft")).isInt() &&
+                    (*e.data().containsOpt("attemptsLeft")).asInt() <= 0;
             } catch (const AException& e) {
                 result = e.getMessage();
             }
@@ -100,20 +104,24 @@ _<AViewContainer> pairingDialog(AppInfo app, std::function<void()> onPaired) {
     state->app = std::move(app);
     state->onPaired = std::move(onPaired);
 
-    _<AViewContainer> result = Vertical {
-      Label { "Enter the 6-digit code shown in the window of the application." },
-      (_new<ATextField>() && state->code) AUI_LET {
-          AObject::connect(it->actionButtonPressed, it, [state = state.get()] { state->confirm(); });
-          it->focus();
-          state->field = it.get();
-      },
-      Label { AUI_REACT(*state->status) },   // owns the state
-      Horizontal {
-        SpacerExpanding {},
-        Button { Label { "Cancel" }, [state = state.get()] { state->close(); } },
-        Button { Label { "Pair" }, [state = state.get()] { state->confirm(); } },
-      } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
-    } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp }, Padding { 8_dp } };
+    _<AViewContainer> result = Vertical { .modifier = Modifier {} | LayoutSpacing { 4_dp } | Padding { 8_dp } } += {
+        Label { .text = "Enter the 6-digit code shown in the window of the application." },
+        (aui::makeView(aui::TextField {}) && state->code) AUI_LET {
+                AObject::connect(it->actionButtonPressed, it, [state = state.get()] { state->confirm(); });
+                it->focus();
+                state->field = it.get();
+            },
+        Label { .text = AUI_REACT(*state->status) },   // owns the state
+        Horizontal { .modifier = LayoutSpacing { 4_dp } } += {
+            SpacerExpanding {},
+            Button { .onClick = [state = state.get()] { state->close(); } } += {
+                Label { .text = "Cancel" },
+            },
+            Button { .onClick = [state = state.get()] { state->confirm(); } } += {
+                Label { .text = "Pair" },
+            },
+        },
+    };
     state->begin("Waiting for the code.");
     return result;
 }

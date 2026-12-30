@@ -122,7 +122,7 @@ private:
             this->ptr = this->controlBlock->asInterface(upcastedPtr());
         }
 
-        StackAllocated(StackAllocated&& rhs) noexcept {
+        StackAllocated(StackAllocated&& rhs) {
             this->controlBlock = rhs.controlBlock;
             this->controlBlock->moveInplace(upcastedPtr(), rhs.upcastedPtr());
             this->ptr = this->controlBlock->asInterface(upcastedPtr());
@@ -146,7 +146,8 @@ private:
             // don't mess up with the order and types: std::unique_ptr<T> IS NOT std::unique_ptr<Interface>
             // which are not required to be equal
             auto object = std::make_unique<T>(std::forward<Args>(args)...);
-            upcastedPtrValue = this->ptr = object.get();
+            upcastedPtrValue = object.get();
+            this->ptr = object.get();
             value = std::move(object);
         }
 
@@ -210,14 +211,32 @@ public:
         }
     }
 
-    // std::variant will figure out this shit for us
     explicit small_pimpl(const small_pimpl& rhs) = default;
-    small_pimpl& operator=(const small_pimpl& rhs) = default;
-    explicit small_pimpl(small_pimpl&& rhs) noexcept : mStorage(std::exchange(rhs.mStorage, Empty {})) {}
-    small_pimpl& operator=(small_pimpl&& rhs) noexcept {
-        if (this == &rhs)
+    explicit small_pimpl(small_pimpl&& rhs) : mStorage(std::move(rhs.mStorage)) {
+        rhs.mStorage.template emplace<Empty>();
+    }
+
+    small_pimpl& operator=(const small_pimpl& rhs) {
+        if (this != &rhs) {
+            *this = small_pimpl(rhs);
+        }
+        return *this;
+    }
+
+    small_pimpl& operator=(small_pimpl&& rhs) {
+        if (this == &rhs) {
             return *this;
-        mStorage = std::exchange(rhs.mStorage, Empty {});
+        }
+        // The concrete types can differ even when both variants hold StackAllocated.
+        try {
+            std::visit([this](auto& value) {
+                mStorage.template emplace<std::remove_cvref_t<decltype(value)>>(std::move(value));
+            }, rhs.mStorage);
+        } catch (...) {
+            mStorage.template emplace<Empty>();
+            throw;
+        }
+        rhs.mStorage.template emplace<Empty>();
         return *this;
     }
 

@@ -10,31 +10,36 @@
  */
 
 #include "AButton.h"
-#include <AUI/Platform/AWindow.h>
+#include <AUI/Platform/ASurface.h>
 
-using namespace declarative;
+namespace {
+class ButtonSurface final : public AViewContainer {
+public:
+    explicit ButtonSurface(bool isDefault) : mDefault(isDefault) {}
 
-AButton::AButton() {
-}
+    bool consumesClick(const glm::ivec2&) override { return true; }
 
-void AButton::setText(AString text) {
-    setContents(Centered { Label { std::move(text) } });
-}
-
-void AButton::setDefault(bool isDefault) {
-    mDefault.set(this, isDefault);
-    connect(ASurface::current()->keyDown, this, [&](AInput::Key k) {
+    void onViewGraphSubtreeChanged() override {
+        AViewContainer::onViewGraphSubtreeChanged();
         if (!mDefault) {
-            AObject::disconnect();
-        } else {
-            if (k == AInput::RETURN) {
-                emit clicked();
-            }
+            return;
         }
-    });
+        mEnter = nullptr;
+        if (auto window = getWindow()) {
+            mEnter = connect(window->keyDown, this, [this](AInput::Key key) {
+                if (key == AInput::RETURN && *enabled() && getVisibilityRecursive() == Visibility::VISIBLE) {
+                    emit clicked();
+                }
+            });
+        }
+    }
 
-}
+private:
+    bool mDefault;
+    AAbstractSignal::AutoDestroyedConnection mEnter;
+};
+}   // namespace
 
-bool AButton::consumesClick(const glm::ivec2& pos) {
-    return true;
-}
+_<AViewContainer> aui::buttonSurface(bool isDefault) { return _new<ButtonSurface>(isDefault); }
+
+bool aui::isButtonSurface(const AView& view) noexcept { return dynamic_cast<const ButtonSurface*>(&view) != nullptr; }

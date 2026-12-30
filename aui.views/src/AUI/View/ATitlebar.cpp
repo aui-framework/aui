@@ -25,7 +25,7 @@ namespace {
 constexpr auto NC_HOVER = ".nc-hover";
 constexpr auto NC_HOVER_CLOSE = ".nc-hover-close";
 
-void toggleAssName(const _<AButton>& button, const char* name, bool value) {
+void toggleAssName(const _<AViewContainer>& button, const char* name, bool value) {
     if (!button) {
         return;
     }
@@ -38,9 +38,7 @@ void toggleAssName(const _<AButton>& button, const char* name, bool value) {
 }
 }   // namespace
 
-AWindowControls::AWindowControls(Side side) : mSide(side) {
-    setLayout(std::make_unique<AHorizontalLayout>());
-}
+AWindowControls::AWindowControls(Side side) : mSide(side) { setLayout(std::make_unique<AHorizontalLayout>()); }
 
 void AWindowControls::onViewGraphSubtreeChanged() {
     AViewContainer::onViewGraphSubtreeChanged();
@@ -74,7 +72,7 @@ void AWindowControls::build(AWindow& window) {
     }
     const auto& buttons = extended->buttons;
     auto makeButton = [&](const char* assName) {
-        auto b = _new<AButton>();
+        auto b = aui::makeView(aui::Button {});
         b->addAssName(assName);
         b->addAssName(".default");
         addView(b);
@@ -110,16 +108,16 @@ void AWindowControls::updateMaximizeIcon() {
     }
     mMaximize->setCustomStyle({
         ass::BackgroundImage {
-          mWindow->isMaximized() ? ":uni/caption/restore.svg" : ":uni/caption/maximize.svg",
-          {},
-          {},
-          ass::Sizing::CENTER,
+            mWindow->isMaximized() ? ":uni/caption/restore.svg" : ":uni/caption/maximize.svg",
+            {},
+            {},
+            ass::Sizing::CENTER,
         },
     });
 }
 
 AOptional<AWindowControls::Button> AWindowControls::buttonAt(glm::ivec2 p) const {
-    auto contains = [&](const _<AButton>& b) {
+    auto contains = [&](const _<AViewContainer>& b) {
         if (!b || b->getVisibility() == Visibility::GONE) {
             return false;
         }
@@ -127,9 +125,12 @@ AOptional<AWindowControls::Button> AWindowControls::buttonAt(glm::ivec2 p) const
         const auto size = b->getSize();
         return p.x >= topLeft.x && p.y >= topLeft.y && p.x < topLeft.x + size.x && p.y < topLeft.y + size.y;
     };
-    if (contains(mMinimize)) return Button::MINIMIZE;
-    if (contains(mMaximize)) return Button::MAXIMIZE;
-    if (contains(mClose)) return Button::CLOSE;
+    if (contains(mMinimize))
+        return Button::MINIMIZE;
+    if (contains(mMaximize))
+        return Button::MAXIMIZE;
+    if (contains(mClose))
+        return Button::CLOSE;
     return std::nullopt;
 }
 
@@ -140,6 +141,8 @@ void AWindowControls::setButtonNativeHover(AOptional<Button> button) {
     toggleAssName(mMaximize, NC_HOVER, button == Button::MAXIMIZE);
     toggleAssName(mClose, NC_HOVER_CLOSE, button == Button::CLOSE);
 }
+
+_<ATitlebar> aui::makeTitlebar(_<AView> content) { return aui::ptr::manage_shared(new ATitlebar(std::move(content))); }
 
 ATitlebar::ATitlebar(_<AView> contents) {
     setLayout(std::make_unique<AHorizontalLayout>());
@@ -255,9 +258,7 @@ void ATitlebar::buildIcon(AWindow& window) {
     connect(window.windowIconChanged, mIconHost, update);
 }
 
-AWindowTitle::AWindowTitle() {
-    setExpanding({ 1, 0 });
-}
+AWindowTitle::AWindowTitle() { setExpanding({ 1, 0 }); }
 
 AWindowTitle::~AWindowTitle() {
     if (mTitlebar && mTitlebar->mWindowTitle == this) {
@@ -265,9 +266,7 @@ AWindowTitle::~AWindowTitle() {
     }
 }
 
-bool AWindowTitle::isNative() const noexcept {
-    return mTitlebar && mWindow && mWindow->hasNativeWindowTitle();
-}
+bool AWindowTitle::isNative() const noexcept { return mTitlebar && mWindow && mWindow->hasNativeWindowTitle(); }
 
 void AWindowTitle::render(ARenderContext context) {
     if (isNative()) {

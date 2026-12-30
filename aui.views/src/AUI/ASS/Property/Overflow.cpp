@@ -16,11 +16,29 @@
 #include "Overflow.h"
 
 
-void ass::prop::Property<AOverflow>::applyFor(AView* view) {
+void ass::legacy::Property<AOverflow>::applyFor(AView* view) {
     view->setOverflow(mInfo);
 }
 
 
-void ass::prop::Property<AOverflowMask>::applyFor(AView* view) {
+void ass::legacy::Property<AOverflowMask>::applyFor(AView* view) {
     view->setOverflowMask(mInfo);
 }
+
+namespace ass {
+Modifier operator|(Modifier thiz, AOverflow value) {
+    thiz.then(detail::ModifierFields::VIEW_OVERFLOW, [value](AView& view) {
+        view.setOverflow(value);
+    });
+    return thiz;
+}
+}   // namespace ass
+
+namespace ass {
+Modifier operator|(Modifier thiz, AOverflowMask value) {
+    thiz.then(detail::ModifierFields::OVERFLOW_MASK, [value](AView& view) {
+        view.setOverflowMask(value);
+    });
+    return thiz;
+}
+}   // namespace ass

@@ -17,9 +17,26 @@
 - `SQLException` - error type.
 
 None of these classes carries a documentation comment, so there are no generated reference pages for them, and this
-documentation intentionally gives no usage examples: they could not be verified against a working build.
+documentation uses SQLite directly in the example below.
 
-If you need a database in an AUI application today, use a database library directly (for instance SQLite's C API
-imported with `auib_import`, see [aui.boot]) and run blocking calls off the UI thread.
+Use SQLite directly for new applications. The following function checks whether an existing database opens
+in read-only mode. Keep the returned future alive and handle its result without blocking the UI thread.
 
-See also [sqlite] for the SQLite driver of this module.
+```cpp
+#include <AUI/Common/AString.h>
+#include <AUI/Thread/AThreadPool.h>
+#include <sqlite3.h>
+
+AFuture<bool> canOpenDatabase(AString path) {
+    return AThreadPool::global().async([path = std::move(path)] {
+        sqlite3* database = nullptr;
+        const int result = sqlite3_open_v2(path.toStdString().c_str(), &database, SQLITE_OPEN_READONLY, nullptr);
+        if (database) {
+            sqlite3_close(database);
+        }
+        return result == SQLITE_OK;
+    });
+}
+```
+
+See [sqlite] for the build setup and [core-async] for handling the future's result.

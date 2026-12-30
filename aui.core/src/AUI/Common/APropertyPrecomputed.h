@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include <memory>
 #include "AObjectBase.h"
 #include "ASignal.h"
 #include "AUI/Util/AEvaluationLoopException.h"
@@ -96,14 +97,16 @@ Expression<F> makeExpression(F&& f) {
  * <!-- aui:parse_tests aui.core/tests/PropertyPrecomputed.cpp -->
  */
 template <typename T>
-struct APropertyPrecomputed final : aui::react::DependencyObserver {
+struct APropertyPrecomputed final : aui::react::DependencyObserver,
+                                    std::enable_shared_from_this<APropertyPrecomputed<T>> {
     using Underlying = T;
     using Factory = std::function<T()>;
 
     template <aui::factory<T> Factory>
     APropertyPrecomputed(Factory&& expression)
       : mCurrentValue([this, expression = std::forward<Factory>(expression)] {   // NOLINT(*-explicit-constructor)
-          aui::react::DependencyObserverScope r(this);
+          using Scope = aui::react::DependencyObserverScope;
+          Scope scope(this, Scope::Mode::REUSE);
           return expression();
       }) {}
 
@@ -131,6 +134,8 @@ struct APropertyPrecomputed final : aui::react::DependencyObserver {
                 mCurrentValue.setEvaluationLoopTrap();
                 return;
             }
+            // A slot can release the last owner. Keep the signal alive until delivery finishes.
+            const auto keepAlive = this->weak_from_this().lock();
             emit this->changed(value());
         }
     }
@@ -227,8 +232,44 @@ struct aui::detail::ConnectionSourceTraits<aui::react::Expression<Expr>> {
  * The lambda is wrapped with aui::react::Expression to be strongly typed.
  *
  * The `decltype(auto)` return type is used to avoid property copy when referenced.
+ *
+ * ## Implicit `this` capture
+ *
+ * `[=]` copies *local variables* by value, but inside a member function it implicitly captures `this` (a pointer)
+ * and accesses data members through it. When `AUI_REACT` is used inside a member `operator()` of a temporary
+ * custom-view struct, that `this` dangles as soon as the enclosing full-expression ends, silently breaking
+ * reactivity (the precomputed property outlives the struct and re-evaluates against freed members).
+ *
+ * On Clang and GCC 16 or newer, `AUI_REACT` promotes the C++20 "implicit `this` capture via `[=]`"
+ * deprecation into an error locally. Free functions and lambdas that reference only local variables keep working;
+ * referencing a data member (i.e. capturing `this`) fails to build. Copy the members into locals first:
+ *
+ * ```cpp
+ * _<AView> operator()() {
+ *     auto value = this->value, min = this->min, max = this->max; // copy contract::In (shared_ptr) into locals
+ *     return Slider { .value = AUI_REACT((*value - *min) / (*max - *min)), ... };
+ * }
+ * ```
  */
-#define AUI_REACT(...)        \
-    ::aui::react::makeExpression(       \
-        [=]() -> decltype(auto) { return (__VA_ARGS__); } \
-    )
+// clang-format off
+#if AUI_COMPILER_CLANG
+#    define AUI_DETAIL_REACT_CAPTURE(...)                              \
+        _Pragma("clang diagnostic push")                              \
+        _Pragma("clang diagnostic error \"-Wdeprecated-this-capture\"") \
+        [=]() -> decltype(auto) { return (__VA_ARGS__); }             \
+        _Pragma("clang diagnostic pop")
+#elif AUI_COMPILER_GCC && __GNUC__ >= 16
+// GCC rejects diagnostic pragmas in argument lists. Put them in a block and return only the value-capturing lambda.
+#    define AUI_DETAIL_REACT_CAPTURE(...)                             \
+        [&] {                                                        \
+            _Pragma("GCC diagnostic push")                           \
+            _Pragma("GCC diagnostic error \"-Wdeprecated\"")           \
+            return [=]() -> decltype(auto) { return (__VA_ARGS__); }; \
+            _Pragma("GCC diagnostic pop")                            \
+        }()
+#else
+#    define AUI_DETAIL_REACT_CAPTURE(...) [=]() -> decltype(auto) { return (__VA_ARGS__); }
+#endif
+// clang-format on
+
+#define AUI_REACT(...) ::aui::react::makeExpression(AUI_DETAIL_REACT_CAPTURE(__VA_ARGS__))

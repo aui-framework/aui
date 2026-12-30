@@ -25,6 +25,7 @@
 #include "AUI/Platform/AWindow.h"
 #include "AUI/Util/ARaiiHelper.h"
 #include "AUI/View/AScrollArea.h"
+#include "AUI/View/AScrollAreaViewport.h"
 #include "Marks.h"
 #include "RemoteOverlay.h"
 #include "ViewJson.h"
@@ -62,7 +63,7 @@ bool isEmpty(const ARect<int>& r) { return r.p2.x <= r.p1.x || r.p2.y <= r.p1.y;
 ARect<int> visiblePart(const AWindow& window, const _<AView>& view) {
     auto rect = intersection(rectInWindow(*view), ARect<int>::fromTopLeftPositionAndSize({}, window.getSize()));
     for (auto parent = view->getParent(); parent; parent = parent->getParent()) {
-        if (auto area = dynamic_cast<AScrollArea*>(parent)) {
+        if (auto area = dynamic_cast<AScrollAreaViewport*>(parent)) {
             rect = intersection(rect, rectInWindow(*area));
         }
     }

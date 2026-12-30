@@ -12,6 +12,7 @@
 #include <gtest/gtest.h>
 #include <AUI/Model/ATreeModel.h>
 #include <AUI/View/ATreeView.h>
+#include "ScrollAreaTestHelper.h"
 
 namespace {
 
@@ -35,12 +36,12 @@ private:
     int mHeight;
 };
 
-const _<AScrollbar>& verticalScrollbar(ATreeView& treeView) {
-    return treeView.verticalScrollbar();
+_<AScrollbar> verticalScrollbar(ATreeView& treeView) {
+    return scrollbar(_cast<AViewContainer>(treeView.getViews().at(0)), ALayoutDirection::VERTICAL);
 }
 
-const _<AScrollbar>& horizontalScrollbar(ATreeView& treeView) {
-    return treeView.horizontalScrollbar();
+_<AScrollbar> horizontalScrollbar(ATreeView& treeView) {
+    return scrollbar(_cast<AViewContainer>(treeView.getViews().at(0)), ALayoutDirection::HORIZONTAL);
 }
 
 }   // namespace

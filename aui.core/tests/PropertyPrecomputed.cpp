@@ -179,3 +179,95 @@ static_assert(!std::is_copy_constructible_v<APropertyPrecomputed<AString>>, "APr
 static_assert(!std::is_copy_assignable_v<APropertyPrecomputed<AString>>, "APropertyPrecomputed must not be copyable");
 static_assert(!std::is_move_constructible_v<APropertyPrecomputed<AString>>, "APropertyPrecomputed must not be moveable");
 static_assert(!std::is_move_assignable_v<APropertyPrecomputed<AString>>, "APropertyPrecomputed must not be moveable");
+
+TEST_F(PropertyPrecomputedTest, PaintPassReusesSubscriptionsAndDropsUnusedBranches) {
+    using Scope = aui::react::DependencyObserverScope;
+    struct Observer final : aui::react::DependencyObserver {
+        int changes = 0;
+        void invalidate() override { ++changes; }
+    } observer;
+    AProperty<int> a = 0;
+    AProperty<int> b = 0;
+    AProperty<int> c = 0;
+    {
+        Scope pass(&observer, Scope::Mode::REUSE);
+        (void)*a;
+        (void)*b;
+        (void)*a;
+    }
+    ASSERT_EQ(connections(a.changed).size(), 1);
+    ASSERT_EQ(connections(b.changed).size(), 1);
+    auto original = connections(b.changed).front().value;
+    {
+        Scope pass(&observer, Scope::Mode::REUSE);
+        (void)*b;
+        (void)*c;
+        {
+            Scope pause(nullptr);
+            (void)*a;
+        }
+        (void)*b;
+    }
+    EXPECT_TRUE(connections(a.changed).empty());
+    ASSERT_EQ(connections(b.changed).size(), 1);
+    EXPECT_EQ(connections(b.changed).front().value, original);
+    EXPECT_EQ(connections(c.changed).size(), 1);
+    a = 1;
+    b = 1;
+    c = 1;
+    EXPECT_EQ(observer.changes, 2);
+    {
+        Scope pass(&observer, Scope::Mode::REUSE);
+    }
+    EXPECT_TRUE(connections(b.changed).empty());
+    EXPECT_TRUE(connections(c.changed).empty());
+}
+
+TEST_F(PropertyPrecomputedTest, EagerEvaluationReusesTheEmittingConnection) {
+    AProperty<int> source = 0;
+    APropertyPrecomputed<int> result = [&] { return *source + *source; };
+    auto receiver = _new<AObject>();
+    int observed = -1;
+    AObject::connect(result.changed, receiver, [&](int value) { observed = value; });
+    EXPECT_EQ(*result, 0);
+    ASSERT_EQ(connections(source.changed).size(), 1);
+    auto original = connections(source.changed).front().value;
+    for (int i = 1; i <= 60; ++i) {
+        source = i;
+        ASSERT_EQ(observed, 2 * i);
+        ASSERT_EQ(connections(source.changed).size(), 1);
+        ASSERT_EQ(connections(source.changed).front().value, original);
+    }
+}
+
+TEST_F(PropertyPrecomputedTest, ReconnectsWhenSourceIsReconstructedAtTheSameAddress) {
+    AOptional<AProperty<int>> source;
+    source.emplace(1);
+    APropertyPrecomputed<int> result = [&] { return **source; };
+    EXPECT_EQ(*result, 1);
+    source.emplace(2);
+    result.invalidate();
+    EXPECT_EQ(*result, 2);
+    *source = 3;
+    EXPECT_EQ(*result, 3);
+}
+
+TEST_F(PropertyPrecomputedTest, SharedPropertyCanLoseItsLastExternalOwnerDuringNotification) {
+    auto input = _new<AProperty<int>>(1);
+    auto marker = _new<int>(1);
+    auto weak = marker.weak();
+    auto value = _new<APropertyPrecomputed<int>>([input, marker = std::move(marker)] { return **input + *marker; });
+    EXPECT_EQ(**value, 2);
+    AObject receiver;
+    int delivered = 0;
+    AObject::connect(value->changed, &receiver, [&](int next) {
+        delivered = next;
+        value = nullptr;
+        EXPECT_FALSE(weak.expired());
+    });
+    *input = 2;
+    EXPECT_EQ(delivered, 3);
+    EXPECT_TRUE(weak.expired());
+    *input = 3;
+    EXPECT_EQ(delivered, 3);
+}

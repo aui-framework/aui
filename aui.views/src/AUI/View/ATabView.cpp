@@ -16,7 +16,8 @@
 #include <AUI/Util/UIBuildingHelpers.h>
 #include "ATabView.h"
 
-using namespace declarative;
+using namespace aui;
+using namespace ass;
 
 ATabView::ATabView() {
     addView(mRow = _new<ATabButtonRow>());
@@ -98,10 +99,11 @@ bool ATabButtonView::selectableIsSelectedImpl() {
 }
 
 ATabButtonRow::ATabButtonRow() {
-    setContents(Horizontal {
-        mContents = _container<AHorizontalLayout>({}) << ".tabview_row",
-        _new<ASpacerExpanding>(),
-    });
+    setContents(
+        Horizontal {} += {
+          mContents = makeView(Horizontal {}) << ".tabview_row",
+          _new<ASpacerExpanding>(),
+        });
     addAssName(".tabview_row_wrap");
 }
 

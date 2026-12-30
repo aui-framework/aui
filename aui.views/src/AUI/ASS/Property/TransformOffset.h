@@ -13,49 +13,53 @@
 // Created by alex2 on 07.01.2021.
 //
 
-
 #pragma once
 
 #include <AUI/Util/AMetric.h>
 #include "IProperty.h"
+#include <AUI/Util/Declarative/Modifier.h>
 #include "AUI/Common/IStringable.h"
 
 namespace ass {
 
-    /**
-     * @brief Controls the rendering offset transform of AView.
-     * @ingroup ass_properties
-     */
-    struct TransformOffset {
-        AMetric offsetX;
-        AMetric offsetY;
+/**
+ * @brief Controls the rendering offset transform of AView.
+ * @ingroup ass_properties
+ */
+struct TransformOffset {
+    static constexpr bool IS_BACKGROUND = false;
+    API_AUI_VIEWS void draw(Modifier::RenderCtx ctx) const;
 
-        TransformOffset(const AMetric& offsetX, const AMetric& offsetY) : offsetX(offsetX), offsetY(offsetY) {}
-    };
+    AMetric offsetX;
+    AMetric offsetY;
 
+    TransformOffset(const AMetric& offsetX, const AMetric& offsetY) : offsetX(offsetX), offsetY(offsetY) {}
+};
 
-    namespace prop {
-        template<>
-        struct API_AUI_VIEWS Property<TransformOffset>: IPropertyBase, IStringable {
-        private:
-            TransformOffset mInfo;
+namespace legacy {
+template <>
+struct API_AUI_VIEWS Property<TransformOffset> : IPropertyBase, IStringable {
+private:
+    TransformOffset mInfo;
 
-        public:
-            Property(const TransformOffset& info) : mInfo(info) {}
-            void renderFor(AView* view, const ARenderContext& ctx) override;
+public:
+    Property(const TransformOffset& info) : mInfo(info) {}
+    void renderFor(AView* view, const ARenderContext& ctx) override;
 
-            PropertySlot getPropertySlot() const override;
+    PropertySlot getPropertySlot() const override;
 
-            void updateInvalidPixelRect(ARect<int>& invalidRect) const override;
+    void updateInvalidPixelRect(ARect<int>& invalidRect) const override;
 
-            [[nodiscard]]
-            const auto& value() const noexcept {
-                return mInfo;
-            }
+    [[nodiscard]]
+    const auto& value() const noexcept {
+        return mInfo;
+    }
 
-            AString toString() const override {
-                return "TransformOffset(x={}, y={})"_format(mInfo.offsetX, mInfo.offsetY);
-            }
-        };
-}
-}
+    AString toString() const override {
+        return "TransformOffset(x={}, y={})"_format(mInfo.offsetX, mInfo.offsetY);
+    }
+};
+}   // namespace legacy
+
+API_AUI_VIEWS Modifier operator|(Modifier thiz, TransformOffset value);
+}   // namespace ass

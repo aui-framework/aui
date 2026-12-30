@@ -17,6 +17,7 @@
 
 #include <initializer_list>
 #include "IProperty.h"
+#include <AUI/Util/Declarative/Modifier.h>
 #include "AUI/Common/IStringable.h"
 
 namespace ass {
@@ -99,7 +100,7 @@ namespace ass {
         Backdrop(std::initializer_list<Any> effects): effects(std::move(effects)) {}
     };
 
-    namespace prop {
+    namespace legacy {
         template<>
         struct API_AUI_VIEWS Property<Backdrop>: IPropertyBase, IStringable {
         private:
@@ -124,6 +125,7 @@ namespace ass {
                 return "Backdrop(effects={})"_format(mInfo.effects.size());
             }
         };
+    }   // namespace legacy
 
-    }
-}
+    API_AUI_VIEWS Modifier operator|(Modifier thiz, Backdrop value);
+}   // namespace ass
