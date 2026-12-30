@@ -443,5 +443,9 @@ TEST(ALoggerSink, ShutdownFlushesBufferedEntriesEvenWhenTheSinkOutlivesTheLogger
         ALogger log { sink };
         log.info("File") << "buffered until shutdown";
     }
+    // Windows denies AFileInputStream access while the sink is still open.
+    const auto flushedSize = file.value().fileSize();
+    sink.reset();
+    EXPECT_EQ(flushedSize, file.value().fileSize());
     EXPECT_TRUE(readLog(file.value()).contains("buffered until shutdown"));
 }
