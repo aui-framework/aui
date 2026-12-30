@@ -179,7 +179,7 @@ public:
                 if constexpr (std::is_constructible_v<std::string_view, const T&>) {
                     const std::string_view text(value);
                     if (!text.empty()) {
-                        mBuffer.append(text.begin(), text.end());
+                        mBuffer.append(text.data(), text.data() + text.size());
                     }
                 } else if constexpr (std::is_base_of_v<std::exception, T> && !std::is_base_of_v<AException, T>) {
                     *this << "(" << AReflect::name(&value) << ") " << value.what();
