@@ -114,10 +114,4 @@ the same thread is suppressed.
 
 ## Migrating from AUI 7
 
-Replace `ALogger::info(tag)` and `ALogger::global().info(tag)` with `aui::logger().info(tag)`.
-Apply the same change to the other levels. Replace `ALogger::setLogFileForGlobal(path)` with
-`aui::logger().setLogFile(path)`. Rebuild all modules that use the logger.
-
-Replace `ALogger audit(path)` with an explicit list of sinks as above. The old file constructor truncated
-the file and also wrote to the platform output. Review existing `audit.info(tag)` calls even if they compile.
-In AUI 7 this called a static method and wrote to the application logger. It now writes to the selected instance.
+See [Migrating logging from AUI 7](migration/7-to-8/logging.md) for the API changes and file defaults.
