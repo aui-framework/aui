@@ -110,7 +110,7 @@ private:
                                       },
                 common_views::divider(),
                 AUI_DECLARATIVE_FOR(i, group, AVerticalLayout) {
-                    aui::logger().info("Test") << "Computing view for item " << i->displayName;
+                    aui::logger().info("Test") << "Computing view for item " << *i->displayName;
                     return contactPreview(i);
                 },
             };

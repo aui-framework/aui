@@ -422,3 +422,26 @@ TEST(ALoggerSink, FileAccessReopensInAppendModeAfterFailure) {
     EXPECT_TRUE(text.contains("before access"));
     EXPECT_TRUE(text.contains("after access"));
 }
+
+TEST(ALoggerSink, WholeSecondsMinutesAndHoursKeepTimestampFormatting) {
+    using namespace std::chrono_literals;
+    AVector<AString> messages;
+    ALogger log { _new<ALogger::CallbackSink>([&](const ALogger::Entry& entry) {
+        messages.emplace_back(entry.message);
+    }) };
+    log.info("Time") << 3600s;
+    log.info("Time") << 60min;
+    log.info("Time") << 1h;
+    const auto expected = "{}"_format(std::chrono::system_clock::time_point(1h));
+    EXPECT_EQ(messages, (AVector<AString> { expected, expected, expected }));
+}
+
+TEST(ALoggerSink, ShutdownFlushesBufferedEntriesEvenWhenTheSinkOutlivesTheLogger) {
+    const APathOwner file(APath::nextRandomTemporary());
+    auto sink = _new<ALogger::FileSink>(file.value(), ALogger::FileSink::Options { .flushOn = ALogger::ERR });
+    {
+        ALogger log { sink };
+        log.info("File") << "buffered until shutdown";
+    }
+    EXPECT_TRUE(readLog(file.value()).contains("buffered until shutdown"));
+}
