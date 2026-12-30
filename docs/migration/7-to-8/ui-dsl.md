@@ -1,26 +1,4 @@
-# Migrating from AUI 7 to AUI 8
-
-This guide compares AUI 7.1.2 with AUI 8. The [component changes in PR #666](https://github.com/aui-framework/aui/pull/666)
-affect how you build and style a screen. The release also changes string storage, window creation and measurement.
-**Review stored text offsets even if your project compiles.** An offset that used to count UTF-16 code units now
-counts UTF-8 bytes.
-
-## Start with the build
-
-1. Select the AUI 8 revision you intend to ship. Use C++20 and, on MSVC, the v143 toolset from Visual Studio 2022
-   or newer. See [Getting started](getting-started.md).
-2. Configure a fresh build directory. Rebuild the application and libraries that exchange AUI types across a
-   binary boundary. The representation of types such as `AString` has changed.
-3. Port one window at a time. Existing views and new components can be siblings. Start with the root container,
-   then migrate its controls and callbacks.
-
-If your code uses a dependency that AUI previously supplied, check your includes and link targets.
-AUI uses GLAD for OpenGL loading and Mbed TLS for `aui.crypt`. Projects that call GLEW or OpenSSL directly
-need to account for those dependencies separately.
-
-For Android builds, update the Kotlin platform library and the native binaries together. The keyboard
-bridge now passes the bounds of the active editor. Remove any workarounds that apply display density
-to `_dp` twice, then check the layout on a high-density device. See [Android text input](android.md#text-input).
+# UI DSL
 
 ## Port a screen
 
@@ -117,7 +95,7 @@ _<AView> nameForm(std::function<void(AString)> save) {
 
 The callbacks capture a shared state object by value. Reading `*state->name` inside `AUI_REACT` registers
 a dependency on that property. For a simple two-way binding you can replace the whole `TextField` expression
-with `makeView(TextField {}) && state->name`. See [Building a form](ui-forms.md).
+with `makeView(TextField {}) && state->name`. See [Building a form](../../ui-forms.md).
 
 For a view that should disappear and give up its space, set
 `.modifier = AUI_REACT(Modifier {} | (*state->visible ? Visibility::VISIBLE : Visibility::GONE))`.
@@ -147,7 +125,7 @@ _<AView> namesList(_<AProperty<AVector<AString>>> names, _<aui::AScrollAreaState
 Create `auto scroll = _new<aui::AScrollAreaState>();` in the caller and keep it for the lifetime of that viewport.
 Replace `area->setScrollY(0)` with `scroll->vertical.scrollTo(0)`. Read the current position through
 `scroll->vertical.metrics()->position`. A bidirectional range lets AUI release rows that have scrolled away.
-For a feed with stable keys, see [Lists and scrolling](ui-lists-and-containers.md).
+For a feed with stable keys, see [Lists and scrolling](../../ui-lists-and-containers.md).
 
 ## Port project components
 
@@ -187,7 +165,7 @@ _<AView> statusPanel() {
 
 Import `aui::operator+=` at call sites outside the `aui` namespace when the left operand belongs to your project.
 For a component backed by an existing view, `aui::withModifier(view, std::move(p.modifier))` binds a constant
-or reactive modifier and preserves the concrete pointer type. See [Building a UI kit](ui-building-overview.md).
+or reactive modifier and preserves the concrete pointer type. See [Building a UI kit](../../ui-building-overview.md).
 
 ## Replace view animators
 
@@ -223,7 +201,7 @@ _<AView> action(std::function<void()> run) {
 ```
 
 The shared `AInteractionSource` also exposes `hovered()` and `focused()`. Use a separate source for each
-independent control. See [Animating views](ui-animations.md) for spring motion and deterministic tests.
+independent control. See [Animating views](../../ui-animations.md) for spring motion and deterministic tests.
 
 If you used an earlier development build of AUI 8, update both the property name and the matching header under
 `AUI/ASS/Property/`. The `ass` namespace stays the same.
@@ -249,35 +227,11 @@ font with `FontRendering::FRACTIONAL`. Other rasterization modes keep integer gl
 When initializing a style with a metric, use `AFontStyle { .size = (10.5_pt).getValuePx() }`.
 For an integer variable, write `.size = float(pixels)` to avoid narrowing in aggregate initialization.
 
-## Check changes outside the component API
-
-### Strings and character input
-
-AUI 7 stored `AString` as UTF-16. In AUI 8, `length()`, `find()`, `substr()`, `insert()` and `erase()`
-use byte offsets. Use `utf8()` for Unicode code points. A displayed character can span multiple code points.
-Convert explicitly with `toUtf16()` at a UTF-16 API boundary.
-
-```cpp
-#include <AUI/Common/AString.h>
-
-AString firstCodePoint(const AString& text) {
-    if (text.empty()) {
-        return {};
-    }
-    return AString(text.utf8().substr(0, 1).bytes());
-}
-```
-
-For `AString text = "é!";`, `text.length()` is 3 and `text.utf8().length()` is 2. Also audit
-`auto part = text.substr(...);`. It now stores a non-owning `AStringView`. Use `AString part = text.substr(...);`
-if the result must survive a change to the original string or its destruction. Update character event overrides
-from `onCharEntered(char16_t)` to `onCharEntered(AChar)`. See [Working with text](core-strings.md).
-
-### Windows and custom views
+## Windows and custom views
 
 - The three-argument `AWindow(title, width, height)` still works. Replace `WindowStyle`, `ACustomWindow` and
   `ACustomCaptionWindow` with `AWindow::Init`. Set `.modal = true` explicitly on the parent entry for modal
-  dialogs. See [Window migration](migration-window-init.md).
+  dialogs. See [Window migration](window-init.md).
 - Replace `AWindowBase` with `ASurface` where code needs the rendering surface. `ASurface::current()` returns
   a surface pointer. A surface can be embedded.
 - Move `getContentMinimumWidth()` and `getContentMinimumHeight()` overrides into
@@ -285,21 +239,4 @@ from `onCharEntered(char16_t)` to `onCharEntered(AChar)`. See [Working with text
   layout needs intrinsic width bounds. Keep measurement free of geometry changes. Call `requestLayout()`
   when the preferred size changes.
 - Replace `setGeometry(position, size)` with `layout(position, size)`. Place children in
-  `onLayout(glm::ivec2 size)`. See [Layout managers](layout-managers.md).
-
-### Ownership and background tasks
-
-- `_<T>`, `_weak<T>` and `_unique<T>` still work. Their longer names are `AArc<T>`, `AWeakArc<T>` and
-  `AUnique<T>`. Replace `aui::ptr::manage` with `manage_shared` and `aui::ptr::fake` with `fake_shared`.
-  Only the former owns the object. See [Smart pointers](core-smart-pointers.md).
-- Replace the old `async { ... }` macro with `AThreadPool::global().async([captures] { ... })`. Keep the
-  returned future or store it in an `AAsyncHolder`. Dropping its last owner can cancel the task.
-- Replace `ui_thread { ... }` with `AThread::main()->enqueue(receiver, [captures] { ... })` for a receiver
-  owned by a shared pointer. The queued work is skipped if the receiver has been destroyed.
-  See [Background tasks](core-async.md).
-
-## Verify the port
-
-Check a window with padding on the root, a modal dialog, a list after appending a page and a text field
-with accented characters and emoji. Click a button and press Enter to activate a default button, then close the window with
-background work outstanding. These checks cover behavior that can change even after the compiler is satisfied.
+  `onLayout(glm::ivec2 size)`. See [Layout managers](../../layout-managers.md).

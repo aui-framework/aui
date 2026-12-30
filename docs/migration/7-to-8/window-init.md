@@ -1,7 +1,7 @@
-# Migration: WindowStyle to AWindow::Init
+# Window initialization with AWindow::Init
 
 `WindowStyle`, `ACustomWindow`, `ACustomCaptionWindow` and `AWindow::setWindowStyle` are removed without a
-deprecation period. This page maps the old API to the new one. See [AWindow] for the overview of the new API.
+deprecation period. This page maps the old API to the new one. See [AWindow](../../awindow.md) for the overview of the new API.
 
 ## Summary
 
@@ -123,7 +123,7 @@ w->setContents(Stacked {
 For the non-stacked variant (contents below the caption) use `Vertical { Titlebar { ... }, content }`.
 
 A `DecorationExtended` window has `.window-extended` ASS class, which removes the default `8_dp` padding of
-[AWindow] (`ACustomCaptionWindow` did the same), so the contents reach the window edges.
+[AWindow](../../awindow.md) (`ACustomCaptionWindow` did the same), so the contents reach the window edges.
 
 The titlebar does not have the hardcoded `30px` height anymore: its height is the height of its contents (at least
 the height of the window controls).

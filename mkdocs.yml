@@ -118,7 +118,14 @@ nav:
   - Home: index.md
 
   - getting-started.md
-  - migration-7-to-8.md
+  - Migration:
+    - '7 to 8':
+      - Overview: migration/7-to-8/index.md
+      - UI DSL: migration/7-to-8/ui-dsl.md
+      - Window initialization: migration/7-to-8/window-init.md
+      - Logging: migration/7-to-8/logging.md
+      - Strings and character input: migration/7-to-8/strings.md
+      - Ownership and background tasks: migration/7-to-8/async.md
   - examples.md
 
   - 'UI':
@@ -146,7 +153,6 @@ nav:
     - signal_slot.md
     - property-system.md
     - 'Handling HiDPI': ametric.md
-    - migration-window-init.md
     - retained_immediate_ui.md
     - render-to-texture.md
 
