@@ -79,7 +79,7 @@ static void GLAPIENTRY debugProc(GLenum source,
     switch (type)
     {
         case GL_DEBUG_TYPE_ERROR: {
-            ALogger::err("OpenGL") << "[Error] " << message << AStacktrace::capture(2);
+            aui::logger().err("OpenGL") << "[Error] " << message << AStacktrace::capture(2);
             return;
         }
         case GL_DEBUG_TYPE_DEPRECATED_BEHAVIOR: typeString = "Deprecated";  break;
@@ -90,7 +90,7 @@ static void GLAPIENTRY debugProc(GLenum source,
         default:                                return;
     }
 
-    ALogger::info("OpenGL") << "[" << typeString << "] " << message;
+    aui::logger().info("OpenGL") << "[" << typeString << "] " << message;
 }
 
 void gl::setupDebug() {

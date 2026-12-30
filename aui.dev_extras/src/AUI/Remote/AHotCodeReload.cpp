@@ -23,7 +23,7 @@
 // Shared part =========================================================================================================
 
 namespace {
-static constexpr auto LOG_TAG = "Hot code reload";
+static const ALogCategory LOG_TAG { "Hot code reload" };
 }
 
 AHotCodeReload::AHotCodeReload() = default;
@@ -61,7 +61,7 @@ void AHotCodeReload::loadBinary(const APath& path) {
                 AThread::sleep(std::chrono::milliseconds(100));
                 goto tryAgain;
             }
-            ALogger::err(LOG_TAG) << "Failed to reload binary: " << path << " : " << e;
+            aui::logger().err(LOG_TAG) << "Failed to reload binary: " << path << " : " << e;
         }
     });
 }
@@ -69,7 +69,7 @@ void AHotCodeReload::loadBinary(const APath& path) {
 void AHotCodeReload::addFile(AString path) {
     try {
         int h = mPriv->watcher->addWatch(path, AINotifyFileWatcher::Mask::MODIFY);
-        ALogger::info(LOG_TAG) << "Watching: " << path;
+        aui::logger().info(LOG_TAG) << "Watching: " << path;
         AObject::connect(
             mPriv->watcher->fired, [this, path = std::move(path), h](const AINotifyFileWatcher::Event& event) mutable {
                 if (event.watchDescriptor != h) {
@@ -85,7 +85,7 @@ void AHotCodeReload::addFile(AString path) {
                 });
             });
     } catch (const AException& e) {
-        ALogger::err(LOG_TAG) << "Failed to add file to watch: " << path << " : " << e;
+        aui::logger().err(LOG_TAG) << "Failed to add file to watch: " << path << " : " << e;
     }
 }
 

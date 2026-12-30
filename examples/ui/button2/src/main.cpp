@@ -30,7 +30,7 @@ public:
 
 private:
     void onClick() {
-        ALogger::info("Test") << "Hello world!";
+        aui::logger().info("Test") << "Hello world!";
     }
 };
 

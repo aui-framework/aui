@@ -30,7 +30,7 @@ _<AImage> AImage::fromBuffer(AByteBufferView buffer) {
         if (auto raster = AImageLoaderRegistry::inst().loadRaster(buffer))
             return raster;
     } catch (const AException& e) {
-        ALogger::err("Could not load image: " + e.getMessage());
+        aui::logger().err("Could not load image: " + e.getMessage());
     }
     return nullptr;
 }
@@ -42,7 +42,7 @@ _<AImage> AImage::fromUrl(const AUrl& url) {
         if (auto raster = AImageLoaderRegistry::inst().loadRaster(buffer))
             return raster;
     } catch (const AException& e) {
-        ALogger::err("Could not load image: " + url.full() + ": " + e.getMessage());
+        aui::logger().err("Could not load image: " + url.full() + ": " + e.getMessage());
     }
     return nullptr;
 }

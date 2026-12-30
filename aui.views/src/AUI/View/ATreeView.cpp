@@ -324,7 +324,7 @@ void ATreeView::select(const ATreeModelIndex& indexToSelect) {
         scrollTo(itemView);
 
     } catch (const AException& e) {
-        ALogger::warn("ATreeView") << "Failed to select view by index (unsynced model?): " << e;
+        aui::logger().warn("ATreeView") << "Failed to select view by index (unsynced model?): " << e;
     }
 }
 

@@ -47,10 +47,10 @@ if (names.contains("Bob")) {
     // ...
 }
 if (auto index = names.indexOf("Carol")) {
-    ALogger::info("Demo") << "Carol is at " << *index;
+    aui::logger().info("Demo") << "Carol is at " << *index;
 }
 if (auto* name = names.findIf([](const AString& s) { return s.startsWith("A"); })) {
-    ALogger::info("Demo") << "Found " << *name;
+    aui::logger().info("Demo") << "Found " << *name;
 }
 ```
 
@@ -79,7 +79,7 @@ AMap<AString, int> scores;
 scores["Alice"] = 10;
 
 if (auto it = scores.contains("Alice")) {  // converts to bool, behaves like an iterator
-    ALogger::info("Demo") << it->second;
+    aui::logger().info("Demo") << it->second;
 }
 
 AOptional<int> bob = scores.optional("Bob");          // empty, nothing was inserted

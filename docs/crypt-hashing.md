@@ -21,7 +21,7 @@
 #include <AUI/Crypt/AHash.h>
 
 AByteBuffer digest = AHash::sha256(AByteBuffer::fromString("hello"));
-ALogger::info("Sample") << digest.toHexString();
+aui::logger().info("Sample") << digest.toHexString();
 ```
 
 ## Hashing a file or other stream

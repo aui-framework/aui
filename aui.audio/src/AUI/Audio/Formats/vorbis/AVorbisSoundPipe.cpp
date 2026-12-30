@@ -3,7 +3,7 @@
 #include "AUI/Logging/ALogger.h"
 #include "os.h"
 
-static constexpr auto LOG_TAG = "vorbis";
+static const ALogCategory LOG_TAG { "vorbis" };
 
 AVorbisSoundPipe::AVorbisSoundPipe() {
     vorbis_comment_init(mComment.ptr());
@@ -24,7 +24,7 @@ void AVorbisSoundPipe::write(const char *src, size_t size) {
     switch (mWaitingTarget) {
         case WaitingTarget::ID_HEADER:
             if (vorbis_synthesis_headerin(mInfo.ptr(), mComment.ptr(), &packet)) {
-                ALogger::warn(LOG_TAG) << "Failed to parse ID header";
+                aui::logger().warn(LOG_TAG) << "Failed to parse ID header";
                 mLastWriteSuccessful = false;
                 return;
             }
@@ -34,7 +34,7 @@ void AVorbisSoundPipe::write(const char *src, size_t size) {
 
         case WaitingTarget::COMMENT:
             if (vorbis_synthesis_headerin(mInfo.ptr(), mComment.ptr(), &packet)) {
-                ALogger::warn(LOG_TAG) << "Failed to parse ID comment header";
+                aui::logger().warn(LOG_TAG) << "Failed to parse ID comment header";
                 mLastWriteSuccessful = false;
                 return;
             }
@@ -44,7 +44,7 @@ void AVorbisSoundPipe::write(const char *src, size_t size) {
 
         case WaitingTarget::INFO:
             if (vorbis_synthesis_headerin(mInfo.ptr(), mComment.ptr(), &packet)) {
-                ALogger::warn(LOG_TAG) << "Failed to parse info header";
+                aui::logger().warn(LOG_TAG) << "Failed to parse info header";
                 mLastWriteSuccessful = false;
                 return;
             }
@@ -56,13 +56,14 @@ void AVorbisSoundPipe::write(const char *src, size_t size) {
 
         case WaitingTarget::AUDIO_PACKET: {
             if (auto code = vorbis_synthesis(mBlock.ptr(), &packet)) {
-                ALogger::warn(LOG_TAG) << "Failed to decode audio packet: vorbis_synthesis() returned " << code;
+                aui::logger().warn(LOG_TAG) << "Failed to decode audio packet: vorbis_synthesis() returned " << code;
                 mLastWriteSuccessful = false;
                 return;
             }
 
             if (auto code = vorbis_synthesis_blockin(mState.ptr(), mBlock.ptr())) {
-                ALogger::warn(LOG_TAG) << "Failed to decode audio packet: vorbis_synthesis_blockin() returned " << code;
+                aui::logger().warn(LOG_TAG)
+                    << "Failed to decode audio packet: vorbis_synthesis_blockin() returned " << code;
                 mLastWriteSuccessful = false;
                 return;
             }

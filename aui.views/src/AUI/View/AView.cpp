@@ -44,6 +44,8 @@
 #undef max
 #undef min
 
+static const ALogCategory LOG_TAG { "AView" };
+
 ASurface* AView::getWindow() const {
     AView* parent = nullptr;
 
@@ -491,9 +493,9 @@ void AView::onPointerReleased(const APointerReleasedEvent& event) {
             }
         }
     } catch (const AException& e) {
-        ALogger::err("AView") << "Unhandled exception in clicked signal: " << e;
+        aui::logger().err(LOG_TAG) << "Unhandled exception in clicked signal: " << e;
     } catch (const std::exception& e) {
-        ALogger::err("AView") << "Unhandled exception in clicked signal: " << e;
+        aui::logger().err(LOG_TAG) << "Unhandled exception in clicked signal: " << e;
     }
 }
 
@@ -858,7 +860,7 @@ void AView::markPixelDataInvalid(ARect<int> invalidArea) {
                     render(contextOfTheView);
                     postRender(contextOfTheView);
                 } catch (const AException& e) {
-                    ALogger::err("AView") << "Unable to render view: " << e;
+                    aui::logger().err(LOG_TAG) << "Unable to render view: " << e;
                     return;
                 }
                 mRenderToTexture->skipRedrawUntilTextureIsPresented = true;
@@ -899,7 +901,8 @@ IInspectable::DebugInspectorInfo AView::debugInspectorInfo() {
 
 void AView::forceUpdateLayoutRecursively() {
     AUI_DO_ONCE {
-        ALogger::warn("AView") << "AView::forceUpdateLayoutRecursively() called; it's for debugging purposes only.";
+        aui::logger().warn(LOG_TAG)
+            << "AView::forceUpdateLayoutRecursively() called; it's for debugging purposes only.";
     }
     requestLayout();
 }

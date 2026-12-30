@@ -10,205 +10,275 @@
  */
 
 #include "ALogger.h"
-#include "AUI/Platform/AProcess.h"
-#include <AUI/Common/AMap.h>
-#include <cstdio>
-#include <ctime>
-
-#if AUI_PLATFORM_ANDROID
-#include <android/log.h>
-#endif
+#include "LogRules.h"
 
 namespace {
-struct TagLevels {
-    ASharedMutex mutex;
-    AMap<AString, ALogger::Level, std::less<>> levels;
-    std::atomic_bool empty = true;
-};
+// A filter or sink may report its own errors. Never feed them back into the logging pipeline.
+thread_local bool gDispatching = false;
 
-TagLevels& tagLevels() {
-    static TagLevels instance;
-    return instance;
+template<class Fn>
+void safely(Fn&& fn) noexcept {
+    try {
+        fn();
+    } catch (...) {
+        std::fputs("AUI: log delivery failed\n", stderr);
+    }
 }
 }   // namespace
 
-void ALogger::setLogLevel(AStringView tag, Level level) {
-    auto& config = tagLevels();
-    std::unique_lock lock(config.mutex);
-    config.levels[AString(tag)] = level;
-    config.empty = false;
+struct ALogger::State {
+    struct Destination {
+        _<ISink> sink;
+        Level level = TRACE;
+    };
+
+    struct Outputs {
+        AVector<Destination> destinations;
+        _<Filter> filter;
+        _<ISink> legacy;
+
+        void remove(const _<ISink>& sink) {
+            std::erase_if(destinations, [&](const Destination& d) { return d.sink == sink; });
+        }
+
+        _<FileSink> file() const {
+            for (const auto& d : destinations) {
+                if (auto file = _cast<FileSink>(d.sink)) {
+                    return file;
+                }
+            }
+            return nullptr;
+        }
+    };
+
+    explicit State(bool global) : rules(global) {}
+
+    LogRules rules;
+    AMutex mutex;
+    _<Outputs> outputs = _new<Outputs>();
+
+    _<const Outputs> snapshot() {
+        std::unique_lock lock(mutex);
+        return outputs;
+    }
+
+    // Only configuration changes copy the sink list. Retire the old callbacks outside the lock.
+    template<class Change>
+    void update(Change change) {
+        _<Outputs> next;
+        std::unique_lock lock(mutex);
+        next = _new<Outputs>(*outputs);
+        change(*next);
+        Level mostVerbose = OFF;
+        for (const auto& d : next->destinations) {
+            if (rank(d.level) > rank(mostVerbose)) {
+                mostVerbose = d.level;
+            }
+        }
+        rules.setSinkLevel(mostVerbose);
+        outputs.swap(next);
+    }
+};
+
+#if AUI_PLATFORM_ANDROID
+#include <android/log.h>
+
+namespace {
+class AndroidSink final : public ALogger::ISink {
+public:
+    void log(const ALogger::Entry& entry) override {
+        const auto priority = [](ALogger::Level level) {
+            switch (level) {
+                case ALogger::OFF: return ANDROID_LOG_SILENT;
+                case ALogger::CRITICAL: return ANDROID_LOG_FATAL;
+                case ALogger::ERR: return ANDROID_LOG_ERROR;
+                case ALogger::WARN: return ANDROID_LOG_WARN;
+                case ALogger::INFO: return ANDROID_LOG_INFO;
+                case ALogger::DEBUG: return ANDROID_LOG_DEBUG;
+                case ALogger::TRACE: return ANDROID_LOG_VERBOSE;
+            }
+            return ANDROID_LOG_UNKNOWN;
+        };
+        const auto tag = entry.message.empty() ? AString("AUI") : AString(entry.prefix);
+        const auto message = entry.message.empty() ? entry.prefix : entry.message;
+        __android_log_write(priority(entry.level), tag.c_str(), AString(message).c_str());
+    }
+};
+}   // namespace
+#endif
+
+ALogger::ALogger(Global) : mState(std::make_unique<State>(true)) {
+#if AUI_PLATFORM_ANDROID
+    addSink(_new<AndroidSink>());
+#else
+    addSink(_new<ConsoleSink>());
+#endif
+#if !AUI_PLATFORM_EMSCRIPTEN
+    addSink(_new<FileSink>(FileSink::DefaultFile {}));
+#endif
+#ifdef AUI_SHARED_PTR_FIND_INSTANCES
+    warn("aui.core.pointers") << "AUI_SHARED_PTR_FIND_INSTANCES captures a stacktrace for every shared pointer";
+#endif
 }
 
-void ALogger::resetLogLevel(AStringView tag) {
-    auto& config = tagLevels();
-    std::unique_lock lock(config.mutex);
-    config.levels.erase(AString(tag));
-    config.empty = config.levels.empty();
+ALogger::ALogger(std::initializer_list<_<ISink>> sinks) : mState(std::make_unique<State>(false)) {
+    mState->update([&](State::Outputs& outputs) {
+        for (const auto& sink : sinks) {
+            if (sink) {
+                outputs.destinations.push_back({ .sink = sink });
+            }
+        }
+    });
 }
 
-bool ALogger::isEnabled(AStringView tag, Level level, bool enabledByDefault) {
-    if (level == OFF) {
-        return false;
+ALogger::~ALogger() { flush(); }
+
+ALogger& aui::logger() {
+    static ALogger instance(ALogger::Global {});
+    return instance;
+}
+
+void ALogger::configure(const Config& config) { mState->rules.configure(config); }
+void ALogger::setLogLevel(AStringView name, Level level) { mState->rules.setLogLevel(name, level); }
+void ALogger::resetLogLevel(AStringView name) { mState->rules.resetLogLevel(name); }
+void ALogger::setDebugMode(bool debug) { mState->rules.setDebugMode(debug); }
+
+bool ALogger::isEnabled(AStringView tag, Level level) const {
+    return mState->rules.isEnabled(tag, level);
+}
+
+bool ALogger::isEnabled(const ALogCategory& tag, Level level) const {
+    return mState->rules.isEnabled(tag, level);
+}
+
+ALogger::LogWriter::LogWriter(ALogger& logger, Level level, AStringView tag)
+  : mLogger(logger), mLevel(level), mEnabled(logger.isEnabled(tag, level)),
+    mOwnedTag(mEnabled ? AString(tag) : AString()), mTag(mOwnedTag) {}
+
+ALogger::LogWriter::LogWriter(ALogger& logger, Level level, const ALogCategory& tag)
+  : mLogger(logger), mLevel(level), mEnabled(logger.isEnabled(tag, level)), mTag(tag.name()) {}
+
+void ALogger::LogWriter::format(fmt::string_view pattern, fmt::format_args args) noexcept {
+    try {
+        fmt::vformat_to(std::back_inserter(mBuffer), pattern, args);
+    } catch (...) {
+        mEnabled = false;
     }
-    auto& config = tagLevels();
-    if (config.empty) {
-        return enabledByDefault;
+}
+
+ALogger::LogWriter::~LogWriter() noexcept {
+    if (mEnabled) {
+        mLogger.dispatch(mLevel, mTag, AStringView(mBuffer.data(), mBuffer.size()));
     }
-    std::shared_lock lock(config.mutex);
-    const auto it = config.levels.find(tag);
-    return it == config.levels.end() ? enabledByDefault : level <= it->second;
+}
+
+void ALogger::dispatch(Level level, AStringView tag, AStringView message) noexcept {
+    if (std::exchange(gDispatching, true)) {
+        return;
+    }
+    ARaiiHelper reset = [] { gDispatching = false; };
+    safely([&] {
+        const auto outputs = mState->snapshot();
+        const auto thread = AThread::current();
+        const auto name = thread ? thread->threadName() : AString("?");
+        const Entry entry {
+            .level = level,
+            .prefix = tag,
+            .message = message,
+            .timestamp = std::chrono::system_clock::now(),
+            .threadName = name,
+        };
+        if (outputs->filter && !(*outputs->filter)(entry)) {
+            return;
+        }
+        for (const auto& d : outputs->destinations) {
+            if (rank(level) <= rank(d.level)) {
+                safely([&] { d.sink->log(entry); });
+            }
+        }
+    });
+}
+
+void ALogger::flush() noexcept {
+    if (std::exchange(gDispatching, true)) {
+        return;
+    }
+    ARaiiHelper reset = [] { gDispatching = false; };
+    safely([&] {
+        const auto outputs = mState->snapshot();
+        for (const auto& d : outputs->destinations) {
+            safely([&] { d.sink->flush(); });
+        }
+    });
 }
 
 void ALogger::setFilter(Filter filter) {
     auto next = filter ? _new<Filter>(std::move(filter)) : nullptr;
-    std::unique_lock lock(mSinks);
-    mFilter.swap(next);
+    mState->update([&](State::Outputs& outputs) { outputs.filter = std::move(next); });
 }
 
-ALogger::ALogger() {
-#ifdef AUI_SHARED_PTR_FIND_INSTANCES
-    log(WARN, "Performance")
-        << "AUI_SHARED_PTR_FIND_INSTANCES is enabled which dramatically drops performance"
-        " since it creates stacktrace on every shared_ptr (_<T>) construction. Use it if"
-        " and only if it's actually needed.";
-#endif
-}
-
-static constexpr AStringView levelName(ALogger::Level level) noexcept {
-    switch (level) {
-        case ALogger::OFF: return "OFF";
-        case ALogger::FATAL: return "FATAL";
-        case ALogger::ERR: return "ERR";
-        case ALogger::WARN: return "WARN";
-        case ALogger::INFO: return "INFO";
-        case ALogger::DEBUG: return "DEBUG";
-        case ALogger::TRACE: return "TRACE";
+void ALogger::addSink(_<ISink> sink, Level level) {
+    if (sink) {
+        mState->update([&](State::Outputs& outputs) {
+            outputs.destinations.push_back({ .sink = std::move(sink), .level = level });
+        });
     }
-    return "UNKNOWN";
 }
 
-static ALogger& globalImpl(AOptional<APath> path = std::nullopt) {
-#if AUI_PLATFORM_EMSCRIPTEN
-    static ALogger l;
-#else
-    static ALogger l(std::move(
-        path.valueOr(APath::getDefaultPath(APath::TEMP).makeDirs() / "aui.{}.log"_format(AProcess::self()->getPid()))));
-#endif
-    return l;
-}
-
-ALogger& ALogger::global() { return globalImpl(); }
-
-void ALogger::setLogFileForGlobal(APath path) { globalImpl(std::move(path)); }
-
-void ALogger::log(Level level, AStringView prefix, AStringView message) {
-    const Entry entry { .level = level, .prefix = prefix, .message = message };
-    const auto [filter, sinks] = [&] {
-        std::unique_lock lock(mSinks);
-        return std::pair { mFilter, mSinks.value() };
-    }();
-    if (filter && !(*filter)(entry)) {
-        return;
-    }
-    for (const auto& sink : sinks) {
-        sink->log(entry);
-    }
-
-#if AUI_PLATFORM_ANDROID
-    const auto priority = [level] {
-        switch (level) {
-            case OFF: return ANDROID_LOG_SILENT;
-            case FATAL: return ANDROID_LOG_FATAL;
-            case ERR: return ANDROID_LOG_ERROR;
-            case WARN: return ANDROID_LOG_WARN;
-            case INFO: return ANDROID_LOG_INFO;
-            case DEBUG: return ANDROID_LOG_DEBUG;
-            case TRACE: return ANDROID_LOG_VERBOSE;
+void ALogger::setSinkLevel(const _<ISink>& sink, Level level) {
+    mState->update([&](State::Outputs& outputs) {
+        for (auto& d : outputs.destinations) {
+            if (d.sink == sink) {
+                d.level = level;
+            }
         }
-        return ANDROID_LOG_UNKNOWN;
-    }();
-    if (message.empty()) {
-        __android_log_print(priority, "AUI", "%s", AString(prefix).c_str());
-    } else {
-        __android_log_print(priority, AString(prefix).c_str(), "%s", AString(message).c_str());
-    }
-    if (!mLogFile) {
-        return;
-    }
-#endif
-
-    const auto seconds = std::time(nullptr);
-    std::tm now {};
-#if AUI_PLATFORM_WIN
-    localtime_s(&now, &seconds);
-#else
-    localtime_r(&seconds, &now);
-#endif
-    const auto thread = AThread::current();
-    const auto threadName = thread ? thread->threadName() : AString("?");
-    fmt::memory_buffer line;
-    auto out = std::back_inserter(line);
-    fmt::format_to(out, "[{:%T}][{}]", now, threadName);
-    if (!message.empty()) {
-        fmt::format_to(out, "[{}]", prefix);
-    }
-    fmt::format_to(out, "[{}]: {}\n", levelName(level), message.empty() ? prefix : message);
-
-    // A closed output stream must not throw from ~LogWriter().
-    const auto writeLine = [&](auto file) {
-        std::fwrite(line.data(), 1, line.size(), file);
-        std::fflush(file);
-    };
-    std::unique_lock lock(mLogSync);
-#if !AUI_PLATFORM_ANDROID
-    writeLine(stdout);
-#endif
-    if (mLogFile) {
-        writeLine(mLogFile->nativeHandle());
-    }
-}
-
-void ALogger::setLogFileImpl(AString path) {
-    mLogFile = AFileOutputStream(std::move(path));
-    log(INFO, "Logger") << "Log file: " << mLogFile->path();
-}
-
-ALogger::~ALogger() { mLogFile.reset(); }
-
-bool ALogger::isTraceImpl() {
-    return std::getenv("AUI_TRACE") != nullptr;
-}
-
-void ALogger::addSink(_<ISink> sink) {
-    std::unique_lock lock(mSinks);
-    mSinks.value().push_back(std::move(sink));
+    });
 }
 
 void ALogger::removeSink(const _<ISink>& sink) {
-    std::unique_lock lock(mSinks);
-    std::erase(mSinks.value(), sink);
+    mState->update([&](State::Outputs& outputs) { outputs.remove(sink); });
 }
 
-void ALogger::flush() {
-    std::vector<_<ISink>> sinks;
-    {
-        std::unique_lock lock(mSinks);
-        sinks = mSinks.value();
-    }
-    for (const auto& sink : sinks) {
-        sink->flush();
-    }
-}
-
-void ALogger::onLogged(std::function<void(const AString& prefix, const AString& message, Level level)> callback) {
-    std::unique_lock lock(mSinks);
-    auto& sinks = mSinks.value();
-    std::erase(sinks, mLegacySink);
-    mLegacySink = nullptr;
+void ALogger::onLogged(std::function<void(const AString&, const AString&, Level)> callback) {
+    _<ISink> next;
     if (callback) {
-        mLegacySink = aui::ptr::manage_shared(new CallbackSink([callback = std::move(callback)](const Entry& entry) {
-            callback(AString(entry.prefix), AString(entry.message), entry.level);
-        }));
-        sinks.push_back(mLegacySink);
+        next = _new<CallbackSink>([cb = std::move(callback)](const Entry& entry) {
+            cb(AString(entry.prefix), AString(entry.message), entry.level);
+        });
     }
+    mState->update([&](State::Outputs& outputs) {
+        outputs.remove(outputs.legacy);
+        outputs.legacy = next;
+        if (next) {
+            outputs.destinations.push_back({ .sink = next });
+        }
+    });
+}
+
+void ALogger::setLogFile(APath path) {
+    auto file = _new<FileSink>(std::move(path));
+    mState->update([&](State::Outputs& outputs) {
+        for (auto& d : outputs.destinations) {
+            if (_cast<FileSink>(d.sink)) {
+                d.sink = file;
+                return;
+            }
+        }
+        outputs.destinations.push_back({ .sink = file });
+    });
+}
+
+APath ALogger::logFile() const {
+    if (auto file = mState->snapshot()->file()) {
+        return file->path();
+    }
+    throw AException("Logger has no file sink");
+}
+
+void ALogger::doLogFileAccessSafe(const std::function<void()>& action) {
+    if (auto file = mState->snapshot()->file()) {
+        file->access(action);
+        return;
+    }
+    action();
 }

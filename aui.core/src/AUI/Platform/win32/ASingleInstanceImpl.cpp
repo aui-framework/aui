@@ -17,7 +17,7 @@
 #include <thread>
 #include <windows.h>
 
-static constexpr auto LOG_TAG = "ASingleInstance";
+static const ALogCategory LOG_TAG { "ASingleInstance" };
 
 using namespace std::chrono_literals;
 using namespace aui::detail::single_instance;
@@ -104,7 +104,7 @@ struct ASingleInstance::Impl {
                 pipeName.c_str(), PIPE_ACCESS_DUPLEX, PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT |
                 PIPE_REJECT_REMOTE_CLIENTS, PIPE_UNLIMITED_INSTANCES, 4096, 4096, 0, nullptr));
             if (!pipe.h) {
-                ALogger::err(LOG_TAG) << "CreateNamedPipe failed: " << GetLastError();
+                aui::logger().err(LOG_TAG) << "CreateNamedPipe failed: " << GetLastError();
                 return;
             }
             if (!ConnectNamedPipe(pipe.h, nullptr) && GetLastError() != ERROR_PIPE_CONNECTED) {
@@ -126,7 +126,7 @@ struct ASingleInstance::Impl {
                     callback(std::move(activation));
                 }
             } catch (const AException& e) {
-                ALogger::warn(LOG_TAG) << "Malformed activation message: " << e;
+                aui::logger().warn(LOG_TAG) << "Malformed activation message: " << e;
             }
             DisconnectNamedPipe(pipe.h);
         }
@@ -154,14 +154,14 @@ _unique<ASingleInstance> ASingleInstance::acquire(const AString& key, Callback o
     // the mutex is released by the OS if the process dies.
     impl->mutex = Handle(CreateMutexW(nullptr, TRUE, toWide("Local\\" + name).c_str()));
     if (!impl->mutex.h) {
-        ALogger::warn(LOG_TAG) << "CreateMutex failed: " << GetLastError() << "; assuming primary instance";
+        aui::logger().warn(LOG_TAG) << "CreateMutex failed: " << GetLastError() << "; assuming primary instance";
         return std::make_unique<ASingleInstance>(std::move(impl));
     }
     if (GetLastError() == ERROR_ALREADY_EXISTS) {
         if (forwardActivation(impl->pipeName)) {
-            ALogger::info(LOG_TAG) << "Activation forwarded to the primary instance";
+            aui::logger().info(LOG_TAG) << "Activation forwarded to the primary instance";
         } else {
-            ALogger::warn(LOG_TAG) << "Primary instance is running but did not accept activation";
+            aui::logger().warn(LOG_TAG) << "Primary instance is running but did not accept activation";
         }
         return nullptr;
     }

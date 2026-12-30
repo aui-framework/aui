@@ -29,7 +29,7 @@ static void OpenGLRendering(benchmark::State& state) {
         window = _new<AWindow>();
         window->show();
     } catch (const AException& e) {
-        ALogger::info("OpenGLRendererTest") << "GPU is not available; skipping test\n" << e;
+        aui::logger().info("OpenGLRendererTest") << "GPU is not available; skipping test\n" << e;
         return;
     }
 

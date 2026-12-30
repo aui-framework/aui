@@ -147,7 +147,7 @@ namespace {
     bool gCanvasObserved = false;
 
     void resizeCanvas(ASurface* window, glm::ivec2 size) {
-        ALogger::info("Emscripten") << "px size: " << size;
+        aui::logger().info("Emscripten") << "px size: " << size;
         emscripten_set_canvas_element_size("#canvas", size.x, size.y);
         if (!window) {
             return;

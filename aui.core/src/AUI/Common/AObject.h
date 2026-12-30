@@ -169,7 +169,7 @@ public:
      * [signal-slot system](signal_slot.md) for more info.
      * ```cpp
      * connect(view->clicked, [] { printf("Button clicked!\\n"); });
-     * connect(textField->text(), [](const AString& s) { ALogger::info(LOG_TAG) << "Text: " << s; });
+     * connect(textField->text(), [](const AString& s) { aui::logger().info(LOG_TAG) << "Text: " << s; });
      * ```
      * @param connectable signal or property
      * @param function slot. Can be lambda

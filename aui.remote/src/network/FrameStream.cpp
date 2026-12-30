@@ -21,6 +21,8 @@ namespace aui_remote {
 
 namespace {
 
+static const ALogCategory LOG_TAG { "FrameStream" };
+
 constexpr auto POLL_INTERVAL = 100ms;
 constexpr auto CONNECT_TIMEOUT = 15s;
 
@@ -153,13 +155,13 @@ void FrameStream::fail(const std::shared_ptr<Session>& session, int code, AStrin
     mSession = nullptr;
     session->stop();
     mLastErrorCode = code;
-    ALogger::err("FrameStream") << "stream failed (code " << code << "): " << message;
+    aui::logger().err(LOG_TAG) << "stream failed (code " << code << "): " << message;
     emit failed(std::move(message));
 }
 
 void FrameStream::stop() {
     if (auto session = std::move(mSession)) {
-        ALogger::info("FrameStream") << "stopped by the client";
+        aui::logger().info(LOG_TAG) << "stopped by the client";
         mSession = nullptr;
         session->stop();
     }
@@ -204,7 +206,7 @@ void FrameStream::start(float scale, aui::ranged_number<int, 0, 100> quality) {
                 return;
             }
 
-            ALogger::info("FrameStream") << "connected to " << app.displayName() << ", port " << app.port
+            aui::logger().info(LOG_TAG) << "connected to " << app.displayName() << ", port " << app.port
                                          << "; subscribing (scale " << scale << ", quality " << quality << ")";
 
             // The agent builds the diff against the last frame it has seen acknowledged, which may be older than the
@@ -259,7 +261,7 @@ void FrameStream::start(float scale, aui::ranged_number<int, 0, 100> quality) {
                             return;
                         }
                         if (entry.fireAndForget) {
-                            ALogger::warn("FrameStream") << entry.method << " failed: " << error.getMessage();
+                            aui::logger().warn(LOG_TAG) << entry.method << " failed: " << error.getMessage();
                         } else {
                             entry.resolver->supplyException(std::make_exception_ptr(error));
                         }
@@ -280,7 +282,7 @@ void FrameStream::start(float scale, aui::ranged_number<int, 0, 100> quality) {
                 if (hasBase) {
                     auto it = history.find(base->asInt());
                     if (it == history.end()) {
-                        ALogger::err("FrameStream")
+                        aui::logger().err(LOG_TAG)
                             << "frame " << seq << " is built against frame " << base->asInt()
                             << ", which is not in the history (" << history.size() << " trees held)";
                         throw AException("view tree desync: frame {} is built against frame {}, which is gone"_format(
@@ -293,14 +295,14 @@ void FrameStream::start(float scale, aui::ranged_number<int, 0, 100> quality) {
                 try {
                     tree.apply(treeDiff, seq);
                 } catch (const AException& e) {
-                    ALogger::err("FrameStream") << "unable to apply the tree of frame " << seq << ": " << e.getMessage();
+                    aui::logger().err(LOG_TAG) << "unable to apply the tree of frame " << seq << ": " << e.getMessage();
                     throw;
                 }
                 history[seq] = tree;
                 while (history.size() > MAX_HISTORY) {
                     history.erase(history.begin());
                 }
-                ALogger::debug("FrameStream") << "frame " << seq << " applied, "
+                ALOG_DEBUG(LOG_TAG) << "frame " << seq << " applied, "
                                               << (hasBase ? "base " + AString::number(base->asInt()) : AString("full"))
                                               << ", " << tree.size() << " views";
                 session->enqueue("frames.ack", AJson { { "seq", seq } }, {}, false);
@@ -373,7 +375,7 @@ void FrameStream::start(float scale, aui::ranged_number<int, 0, 100> quality) {
 
 void FrameStream::call(AString method, AJson params) {
     if (!mSession) {
-        ALogger::warn("FrameStream") << "call " << method << " on a stopped stream";
+        aui::logger().warn(LOG_TAG) << "call " << method << " on a stopped stream";
         return;
     }
     mSession->enqueue(method, params, Session::Pending { {}, method, true });

@@ -12,7 +12,7 @@
 #include "AUI/Audio/Platform/RequestedAudioFormat.h"
 
 
-static constexpr auto LOG_TAG = "CoreAudio";
+static const ALogCategory LOG_TAG { "CoreAudio" };
 
 namespace {
 static AAudioMixer& mixer() {
@@ -35,7 +35,7 @@ struct CoreAudioInstance {
         strdesc.mBytesPerPacket = strdesc.mBytesPerFrame * strdesc.mFramesPerPacket;
 
         if (auto result = AudioQueueNewOutput(&strdesc, myQueueOutputCallback, this, CFRunLoopGetCurrent(), kCFRunLoopDefaultMode, 0, &mAudioQueue); result != noErr) {
-            ALogger::err(LOG_TAG) << "AudioQueueNewOutput failed: " << result;
+            aui::logger().err(LOG_TAG) << "AudioQueueNewOutput failed: " << result;
             return;
         }
         
@@ -43,20 +43,20 @@ struct CoreAudioInstance {
         aui::zero(layout);
         layout.mChannelLayoutTag = kAudioChannelLayoutTag_Stereo;
         if (auto result = AudioQueueSetProperty(mAudioQueue, kAudioQueueProperty_ChannelLayout, &layout, sizeof(layout)); result != noErr) {
-            ALogger::err(LOG_TAG) << "AudioQueueSetProperty kAudioQueueProperty_ChannelLayout failed: " << result;
+            aui::logger().err(LOG_TAG) << "AudioQueueSetProperty kAudioQueueProperty_ChannelLayout failed: " << result;
         }
         
         constexpr auto NUM_AUDIO_BUFFERS = 4;
         for (int i = 0; i < NUM_AUDIO_BUFFERS; ++i) {
             AudioQueueBufferRef buffer;
             if (auto result = AudioQueueAllocateBuffer(mAudioQueue, 1024 * 4, &buffer); result != noErr) {
-                ALogger::err(LOG_TAG) << "AudioQueueAllocateBuffer failed: " << result;
+                aui::logger().err(LOG_TAG) << "AudioQueueAllocateBuffer failed: " << result;
                 break;
             }
             std::memset(buffer->mAudioData, 0, buffer->mAudioDataBytesCapacity);
             buffer->mAudioDataByteSize = buffer->mAudioDataBytesCapacity;
             if (auto result = AudioQueueEnqueueBuffer(mAudioQueue, buffer, 0, nullptr); result != noErr) {
-                ALogger::err(LOG_TAG) << "AudioQueueEnqueueBuffer failed: " << result;
+                aui::logger().err(LOG_TAG) << "AudioQueueEnqueueBuffer failed: " << result;
                 break;
             }
             mAudioQueueBuffers << buffer;
@@ -64,7 +64,7 @@ struct CoreAudioInstance {
         
         
         if (auto result = AudioQueueStart(mAudioQueue, nullptr); result != noErr) {
-            ALogger::err(LOG_TAG) << "AudioQueueStart failed: " << result;
+            aui::logger().err(LOG_TAG) << "AudioQueueStart failed: " << result;
         }
         
         for (;;) {

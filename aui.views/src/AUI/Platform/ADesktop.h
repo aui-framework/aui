@@ -109,7 +109,7 @@ API_AUI_VIEWS AFuture<APath> browseForSaveFile(
  * @details
  * ```cpp
  * ADesktop::saveFile(window, "notes.txt", AByteBuffer::fromString(text), { { "Text", "txt" } })
- *     .onValue([](const APath& path) { if (!path.empty()) ALogger::info("Notes") << "saved to " << path; });
+ *     .onValue([](const APath& path) { if (!path.empty()) aui::logger().info("Notes") << "saved to " << path; });
  * ```
  *
  * @specificto{emscripten}

@@ -186,6 +186,7 @@ nav:
   - 'aui::core':
     - 'Overview': core.md
     - 'Strings': core-strings.md
+    - Logging: core-logging.md
     - 'Containers': core-containers.md
     - 'Smart pointers': core-smart-pointers.md
     - 'Signal-slot': signal_slot.md

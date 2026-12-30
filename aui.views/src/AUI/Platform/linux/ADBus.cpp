@@ -19,7 +19,7 @@
 #include "AUI/Platform/unix/UnixIoThread.h"
 #include "AUI/Platform/AWindow.h"
 
-static constexpr auto LOG_TAG = "ADBus";
+static const ALogCategory LOG_TAG { "ADBus" };
 
 ADBus& ADBus::session() {
     static ADBus d;
@@ -53,14 +53,14 @@ void removeWatch(DBusWatch* watch, void* data) {
     UnixIoThread::inst().unregisterCallback(dbus_watch_get_unix_fd(watch));
 }
 void watchToggled(DBusWatch* watch, void* data) {
-    ALOG_DEBUG("ADBus") << "watchToggled";
+    ALOG_DEBUG(LOG_TAG) << "watchToggled";
 }
 void watchFree(void* data) {}
 
 ADBus::ADBus() {
     throwExceptionOnError([&] { dbus_error_init(mError.ptr()); });
     throwExceptionOnError([&] { mConnection = dbus_bus_get(DBUS_BUS_SESSION, mError.ptr()); });
-    ALogger::info(LOG_TAG) << "Connected to session bus";
+    aui::logger().info(LOG_TAG) << "Connected to session bus";
     throwExceptionOnError([&] { dbus_bus_add_match(mConnection, "type='signal'", mError.ptr()); });
     if (!dbus_connection_set_watch_functions(mConnection, addWatch, removeWatch, watchToggled, this, watchFree)) {
         throw Exception("dbus_connection_set_watch_functions failed");
@@ -78,13 +78,13 @@ DBusHandlerResult ADBus::listener(DBusConnection* connection, DBusMessage* messa
         auto r = listener->function(message);
         return r;
     } catch (const AException& e) {
-        ALogger::err(LOG_TAG) << "Exception occurred inside signal listener callback: " << e;
+        aui::logger().err(LOG_TAG) << "Exception occurred inside signal listener callback: " << e;
         return DBUS_HANDLER_RESULT_HANDLED;
     } catch (const std::bad_alloc& e) {
-        ALogger::err(LOG_TAG) << "bad_alloc occurred inside signal listener callback: " << e;
+        aui::logger().err(LOG_TAG) << "bad_alloc occurred inside signal listener callback: " << e;
         return DBUS_HANDLER_RESULT_NEED_MEMORY;
     } catch (const std::exception& e) {
-        ALogger::err(LOG_TAG) << "Exception occurred inside signal listener callback: " << e;
+        aui::logger().err(LOG_TAG) << "Exception occurred inside signal listener callback: " << e;
         return DBUS_HANDLER_RESULT_HANDLED;
     }
 }

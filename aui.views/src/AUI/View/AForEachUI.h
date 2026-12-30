@@ -22,6 +22,7 @@
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Traits/any_view.h>
 #include <AUI/Hash.h>
+#include <AUI/Logging/ALogger.h>
 
 namespace aui::for_each_ui {
 
@@ -43,6 +44,8 @@ inline aui::for_each_ui::Key defaultKey(const AString& value) {
 }
 
 namespace detail {
+inline const ALogCategory LOG_TAG { "AForEachUIBase" };
+
 struct InflateOpts {
     bool backward = true;
     bool forward = true;
@@ -277,8 +280,9 @@ public:
 
     template <aui::detail::RangeFactory<T> RangeFactory>
     void setModel(RangeFactory&& rangeFactory) {
+        using aui::for_each_ui::detail::LOG_TAG;
         mListFactory = [this, rangeFactory = std::forward<RangeFactory>(rangeFactory)] {
-            ALOG_TRACE("AForEachUIBase") << this << "(" << AReflect::name(this) << ") range expression evaluation";
+            ALOG_TRACE(LOG_TAG) << this << "(" << AReflect::name(this) << ") range expression evaluation";
             aui::react::DependencyObserverScope r(this);
             decltype(auto) rng = rangeFactory();
             if (auto it = ranges::begin(rng); it != ranges::end(rng)) {
@@ -295,19 +299,20 @@ public:
                        //
                        // see UIDeclarativeForTest.IntGroupingDynamic1 test for more info and reproducer.
                        aui::hash_combine(key, aui::for_each_ui::defaultKey(t));
-                       ALOG_TRACE("AForEachUIBase") << this << "(" << AReflect::name(this) << ") (?) Querying cache: " << key;
+                       ALOG_TRACE(LOG_TAG) << this << "(" << AReflect::name(this) << ") (?) Querying cache: " << key;
                        if (mViewsSharedCache) {
                            if (auto c = mViewsSharedCache->contains(key)) {
                                auto view = std::exchange(c->second, nullptr);
                                if (view != nullptr) {
-                                   ALOG_TRACE("AForEachUIBase")
+                                   ALOG_TRACE(LOG_TAG)
                                        << this << "(" << AReflect::name(this) << ") (HIT) Taken view from cache: " << key;
                                    mViewsSharedCache->erase(*c);
                                    return AForEachUIBase::Entry { .view = std::move(view), .id = key };
                                }
                            }
                        }
-                       ALOG_TRACE("AForEachUIBase") << this << "(" << AReflect::name(this) << ") (MISS) Instantiating new view: " << key;
+                       ALOG_TRACE(LOG_TAG)
+                           << this << "(" << AReflect::name(this) << ") (MISS) Instantiating new view: " << key;
                        return AForEachUIBase::Entry { .view = mFactory(t), .id = key };
                    });
         };
@@ -330,7 +335,7 @@ public:
      * You do not need to call this manually, AUI_DECLARATIVE_FOR makes all essential connection automatically.
      */
     void invalidate() override {
-        ALOG_TRACE("AForEachUIBase") << this << "(" << AReflect::name(this) << ") invalidate";
+        ALOG_TRACE(aui::for_each_ui::detail::LOG_TAG) << this << "(" << AReflect::name(this) << ") invalidate";
         updateUnderlyingModel();
     }
 

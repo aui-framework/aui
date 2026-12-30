@@ -57,7 +57,7 @@ void unsupportedOnWayland(const char* feature) {
             return;
         }
     }
-    ALogger::err("PlatformAbstractionGtk")
+    aui::logger().err("PlatformAbstractionGtk")
         << feature << " is not supported by the current display server (Wayland) and is ignored\n"
         << AStacktrace::capture(1);
 }
@@ -286,7 +286,7 @@ AString PlatformAbstractionGtk::getClipboardText() {
     }
     if (!state->done) {
         state->abandoned = true; // callback frees the state
-        ALogger::warn("PlatformAbstractionGtk") << "Timed out waiting for clipboard contents";
+        aui::logger().warn("PlatformAbstractionGtk") << "Timed out waiting for clipboard contents";
         return {};
     }
     AString result = AString::fromUtf8(state->text);

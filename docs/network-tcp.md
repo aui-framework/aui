@@ -12,7 +12,7 @@ try {
     ATcpSocket socket(AInet4Address::fromString("example.com", 80));
     // connected
 } catch (const AIOException& e) {
-    ALogger::err("Net") << "Can't connect: " << e;
+    aui::logger().err("Net") << "Can't connect: " << e;
 }
 ```
 
@@ -60,7 +60,7 @@ for (;;) {
                 client->write(buffer, n); // echo
             }
         } catch (const AIOException& e) {
-            ALogger::warn("Net") << "Client dropped: " << e;
+            aui::logger().warn("Net") << "Client dropped: " << e;
         }
     });
 }

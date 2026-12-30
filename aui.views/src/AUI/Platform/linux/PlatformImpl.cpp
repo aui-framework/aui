@@ -28,7 +28,7 @@ static void openUrlViaPortal(const AUrl& url) {
             "",                                  // parent
             url.full(), AMap<std::string, aui::dbus::Variant>());
     } catch (const AException& e) {
-        ALogger::err("APlatform") << "Failed to openUrl " << url.full() << ": " << e;
+        aui::logger().err("APlatform") << "Failed to openUrl " << url.full() << ": " << e;
     }
 }
 
@@ -48,7 +48,7 @@ void APlatform::openUrl(const AUrl& url) {
                 ;
             return;
         } catch (const AException& e) {
-            ALogger::warn("APlatform") << "FileManager1 is not available, falling back to portal: " << e;
+            aui::logger().warn("APlatform") << "FileManager1 is not available, falling back to portal: " << e;
         }
     }
     openUrlViaPortal(url);

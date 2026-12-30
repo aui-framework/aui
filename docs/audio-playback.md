@@ -79,7 +79,7 @@ reading it failed.
 ```cpp
 auto player = IAudioPlayer::fromUrl(":sound/jingle.ogg");
 connect(player->finished, [] {
-    ALogger::info("Sound") << "done";
+    aui::logger().info("Sound") << "done";
 });
 player->play();
 ```

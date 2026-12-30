@@ -23,7 +23,7 @@
 #include "GlTraceHooks.gen.h"
 #include "GlTraceState.h"
 
-static constexpr auto LOG_TAG = "gntrace";
+static const ALogCategory LOG_TAG { "gntrace" };
 
 using namespace aui::gntrace;
 using namespace aui::gntrace::detail;
@@ -227,7 +227,7 @@ void beginFrame(glm::uvec2 framebufferSize) {
     snapshotState();
     while (glGetError() != GL_NO_ERROR) {}   // errors of the previous frames are not of this one
     gCapturing = true;
-    ALogger::info(LOG_TAG) << "Capturing a frame into " << gCapture->options.directory;
+    aui::logger().info(LOG_TAG) << "Capturing a frame into " << gCapture->options.directory;
 }
 
 void endFrame() {
@@ -253,12 +253,13 @@ void endFrame() {
         }
         writeTrace(gCapture->options.directory);
     } catch (const AException& e) {
-        ALogger::err(LOG_TAG) << "Failed to write the trace: " << e;
+        aui::logger().err(LOG_TAG) << "Failed to write the trace: " << e;
         gResolver->supplyException();
         return;
     }
     gResolver->supplyValue(gCapture->options.directory);
-    ALogger::info(LOG_TAG) << "Captured " << gCapture->draws << " draws into " << gCapture->options.directory << ": "
+    aui::logger().info(LOG_TAG)
+        << "Captured " << gCapture->draws << " draws into " << gCapture->options.directory << ": "
                            << gCapture->errors << " GL errors (// ERROR), " << gCapture->unsupported
                            << " unsupported calls (// UNSUPPORTED)";
 }

@@ -84,7 +84,7 @@ void OpenGLRenderingContext::init(const Init& init) {
     glGetIntegerv(GL_STENCIL_BITS, &stencilBits);
 
     mRenderer = ourRenderer();
-    ALogger::info("OpenGL context is ready");
+    aui::logger().info("OpenGL context is ready");
 }
 
 void OpenGLRenderingContext::destroyNativeWindow(ASurface& window) {

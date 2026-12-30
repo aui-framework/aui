@@ -42,7 +42,7 @@ protected:
             mWindow = _new<AWindow>();
             mWindow->show();
         } catch (const AException& e) {
-            AUI_DO_ONCE { ALogger::info("OpenGLRendererTest") << "GPU is not available; skipping test\n" << e; }
+            AUI_DO_ONCE { aui::logger().info("OpenGLRendererTest") << "GPU is not available; skipping test\n" << e; }
             GTEST_SKIP() << "GPU is not available";
         }
     }

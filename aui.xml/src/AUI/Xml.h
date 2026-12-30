@@ -31,7 +31,7 @@
  *
  * struct Item: IXmlEntityVisitor {
  *     void visitAttribute(const AString& name, AString value) override {
- *         ALogger::info("Xml") << name << " = " << value;
+ *         aui::logger().info("Xml") << name << " = " << value;
  *     }
  * };
  *

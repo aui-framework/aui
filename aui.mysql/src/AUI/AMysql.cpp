@@ -222,7 +222,7 @@ private:
 		}
 		if (mysql_stmt_execute(s.mHandle))
 		{
-		    ALogger::debug("error in query:" + query + ": " + mysql_error(&getMysql()));
+		    aui::logger().debug("error in query:" + query + ": " + mysql_error(&getMysql()));
 			throw SQLException(AString("Could not execute prepared statement: ") + mysql_error(&mysql));
 		}
 	}

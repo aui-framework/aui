@@ -185,7 +185,7 @@ void AThread::start() {
         try {
             f();
         } catch (const AException& e) {
-            ALogger::err("uncaught exception: " + e.getMessage());
+            aui::logger().err("uncaught exception: " + e.getMessage());
         } catch (Interrupted) {
         }
     });

@@ -24,7 +24,7 @@
 
 static void aui_backtrace_error_callback(void *data, const char *msg,
                                   int errnum) {
-    ALogger::err("Backtrace") << msg;
+    aui::logger().err("Backtrace") << msg;
 }
 
 struct BacktraceService {

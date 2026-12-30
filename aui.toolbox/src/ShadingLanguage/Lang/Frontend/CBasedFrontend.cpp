@@ -26,7 +26,7 @@ void CBasedFrontend::emitBinaryOperator(const AString& symbol, const BinaryOpera
 }
 
 void CBasedFrontend::reportError(const INode& node, const AString& message) {
-    ALogger::err("Frontend") << ":" << node.getLineNumber() << " " << message;
+    aui::logger().err("Frontend") << ":" << node.getLineNumber() << " " << message;
     setHasError();
 }
 

@@ -30,7 +30,7 @@
 #include <sys/un.h>
 #include <unistd.h>
 
-static constexpr auto LOG_TAG = "ASingleInstance";
+static const ALogCategory LOG_TAG { "ASingleInstance" };
 
 using namespace std::chrono_literals;
 using namespace aui::detail::single_instance;
@@ -188,7 +188,7 @@ struct ASingleInstance::Impl {
         for (;;) {
             if (::poll(fds, std::size(fds), -1) < 0) {
                 if (errno == EINTR) continue;
-                ALogger::err(LOG_TAG) << "poll failed: " << strerror(errno);
+                aui::logger().err(LOG_TAG) << "poll failed: " << strerror(errno);
                 return;
             }
             if (fds[1].revents) {
@@ -218,7 +218,7 @@ struct ASingleInstance::Impl {
                     callback(std::move(activation));
                 }
             } catch (const AException& e) {
-                ALogger::warn(LOG_TAG) << "Malformed activation message: " << e;
+                aui::logger().warn(LOG_TAG) << "Malformed activation message: " << e;
             }
         }
     }
@@ -265,7 +265,7 @@ _unique<ASingleInstance> ASingleInstance::acquire(const AString& key, Callback o
 
     impl->lockFd = Fd(::open(lockPath.toStdString().c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0600));
     if (impl->lockFd.fd < 0) {
-        ALogger::warn(LOG_TAG) << "Can't open lock file " << lockPath << ": " << strerror(errno)
+        aui::logger().warn(LOG_TAG) << "Can't open lock file " << lockPath << ": " << strerror(errno)
                                << "; assuming primary instance";
         return std::make_unique<ASingleInstance>(std::move(impl));
     }
@@ -273,13 +273,13 @@ _unique<ASingleInstance> ASingleInstance::acquire(const AString& key, Callback o
     // flock is released by the kernel when the process dies, so stale locks are not possible.
     if (::flock(impl->lockFd.fd, LOCK_EX | LOCK_NB) != 0) {
         if (errno != EWOULDBLOCK) {
-            ALogger::warn(LOG_TAG) << "flock failed: " << strerror(errno) << "; assuming primary instance";
+            aui::logger().warn(LOG_TAG) << "flock failed: " << strerror(errno) << "; assuming primary instance";
             return std::make_unique<ASingleInstance>(std::move(impl));
         }
         if (forwardActivation(impl->socketPath)) {
-            ALogger::info(LOG_TAG) << "Activation forwarded to the primary instance";
+            aui::logger().info(LOG_TAG) << "Activation forwarded to the primary instance";
         } else {
-            ALogger::warn(LOG_TAG) << "Primary instance is running but did not accept activation";
+            aui::logger().warn(LOG_TAG) << "Primary instance is running but did not accept activation";
         }
         return nullptr;
     }
@@ -291,7 +291,7 @@ _unique<ASingleInstance> ASingleInstance::acquire(const AString& key, Callback o
     if (impl->listenFd.fd < 0 ||
         ::bind(impl->listenFd.fd, reinterpret_cast<const sockaddr*>(&addr), sizeof(addr)) != 0 ||
         ::listen(impl->listenFd.fd, 8) != 0) {
-        ALogger::warn(LOG_TAG) << "Can't listen on " << impl->socketPath << ": " << strerror(errno)
+        aui::logger().warn(LOG_TAG) << "Can't listen on " << impl->socketPath << ": " << strerror(errno)
                                << "; other instances won't be able to activate this one";
         impl->listenFd = Fd();
         return std::make_unique<ASingleInstance>(std::move(impl));

@@ -10,6 +10,7 @@
  */
 
 #include <AUI/Curl/ACurl.h>
+#include <AUI/Logging/ALogger.h>
 #include <AUI/IO/AByteBufferInputStream.h>
 #include <AUI/Util/Archive.h>
 #include <AUI/IO/AFileInputStream.h>
@@ -18,7 +19,7 @@
 #include <AUI/Util/kAUI.h>
 #include "AUpdater.h"
 
-static constexpr auto LOG_TAG = "AUpdater";
+static const ALogCategory LOG_TAG { "AUpdater" };
 
 static constexpr auto ARG_AUI_UPDATER = "--aui-updater";
 static constexpr auto ARG_AUI_UPDATER_CLEANUP = "--aui-updater-cleanup";
@@ -82,17 +83,17 @@ void AUpdater::handleStartup(const AStringVector& applicationArguments) {
                                      .updaterDir = updaterDir,
                                      .originExe = updaterOrigin,
                                    });
-            ALogger::info(LOG_TAG) << "deploying update: " << updaterDir << " -> " << destinationDir;
+            aui::logger().info(LOG_TAG) << "deploying update: " << updaterDir << " -> " << destinationDir;
             deployUpdate(updaterDir, destinationDir);
             AProcess::ArgStringList args;
             args.list = injectWaitForMyPid({});
             args.list << ARG_AUI_UPDATER_CLEANUP;
             auto p = AProcess::create({.executable = updaterOrigin, .args = std::move(args)});
             p->run(ASubProcessExecutionFlags::DETACHED);
-            ALogger::info(LOG_TAG) << "Post-update launch: " << p->toString();
+            aui::logger().info(LOG_TAG) << "Post-update launch: " << p->toString();
         } catch (const AException& e) {
-            ALogger::err(LOG_TAG) << "Can't deploy update: " << e;
-            ALogger::info(LOG_TAG) << "Update deployment failed, trying to launch original: " << updaterOrigin;
+            aui::logger().err(LOG_TAG) << "Can't deploy update: " << e;
+            aui::logger().info(LOG_TAG) << "Update deployment failed, trying to launch original: " << updaterOrigin;
             AProcess::ArgStringList args;
             args.list << "{}{}"_format(ARG_AUI_UPDATER_FAILED, e.getMessage().replacedAll("\"", ""));
             AProcess::create({
@@ -123,7 +124,7 @@ void AUpdater::applyUpdateAndRestart() {
       .args = AProcess::ArgStringList { finalArgs },
     });
     p->run(ASubProcessExecutionFlags::DEFAULT | ASubProcessExecutionFlags::DETACHED);
-    ALogger::info(LOG_TAG)
+    aui::logger().info(LOG_TAG)
         << "applyUpdateAndRestart: started process " << p->toString();
     std::exit(0);
 }
@@ -241,11 +242,12 @@ AOptional<AUpdater::InstallCmdline> AUpdater::loadInstallCmdline() const {
         if (path.isRegularFileExists()) {
             AUI_DEFER { path.removeFile(); };
             auto result = aui::from_json<AUpdater::InstallCmdline>(AJson::fromStream(AFileInputStream(path)));
-            ALogger::info(LOG_TAG) << "Successfully loaded update installation cmd line from prev session: " << path;
+            aui::logger().info(LOG_TAG)
+                << "Successfully loaded update installation cmd line from prev session: " << path;
             return result;
         }
     } catch (const AException& e) {
-        ALogger::err(LOG_TAG) << "Can't restore InstallCmdline: " << e;
+        aui::logger().err(LOG_TAG) << "Can't restore InstallCmdline: " << e;
     }
     return std::nullopt;
 }
@@ -254,18 +256,18 @@ void AUpdater::triggerUpdateOnStartup() {
     try {
         applyUpdateAndRestart();
     } catch (const AException& e) {
-        ALogger::err(LOG_TAG) << "Can't trigger update on startup: " << e;
+        aui::logger().err(LOG_TAG) << "Can't trigger update on startup: " << e;
     }
 }
 
 void AUpdater::handlePostUpdateCleanup() {
     try {
         for (const auto& dir : { getUnpackedUpdateDir(), getTempWorkDir() }) {
-            ALogger::info(LOG_TAG) << "Post update cleanup: " << dir;
+            aui::logger().info(LOG_TAG) << "Post update cleanup: " << dir;
             dir.removeFileRecursive();
         }
     } catch (const AException& e) {
-        ALogger::err(LOG_TAG) << "Can't perform post update cleanup: " << e;
+        aui::logger().err(LOG_TAG) << "Can't perform post update cleanup: " << e;
     }
 }
 
@@ -285,7 +287,7 @@ void AUpdater::handleWaitForProcess(uint32_t pid) {
     }
     auto i = process->waitForExitCode();
     AThread::sleep(std::chrono::seconds(1)); // some additional sleep to wait the OS to release files lock
-    ALogger::info(LOG_TAG) << "--aui-updater-wait-for-process: " << pid << " exited with " << i;
+    aui::logger().info(LOG_TAG) << "--aui-updater-wait-for-process: " << pid << " exited with " << i;
 }
 
 AVector<AString> AUpdater::injectWaitForMyPid(AVector<AString> args) {
@@ -299,10 +301,10 @@ void AUpdater::deployUpdate(const APath& source, const APath& destination) {
         try {
             try {
                 APath::move(sourceFile, destinationFile);
-                ALogger::info(LOG_TAG) << "Moved: " << sourceFile << " -> " << destinationFile;
+                aui::logger().info(LOG_TAG) << "Moved: " << sourceFile << " -> " << destinationFile;
             } catch (...) {
                 APath::copy(sourceFile, destinationFile);
-                ALogger::info(LOG_TAG) << "Copied: " << sourceFile << " -> " << destinationFile;
+                aui::logger().info(LOG_TAG) << "Copied: " << sourceFile << " -> " << destinationFile;
             }
             destinationFile.chmod(0755);
         } catch (...) {

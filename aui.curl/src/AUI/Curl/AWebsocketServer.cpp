@@ -30,7 +30,7 @@ using namespace aui::websocket;
 
 namespace {
 
-constexpr auto LOG_TAG = "AWebsocketServer";
+static const ALogCategory LOG_TAG { "AWebsocketServer" };
 constexpr std::string_view HANDSHAKE_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
 std::string lowercased(std::string_view s) {
@@ -198,7 +198,7 @@ private:
             }
             return true;
         } catch (const AException& e) {
-            ALogger::debug(LOG_TAG) << "write failed: " << e.getMessage();
+            aui::logger().debug(LOG_TAG) << "write failed: " << e.getMessage();
             return false;
         }
     }
@@ -357,9 +357,9 @@ private:
             try {
                 onMessage(std::move(message), binary);
             } catch (const AException& e) {
-                ALogger::err(LOG_TAG) << "exception in onMessage: " << e.getMessage();
+                aui::logger().err(LOG_TAG) << "exception in onMessage: " << e.getMessage();
             } catch (const std::exception& e) {
-                ALogger::err(LOG_TAG) << "exception in onMessage: " << e.what();
+                aui::logger().err(LOG_TAG) << "exception in onMessage: " << e.what();
             }
         }
     }
@@ -426,11 +426,11 @@ private:
                 }
             }
         } catch (const ProtocolError& e) {
-            ALogger::debug(LOG_TAG) << "protocol error: " << e.what();
+            aui::logger().debug(LOG_TAG) << "protocol error: " << e.what();
             sendClose(e.closeCode);
         } catch (const AException& e) {
             // connection broken, or the socket was closed by stop().
-            ALogger::debug(LOG_TAG) << "read failed: " << e.getMessage();
+            aui::logger().debug(LOG_TAG) << "read failed: " << e.getMessage();
         }
     }
 
@@ -458,9 +458,9 @@ private:
                 drainInput();
             }
         } catch (const AException& e) {
-            ALogger::debug(LOG_TAG) << "connection failed: " << e.getMessage();
+            aui::logger().debug(LOG_TAG) << "connection failed: " << e.getMessage();
         } catch (const std::exception& e) {
-            ALogger::err(LOG_TAG) << "connection failed: " << e.what();
+            aui::logger().err(LOG_TAG) << "connection failed: " << e.what();
         } catch (const AThread::Interrupted&) {
             // the blocking call was cancelled; on Windows WSACleanup at exit does that
         }
@@ -469,7 +469,7 @@ private:
             try {
                 onClosed();
             } catch (const std::exception& e) {
-                ALogger::err(LOG_TAG) << "exception in onClosed: " << e.what();
+                aui::logger().err(LOG_TAG) << "exception in onClosed: " << e.what();
             }
         }
         // break the reference cycles users typically create by capturing the connection in the callbacks.
@@ -508,7 +508,7 @@ void AWebsocketServer::Impl::acceptLoop() {
             if (stopping) {
                 return;
             }
-            ALogger::err(LOG_TAG) << "accept failed: " << e.getMessage();
+            aui::logger().err(LOG_TAG) << "accept failed: " << e.getMessage();
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
             continue;
         }

@@ -140,10 +140,10 @@ void AAbstractSocket::bind(const AInet4Address& bindingAddress)
         const int res = ::bind(getHandle(), reinterpret_cast<const sockaddr*>(&addr), sizeof(sockaddr_in));
         if (res < 0) {
             if (i == 0) {
-                ALogger::err("failed to bind to: " + portString + ", giving up.");
+                aui::logger().err("failed to bind to: " + portString + ", giving up.");
                 handleError("failed to bind to: " + portString, res);
             } else {
-                ALogger::err("failed to bind to: " + portString + ", trying again");
+                aui::logger().err("failed to bind to: " + portString + ", trying again");
                 AThread::sleep(std::chrono::seconds(3));
             }
         } else {

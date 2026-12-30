@@ -66,7 +66,7 @@ bool AThreadPool::Worker::processQueue(std::unique_lock<std::mutex>& mutex, AQue
         try {
             func();
         } catch (const AException& e) {
-            ALogger::err("uncaught exception in thread pool: " + e.getMessage());
+            aui::logger().err("uncaught exception in thread pool: " + e.getMessage());
         } catch (const AThread::Interrupted&) {
         } catch (const TryLaterException&) {
             mutex.lock();
@@ -145,7 +145,7 @@ void AThreadPool::runQueuedTasks() {
         try {
             func();
         } catch (const AException& e) {
-            ALogger::err("uncaught exception in thread pool: " + e.getMessage());
+            aui::logger().err("uncaught exception in thread pool: " + e.getMessage());
         } catch (const AThread::Interrupted&) {
         } catch (const TryLaterException&) {
             std::unique_lock lck(mQueueLock);

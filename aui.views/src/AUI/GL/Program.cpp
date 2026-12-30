@@ -80,7 +80,7 @@ uint32_t gl::Program::load(std::string code, uint32_t type, GLSLOptions options)
         GLsizei len;
         glGetShaderInfoLog(shader, sizeof(buf), &len, buf);
         if (len) {
-            ALogger::warn("OpenGL") << "Shader compile message: " << buf;
+            aui::logger().warn("OpenGL") << "Shader compile message: " << buf;
         }
         throw AException("Failed to compile shader:\n" + code);
     }
@@ -102,7 +102,7 @@ void gl::Program::compile() {
         if (log_length > 0) {
             std::vector<char> log(log_length);
             glGetProgramInfoLog(mProgram, log_length, nullptr, log.data());
-            ALogger::warn("OpenGL") << "Shader program link message: " << log.data();
+            aui::logger().warn("OpenGL") << "Shader program link message: " << log.data();
         }
 
         throw AException("Failed to link shader program:\n");

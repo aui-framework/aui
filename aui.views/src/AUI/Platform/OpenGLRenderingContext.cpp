@@ -10,18 +10,19 @@
  */
 
 #include "OpenGLRenderingContext.h"
+#include <AUI/Logging/ALogger.h>
 #include "AUI/GL/RenderTarget/RenderbufferRenderTarget.h"
 #include "AUI/Image/AImage.h"
 #include "AUI/Util/kAUI.h"
 #include <AUI/GL/IOpenGLObserver.h>
 
-static constexpr auto LOG_TAG = "OpenGLRenderingContext";
+static const ALogCategory LOG_TAG { "OpenGLRenderingContext" };
 
 void OpenGLRenderingContext::tryEnableFramebuffer(glm::uvec2 windowSize) {
     try {
         mFramebuffer.emplace<gl::Framebuffer>(newOffscreenRenderingFramebuffer(windowSize));
     } catch (const AException& e) {
-        ALogger::err(LOG_TAG) << "Unable to initialize multisample framebuffer: " << e;
+        aui::logger().err(LOG_TAG) << "Unable to initialize multisample framebuffer: " << e;
         mFramebuffer = Failed{};
     }
 }
@@ -163,7 +164,7 @@ AImage OpenGLRenderingContext::makeScreenshot() {
             glBindFramebuffer(GL_DRAW_FRAMEBUFFER, resolveFramebuffer);
             glFramebufferRenderbuffer(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, resolveRenderbuffer);
             if (glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-                ALogger::err(LOG_TAG) << "Unable to make a screenshot: resolve framebuffer is incomplete";
+                aui::logger().err(LOG_TAG) << "Unable to make a screenshot: resolve framebuffer is incomplete";
                 return;
             }
             glBindFramebuffer(GL_READ_FRAMEBUFFER, fb->getHandle());

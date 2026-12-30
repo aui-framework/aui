@@ -107,7 +107,7 @@ void OpenGLRenderingContextX11::init(const IRenderingContext::Init& init) {
             // try to reduce system requirements
             size_t indexToReduce = std::size(att) - 2;
             do {
-                ALogger::warn("[OpenGL compatibility] Reduced OpenGL requirements: pass {}"_format(
+                aui::logger().warn("[OpenGL compatibility] Reduced OpenGL requirements: pass {}"_format(
                     (std::size(att) - indexToReduce) / 2 - 1));
                 att[indexToReduce] = 0;
                 indexToReduce -= 2;
@@ -119,20 +119,20 @@ void OpenGLRenderingContextX11::init(const IRenderingContext::Init& init) {
             if (fbc == nullptr || fbcount <= 0) {
                 // try to disable rgba.
                 att[5] = 0;
-                ALogger::warn("[OpenGL compatibility] Disabled RGBA");
+                aui::logger().warn("[OpenGL compatibility] Disabled RGBA");
                 fbc = glXChooseFBConfig(
                     PlatformAbstractionX11::ourDisplay, DefaultScreen(PlatformAbstractionX11::ourDisplay), att,
                     &fbcount);
 
                 if (fbc == nullptr || fbcount <= 0) {
                     // use default attribs
-                    ALogger::warn("[OpenGL compatibility] Using default attribs");
+                    aui::logger().warn("[OpenGL compatibility] Using default attribs");
                     glXChooseFBConfig(
                         PlatformAbstractionX11::ourDisplay, DefaultScreen(PlatformAbstractionX11::ourDisplay), nullptr,
                         &fbcount);
                     if (fbc == nullptr || fbcount <= 0) {
                         // giving up.
-                        ALogger::err("[OpenGL compatibility] System hardware is not supported. Giving up.");
+                        aui::logger().err("[OpenGL compatibility] System hardware is not supported. Giving up.");
                         exit(-1);
                     }
                 }
@@ -180,7 +180,7 @@ void OpenGLRenderingContextX11::init(const IRenderingContext::Init& init) {
             ourContext =
                 glXCreateContextAttribsARB(PlatformAbstractionX11::ourDisplay, bestFbc, nullptr, true, attribList);
         } else {
-            ALogger::warn("OpenGLRenderingContext") << "glXCreateContextAttribsARB is not available";
+            aui::logger().warn("OpenGLRenderingContext") << "glXCreateContextAttribsARB is not available";
             ourContext = glXCreateContext(PlatformAbstractionX11::ourDisplay, vi, nullptr, true);
         }
     }
@@ -191,7 +191,7 @@ void OpenGLRenderingContextX11::init(const IRenderingContext::Init& init) {
     if (!OpenGLRenderer::loadGL((OpenGLRenderer::GLLoadProc)glXGetProcAddressARB)) {
         throw AException("glad load failed");
     }
-    ALogger::info("OpenGL context is ready");
+    aui::logger().info("OpenGL context is ready");
 
     if (init.parent) {
         XSetTransientForHint(PlatformAbstractionX11::ourDisplay, PlatformAbstractionX11::nativeHandle(init.window), PlatformAbstractionX11::nativeHandle(*init.parent));

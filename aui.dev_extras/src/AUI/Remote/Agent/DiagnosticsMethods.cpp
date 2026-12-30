@@ -11,55 +11,71 @@
 
 #include "Methods.h"
 
-#include <deque>
+#include <array>
 
+#include "AUI/Common/ADeque.h"
 #include "AUI/Logging/ALogger.h"
 
 namespace aui::remote {
 
 namespace {
 
-constexpr std::size_t LOG_CAPACITY = 2000;
+constexpr std::size_t LOG_CAPACITY = 2'000;
 
-const char* levelName(ALogger::Level level) {
-    switch (level) {
-        case ALogger::OFF: return "off";
-        case ALogger::FATAL: return "fatal";
-        case ALogger::INFO: return "info";
-        case ALogger::WARN: return "warn";
-        case ALogger::ERR: return "error";
-        case ALogger::DEBUG: return "debug";
-        case ALogger::TRACE: return "trace";
+struct LogLevel {
+    ALogger::Level level;
+    AStringView name;
+};
+
+constexpr std::array LOG_LEVELS = {
+    LogLevel { ALogger::CRITICAL, "critical" },
+    LogLevel { ALogger::ERR, "error" },
+    LogLevel { ALogger::WARN, "warn" },
+    LogLevel { ALogger::INFO, "info" },
+    LogLevel { ALogger::DEBUG, "debug" },
+    LogLevel { ALogger::TRACE, "trace" },
+};
+
+ALogger::Level parseLevel(AStringView name) {
+    for (const auto& entry : LOG_LEVELS) {
+        if (entry.name == name) {
+            return entry.level;
+        }
     }
-    return "info";
+    throw RpcException(rpc_code::INVALID_PARAMS, "unknown level: {}"_format(name),
+                       "critical, error, warn, info, debug or trace");
+}
+
+AStringView levelName(ALogger::Level level) {
+    for (const auto& entry : LOG_LEVELS) {
+        if (entry.level == level) {
+            return entry.name;
+        }
+    }
+    return "unknown";
 }
 
 /// Keeps the recent log entries; every entry gets a growing sequence number so a client can ask for what is new.
-class LogBuffer {
+class LogBuffer final : public ALogger::ISink {
 public:
-    LogBuffer() {
-        mSink = _new<ALogger::CallbackSink>([this](const ALogger::Entry& entry) {
-            std::lock_guard lock(mMutex);
-            mEntries.push_back(Stored { mNext++, entry.level, AString(entry.prefix), AString(entry.message) });
-            if (mEntries.size() > LOG_CAPACITY) {
-                mEntries.pop_front();
-            }
-        });
-        ALogger::global().addSink(mSink);
+    void log(const ALogger::Entry& entry) override {
+        std::lock_guard lock(mMutex);
+        mEntries.push_back(Stored { mNext++, entry.level, AString(entry.prefix), AString(entry.message) });
+        if (mEntries.size() > LOG_CAPACITY) {
+            mEntries.pop_front();
+        }
     }
-
-    ~LogBuffer() { ALogger::global().removeSink(mSink); }
 
     AJson query(std::uint64_t since, AOptional<ALogger::Level> maxLevel, std::size_t limit) {
         std::lock_guard lock(mMutex);
         aui::impl::JsonArray entries;
         for (const auto& e : mEntries) {
-            if (e.seq < since || (maxLevel && e.level > *maxLevel)) {
+            if (e.seq < since || (maxLevel && ALogger::rank(e.level) > ALogger::rank(*maxLevel))) {
                 continue;
             }
             entries.push_back(AJson {
               { "seq", static_cast<std::int64_t>(e.seq) },
-              { "level", levelName(e.level) },
+              { "level", AString(levelName(e.level)) },
               { "tag", e.prefix },
               { "message", e.message },
             });
@@ -82,36 +98,32 @@ private:
         AString message;
     };
     std::mutex mMutex;
-    std::deque<Stored> mEntries;
+    ADeque<Stored> mEntries;
     std::uint64_t mNext = 0;
-    _<ALogger::CallbackSink> mSink;
+};
+
+// Removing a sink stops new deliveries. An in-flight log call still owns the buffer until it returns.
+struct LogSubscription {
+    _<LogBuffer> buffer = _new<LogBuffer>();
+
+    LogSubscription() { aui::logger().addSink(buffer); }
+    ~LogSubscription() { aui::logger().removeSink(buffer); }
 };
 
 }   // namespace
 
 void registerDiagnosticsMethods(JsonRpcDispatcher& dispatcher) {
-    auto buffer = std::make_shared<LogBuffer>();
+    auto logs = _new<LogSubscription>();
 
-    // params: since? (the `next` of the previous call), level? (fatal|error|warn|info|debug|trace: the most verbose to
-    //         include, default all), limit? (default 200)
-    dispatcher.registerMethod("diag.log", JsonRpcDispatcher::SyncHandler([buffer](const AJson& params) {
+    // since is the next sequence number returned by the previous call. level is the most verbose level to include.
+    dispatcher.registerMethod("diag.log", JsonRpcDispatcher::SyncHandler([logs](const AJson& params) {
         const std::uint64_t since = params.containsOpt("since") ? std::uint64_t(params["since"].asInt()) : 0;
         const std::size_t limit = params.containsOpt("limit") ? std::size_t(std::max(0, params["limit"].asInt())) : 200;
         AOptional<ALogger::Level> level;
         if (auto l = params.containsOpt("level")) {
-            const auto name = l->asString().lowercase();
-            if (name == "fatal") level = ALogger::FATAL;
-            else if (name == "error") level = ALogger::ERR;
-            else if (name == "warn") level = ALogger::WARN;
-            else if (name == "info") level = ALogger::INFO;
-            else if (name == "debug") level = ALogger::DEBUG;
-            else if (name == "trace") level = ALogger::TRACE;
-            else {
-                throw RpcException(rpc_code::INVALID_PARAMS, "unknown level: " + name,
-                                   "fatal, error, warn, info, debug or trace");
-            }
+            level = parseLevel(l->asString().lowercase());
         }
-        return buffer->query(since, level, limit);
+        return logs->buffer->query(since, level, limit);
     }));
 }
 

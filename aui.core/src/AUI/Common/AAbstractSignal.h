@@ -127,7 +127,7 @@ class AObject;
  *   _<Counter> mCounter = _new<Counter>();
  *
  *   void printCounter(int value) {
- *     ALogger::info("MyApp") << value;
+ *     aui::logger().info("MyApp") << value;
  *   }
  * };
  *
@@ -152,14 +152,14 @@ class AObject;
  * Lambda can be used as a slot either:
  * ```cpp
  * connect(mCounter->valueChanged, this, [](int value) {
- *   ALogger::info("MyApp") << value;
+ *   aui::logger().info("MyApp") << value;
  * });
  * ```
  *
  * As with methods, `this` can be omitted:
  * ```cpp
  * connect(mCounter->valueChanged, [](int value) {
- *   ALogger::info("MyApp") << value;
+ *   aui::logger().info("MyApp") << value;
  * });
  * ```
  *
@@ -170,7 +170,7 @@ class AObject;
  * mOkButton = _new<AButton>("OK");
  * ...
  * connect(mOkButton->clicked, [] { // the signal is connected to "this" object
- *     ALogger::info("Example") << "The button was clicked";
+ *     aui::logger().info("Example") << "The button was clicked";
  * });
  * ```
  *
@@ -275,7 +275,7 @@ class AObject;
  * view = _new<ATextField>();
  * ...
  * connect(view->keyPressed, [](AInput::Key k) { // the signal is connected to "this" object
- *     ALogger::info("Example") << "Key was pressed: " << k;
+ *     aui::logger().info("Example") << "Key was pressed: " << k;
  * });
  * ```
  *
@@ -285,7 +285,7 @@ class AObject;
  * view = _new<ATextField>();
  * ...
  * connect(view->keyPressed, [] { // the signal is connected to "this" object
- *     ALogger::info("Example") << "Key was pressed";
+ *     aui::logger().info("Example") << "Key was pressed";
  * });
  * ```
  *

@@ -136,7 +136,7 @@ attributes:
 ```cpp
 struct HeaderVisitor: IXmlHeaderVisitor {
     void visitAttribute(const AString& name, const AString& value) override {
-        ALogger::info("Xml") << name << " = " << value;   // version = 1.0, encoding = UTF-8
+        aui::logger().info("Xml") << name << " = " << value;   // version = 1.0, encoding = UTF-8
     }
 };
 
@@ -156,7 +156,7 @@ A malformed document makes `AXml::read` throw [AXmlParseError], which derives fr
 try {
     AXml::read(_new<AStringStream>(AString("<item id=1/>")), document);
 } catch (const AXmlParseError& e) {
-    ALogger::err("Xml") << "Bad xml: " << e.what();
+    aui::logger().err("Xml") << "Bad xml: " << e.what();
 }
 ```
 

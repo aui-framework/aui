@@ -10,9 +10,10 @@
  */
 
 #include "IPlatformAbstraction.h"
+#include <AUI/Logging/ALogger.h>
 #include "APlatformAbstractionOptions.h"
 
-static constexpr auto LOG_TAG = "IPlatformAbstraction";
+static const ALogCategory LOG_TAG { "IPlatformAbstraction" };
 
 std::unique_ptr<IPlatformAbstraction> IPlatformAbstraction::create() {
     for (const auto& option : APlatformAbstractionOptions::get().initializationOrder) {
@@ -20,10 +21,10 @@ std::unique_ptr<IPlatformAbstraction> IPlatformAbstraction::create() {
         try {
             auto value = option();
             value->init();
-            ALogger::info(LOG_TAG) << "Using \"" << name << "\"";
+            aui::logger().info(LOG_TAG) << "Using \"" << name << "\"";
             return value;
         } catch (const AException& e) {
-            ALogger::info(LOG_TAG) << "\"" << name << "\" failed to initialize: " << e.getMessage();
+            aui::logger().info(LOG_TAG) << "\"" << name << "\" failed to initialize: " << e.getMessage();
         }
     }
     throw AException("can't find a suitable platform abstraction (maybe check AUI_PA environment variable?)");
@@ -45,7 +46,7 @@ IPlatformAbstraction* IPlatformAbstraction::currentSafe() {
 
 IPlatformAbstraction::IPlatformAbstraction() {
     auto e = std::getenv("XDG_CURRENT_DESKTOP");
-    ALogger::info(LOG_TAG) << "Desktop Environment: " << (e ? e : "none");
+    aui::logger().info(LOG_TAG) << "Desktop Environment: " << (e ? e : "none");
 }
 
 void IPlatformAbstraction::setCurrentWindow(ASurface* window) {

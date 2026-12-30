@@ -391,7 +391,7 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
                                                        "Message",
                                                        AMessageBox::Icon::NONE,
                                                        AMessageBox::Button::OK);
-                                     ALogger::info("Example") << "Response: " << int(response);
+                                     aui::logger().info("Example") << "Response: " << int(response);
                                      /// [AMessageBox]
                                  }),
                     _new<AButton>("Cause assertion fail")
@@ -408,7 +408,7 @@ ExampleWindow::ExampleWindow() : AWindow("Examples", 800_dp, 700_dp) {
                                      try {
                                          *((volatile int*) nullptr) = 123;
                                      } catch (const AException& e) {
-                                         ALogger::info("Example") << "Successfully caught access violation: " << e;
+                                         aui::logger().info("Example") << "Successfully caught access violation: " << e;
                                      }
                                  }),
                   } AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
@@ -781,7 +781,7 @@ void ExampleWindow::onDragDrop(const ADragNDrop::DropEvent& event) {
     ASurface::onDragDrop(event);
 
     for (const auto& [k, v] : event.data.data()) {
-        ALogger::info("Drop") << "[" << k << "] = " << AString::fromUtf8(v);
+        aui::logger().info("Drop") << "[" << k << "] = " << AString::fromUtf8(v);
     }
 
     auto surface = createOverlappingSurface({ 0, 0 }, { 100, 100 }, false);

@@ -694,7 +694,7 @@ inline AArc<TO> _cast(std::shared_ptr<FROM>&& object)
  * Since `AUI_NULLSAFE` is a macro that expands to `if`, you can use `else` keyword:
  *
  * ```cpp
- * AUI_NULLSAFE(getWindow())->flagRedraw(); else ALogger::info("Window is null!");
+ * AUI_NULLSAFE(getWindow())->flagRedraw(); else aui::logger().info("Window is null!");
  * ```
  *
  * and even combine multiple `AUI_NULLSAFE` statements:

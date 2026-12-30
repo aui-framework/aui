@@ -13,414 +13,254 @@
 
 #include <AUI/Core.h>
 #include <AUI/IO/APath.h>
-#include <AUI/IO/IOutputStream.h>
-#include <AUI/Reflect/AReflect.h>
+#include <AUI/IO/AFileOutputStream.h>
 #include <AUI/Util/ARaiiHelper.h>
-#include "AUI/Thread/AMutex.h"
-#include "AUI/IO/AFileOutputStream.h"
-#include <atomic>
-#include <memory>
-#include <vector>
-#include <fmt/format.h>
-#include <fmt/chrono.h>
 #include <AUI/Thread/AMutexWrapper.h>
+#include <AUI/Reflect/AReflect.h>
+#include <AUI/Common/SharedPtr.h>
+#include <atomic>
+#include <functional>
+#include <initializer_list>
+#include <fmt/chrono.h>
+#include <fmt/ostream.h>
 
-class AString;
+class API_AUI_CORE ALogger;
+class ALogCategory;
+
+namespace aui {
+    /// Returns the application logger. Its default file is opened on first use.
+    API_AUI_CORE ALogger& logger();
+}
 
 /**
- * @brief A logger class.
+ * @brief A logger sends entries to its own set of sinks.
  * @ingroup core
  * @details
- * Logger is used for journaling application events like errors or some user actions.
- *
- * It provides some extra functions like logging to file and output formatting.
- *
- * It provides `std::cout`-like API.
- *
- * Example:
  * ```cpp
- * ALogger::info("MyApp") << "Hello world!";
- * ```
- * Possible output:
- * ```
- * [00:47:02][UI Thread][Logger][INFO]: Hello world!
- * ```
- *
- * It's convenient to define `LOG_TAG` variable for your class:
- * ```cpp
- * static constexpr auto LOG_TAG = "MyDownloader";
- * class MyDownloader {
- * public:
- *   void someAction() {
- *     ALogger::info(LOG_TAG) << "someAction() called";
- *   }
- *   void downloadFile(const AString& name) {
- *     ALogger::info(LOG_TAG) << "Downloading file: " << name;
- *   }
- * }
+ * static const ALogCategory LOG_TAG { "player.decoder" };
+ * aui::logger().info(LOG_TAG) << "Playing " << filename;
+ * ALogger audit {
+ *     _new<ALogger::FileSink>("audit.log"),
+ *     _new<ALogger::ConsoleSink>(),
+ * };
+ * audit.info(LOG_TAG, "Opened {}", filename);
  * ```
  */
 class API_AUI_CORE ALogger final {
 public:
-    /// Ordered from least to most verbose. FATAL logs a message without terminating the process.
-    enum Level {
-        OFF,
-        FATAL,
-        ERR,
-        WARN,
-        INFO,
-        DEBUG,
-        TRACE,
-    };
+    /// CRITICAL reports an error without terminating the process. OFF is a threshold only.
+    enum Level { INFO, WARN, ERR, DEBUG, TRACE, CRITICAL, OFF };
 
-    /**
-     * @brief Sets the most verbose level to emit for an exact, case-sensitive tag across all threads.
-     * @details Affects sinks, the log file and platform output. Overrides ALOG_DEBUG and ALOG_TRACE defaults.
-     * Set OFF to silence a tag entirely. For example, to keep only errors and fatal messages:
-     * ```cpp
-     * ALogger::setLogLevel("Performance", ALogger::ERR);
-     * ```
-     */
-    static void setLogLevel(AStringView tag, Level level);
-
-    /// Restores the default behaviour for this tag.
-    static void resetLogLevel(AStringView tag);
-
-    struct LogWriter {
-    private:
-        ALogger& mLogger;
-        Level mLevel;
-        AStringView mPrefix;
-        bool mEnabled;
-        struct Buffer {
-        private:
-            struct StackBuffer {
-                char buffer[2048];
-                char* currentIterator;
-            };
-            using HeapBuffer = AVector<char>;
-            std::variant<StackBuffer, HeapBuffer> mBuffer;
-
-            void switchToHeap() {
-                HeapBuffer h;
-                h.reserve(16384);
-                auto& stack = std::get<StackBuffer>(mBuffer);
-                h.insert(h.end(), stack.buffer, stack.currentIterator);
-                mBuffer = std::move(h);
-            }
-
-        public:
-            using value_type = char;
-
-            Buffer() noexcept : mBuffer({}) {
-                auto& sb = std::get<StackBuffer>(mBuffer);
-                sb.currentIterator = sb.buffer;
-            }
-            size_t write(const char* t, size_t s) {
-                if (std::holds_alternative<StackBuffer>(mBuffer)) {
-                    auto& stack = std::get<StackBuffer>(mBuffer);
-                    if (stack.currentIterator + s <= stack.buffer + sizeof(stack.buffer)) {
-                        std::memcpy(stack.currentIterator, t, s);
-                        stack.currentIterator += s;
-                        return s;
-                    }
-                    switchToHeap();
-                }
-                auto& h = std::get<HeapBuffer>(mBuffer);
-                h.insert(h.end(), t, t + s);
-                return s;
-            }
-            void write(char c) {
-                if (std::holds_alternative<StackBuffer>(mBuffer)) {
-                    auto& stack = std::get<StackBuffer>(mBuffer);
-                    if (stack.currentIterator + sizeof(c) <= stack.buffer + sizeof(stack.buffer)) {
-                        *stack.currentIterator = c;
-                        stack.currentIterator += 1;
-                        return;
-                    }
-                    switchToHeap();
-                }
-                std::get<HeapBuffer>(mBuffer).push_back(c);
-            }
-
-            void push_back(char c) {   // for std::back_inserter
-                write(c);
-            }
-
-            [[nodiscard]]
-            std::string_view str() const {
-                // assuming there's a null terminator
-                if (std::holds_alternative<StackBuffer>(mBuffer)) {
-                    auto& stack = std::get<StackBuffer>(mBuffer);
-                    return {
-                        stack.buffer, static_cast<std::string_view::size_type>(stack.currentIterator - stack.buffer) - 1
-                    };
-                }
-                auto& h = std::get<HeapBuffer>(mBuffer);
-                return { h.data(), h.size() - 1 };
-            }
-        };
-
-        struct LazyStreamBuf final : std::streambuf {
-        private:
-            Buffer& stackBuffer;
-
-        public:
-            std::ostream stream;
-            LazyStreamBuf(Buffer& stackBuffer) : stackBuffer(stackBuffer), stream(this) {}
-
-        protected:
-            std::streamsize xsputn(const char_type* s, std::streamsize n) override { return stackBuffer.write(s, n); }
-
-            int overflow(int_type __c) override {
-                stackBuffer.write(__c);
-                return 1;
-            }
-        };
-        AOptional<LazyStreamBuf> mStreamBuf;
-
-        Buffer mBuffer;
-
-        void writeTimestamp(const char* fmt, std::chrono::system_clock::time_point t) noexcept {
-            fmt::format_to(std::back_inserter(mBuffer), "{}", t);
+    /// The enum values preserve the original API order. Compare verbosity using rank().
+    [[nodiscard]] static constexpr int rank(Level level) noexcept {
+        switch (level) {
+            case OFF: return 0;
+            case CRITICAL: return 1;
+            case ERR: return 2;
+            case WARN: return 3;
+            case INFO: return 4;
+            case DEBUG: return 5;
+            case TRACE: return 6;
         }
-
-    public:
-        LogWriter(ALogger& logger, Level level, AStringView prefix, bool enabledByDefault = true)
-          : mLogger(logger), mLevel(level), mPrefix(prefix), mEnabled(isEnabled(prefix, level, enabledByDefault)) {}
-
-        explicit operator bool() const noexcept { return mEnabled; }
-
-        ~LogWriter() {
-            if (!mEnabled) {
-                return;
-            }
-            mBuffer.write(0);   // null terminator
-            auto s = mBuffer.str();
-            mLogger.log(mLevel, mPrefix, s);
-        }
-
-        template <typename T>
-        LogWriter& operator<<(const T& t) noexcept {
-            if (!mEnabled) {
-                return *this;
-            }
-            // avoid usage of std::ostream because it's expensive
-            if constexpr (std::is_constructible_v<std::string_view, T>) {
-                std::string_view stringView(t);
-                mBuffer.write(stringView.data(), stringView.size());
-            } else if constexpr (std::is_base_of_v<AString, T>) {
-                *this << t.toStdString();
-            } else if constexpr (std::is_base_of_v<std::exception, T> && !std::is_base_of_v<AException, T>) {
-                *this << "(" << AReflect::name(&t) << ") " << t.what();
-            } else if constexpr (std::is_same_v<std::chrono::seconds, T>) {
-                writeTimestamp("%D %T", std::chrono::system_clock::time_point(t));
-            } else if constexpr (std::is_same_v<std::chrono::minutes, T> || std::is_same_v<std::chrono::hours, T>) {
-                writeTimestamp("%D %R", std::chrono::system_clock::time_point(t));
-            } else {
-                if (!mStreamBuf) {
-                    mStreamBuf.emplace(mBuffer);
-                }
-                mStreamBuf->stream << t;
-            }
-            return *this;
-        }
-    };
-
-    /**
-     * @brief Constructor for an extra log file.
-     * @param filename file name
-     * @details
-     * For the global logger, use ALogger::info, ALogger::warn, etc...
-     */
-    ALogger(AString filename) { setLogFileImpl(std::move(filename)); }
-    ALogger();
-    ~ALogger();
-
-    static ALogger& global();
-
-    void setDebugMode(bool debug) { global().mDebug = debug; }
-    bool isDebug() { return global().mDebug; }
-
-    bool isTrace() { return global().mTrace; }
-
-    /**
-     * @brief Sets log file.
-     * @param path path to the log file.
-     * @details
-     * Log file is opened immediately in setLogFile.
-     *
-     * If you want to change the log file of ALogger::global(), consider using ALogger::setLogFileForGlobal instead.
-     * `ALogger::global().setLogFile(...)` expression would cause the default log file location to open and to close
-     * immediately, when opening a log file in the specified location, causing empty file and two `Log file:` entries.
-     */
-    void setLogFile(APath path) { setLogFileImpl(std::move(path)); }
-
-    /**
-     * @brief Sets log file for `ALogger::global()`.
-     * @param path path to the log file.
-     * See also: `ALogger::setLogFile`.
-     */
-    static void setLogFileForGlobal(APath path);
-
-    [[nodiscard]]
-    APath logFile() {
-        return mLogFile.valueOrException().path();
+        return 0;
     }
 
-    /**
-     * @brief A log entry passed to sinks.
-     */
+    struct Config {
+        AOptional<Level> level;
+        AVector<std::pair<AString, Level>> categories;
+    };
+
+    /// Views are valid only during the callback. Copy any text you retain.
     struct Entry {
         Level level;
         AStringView prefix;
         AStringView message;
+        std::chrono::system_clock::time_point timestamp;
+        AStringView threadName;
     };
 
-    using Filter = std::function<bool(const Entry&)>;
-
-    /**
-     * @brief Retains only matching entries before dispatch to any destination. Pass nullptr to clear.
-     * @details Called concurrently on logging threads after the tag check. The filter must not throw or log.
-     * ```cpp
-     * ALogger::global().setFilter([](const ALogger::Entry& entry) {
-     *     return entry.prefix != "Performance" || !entry.message.startsWith("Execution of a task took ");
-     * });
-     * ```
-     */
-    void setFilter(Filter filter);
-
-    /**
-     * @brief Destination of log entries, like a sink of spdlog.
-     * @details
-     * Sinks are called on the thread that logs, from any number of threads at once, so implementations must be
-     * thread-safe and quick.
-     */
+    /// Sinks may be called concurrently on different logging threads.
     class ISink {
     public:
         virtual ~ISink() = default;
-
         virtual void log(const Entry& entry) = 0;
-
-        /**
-         * @brief Writes out whatever the sink has buffered.
-         */
         virtual void flush() {}
     };
 
-    /**
-     * @brief Sink that calls a function, like callback_sink of spdlog.
-     */
     class CallbackSink final : public ISink {
     public:
         explicit CallbackSink(std::function<void(const Entry&)> callback) : mCallback(std::move(callback)) {}
-
         void log(const Entry& entry) override { mCallback(entry); }
 
     private:
         std::function<void(const Entry&)> mCallback;
     };
 
-    /**
-     * @brief Adds a sink that receives every log entry.
-     * @details
-     * Any number of sinks can coexist. Sinks are called before the entry is written to the log destinations of the
-     * logger itself.
-     *
-     * ```cpp
-     * auto sink = _new<ALogger::CallbackSink>([](const ALogger::Entry& entry) { ... });
-     * ALogger::global().addSink(sink);
-     * // ...
-     * ALogger::global().removeSink(sink);
-     * ```
-     */
-    void addSink(_<ISink> sink);
+    class API_AUI_CORE ConsoleSink final : public ISink {
+    public:
+        void log(const Entry& entry) override;
+        void flush() override;
+    };
 
-    /**
-     * @brief Removes the sink added by addSink. A call that has already started may still complete.
-     */
-    void removeSink(const _<ISink>& sink);
-
-    /**
-     * @brief Flushes all sinks.
-     */
-    void flush();
-
-    /**
-     * @brief Sets the single legacy callback, replacing the previous one set by this function (sinks added by addSink
-     * are not affected).
-     */
-    [[deprecated("use addSink with ALogger::CallbackSink instead")]]
-    void onLogged(std::function<void(const AString& prefix, const AString& message, Level level)> callback);
-
-    /**
-     * @brief Allows to perform some action (access safely) on log file (which is opened all over the execution process)
-     * @details
-     * Useful when sending log file to remote server.
-     *
-     * On Windows, for instance, doesn't allow to read the file when it's already opened.
-     */
-    template <aui::invocable Callable>
-    void doLogFileAccessSafe(Callable action) {
-        std::unique_lock lock(mLogSync);
-        ARaiiHelper opener = [&] {
-            if (!mLogFile)
-                return;
-            try {
-                mLogFile->open(true);
-            } catch (const AException& e) {
-                auto path = mLogFile->path();
-                mLogFile.reset();
-                lock.unlock();
-                log(WARN, "Logger") << fmt::format("Unable to reopen file {}: {}", path, e.getMessage());
-            }
+    class API_AUI_CORE FileSink final : public ISink {
+        struct DefaultFile {};
+    public:
+        struct Options {
+            bool truncate = false;
+            Level flushOn = TRACE;
+            /// Also flush on the first write after this interval. Zero disables the interval.
+            std::chrono::milliseconds flushInterval {};
         };
-        if (!mLogFile || !mLogFile->nativeHandle()) {
-            action();
-            return;
+
+        explicit FileSink(APath path);
+        explicit FileSink(DefaultFile);
+        FileSink(APath path, Options options);
+        ~FileSink() override;
+        void log(const Entry& entry) override;
+        void flush() override;
+        [[nodiscard]] APath path() const;
+
+    private:
+        friend class ALogger;
+        struct State;
+        std::unique_ptr<State> mState;
+        void access(const std::function<void()>& action);
+    };
+
+    /// Local loggers have no implicit outputs. Each listed sink receives all enabled levels.
+    explicit ALogger(std::initializer_list<_<ISink>> sinks = {});
+    ~ALogger();
+    ALogger(const ALogger&) = delete;
+    ALogger& operator=(const ALogger&) = delete;
+
+    /// Replace the programmatic level and category rules. The longest matching dotted name wins.
+    void configure(const Config& config);
+    /// Example: aui::logger().setLogLevel("aui.ui.task", ALogger::OFF);
+    void setLogLevel(AStringView tag, Level level);
+    void resetLogLevel(AStringView tag);
+    void setDebugMode(bool debug);
+    [[nodiscard]] bool isDebug() const { return isEnabled("", DEBUG); }
+    [[nodiscard]] bool isTrace() const { return isEnabled("", TRACE); }
+    [[nodiscard]] bool isEnabled(AStringView tag, Level level) const;
+    [[nodiscard]] bool isEnabled(const ALogCategory& tag, Level level) const;
+
+    using Filter = std::function<bool(const Entry&)>;
+    /// Runs after formatting, before all sinks. A false result or exception drops the entry.
+    void setFilter(Filter filter);
+    void addSink(_<ISink> sink, Level level = TRACE);
+    void setSinkLevel(const _<ISink>& sink, Level level);
+    /// A callback already in progress may still complete after removal.
+    void removeSink(const _<ISink>& sink);
+    void flush() noexcept;
+
+    [[deprecated("use addSink with ALogger::CallbackSink instead")]]
+    void onLogged(std::function<void(const AString&, const AString&, Level)> callback);
+
+    /// Replace the primary file without changing other outputs.
+    void setLogFile(APath path);
+    [[nodiscard]] APath logFile() const;
+    /// Temporarily close the primary file and reopen it in append mode, including on exceptions.
+    void doLogFileAccessSafe(const std::function<void()>& action);
+
+    class API_AUI_CORE LogWriter {
+    public:
+        LogWriter(const LogWriter&) = delete;
+        LogWriter& operator=(const LogWriter&) = delete;
+        ~LogWriter() noexcept;
+        explicit operator bool() const noexcept { return mEnabled; }
+
+        template<typename T>
+        LogWriter& operator<<(const T& value) noexcept {
+            if (!mEnabled) {
+                return *this;
+            }
+            try {
+                auto out = std::back_inserter(mBuffer);
+                if constexpr (std::is_constructible_v<std::string_view, const T&>) {
+                    const std::string_view text(value);
+                    if (!text.empty()) {
+                        mBuffer.append(text.begin(), text.end());
+                    }
+                } else if constexpr (std::is_base_of_v<std::exception, T> && !std::is_base_of_v<AException, T>) {
+                    *this << "(" << AReflect::name(&value) << ") " << value.what();
+                } else if constexpr (std::same_as<T, std::chrono::seconds> || std::same_as<T, std::chrono::minutes> ||
+                                     std::same_as<T, std::chrono::hours>) {
+                    fmt::format_to(out, "{}", std::chrono::system_clock::time_point(value));
+                } else if constexpr (fmt::is_formattable<T>::value) {
+                    fmt::format_to(out, "{}", value);
+                } else {
+                    fmt::format_to(out, "{}", fmt::streamed(value));
+                }
+            } catch (...) {
+                mEnabled = false;
+            }
+            return *this;
         }
 
-        mLogFile->close();
-        action();
+    private:
+        friend class ALogger;
+        LogWriter(ALogger& logger, Level level, AStringView tag);
+        LogWriter(ALogger& logger, Level level, const ALogCategory& tag);
+        void format(fmt::string_view pattern, fmt::format_args args) noexcept;
+
+        ALogger& mLogger;
+        Level mLevel;
+        bool mEnabled;
+        AString mOwnedTag;
+        AStringView mTag;
+        fmt::basic_memory_buffer<char, 256> mBuffer;
+    };
+
+    template<typename Tag>
+    LogWriter log(Level level, const Tag& tag) { return { *this, level, tag }; }
+
+#define AUI_LOG_METHOD(name, severity)                                                                          \
+    template<typename Tag>                                                                                      \
+    LogWriter name(const Tag& tag) { return log(severity, tag); }                                                \
+    template<typename Tag, typename... Args>                                                                    \
+    void name(const Tag& tag, fmt::format_string<Args...> pattern, Args&&... args) {                             \
+        auto writer = log(severity, tag);                                                                       \
+        if (writer) {                                                                                           \
+            writer.format(pattern.get(), fmt::make_format_args(args...));                                       \
+        }                                                                                                       \
     }
 
-    static LogWriter fatal(AStringView str) { return { global(), FATAL, str }; }
-    static LogWriter info(AStringView str) { return { global(), INFO, str }; }
-    static LogWriter warn(AStringView str) { return { global(), WARN, str }; }
-    static LogWriter err(AStringView str) { return { global(), ERR, str }; }
-    static LogWriter debug(AStringView str) { return { global(), DEBUG, str }; }
-    static LogWriter trace(AStringView str) { return { global(), TRACE, str }; }
-
-    /**
-     * @brief Writer a log entry with LogWriter helper.
-     * @param level level
-     * @param prefix prefix
-     */
-    LogWriter log(Level level, AStringView prefix) { return { *this, level, prefix }; }
+    AUI_LOG_METHOD(critical, CRITICAL)
+    AUI_LOG_METHOD(err, ERR)
+    AUI_LOG_METHOD(warn, WARN)
+    AUI_LOG_METHOD(info, INFO)
+    AUI_LOG_METHOD(debug, DEBUG)
+    AUI_LOG_METHOD(trace, TRACE)
+#undef AUI_LOG_METHOD
 
 private:
-    AOptional<AFileOutputStream> mLogFile;
-    AMutex mLogSync;
-    AMutexWrapper<std::vector<_<ISink>>> mSinks;
-    _<Filter> mFilter;   // guarded by mSinks
-    _<ISink> mLegacySink;   // guarded by mSinks
-
-    std::atomic_bool mDebug = AUI_DEBUG;
-    bool mTrace = isTraceImpl();
-
-    static bool isTraceImpl();
-    static bool isEnabled(AStringView tag, Level level, bool enabledByDefault);
-
-    void setLogFileImpl(AString path);
-
-    /**
-     * @brief Writes a log entry.
-     * @param level log level
-     * @param prefix prefix
-     * @param message log message. If empty, prefix used as a message
-     */
-    void log(Level level, AStringView prefix, AStringView message);
+    friend ALogger& aui::logger();
+    struct Global {};
+    explicit ALogger(Global);
+    struct State;
+    std::unique_ptr<State> mState;
+    void dispatch(Level level, AStringView tag, AStringView message) noexcept;
 };
+
+/**
+ * @brief A literal category with a cached level mask for the application logger.
+ * @ingroup core
+ * @details Use a static category at frequent log sites. Local loggers apply their own rules to its name.
+ */
+class ALogCategory {
+public:
+    template<std::size_t N>
+    consteval explicit ALogCategory(const char (&name)[N]) : mName(name, N - 1) {}
+
+    [[nodiscard]] constexpr AStringView name() const noexcept { return mName; }
+    [[nodiscard]] bool isEnabled(ALogger::Level level) const { return aui::logger().isEnabled(*this, level); }
+
+private:
+    friend class LogRules;
+    AStringView mName;
+    mutable std::atomic<std::uint64_t> mCache = 0;
+};
+
 namespace glm {
 template <glm::length_t L, typename T, glm::qualifier Q>
 inline std::ostream& operator<<(std::ostream& o, vec<L, T, Q> vec) {
@@ -459,11 +299,10 @@ struct fmt::formatter<glm::vec<L, T, Q>> {
 private:
 };
 
-#define AUI_LOG_IF_ENABLED(tag, level, enabledByDefault)                                         \
-    if (const auto& auiLogTag = (tag);                                                          \
-        auto auiLogWriter = ALogger::LogWriter(ALogger::global(), level, auiLogTag, enabledByDefault)) \
-    auiLogWriter
-#define ALOG_DEBUG(str) AUI_LOG_IF_ENABLED(str, ALogger::DEBUG, ALogger::global().isDebug())
-#define ALOG_TRACE(str) AUI_LOG_IF_ENABLED(str, ALogger::TRACE, ALogger::global().isTrace())
+#define AUI_LOG_IF_ENABLED(tag, level) \
+    if (const auto& auiLogTag = (tag); !::aui::logger().isEnabled(auiLogTag, level)) {} else \
+        ::aui::logger().log(level, auiLogTag)
+#define ALOG_DEBUG(str) AUI_LOG_IF_ENABLED(str, ::ALogger::DEBUG)
+#define ALOG_TRACE(str) AUI_LOG_IF_ENABLED(str, ::ALogger::TRACE)
 
 #include <AUI/Traits/strings.h>

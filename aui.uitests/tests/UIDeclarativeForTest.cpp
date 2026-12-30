@@ -10,6 +10,7 @@
  */
 
 #include <gmock/gmock.h>
+#include <AUI/Logging/ALogger.h>
 #include <range/v3/all.hpp>
 #include <AUI/View/AForEachUI.h>
 #include "AUI/UITest.h"
@@ -20,7 +21,7 @@
 #include "AUI/Layout/AAbsoluteLayout.h"
 #include "AUI/View/ASpacerFixed.h"
 
-static constexpr auto LOG_TAG = "UIDeclarativeForTest";
+static const ALogCategory LOG_TAG { "UIDeclarativeForTest" };
 
 // clang-format off
 
@@ -413,7 +414,7 @@ TEST_F(UIDeclarativeForTest, DynamicPerformance) {
               .withContents(
               AUI_DECLARATIVE_FOR(i, *state->items, AVerticalLayout) {
                   testObserver->onViewCreated(i); // HIDE
-                  ALogger::info("Test") << "Created view: " << i;
+                  aui::logger().info("Test") << "Created view: " << i;
                   return Label { i };
               } AUI_LET {
                   it->setKeyFunction([](const AString& k) {

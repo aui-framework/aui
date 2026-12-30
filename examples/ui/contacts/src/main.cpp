@@ -100,7 +100,7 @@ private:
                             }), AVerticalLayout) {
             auto firstContact = *ranges::begin(group);
             auto firstLetter = groupLetter(firstContact->displayName);
-            ALogger::info("Test") << "Computing view for group " << AString(1, firstLetter);
+            aui::logger().info("Test") << "Computing view for group " << AString(1, firstLetter);
             return Vertical {
                 Label { firstLetter } AUI_OVERRIDE_STYLE {
                                         Opacity(0.5f),
@@ -110,7 +110,7 @@ private:
                                       },
                 common_views::divider(),
                 AUI_DECLARATIVE_FOR(i, group, AVerticalLayout) {
-                    ALogger::info("Test") << "Computing view for item " << i->displayName;
+                    aui::logger().info("Test") << "Computing view for item " << i->displayName;
                     return contactPreview(i);
                 },
             };

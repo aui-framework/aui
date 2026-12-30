@@ -12,6 +12,8 @@
 #include "TextureFormatRecognition.h"
 #include <AUI/Logging/ALogger.h>
 
+static const ALogCategory LOG_TAG { "TextureFormatRecognition" };
+
 aui::gl::impl::TextureFormat aui::gl::impl::recognize(AImageView image) {
     TextureFormat r{};
     const auto comps = (image.format() & APixelFormat::COMPONENT_BITS);
@@ -35,12 +37,12 @@ aui::gl::impl::TextureFormat aui::gl::impl::recognize(AImageView image) {
 #elif defined(GL_BGRA)
             r.format = GL_BGRA;
 #else
-            ALogger::warn("TextureFormatRecognition") << "Unhandled components mask for BGRA: 0x" << std::hex << comps << " (defaulting to RGBA)";
+            aui::logger().warn(LOG_TAG, "Unhandled components mask for BGRA: {:#x} (defaulting to RGBA)", comps);
             r.format = GL_RGBA;
 #endif
             break;
         default:
-            ALogger::warn("TextureFormatRecognition") << "Unhandled components mask: 0x" << std::hex << comps << " (defaulting to RGBA)";
+            aui::logger().warn(LOG_TAG, "Unhandled components mask: {:#x} (defaulting to RGBA)", comps);
             r.format = GL_RGBA;
             break;
     }
@@ -66,7 +68,7 @@ aui::gl::impl::TextureFormat aui::gl::impl::recognize(AImageView image) {
                     break;
 #endif
                 default:
-                    ALogger::warn("TextureFormatRecognition") << "Unhandled internalFormat: 0x" << std::hex << comps << " (defaulting to RGBA8)";
+                    aui::logger().warn(LOG_TAG, "Unhandled internalFormat: {:#x} (defaulting to RGBA8)", comps);
                     r.internalformat = GL_RGBA8;
                     break;
             }
@@ -86,13 +88,13 @@ aui::gl::impl::TextureFormat aui::gl::impl::recognize(AImageView image) {
                     r.internalformat = GL_RGBA32F;
                     break;
                 default:
-                    ALogger::warn("TextureFormatRecognition") << "Unhandled internalFormat: 0x" << std::hex << comps << " (defaulting to RGBA32F)";
+                    aui::logger().warn(LOG_TAG, "Unhandled internalFormat: {:#x} (defaulting to RGBA32F)", comps);
                     r.internalformat = GL_RGBA32F;
                     break;
             }
             break;
         default:
-            ALogger::warn("TextureFormatRecognition") << "Unhandled type mask: 0x" << std::hex << type << " (defaulting to UBYTE RGBA8)";
+            aui::logger().warn(LOG_TAG, "Unhandled type mask: {:#x} (defaulting to UBYTE RGBA8)", type);
             r.type = GL_UNSIGNED_BYTE;
             r.internalformat = (comps == APixelFormat::R) ? GL_R8 : (comps == APixelFormat::RGB) ? GL_RGB8 : GL_RGBA8;
             break;

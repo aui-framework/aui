@@ -52,7 +52,7 @@ void logDurationIfNonZero(const char* phase, high_resolution_clock::time_point s
     if (durationMs == 0) {
         return;
     }
-    ALogger::info("ViewPropertiesView") << phase << " took " << durationMs << " ms";
+    aui::logger().info("ViewPropertiesView") << phase << " took " << durationMs << " ms";
 }
 }
 

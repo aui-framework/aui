@@ -23,7 +23,7 @@ AUI_ENTRY {
     window->setContents(Centered {
       Button {
         .content = Label { "Click me" },
-        .onClick = [] { ALogger::info("Test") << "Hello world!"; },
+        .onClick = [] { aui::logger().info("Test") << "Hello world!"; },
       },
     });
     window->show();

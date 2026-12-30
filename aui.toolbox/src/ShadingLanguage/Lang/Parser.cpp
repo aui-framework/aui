@@ -959,10 +959,10 @@ void Parser::reportError(const AString& message) {
     }
 
 
-    ALogger::err(":" + (lineNumber == -1 ? "<last line>" : AString::number(lineNumber)) + " " + message);
+    aui::logger().err(":" + (lineNumber == -1 ? "<last line>" : AString::number(lineNumber)) + " " + message);
     ++mErrorCount;
     if (mErrorCount > 10) {
-        ALogger::err("Too many errors, terminating");
+        aui::logger().err("Too many errors, terminating");
         throw Terminated{};
     }
 }
@@ -1179,7 +1179,7 @@ _<INode> Parser::parseImportStatement() {
         Parser p(l.performLexAnalysis(), mFileDir);
         return _new<ImportNode>(p.parseShader());
     } catch (const AIOException& e) {
-        ALogger::err("Parser") << "Unable to read " << filename << ": " << e;
+        aui::logger().err("Parser") << "Unable to read " << filename << ": " << e;
         reportUnexpectedErrorAndSkip("unable to read file, ignoring");
         throw;
     }

@@ -29,7 +29,7 @@
 namespace aui::remote {
 
 namespace {
-constexpr auto LOG_TAG = "ARemoteDebug";
+static const ALogCategory LOG_TAG { "ARemoteDebug" };
 
 _<AView> codeLabel(const std::string& code) {
     using namespace declarative;
@@ -143,14 +143,14 @@ void Pairing::store(const std::string& key) {
         try {
             mFile.chmod(0600);
         } catch (const AException& e) {
-            ALogger::warn(LOG_TAG) << "Unable to make the trusted keys file private: " << e;
+            aui::logger().warn(LOG_TAG) << "Unable to make the trusted keys file private: " << e;
         }
         std::ofstream out(mFile.toStdString(), std::ios::trunc);
         for (const auto& hash : hashes) {
             out << hash << '\n';
         }
     } catch (const AException& e) {
-        ALogger::warn(LOG_TAG) << "Unable to remember the paired client: " << e;
+        aui::logger().warn(LOG_TAG) << "Unable to remember the paired client: " << e;
     }
 }
 
@@ -172,7 +172,7 @@ AJson Pairing::begin() {
         mExpires = std::chrono::steady_clock::now() + CODE_LIFETIME;
         code = mCode;
     }
-    ALogger::info(LOG_TAG) << "An AUI debugger wants to attach. Pairing code: " << code;
+    aui::logger().info(LOG_TAG) << "An AUI debugger wants to attach. Pairing code: " << code;
     showOverlay(code);
     return AJson {
         { "pending", true },
@@ -218,7 +218,7 @@ AJson Pairing::confirm(const AString& code, const std::string& key) {
                                attemptsLeft);
     }
     hideOverlay();
-    ALogger::info(LOG_TAG) << "A client is paired";
+    aui::logger().info(LOG_TAG) << "A client is paired";
     const char* trust = "connection";
     switch (this->trust()) {
         case Trust::CONNECTION: break;

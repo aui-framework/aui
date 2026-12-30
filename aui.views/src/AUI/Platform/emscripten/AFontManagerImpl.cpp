@@ -27,7 +27,7 @@ AVector<AFontManager::FallbackCandidate> AFontManager::fallbackCandidates() {
     // they are tried in the file name order.
     const APath dir = "/usr/share/fonts";
     if (!dir.isDirectoryExists()) {
-        ALogger::warn("Font") << "No fallback fonts: nothing is preloaded to " << dir;
+        aui::logger().warn("Font") << "No fallback fonts: nothing is preloaded to " << dir;
         return {};
     }
     auto fonts = dir.listDir(AFileListFlags::REGULAR_FILES | AFileListFlags::RECURSIVE);

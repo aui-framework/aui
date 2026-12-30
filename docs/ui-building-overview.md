@@ -32,7 +32,7 @@ using robust styling and theming capabilities.
 ```cpp
 mOkButton = _new<AButton>("OK");
 connect(mOkButton->clicked, [] { 
-    ALogger::info("Example") << "The button was clicked";
+    aui::logger().info("Example") << "The button was clicked";
 });
 ```
 

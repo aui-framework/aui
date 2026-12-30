@@ -299,12 +299,12 @@ AVector<AnyToken> Lexer::performLexAnalysis() {
 }
 
 void Lexer::reportError(const AString& c) {
-    ALogger::err(c);
+    aui::logger().err(c);
     AString str = mTokenizer.readStringUntilUnescaped('\n');
     if (str.endsWith('\n')) {
         str.resize(str.length() - 1);
     }
-    ALogger::warn(str);
-    ALogger::warn("^");
-    ALogger::warn("");
+    aui::logger().warn(str);
+    aui::logger().warn("^");
+    aui::logger().warn("");
 }

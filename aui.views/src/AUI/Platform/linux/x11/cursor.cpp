@@ -39,7 +39,7 @@ public:
       : NativeCursorHandle([&]() -> Cursor {
           auto image = XcursorImageCreate(img.width(), img.height());
           if (image == nullptr) {
-              ALogger::err("XCursor") << "XcursorImageCreate failed";
+              aui::logger().err("XCursor") << "XcursorImageCreate failed";
               return None;
           }
           image->xhot = hotspot.x;

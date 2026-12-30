@@ -22,6 +22,8 @@
 #include <AUI/Util/ATokenizer.h>
 #include <AUI/Platform/ErrorToException.h>
 
+static const ALogCategory LOG_TAG { "AI18n" };
+
 AI18n::AI18n() {
     // TODO hardcoded
     mLangData["aui.cut"] = "Cut";
@@ -34,15 +36,17 @@ AI18n::AI18n() {
     } catch (...) {
         try {
             loadFromLang("en-US");
-            ALogger::warn("AI18n") << "User native language ({}) is not supported, using en-US"_format(userLanguage().toString());
+            aui::logger().warn(LOG_TAG, "User native language ({}) is not supported, using en-US",
+                               userLanguage().toString());
         } catch (...) {
             if (userLanguage().toString() == "en-US") {
-                ALogger::err("AI18n") << "US English (en-US) language file has not found! Please add at least en-US.lang file "
-                             "if you want to use AUI _i18n feature.";
+                aui::logger().err(LOG_TAG) << "US English (en-US) language file not found! "
+                                           "Please add at least en-US.lang to use the AUI _i18n feature.";
             } else {
-                ALogger::err("AI18n") << "Neither user native ({}) nor US English (en-US) language file have not found! Please"
-                             "add at least en-US.lang file if you want to use AUI _i18n feature."_as
-                             .format(userLanguage().toString());
+                aui::logger().err(LOG_TAG,
+                                  "Neither the native ({}) nor the US English (en-US) language file was found! "
+                                  "Please add at least en-US.lang to use the AUI _i18n feature.",
+                                  userLanguage().toString());
             }
         }
     }
