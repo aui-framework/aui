@@ -299,6 +299,22 @@ TEST_P(UIIme, PreeditEndDoesNotLosePendingReplacement) {
     EXPECT_EQ(mChanging, 1);
 }
 
+TEST_P(UIIme, EscapeCancelsActivePreeditWithoutLeavingEditor) {
+    preedit();
+    mView->onKeyDown(AInput::ESCAPE);
+    EXPECT_FALSE(mEditor->isComposing());
+    EXPECT_EQ(mWindow->getFocusedView(), mView);
+}
+
+TEST_P(UIIme, EscapeLeavesEditorAfterCompositionEnds) {
+    preedit();
+    ASSERT_TRUE(mConnection->commit("你好"));
+    // WM_IME_ENDCOMPOSITION follows the result even when the IME has already committed it.
+    mConnection->preedit({});
+    mView->onKeyDown(AInput::ESCAPE);
+    EXPECT_FALSE(mWindow->getFocusedView());
+}
+
 TEST_P(UIIme, CancelRestoresOriginalSelectionWithoutPublishingText) {
     mEditor->setSelection({ 4, 2 });
     preedit();

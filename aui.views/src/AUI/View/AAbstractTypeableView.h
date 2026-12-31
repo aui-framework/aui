@@ -57,7 +57,7 @@ public:
     ~AAbstractTypeableView() override = default;
 
     void onKeyDown(AInput::Key key) override {
-        if (key == AInput::ESCAPE && this->imeComposition()) {
+        if (key == AInput::ESCAPE && this->isComposing()) {
             this->cancelImeComposition();
             return;
         }
