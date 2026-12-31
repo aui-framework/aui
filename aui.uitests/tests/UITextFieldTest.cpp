@@ -167,6 +167,22 @@ TEST_F(UITextField, CtrlShiftLeftRight) {
             ;
 }
 
+TEST_F(UITextField, CtrlSpace) {
+    By::type<ATextField>()
+            .perform(click({0, 0}))
+            .perform(keyDownAndUp(AInput::LCONTROL + AInput::SPACE))
+            .perform(type("a"))
+            .check(text("ahello world!"));
+}
+
+TEST_F(UITextField, TypeNonAscii) {
+    By::type<ATextField>()
+            .perform(click({0, 0}))
+            .perform(keyDownAndUp(AInput::CMD_CTRL + AInput::A))
+            .perform(type("Привет! こんにちは"))
+            .check(text("Привет! こんにちは"));
+}
+
 namespace {
 enum class FieldHeight {
     /// Exactly AFontStyle::getTextBlockHeight().

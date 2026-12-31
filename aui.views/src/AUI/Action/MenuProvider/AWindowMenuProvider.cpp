@@ -60,6 +60,7 @@ class AMenuContainer : public AViewContainerBase {
         mSublistOnHoverDisplayDelay = _new<ATimer>(200ms);
 
         addAssName(".menu");
+        addAssName(".menu-background");
         setExpanding();
         setLayout(std::make_unique<AVerticalLayout>());
         for (auto& i : vector) {
@@ -93,7 +94,12 @@ class AMenuContainer : public AViewContainerBase {
                         });
 
                         auto onAction = i.onAction;
-                        connect(view->pressed, [onAction] { onAction(); });
+                        connect(view->pressed, [onAction] {
+                            AThread::current()->enqueue([onAction] {
+                                AMenu::close();
+                                onAction();
+                            });
+                        });
                     } else {
                         view->disable();
                     }

@@ -60,6 +60,33 @@ public:
 
     constexpr AChar(char32_t c): mValue(isValidUnicode(c) ? c : INVALID_CHAR) {}
 
+    /**
+     * @return whether `unit` is the first half of a UTF-16 surrogate pair.
+     */
+    [[nodiscard]]
+    static constexpr bool isHighSurrogate(char16_t unit) noexcept {
+        return unit >= 0xD800 && unit <= 0xDBFF;
+    }
+
+    /**
+     * @return whether `unit` is the second half of a UTF-16 surrogate pair.
+     */
+    [[nodiscard]]
+    static constexpr bool isLowSurrogate(char16_t unit) noexcept {
+        return unit >= 0xDC00 && unit <= 0xDFFF;
+    }
+
+    /**
+     * @brief Decodes a UTF-16 surrogate pair.
+     * @details `high` and `low` must satisfy `isHighSurrogate` and `isLowSurrogate`.
+     */
+    [[nodiscard]]
+    static constexpr AChar fromSurrogatePair(char16_t high, char16_t low) noexcept {
+        const auto highBits = static_cast<char32_t>(high) - 0xD800U;
+        const auto lowBits = static_cast<char32_t>(low) - 0xDC00U;
+        return AChar(static_cast<char32_t>(0x10000U + (highBits << 10U) + lowBits));
+    }
+
     [[nodiscard]]
     constexpr bool digit() const {
         return mValue >= '0' && mValue <= '9';
@@ -78,6 +105,22 @@ public:
     [[nodiscard]]
     constexpr bool isAscii() const {
         return mValue <= 0x7F;
+    }
+
+    /**
+     * @return whether this is a C0 control character (below U+0020) or DEL.
+     */
+    [[nodiscard]]
+    constexpr bool isAsciiControl() const noexcept {
+        return mValue < 0x20 || mValue == 0x7F;
+    }
+
+    /**
+     * @return number of UTF-16 code units that encode this character.
+     */
+    [[nodiscard]]
+    constexpr size_t utf16Length() const noexcept {
+        return mValue >= 0x10000 ? 2 : 1;
     }
 
     [[nodiscard]]

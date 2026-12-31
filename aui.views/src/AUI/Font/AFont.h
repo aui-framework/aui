@@ -218,11 +218,10 @@ public:
         float advance = 0;
         const bool hasKerning = isHasKerning();
         const float spaceWidth = getSpaceWidth(size);
+        // Use actual space advances, as walkString does; spaceWidth is only a failed-glyph fallback.
 
         for (Iterator i = begin; i != end; ++i) {
-            if (*i == U' ') {
-                advance += getSpaceWidth(size);
-            } else if (*i == U'\n') {
+            if (*i == U'\n') {
                 advance = 0;
                 prevLineAdvance = glm::max(prevLineAdvance, advance);
             } else {

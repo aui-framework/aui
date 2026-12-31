@@ -20,6 +20,10 @@
 #include <AUI/Util/AViewEntry.h>
 #include <stack>
 
+// Public inline ATextBase measurement also needs this specialization in shared-library consumers.
+template API_AUI_VIEWS void AWordWrappingEngine<>::performLayout(
+    const glm::ivec2& offset, const glm::ivec2& size, bool writePositions);
+
 AText::AText() {
     addView(mViewsContainer = _new<AViewContainer>());
 }

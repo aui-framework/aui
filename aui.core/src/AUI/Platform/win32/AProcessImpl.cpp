@@ -37,6 +37,25 @@
 #include <AUI/Platform/ErrorToException.h>
 #include <Shlwapi.h>
 
+AOptional<AString> AProcess::getEnvironmentVariable(AStringView name) {
+    const auto wideName = aui::win32::toWchar(name);
+    std::wstring value;
+    for (;;) {
+        SetLastError(ERROR_SUCCESS);
+        const auto length = GetEnvironmentVariableW(wideName.c_str(), value.data(), static_cast<DWORD>(value.size()));
+        if (length == 0) {
+            if (GetLastError() != ERROR_SUCCESS) {
+                return std::nullopt;
+            }
+            return AString {};
+        }
+        if (length < value.size()) {
+            return AString(reinterpret_cast<const char16_t*>(value.data()), length);
+        }
+        // The required size includes the terminator and can grow between calls.
+        value.resize(length);
+    }
+}
 
 void AProcess::executeAsAdministrator(const AString& applicationFile, const AString& args, const APath& workingDirectory) {
     auto fileU16 = aui::win32::toWchar(applicationFile);

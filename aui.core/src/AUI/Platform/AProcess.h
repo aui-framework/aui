@@ -21,6 +21,7 @@
 #include <AUI/Common/AMap.h>
 #include <AUI/Common/AObject.h>
 #include <AUI/Common/ASignal.h>
+#include <AUI/Common/AOptional.h>
 #include <AUI/IO/IInputStream.h>
 #include <AUI/IO/IOutputStream.h>
 #include <AUI/Thread/AFuture.h>
@@ -272,6 +273,12 @@ public:
      * @return data about this process.
      */
     static _<AProcess> self();
+
+    /**
+     * @brief Returns a copy of an environment variable of the calling process.
+     * @return The value (which may be empty), or std::nullopt if the variable is not set.
+     */
+    static AOptional<AString> getEnvironmentVariable(AStringView name);
 
     /**
      * @brief tempFileName file name which will be used as lock

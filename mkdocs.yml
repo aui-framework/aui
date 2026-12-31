@@ -134,6 +134,7 @@ nav:
     - 'Building a form': ui-forms.md
     - 'Lists, scrolling and tabs': ui-lists-and-containers.md
     - 'Input events': ui-input-events.md
+    - 'Text input and input methods': ui-text-input.md
     - 'Dialogs, menus and popups': ui-dialogs-and-menus.md
     - 'Custom views': ui-custom-views.md
     - 'Animations': ui-animations.md

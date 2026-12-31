@@ -71,6 +71,8 @@ Keyboard events go to the focused view and then bubble up through its parents. A
 - `onCharEntered(AChar)` - a character was typed, with layout, shift and input methods already applied. Use this
   for text.
 
+How compose keys, IMEs and emoji pickers deliver text is covered in [ui-text-input].
+
 <!-- aui:snippet examples/app/fractal/src/FractalView.cpp key_handling -->
 
 Keys are values of the `AInput::Key` enum. `AInput::isKeyDown(key)` polls the current state of a key anywhere in the

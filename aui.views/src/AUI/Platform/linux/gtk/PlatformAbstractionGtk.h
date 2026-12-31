@@ -47,6 +47,8 @@ public:
     PlatformAbstractionGtk();
     ~PlatformAbstractionGtk() override;
     void init() override;
+    _unique<AImeConnection::IServer> createImeConnection(
+        AWindow& window, const _<AImeConnection>& connection) override;
     _<ACursor::Custom> createCustomCursor(AImageView image, glm::ivec2 hotspot) override;
     void applyNativeCursor(const ACursor &cursor, AWindow *pWindow) override;
     void setClipboardText(const AString &text) override;

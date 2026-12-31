@@ -22,6 +22,17 @@
 #include <AUI/Util/ATokenizer.h>
 #include "AProcess.h"
 #include "AUI/IO/AFileOutputStream.h"
+#include <cstdlib>
+
+#if !AUI_PLATFORM_WIN
+AOptional<AString> AProcess::getEnvironmentVariable(AStringView name) {
+    // getenv needs a terminated string; a view does not have one
+    if (const auto* value = std::getenv(AString(name).c_str())) {
+        return AString(value);
+    }
+    return std::nullopt;
+}
+#endif
 
 _<AChildProcess>
 AProcess::create(AProcess::ProcessCreationInfo args) {

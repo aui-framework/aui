@@ -585,7 +585,7 @@ function(aui_common AUI_MODULE_NAME)
                             get_property(_tmp GLOBAL PROPERTY AUI_RESOLVED)
                             list (FIND _tmp ${V} _index)
                             if (${_index} EQUAL -1)
-                                if (V MATCHES "^((shell|user|kernel|advapi|ws2_|crypt|wldap|gdi|ole|opengl)32|winmm|dwmapi|msvcrt)\\.dll")
+                                if (V MATCHES "^((shell|user|kernel|advapi|ws2_|crypt|wldap|gdi|ole|opengl|imm)32|winmm|dwmapi|msvcrt)\\.dll")
                                     list(REMOVE_ITEM UNRESOLVED ${V})
                                 else()
                                     # clear cache entry

@@ -76,9 +76,13 @@ std::string toAccelerator(const AShortcut& shortcut) {
                 modifiers += "<Alt>";
                 break;
             default: {
-                auto name = AInput::getName(k);
-                // single letters are keysyms in lowercase; the rest (F5, Return, ...) are capitalized.
-                key = name.length() == 1 ? name.lowercase().toStdString() : name.toStdString();
+                if (k == AInput::UNKNOWN) {
+                    return {};
+                }
+                // Friendly AUI names (e.g. "SemiColon") are not GDK keysyms. Use GTK's canonical spelling instead.
+                if (const auto name = gdk_keyval_name(gdk_keyval_to_lower(AInput::toNative(k)))) {
+                    key = name;
+                }
                 break;
             }
         }

@@ -57,12 +57,30 @@ public:
     }
 
     void setEditable(bool isEditable) {
+        if (mIsEditable == isEditable) {
+            return;
+        }
+        cancelImeComposition();
         mIsEditable = isEditable;
+        refreshFocusedImeConnection();
+        redraw();
+    }
+
+    bool imeIsEditable() const noexcept override {
+        return mIsEditable;
     }
 
     void setPasswordMode(bool isPasswordField) {
+        if (mIsPasswordTextField == isPasswordField) {
+            return;
+        }
+        cancelImeComposition();
         mIsPasswordTextField = isPasswordField;
         setCopyable(!isPasswordField);
+        invalidateFont();
+        onCursorIndexChanged();
+        refreshFocusedImeConnection();
+        redraw();
     }
 
     [[nodiscard]]
@@ -95,6 +113,10 @@ protected:
 
     bool typeableInsert(size_t at, const AString& toInsert) override;
 
+    bool typeableReplace(Selection range, AStringView text) override;
+    ARect<int> imeCursorRect() override;
+    void onImeCompositionChanged() override;
+
     size_t typeableFind(AChar c, size_t startPos) override;
 
     size_t typeableReverseFind(AChar c, size_t startPos) override;
@@ -126,10 +148,15 @@ private:
     ATextLayoutHelper mTextLayoutHelper;
 
     void invalidateFont() override;
+    void refreshFocusedImeConnection();
 
     void updateTextAlignOffset();
 
+    size_t displayLength() const;
+
     int getPosByIndexAbsolute(size_t index);
+
+    glm::ivec2 getDisplayPosByIndex(size_t index);
 
     int getVerticalAlignmentOffset() noexcept;
 };

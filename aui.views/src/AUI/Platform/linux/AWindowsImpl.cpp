@@ -261,3 +261,7 @@ bool AWindow::captionPressed(const APointerPressedEvent& event) {
     }
     return false;
 }
+
+_unique<AImeConnection::IServer> AWindow::createImeServer(const _<AImeConnection>& connection) {
+    return IPlatformAbstraction::current().createImeConnection(*this, connection);
+}

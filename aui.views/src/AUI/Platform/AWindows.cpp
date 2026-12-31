@@ -123,7 +123,6 @@ AWindow::AWindow(PopupTag, AWindow& parent)
 void AWindow::doDrawWindow() {
     APerformanceSection s("AWindow::doDrawWindow");
     auto& renderer = mRenderingContext->renderer();
-    renderer.setWindow(this);
     render({ .clippingRects = { ARect<int> { .p1 = glm::ivec2(0), .p2 = getSize() } }, .render = renderer });
 }
 
@@ -245,7 +244,7 @@ void AWindow::redraw() {
             IPlatformAbstraction::current().windowAnnounceMinMaxSize(*this);
 #endif
         }
-        applyPendingLayoutRoots();
+        applyPendingLayout();
         // after both full and partial relayouts.
         updateDrawnWindowControlsInsets();
 
@@ -264,6 +263,10 @@ void AWindow::redraw() {
 #elif AUI_PLATFORM_MACOS
         mRedrawFlag = false;
 #endif
+
+        auto& renderer = mRenderingContext->renderer();
+        renderer.setWindow(this);
+        prepareFrame(renderer);
 
         doDrawWindow();
         emit postRender;
@@ -331,6 +334,7 @@ void AWindow::destroyNativeWindow() {
     if (std::exchange(mNativeDestroyed, true)) {
         return;
     }
+    closeImeConnection();
     // popups may be native windows hosted by ours, so they go first
     closeOverlappingSurfaces();
 #if AUI_PLATFORM_WIN
@@ -372,8 +376,7 @@ void AWindow::close() {
 }
 
 void AWindow::onFocusAcquired() {
-    mIsFocused = true;
-    AViewContainer::onFocusAcquired();
+    ASurface::onFocusAcquired();
 }
 
 void AWindow::onPointerMove(glm::vec2 pos, const APointerMoveEvent& event) {
@@ -410,7 +413,6 @@ bool AWindow::isCaptionAt(const glm::ivec2& pos) {
 }
 
 void AWindow::onFocusLost() {
-    mIsFocused = false;
     ASurface::onFocusLost();
     if (AMenu::isOpen()) {
         AMenu::close();

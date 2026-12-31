@@ -26,6 +26,7 @@ AAbstractTextField::AAbstractTextField() {
 }
 
 AAbstractTextField::~AAbstractTextField() {
+    cancelImeComposition();
 }
 
 bool AAbstractTextField::handlesNonMouseNavigation() {
@@ -52,7 +53,8 @@ void AAbstractTextField::render(ARenderContext ctx) {
     // ascender, see AFontStyle::getBaselineY.
     const int lineTop = baselineY - getFontStyle().getAscenderHeight() - getFontStyle().getDescenderHeight();
     const int lineHeight = getFontStyle().getTextBlockHeight() + 1;
-    if (hasSelection()) {
+    const bool composing = isComposing();
+    if (!composing && hasSelection()) {
         auto s = selection();
         auto beginPos = getPosByIndex(s.begin).x;
         auto endPos = getPosByIndex(s.end).x;
@@ -60,9 +62,17 @@ void AAbstractTextField::render(ARenderContext ctx) {
             { mPadding.left + beginPos, lineTop },
             { endPos - beginPos, lineHeight }));
     }
-    drawSelectionBeforeAndAfter(ctx.render, selectionRects, [&] {
-        doDrawString(ctx.render);
-    });
+    ImeDecorations decorations;
+    if (composing) {
+        appendImeDecorations(decorations, { 0, displayLength() }, getFontStyle(), lineHeight, [&](size_t index) {
+            return glm::ivec2 { getDisplayPosByIndex(index).x + mPadding.left, lineTop };
+        });
+    }
+    // a composition replaces the selection, so only one of them is drawn
+    const auto highlighted =
+        composing ? std::span<ARect<int>>(decorations.selected) : std::span<ARect<int>>(selectionRects);
+    drawSelectionBeforeAndAfter(ctx.render, highlighted, [&] { doDrawString(ctx.render); });
+    drawImeUnderlines(ctx.render, decorations, textColor());
     if (!mIsEditable) {
         return;
     }
@@ -83,9 +93,11 @@ void AAbstractTextField::doDrawString(IRenderer& render) {
 
 
 void AAbstractTextField::setText(const AString& t) {
+    cancelImeComposition();
     mHorizontalScroll = 0;
     auto utf32t = t.encode(AStringEncoding::UTF32);
     mContents = {reinterpret_cast<const char32_t*>(utf32t.data()), utf32t.size() / sizeof(char32_t)};
+    invalidateFont();
     if (t.empty()) {
         clearSelection();
     }
@@ -93,7 +105,6 @@ void AAbstractTextField::setText(const AString& t) {
     mCursorIndex = utf32t.size() / sizeof(char32_t);
     onCursorIndexChanged();
     updateCursorBlinking();
-    invalidateFont();
     emit textChanged(t);
 }
 
@@ -104,9 +115,19 @@ void AAbstractTextField::setSuffix(const AString& s) {
 
 std::u32string AAbstractTextField::getDisplayText() {
     if (mIsPasswordTextField) {
-        return std::u32string(mContents.length(), U'•');
+        return std::u32string(displayLength(), U'•');
     }
-    return mContents;
+    return imeDisplayText(mContents);
+}
+
+size_t AAbstractTextField::displayLength() const {
+    auto result = mContents.length();
+    if (isComposing()) {
+        const auto& composition = *imeComposition();
+        result -= composition.replacement.end - composition.replacement.begin;
+        result += composition.preedit.text.length();
+    }
+    return result;
 }
 
 void AAbstractTextField::cursorSelectableRedraw() {
@@ -140,6 +161,34 @@ bool AAbstractTextField::typeableInsert(size_t at, const AString& toInsert) {
     return true;
 }
 
+bool AAbstractTextField::typeableReplace(Selection range, AStringView text) {
+    if (!mIsEditable) {
+        return false;
+    }
+    auto candidate = mContents;
+    const auto characters = text.utf8();
+    candidate.replace(candidate.begin() + range.begin, candidate.begin() + range.end,
+                      characters.begin(), characters.end());
+    if (!isValidText(candidate)) {
+        return false;
+    }
+    mContents.swap(candidate);
+    return true;
+}
+
+void AAbstractTextField::onImeCompositionChanged() {
+    invalidateFont();
+    onCursorIndexChanged();
+    redraw();
+}
+
+ARect<int> AAbstractTextField::imeCursorRect() {
+    const int top = getVerticalAlignmentOffset() - getFontStyle().getAscenderHeight() -
+                    getFontStyle().getDescenderHeight();
+    return ARect<int>::fromTopLeftPositionAndSize(
+        { mAbsoluteCursorPos + mPadding.left, top }, { 1, getFontStyle().getTextBlockHeight() + 1 });
+}
+
 bool AAbstractTextField::typeableInsert(size_t at, AChar toInsert) {
     if (!mIsEditable) {
         return false;
@@ -166,6 +215,7 @@ size_t AAbstractTextField::length() const {
 
 void AAbstractTextField::invalidateFont() {
     mPrerenderedString = nullptr;
+    mTextLayoutHelper = {};
 }
 
 void AAbstractTextField::onCharEntered(AChar c) {
@@ -213,6 +263,7 @@ void AAbstractTextField::prerenderStringIfNeeded(IRenderer& render) {
         } else {
             mTextLayoutHelper = {};
         }
+        onCursorIndexChanged();
     }
 }
 
@@ -226,7 +277,7 @@ void AAbstractTextField::updateTextAlignOffset() {
             break;
     }
 
-    auto w = getPosByIndexAbsolute(getDisplayText().length());
+    auto w = getPosByIndexAbsolute(displayLength());
     if (w >= getContentWidth()) {
         mTextAlignOffset = 0; // unbreak the scroll
         return;
@@ -269,6 +320,10 @@ unsigned AAbstractTextField::cursorIndexByPos(glm::ivec2 pos) {
 }
 
 glm::ivec2 AAbstractTextField::getPosByIndex(size_t index) {
+    return getDisplayPosByIndex(imeDisplayIndex(index));
+}
+
+glm::ivec2 AAbstractTextField::getDisplayPosByIndex(size_t index) {
     int x = getPosByIndexAbsolute(index);
     return { -mHorizontalScroll + x + mTextAlignOffset, 0 };
 }
@@ -283,7 +338,11 @@ int AAbstractTextField::getPosByIndexAbsolute(size_t index) {
 
 void AAbstractTextField::onCursorIndexChanged() {
     updateTextAlignOffset();
-    auto absoluteCursorPos = getPosByIndex(mCursorIndex).x;
+    // A resize can shrink the scroll range; clamp it before applying the caret's right-edge pixel correction.
+    const auto maxScroll = glm::max(
+        getPosByIndexAbsolute(displayLength()) + mTextAlignOffset - getContentWidth(), 0);
+    mHorizontalScroll = glm::clamp(mHorizontalScroll, 0, maxScroll);
+    auto absoluteCursorPos = getDisplayPosByIndex(imeCursorIndex()).x;
 
     if (absoluteCursorPos < 0)
     {
@@ -294,15 +353,19 @@ void AAbstractTextField::onCursorIndexChanged() {
     {
         mHorizontalScroll += absoluteCursorPos - this->getContentWidth();
         absoluteCursorPos = this->getContentWidth() - 1 /* -1 for cursor width */;
-    } else if (hasSelection() && selection().end == mCursorIndex) {
+    } else if (!isComposing() && hasSelection() && selection().end == mCursorIndex) {
         // apply -1 offset to cursor if cursor stays at the end of selection so it covers selection.
         absoluteCursorPos -= 1;
     }
     mAbsoluteCursorPos = absoluteCursorPos;
-    auto horizontalScroll = glm::clamp(mHorizontalScroll, 0, glm::max(int(getPosByIndex(getText().length()).x - this->getContentWidth()) + mHorizontalScroll, 0));
-    if (horizontalScroll != mHorizontalScroll) {
-        mAbsoluteCursorPos = mHorizontalScroll - horizontalScroll;
-        mHorizontalScroll = horizontalScroll;
+}
+
+void AAbstractTextField::refreshFocusedImeConnection() {
+    if (!hasFocus()) {
+        return;
+    }
+    if (auto window = getWindow()) {
+        window->refreshImeConnection();
     }
 }
 
