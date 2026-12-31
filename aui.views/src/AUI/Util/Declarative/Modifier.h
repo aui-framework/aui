@@ -52,10 +52,20 @@ struct Clickable;
 class Modifier {
 public:
     using Element = std::function<void(AView&)>;
-    using IndicationFactory = std::function<std::unique_ptr<aui::Indication>(AView&, std::unique_ptr<aui::Indication>)>;
 
-    /** Mount a visual effect on each view. The factory can reuse its previous instance on modifier updates. */
-    API_AUI_VIEWS Modifier& indication(IndicationFactory factory);
+    /** Mount Effect(view, config) per view. Return true from an optional update(config) to keep the instance. */
+    template <class Effect, class Config>
+    Modifier& indication(Config config) {
+        using Instance = AUnique<aui::Indication>;
+        return setIndicationFactory([config = std::move(config)](AView& view, auto previous) -> Instance {
+            if constexpr (requires(Effect& effect) { effect.update(config); }) {
+                if (auto effect = _cast<Effect>(previous); effect && effect->update(config)) {
+                    return previous;
+                }
+            }
+            return std::make_unique<Effect>(view, config);
+        });
+    }
 
     [[nodiscard]] bool clickable() const noexcept { return mData && mData->clickable; }
 
@@ -204,6 +214,9 @@ private:
     friend class aui::detail::InteractionBinding;
     friend API_AUI_VIEWS Modifier operator|(Modifier modifier, Clickable clickable);
 
+    friend struct aui::detail::InteractionOptions;
+    using IndicationFactory = std::function<AUnique<aui::Indication>(AView&, AUnique<aui::Indication>)>;
+    API_AUI_VIEWS Modifier& setIndicationFactory(IndicationFactory factory);
     aui::detail::InteractionOptions& writableInteractions();
     API_AUI_VIEWS void appendInteractions(const Modifier& suffix);
 

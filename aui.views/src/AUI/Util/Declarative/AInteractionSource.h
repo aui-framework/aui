@@ -56,7 +56,10 @@ namespace aui {
 class Indication {
 public:
     virtual ~Indication() = default;
+    /** An explicit source lets a passive surface observe a separate touch target. */
+    [[nodiscard]] virtual _<AInteractionSource> interactionSource() const { return nullptr; }
     virtual void onInteraction(const Interaction& event) = 0;
+    /** Properties read here automatically request a repaint when they change. */
     virtual void draw(IRenderer& render, glm::vec2 size) const = 0;
 };
 }   // namespace aui

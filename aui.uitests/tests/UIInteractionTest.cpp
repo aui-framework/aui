@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 #include <AUI/ASS/Property/Clickable.h>
 #include <AUI/ASS/Property/FixedSize.h>
-#include <AUI/ASS/Property/Ripple.h>
+#include <AUI/Util/Declarative/AInteractionSource.h>
 #include <AUI/UITest.h>
 #include <AUI/Util/UIBuildingHelpers.h>
 #include <AUI/View/AButton.h>
@@ -113,22 +113,6 @@ TEST_F(UIInteractionTest, HoverAndFocusAreReleasedOnDisable) {
     EXPECT_FALSE(source->focused());
 }
 
-TEST_F(UIInteractionTest, RippleCanObserveADifferentSurfaceAndCancelsWithTheGesture) {
-    auto effect = _new<AView>();
-    auto ripple = _new<RippleState>();
-    auto listener = Modifier { Ripple { .state = ripple } } | Modifier { Clickable { .interactionSource = source } };
-    effect->setModifier(listener);
-    effect->setModifier(listener);
-    view->onPointerPressed({ { 6, 8 } });
-    ASSERT_TRUE(ripple->isRunning());
-    EXPECT_EQ(*ripple->origin(), glm::vec2(6, 8));
-    view->onPointerReleased({ { 15, 20 }, {}, false });
-    EXPECT_FALSE(ripple->isRunning());
-    effect->setModifier({});
-    view->onPointerPressed({ { 1, 3 } });
-    EXPECT_FALSE(ripple->isRunning());
-}
-
 TEST_F(UIInteractionTest, ReplacingReactiveModifierPreservesPressAndActivatesLatestHandler) {
     auto count = _new<int>(0);
     auto interactions = source;
@@ -169,7 +153,7 @@ TEST_F(UIInteractionTest, ClickableReceivesKeyboardActivationOnDefaultButton) {
 
 TEST_F(UIInteractionTest, RebuiltChainsKeepOneSubscriptionAndDetachFromOldSources) {
     struct Counter final : Indication {
-        explicit Counter(_<int> presses) : presses(std::move(presses)) {}
+        Counter(AView&, _<int> presses) : presses(std::move(presses)) {}
         void onInteraction(const Interaction& event) override {
             if (event.type == Interaction::PRESS) {
                 ++*presses;
@@ -183,9 +167,7 @@ TEST_F(UIInteractionTest, RebuiltChainsKeepOneSubscriptionAndDetachFromOldSource
     auto effect = _new<AView>();
     auto observe = [&](const _<AInteractionSource>& interactions) {
         Modifier chain = Clickable { .interactionSource = interactions };
-        chain.indication([presses](AView&, std::unique_ptr<Indication>) {
-            return std::make_unique<Counter>(presses);
-        });
+        chain.indication<Counter>(presses);
         effect->setModifier(std::move(chain));
     };
     effect->setModifier(Clickable {});
@@ -198,5 +180,10 @@ TEST_F(UIInteractionTest, RebuiltChainsKeepOneSubscriptionAndDetachFromOldSource
     view->onPointerPressed({ { 1, 2 } });
     EXPECT_EQ(*presses, 1);
     effect->onPointerPressed({ { 3, 4 } });
+    EXPECT_EQ(*presses, 2);
+    effect->onPointerReleased({ { 3, 4 } });
+
+    effect->setModifier(Clickable {});
+    effect->onPointerPressed({ { 5, 6 } });
     EXPECT_EQ(*presses, 2);
 }

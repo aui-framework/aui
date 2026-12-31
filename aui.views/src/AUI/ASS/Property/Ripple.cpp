@@ -90,13 +90,7 @@ private:
 };
 
 Modifier operator|(Modifier modifier, Ripple ripple) {
-    modifier.indication([ripple = std::move(ripple)](AView& view, std::unique_ptr<aui::Indication> previous)
-                            -> std::unique_ptr<aui::Indication> {
-        if (auto effect = dynamic_cast<RippleIndication*>(previous.get()); effect && effect->update(ripple)) {
-            return previous;
-        }
-        return std::make_unique<RippleIndication>(view, ripple);
-    });
+    modifier.indication<RippleIndication>(std::move(ripple));
     return modifier;
 }
 

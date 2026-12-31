@@ -31,7 +31,7 @@ void Modifier::appendInteractions(const Modifier& suffix) {
     }
 }
 
-Modifier& Modifier::indication(IndicationFactory factory) {
+Modifier& Modifier::setIndicationFactory(IndicationFactory factory) {
     writableInteractions().indication = std::move(factory);
     return *this;
 }
@@ -97,16 +97,19 @@ void InteractionBinding::update(AView& view, const ass::Modifier& modifier) {
     } else if (!mOptions->clickable.onClick) {
         mClick = nullptr;
     }
+    auto previousSource = mIndication ? mIndication->interactionSource() : nullptr;
     mIndication = mOptions->indication ? mOptions->indication(view, std::move(mIndication)) : nullptr;
-    if (changedSource || !mIndication) {
+    auto indicationSource = mIndication ? mIndication->interactionSource() : nullptr;
+    if (changedSource || previousSource != indicationSource || !mIndication) {
         mEvents = nullptr;
     }
-    if (mIndication && source && !mEvents.value) {
-        mEvents = connect(source->interaction, [this](const Interaction& event) {
+    const auto& events = indicationSource ? indicationSource : source;
+    if (mIndication && events && !mEvents.value) {
+        mEvents = connect(events->interaction, [this](const Interaction& event) {
             mIndication->onInteraction(event);
         });
     }
-    if (!observe) {
+    if (!observe || (indicationSource && !source)) {
         return;
     }
     if (!mObservingView) {
@@ -123,7 +126,7 @@ void InteractionBinding::update(AView& view, const ass::Modifier& modifier) {
 void InteractionBinding::dispatch(Interaction event) {
     if (auto source = mOptions->clickable.interactionSource) {
         source->publish(event);
-    } else if (mIndication) {
+    } else if (mIndication && !mEvents.value) {
         // The private path has a single consumer. No source or subscriptions are required.
         mIndication->onInteraction(event);
     }
@@ -142,7 +145,7 @@ void InteractionBinding::focus(bool value) {
 }
 
 void InteractionBinding::press(APointerIndex pointer, glm::vec2 position) {
-    if (!mIndication && !mOptions->clickable.interactionSource) {
+    if ((!mIndication || mEvents.value) && !mOptions->clickable.interactionSource) {
         return;
     }
     Interaction event { Interaction::PRESS, pointer, position };
