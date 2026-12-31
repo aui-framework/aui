@@ -304,3 +304,15 @@ install(DIRECTORY examples/
         DESTINATION examples)
 
 enable_testing()
+
+# Conan builds exclude Tests. Instantiate co_await on the target compiler even when cross-compiling.
+if (AUI_CHECK_COROUTINES)
+    if (CMAKE_CROSSCOMPILING)
+        add_library(aui.check.coroutines OBJECT aui.core/ci/CoroutineCheck.cpp)
+    else()
+        add_executable(aui.check.coroutines aui.core/ci/CoroutineCheck.cpp)
+        add_test(NAME aui.check.coroutines COMMAND aui.check.coroutines)
+    endif()
+    target_link_libraries(aui.check.coroutines PRIVATE aui::core)
+    target_compile_features(aui.check.coroutines PRIVATE cxx_std_20)
+endif()

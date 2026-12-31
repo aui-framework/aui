@@ -184,7 +184,7 @@ jobs:
       - name: CMake Configure
         run: |
           cmake --list-presets
-          cmake --preset ${{ matrix.cmake-preset }}
+          cmake --preset ${{ matrix.cmake-preset }} -DAUI_CHECK_COROUTINES=ON
 
       - name: Build
         run: |
@@ -358,7 +358,7 @@ jobs:
       - name: CMake Configure
         run: |
           cmake --list-presets
-          cmake --preset ${{ matrix.cmake-preset }}
+          cmake --preset ${{ matrix.cmake-preset }} -DAUI_CHECK_COROUTINES=ON
 
       - name: Build
         run: |
@@ -463,7 +463,7 @@ jobs:
       - name: CMake Configure (iOS)
         run: |
           cmake --list-presets
-          cmake --preset ${{ matrix.cmake-preset }}
+          cmake --preset ${{ matrix.cmake-preset }} -DAUI_CHECK_COROUTINES=ON
 
       - name: Build (iOS)
         run: |
@@ -572,7 +572,7 @@ jobs:
       - name: CMake Configure (Android)
         run: |
           cmake --list-presets
-          cmake --preset ${{ matrix.cmake-preset }}
+          cmake --preset ${{ matrix.cmake-preset }} -DAUI_CHECK_COROUTINES=ON
 
       - name: Build (Android)
         run: |
