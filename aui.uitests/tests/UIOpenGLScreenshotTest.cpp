@@ -11,9 +11,7 @@
 
 #include <gmock/gmock.h>
 #include "AUI/UITest.h"
-#include "AUI/GL/OpenGLRenderer.h"
 #include "AUI/Image/AImage.h"
-#include "AUI/Platform/OpenGLRenderingContext.h"
 #include "AUI/Util/UIBuildingHelpers.h"
 
 using namespace ass;
@@ -42,7 +40,7 @@ testing::AssertionResult isNear(glm::u8vec4 actual, glm::u8vec4 expected, int to
 }   // namespace
 
 /**
- * Screenshots of a real OpenGL window. Opens a real window on the user's desktop, so it's opt-in.
+ * Screenshots of a real window drawn by regfx on OpenGL. Opens a real window on the user's desktop, so it's opt-in.
  */
 class UIOpenGLScreenshotTest : public testing::Test {
 protected:
@@ -55,7 +53,7 @@ protected:
         mPreviousOptions = ARenderingContextOptions::get();
         ARenderingContextOptions::set({
           .initializationOrder {
-            ARenderingContextOptions::OpenGL {},
+            ARenderingContextOptions::Regfx { .api = ARenderingContextOptions::Regfx::Api::OPENGL },
           },
           .flags = ARenderContextFlags::NO_SMOOTH | ARenderContextFlags::NO_VSYNC,
         });
@@ -68,9 +66,9 @@ protected:
             TearDown();
             GTEST_SKIP() << "GPU is not available: " << e.getMessage();
         }
-        if (!dynamic_cast<OpenGLRenderer*>(&mWindow->getRenderingContext()->renderer())) {
+        if (!mWindow->getRenderingContext()->rendererName().startsWith("regfx")) {
             TearDown();
-            GTEST_SKIP() << "OpenGL renderer was not selected";
+            GTEST_SKIP() << "regfx was not selected";
         }
     }
 
@@ -100,7 +98,7 @@ TEST_F(UIOpenGLScreenshotTest, HasWindowResolutionAndContent) {
     auto image = mWindow->getRenderingContext()->makeScreenshot();
     ASSERT_FALSE(image.buffer().empty());
 
-    // the offscreen framebuffer is supersampled; the screenshot must be taken at the window's resolution.
+    // the screenshot must be taken at the window's resolution.
     EXPECT_EQ(glm::ivec2(image.size()), mWindow->getSize());
 
     // the window keeps a margin around its contents; sample well inside of them.

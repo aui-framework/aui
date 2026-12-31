@@ -12,21 +12,31 @@
 #pragma once
 
 #include <AUI/View/AView.h>
-#include <AUI/GL/Program.h>
-#include <AUI/GL/Texture2D.h>
+#include <AUI/Common/AOptional.h>
+#include <AUI/GL/gl.h>
 
 class FractalView : public AView {
 private:
-    gl::Program mShader;
-    _<gl::Texture2D> mTexture;
+    // raw OpenGL objects, made on the first draw
+    GLuint mProgram = 0;
+    GLuint mTexture = 0;
+    GLuint mVertexArray = 0;
+    GLuint mVertexBuffer = 0;
+    GLint mUniformTr = -1;
+    GLint mUniformRatio = -1;
+    GLint mUniformIterations = -1;
+    GLint mUniformTransform = -1;
     glm::mat4 mTransform;
 
     float mAspectRatio;
+    unsigned mIterations = 100;
 
     void handleMatrixUpdated();
+    void initGl();
 
 public:
     FractalView();
+    ~FractalView() override;
     void render(ARenderContext context) override;
 
     void reset();
@@ -40,10 +50,6 @@ public:
     void onScroll(const AScrollEvent& event) override;
 
     void onLayout(glm::ivec2 size) override;
-
-    gl::Program& getShader() { return mShader; }
-
-    const _<gl::Texture2D>& getTexture() const { return mTexture; }
 
     glm::dvec2 getPlotPosition() const;
     double getPlotScale() const;

@@ -20,11 +20,11 @@ public:
     explicit TestEntry(glm::ivec2 size, bool forcesNextLine = false)
         : mSize(size), mForcesNextLine(forcesNextLine) {}
 
-    glm::ivec2 getSize() override {
+    glm::vec2 getSize() override {
         return mSize;
     }
 
-    void setPosition(glm::ivec2 position) override {
+    void setPosition(glm::vec2 position) override {
         mLastPosition = position;
         ++mSetPositionCalls;
     }
@@ -41,7 +41,7 @@ public:
 private:
     glm::ivec2 mSize;
     bool mForcesNextLine = false;
-    glm::ivec2 mLastPosition = {};
+    glm::vec2 mLastPosition = {};
     int mSetPositionCalls = 0;
 };
 

@@ -44,9 +44,9 @@ namespace ass {
             Property(const TransformOffset& info) : mInfo(info) {}
             void renderFor(AView* view, const ARenderContext& ctx) override;
 
-            PropertySlot getPropertySlot() const override;
+            void applyTransform(glm::mat4& transform, glm::ivec2 viewSize) const override;
 
-            void updateInvalidPixelRect(ARect<int>& invalidRect) const override;
+            PropertySlot getPropertySlot() const override;
 
             [[nodiscard]]
             const auto& value() const noexcept {

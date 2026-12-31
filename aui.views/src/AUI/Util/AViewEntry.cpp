@@ -15,7 +15,7 @@
 
 #include "AViewEntry.h"
 
-glm::ivec2 AViewEntry::getSize() {
+glm::vec2 AViewEntry::getSize() {
     if (!(mView->getVisibility() & Visibility::FLAG_CONSUME_SPACE)) {
         return {0, 0};
     }
@@ -26,10 +26,10 @@ glm::ivec2 AViewEntry::getSize() {
         measured.y + mView->getMargin().vertical() };
 }
 
-void AViewEntry::setPosition(glm::ivec2 position) {
+void AViewEntry::setPosition(glm::vec2 position) {
     Entry::setPosition(position);
-    auto s = getSize();
-    mView->layout(position + glm::ivec2{mView->getMargin().left, mView->getMargin().top},
+    const glm::ivec2 s(getSize());
+    mView->layout(glm::ivec2(glm::round(position)) + glm::ivec2{mView->getMargin().left, mView->getMargin().top},
                   s - mView->getMargin().occupiedSize());
 
 }

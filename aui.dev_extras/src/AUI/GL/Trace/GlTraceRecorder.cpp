@@ -13,10 +13,22 @@
 #include <cmath>
 #include <fmt/format.h>
 #include <AUI/IO/AFileOutputStream.h>
+#include <AUI/Logging/ALogger.h>
 #include <AUI/Util/kAUI.h>
+
+static const ALogCategory LOG_TAG { "gntrace" };
 
 namespace aui::gntrace::detail {
 bool gCapturing = false;
+
+void failCapture(AStringView what, const AException& e) {
+    auto c = capture();
+    if (!c || !c->failure.empty()) {
+        return;   // not capturing, or the failure is reported already
+    }
+    c->failure = "gntrace: failed to {}: {}"_format(what, e.getMessage());
+    aui::logger().err(LOG_TAG) << c->failure << "; the capture is aborted, the trace will not be written";
+}
 }
 
 using namespace aui::gntrace;
@@ -101,10 +113,18 @@ AString& detail::sectionText(Section section) {
 
 AString detail::blob(AByteBufferView data) {
     auto c = capture();
-    auto path = "blobs/{:04}.bin"_format(c->blobs++);
-    (c->options.directory / "blobs").makeDirs();
-    AFileOutputStream(c->options.directory / AString(path)).write(data.data(), data.size());
-    return "blob(\"{}\")"_format(path);
+    if (!c->failure.empty()) {
+        return "nullptr";   // the capture is aborted already: endFrame will not write it
+    }
+    try {
+        auto path = "blobs/{:04}.bin"_format(c->blobs++);
+        (c->options.directory / "blobs").makeDirs();
+        AFileOutputStream(c->options.directory / AString(path)).write(data.data(), data.size());
+        return "blob(\"{}\")"_format(path);
+    } catch (const AException& e) {
+        failCapture("write a blob", e);
+        return "nullptr";
+    }
 }
 
 // Call -----------------------------------------------------------------------------------------------------------------
@@ -140,8 +160,40 @@ void detail::checkApplicationError() {
     capture()->errors++;
 }
 
-Call::Call(AStringView function) : mFunction(function) {
+Call::Call(AStringView function) : mFunction(function), mStart(Clock::now()), mRecordStart(mStart) {
     checkApplicationError();
+}
+
+// timeline -------------------------------------------------------------------------------------------------------------
+
+Clock::duration detail::applicationTime(Clock::time_point now) {
+    auto c = capture();
+    return now - c->frameStart - c->overhead;
+}
+
+AString detail::timelineMark(Clock::duration at) {
+    return "@ {:.3f} ms"_format(std::chrono::duration<double, std::milli>(at).count());
+}
+
+detail::OverheadScope::~OverheadScope() {
+    if (auto c = capture()) {
+        c->overhead += Clock::now() - mStart;
+    }
+}
+
+Call& Call::at(Clock::time_point start) {
+    mStart = start;
+    return *this;
+}
+
+Call& Call::took(Clock::duration duration) {
+    mTook = duration;
+    return *this;
+}
+
+Call& Call::assignTo(AStringView variable) {
+    mAssignTo = variable;
+    return *this;
 }
 
 void Call::separator() {
@@ -279,17 +331,45 @@ private:
 };
 }   // namespace
 
+namespace {
+AString formatMs(Clock::duration d) {
+    return "{:.3f} ms"_format(std::chrono::duration<double, std::milli>(d).count());
+}
+}   // namespace
+
+bool Call::addToTimeline() {
+    // a call of the application in the frame (not the recorder's own, not a snapshot)
+    if (gSection != Section::FRAME || !capturing()) {
+        return false;
+    }
+    auto c = capture();
+    const auto at = mStart - c->frameStart - c->overhead;
+    c->timeline.push_back({ .name = mFunction, .at = at, .depth = c->frameIndent - 1, .took = mTook });
+    comment(timelineMark(at));
+    if (mTook) {
+        comment("took " + formatMs(*mTook));
+    }
+    return true;
+}
+
+void Call::endRecording() {
+    // the time since the construction is of gntrace; the time of the real call is of the application
+    capture()->overhead += Clock::now() - mRecordStart;
+}
+
 void Call::write() {
     auto c = capture();
     if (!c) {
         return;
     }
     c->functions.insert(mFunction);
+    const bool timed = addToTimeline();
     auto& out = sectionText(gSection);
-    if (gSection == Section::FRAME && capturing()) {
+    if (timed) {
         gLastLine = &out;
     }
-    out += "{}{}({});"_format(indentation(gSection), mFunction, mArgs);
+    out += "{}{}{}({});"_format(indentation(gSection), mAssignTo.empty() ? AString() : mAssignTo + " = ", mFunction,
+                                mArgs);
     if (!mComment.empty()) {
         out += " // " + mComment;
     }
@@ -297,6 +377,9 @@ void Call::write() {
         gLastLineEnd = out.size();
     }
     out += '\n';
+    if (timed) {
+        endRecording();
+    }
 }
 
 void Call::unsupported() {
@@ -305,7 +388,24 @@ void Call::unsupported() {
         return;
     }
     c->unsupported++;
-    sectionText(gSection) += "{}// UNSUPPORTED: {}(...)\n"_format(indentation(gSection), mFunction);
+    const bool timed = addToTimeline();
+    sectionText(gSection) += "{}// UNSUPPORTED: {}(...){}\n"_format(indentation(gSection), mFunction,
+                                                                  mComment.empty() ? AString() : " // " + mComment);
+    if (timed) {
+        endRecording();
+    }
+}
+
+void Call::writeComment() {
+    auto c = capture();
+    if (!c) {
+        return;
+    }
+    const bool timed = addToTimeline();
+    sectionText(gSection) += "{}// {}({}); // {}\n"_format(indentation(gSection), mFunction, mArgs, mComment);
+    if (timed) {
+        endRecording();
+    }
 }
 
 // objects --------------------------------------------------------------------------------------------------------------
@@ -636,49 +736,53 @@ void snapshotTexture(GLuint name) {
     };
 
     const auto dir = capture()->options.directory / "textures";
-    dir.makeDirs();
-    if (!format) {
-        setup("// UNSUPPORTED: {} has internal format {}, which gntrace can't snapshot"_format(var,
-                          enumName(GLenum(internalFormat))));
-        capture()->unsupported++;
-    }
-    for (GLint level = 0; format && level < 16; ++level) {
-        GLint w = 0, h = 0, d = 0;
-        glGetTexLevelParameteriv(levelTarget, level, GL_TEXTURE_WIDTH, &w);
-        glGetTexLevelParameteriv(levelTarget, level, GL_TEXTURE_HEIGHT, &h);
-        glGetTexLevelParameteriv(levelTarget, level, GL_TEXTURE_DEPTH, &d);
-        if (w == 0) {
-            break;
+    try {
+        dir.makeDirs();
+        if (!format) {
+            setup("// UNSUPPORTED: {} has internal format {}, which gntrace can't snapshot"_format(var,
+                              enumName(GLenum(internalFormat))));
+            capture()->unsupported++;
         }
-        for (auto face : faces) {
-            AString data = "nullptr";
-            if (glGetTexImage) {
-                std::vector<std::uint8_t> pixels(unpackSize(w, h, d, format->format, format->type) * 2);
-                glGetTexImage(face, level, format->format, format->type, pixels.data());
-                auto file = "{}{}{}"_format(var, faces.size() > 1 ? "_face{}"_format(face - faces[0]) : "",
-                                        level > 0 ? "_level{}"_format(level) : "");
-                if (format->pngChannels) {
-                    // layers of an array go one under another
-                    writePng(dir / AString((file + ".png")), pixels.data(), { w, h * d }, format->pngChannels);
-                    data = "image(\"textures/{}.png\", {})"_format(file, format->pngChannels);
+        for (GLint level = 0; format && level < 16; ++level) {
+            GLint w = 0, h = 0, d = 0;
+            glGetTexLevelParameteriv(levelTarget, level, GL_TEXTURE_WIDTH, &w);
+            glGetTexLevelParameteriv(levelTarget, level, GL_TEXTURE_HEIGHT, &h);
+            glGetTexLevelParameteriv(levelTarget, level, GL_TEXTURE_DEPTH, &d);
+            if (w == 0) {
+                break;
+            }
+            for (auto face : faces) {
+                AString data = "nullptr";
+                if (glGetTexImage) {
+                    std::vector<std::uint8_t> pixels(unpackSize(w, h, d, format->format, format->type) * 2);
+                    glGetTexImage(face, level, format->format, format->type, pixels.data());
+                    auto file = "{}{}{}"_format(var, faces.size() > 1 ? "_face{}"_format(face - faces[0]) : "",
+                                            level > 0 ? "_level{}"_format(level) : "");
+                    if (format->pngChannels) {
+                        // layers of an array go one under another
+                        writePng(dir / AString((file + ".png")), pixels.data(), { w, h * d }, format->pngChannels);
+                        data = "image(\"textures/{}.png\", {})"_format(file, format->pngChannels);
+                    } else {
+                        const auto size = std::size_t(w) * h * d * pixelSize(format->format, format->type);
+                        AFileOutputStream(dir / AString((file + ".bin"))).write(reinterpret_cast<const char*>(pixels.data()), size);
+                        data = "blob(\"textures/{}.bin\")"_format(file);
+                    }
+                }
+                const auto& f = *format;
+                if (target == GL_TEXTURE_3D || target == GL_TEXTURE_2D_ARRAY) {
+                    Call("glTexImage3D").e(face).i(level).e(GLenum(internalFormat)).i(w).i(h).i(d).i(0).e(f.format)
+                        .e(f.type).raw(data).write();
+                } else if (target == GL_TEXTURE_1D) {
+                    Call("glTexImage1D").e(face).i(level).e(GLenum(internalFormat)).i(w).i(0).e(f.format).e(f.type)
+                        .raw(data).write();
                 } else {
-                    const auto size = std::size_t(w) * h * d * pixelSize(format->format, format->type);
-                    AFileOutputStream(dir / AString((file + ".bin"))).write(reinterpret_cast<const char*>(pixels.data()), size);
-                    data = "blob(\"textures/{}.bin\")"_format(file);
+                    Call("glTexImage2D").e(face).i(level).e(GLenum(internalFormat)).i(w).i(h).i(0).e(f.format).e(f.type)
+                        .raw(data).write();
                 }
             }
-            const auto& f = *format;
-            if (target == GL_TEXTURE_3D || target == GL_TEXTURE_2D_ARRAY) {
-                Call("glTexImage3D").e(face).i(level).e(GLenum(internalFormat)).i(w).i(h).i(d).i(0).e(f.format)
-                    .e(f.type).raw(data).write();
-            } else if (target == GL_TEXTURE_1D) {
-                Call("glTexImage1D").e(face).i(level).e(GLenum(internalFormat)).i(w).i(0).e(f.format).e(f.type)
-                    .raw(data).write();
-            } else {
-                Call("glTexImage2D").e(face).i(level).e(GLenum(internalFormat)).i(w).i(h).i(0).e(f.format).e(f.type)
-                    .raw(data).write();
-            }
         }
+    } catch (const AException& e) {
+        failCapture("snapshot a texture", e);
     }
 
     struct Param {
@@ -735,9 +839,13 @@ void snapshotBuffer(GLuint name) {
         std::vector<char> bytes(size);
         glGetBufferSubData(GL_COPY_READ_BUFFER, 0, size, bytes.data());
         auto dir = capture()->options.directory / "buffers";
-        dir.makeDirs();
-        AFileOutputStream(dir / AString((var + ".bin"))).write(bytes.data(), bytes.size());
-        data = "blob(\"buffers/{}.bin\")"_format(var);
+        try {
+            dir.makeDirs();
+            AFileOutputStream(dir / AString((var + ".bin"))).write(bytes.data(), bytes.size());
+            data = "blob(\"buffers/{}.bin\")"_format(var);
+        } catch (const AException& e) {
+            failCapture("snapshot a buffer", e);
+        }
     }
     Call("glBufferData").e(GL_COPY_WRITE_BUFFER).i(size).raw(data).e(GLenum(usage)).write();
 }
@@ -760,9 +868,13 @@ void snapshotShader(GLuint name) {
         return;
     }
     auto file = "shaders/{}.{}"_format(var, shaderExtension(it->second.type));
-    (capture()->options.directory / "shaders").makeDirs();
-    AFileOutputStream(capture()->options.directory / AString(file))
-        .write(it->second.source.data(), it->second.source.size());
+    try {
+        (capture()->options.directory / "shaders").makeDirs();
+        AFileOutputStream(capture()->options.directory / AString(file))
+            .write(it->second.source.data(), it->second.source.size());
+    } catch (const AException& e) {
+        failCapture("write the source of a shader", e);
+    }
     capture()->functions.insert("glCreateShader");
     setup("{} = glCreateShader({});"_format(var, enumName(it->second.type)));
     setup("shaderSource({}, \"{}\");"_format(var, file));
@@ -771,17 +883,34 @@ void snapshotShader(GLuint name) {
 
 void snapshotProgram(GLuint name) {
     const auto var = variableName(ObjectKind::PROGRAM, name);
-    std::vector<AString> shaders;
-    if (auto it = knowledge().programShaders.find(name); it != knowledge().programShaders.end()) {
-        for (auto shader : it->second) {
-            shaders.push_back(objectRef(ObjectKind::SHADER, shader));
-        }
-    }
     capture()->setup += "\n    // {}{}\n"_format(var, label(GL_PROGRAM, name));
     capture()->functions.insert("glCreateProgram");
     setup("{} = glCreateProgram();"_format(var));
-    for (const auto& shader : shaders) {
-        Call("glAttachShader").raw(var).raw(shader).write();
+
+    // the shaders it was linked with, which may be deleted already
+    const auto it = knowledge().programSources.find(name);
+    if (it == knowledge().programSources.end()) {
+        setup("// {}: the shaders are unknown (linked before gntrace hooks)"_format(var));
+    } else {
+        try {
+            (capture()->options.directory / "shaders").makeDirs();
+            for (auto function : { "glCreateShader", "glCompileShader", "glAttachShader" }) {
+                capture()->functions.insert(function);
+            }
+            for (std::size_t i = 0; i < it->second.size(); ++i) {
+                const auto& shader = it->second[i];
+                auto file = "shaders/{}_{}.{}"_format(var, i, shaderExtension(shader.type));
+                AFileOutputStream(capture()->options.directory / file).write(shader.source.data(), shader.source.size());
+                setup("{{ // {}"_format(file));
+                setup("    GLuint shader = glCreateShader({});"_format(enumName(shader.type)));
+                setup("    shaderSource(shader, \"{}\");"_format(file));
+                setup("    glCompileShader(shader);");
+                setup("    glAttachShader({}, shader);"_format(var));
+                setup("}");
+            }
+        } catch (const AException& e) {
+            failCapture("write the sources of a program", e);
+        }
     }
 
     // the locations the application has, whether bound explicitly or assigned by the driver
@@ -801,6 +930,23 @@ void snapshotProgram(GLuint name) {
         Call("glBindAttribLocation").raw(var).i(location).raw("\"{}\""_format(attribute)).write();
     }
     Call("glLinkProgram").raw(var).write();
+
+    // uniform block bindings: set by glUniformBlockBinding, unless the shader has layout(binding = N)
+    GLint blocks = 0;
+    if (glGetActiveUniformBlockiv) {
+        glGetProgramiv(name, GL_ACTIVE_UNIFORM_BLOCKS, &blocks);
+    }
+    for (GLint i = 0; i < blocks; ++i) {
+        std::array<char, 256> buffer {};
+        GLsizei length = 0;
+        glGetActiveUniformBlockName(name, GLuint(i), GLsizei(buffer.size()), &length, buffer.data());
+        GLint binding = 0;
+        glGetActiveUniformBlockiv(name, GLuint(i), GL_UNIFORM_BLOCK_BINDING, &binding);
+        capture()->functions.insert("glGetUniformBlockIndex");
+        Call("glUniformBlockBinding").raw(var)
+            .raw("glGetUniformBlockIndex({}, \"{}\")"_format(var, AStringView(buffer.data(), length)))
+            .u(GLuint(binding)).write();
+    }
 
     // uniform values
     GLint uniforms = 0;
@@ -1020,11 +1166,62 @@ void snapshotVertexArray(GLuint name) {
         buffers.push_back(objectRef(ObjectKind::BUFFER, GLuint(a.buffer)));
     }
 
+    // separate attribute format (GL 4.3): attributes read from bindings, which hold the buffers
+    struct Binding {
+        GLuint index;
+        GLint stride, divisor;
+        GLint64 offset;
+        AString buffer;
+    };
+    std::vector<Binding> bindings;
+    const bool separateFormat = GLAD_GL_VERSION_4_3;
+    if (separateFormat) {
+        GLint maxBindings = 16;
+        glGetIntegerv(GL_MAX_VERTEX_ATTRIB_BINDINGS, &maxBindings);
+        for (GLuint i = 0; i < GLuint(std::min(maxBindings, 32)); ++i) {
+            GLint buffer = 0;
+            Binding b { i };
+            glGetIntegeri_v(GL_VERTEX_BINDING_BUFFER, i, &buffer);
+            glGetIntegeri_v(GL_VERTEX_BINDING_STRIDE, i, &b.stride);
+            glGetIntegeri_v(GL_VERTEX_BINDING_DIVISOR, i, &b.divisor);
+            glGetInteger64i_v(GL_VERTEX_BINDING_OFFSET, i, &b.offset);
+            if (buffer == 0 && b.divisor == 0) {
+                continue;
+            }
+            b.buffer = objectRef(ObjectKind::BUFFER, GLuint(buffer));
+            bindings.push_back(std::move(b));
+        }
+    }
+
     capture()->setup += "\n    // {}{}\n"_format(var, label(GL_VERTEX_ARRAY, name));
     Call("glGenVertexArrays").raw("1").raw("&" + var).write();
     Call("glBindVertexArray").raw(var).write();
     if (elements) {
         Call("glBindBuffer").e(GL_ELEMENT_ARRAY_BUFFER).raw(elementsRef).write();
+    }
+    if (separateFormat) {
+        for (const auto& a : attributes) {
+            GLint binding = 0, relativeOffset = 0;
+            glGetVertexAttribiv(a.index, GL_VERTEX_ATTRIB_BINDING, &binding);
+            glGetVertexAttribiv(a.index, GL_VERTEX_ATTRIB_RELATIVE_OFFSET, &relativeOffset);
+            if (a.integer) {
+                Call("glVertexAttribIFormat").u(a.index).i(a.size).e(GLenum(a.type)).u(GLuint(relativeOffset)).write();
+            } else {
+                Call("glVertexAttribFormat").u(a.index).i(a.size).e(GLenum(a.type)).b(GLboolean(a.normalized))
+                    .u(GLuint(relativeOffset)).write();
+            }
+            Call("glVertexAttribBinding").u(a.index).u(GLuint(binding)).write();
+            if (a.enabled) {
+                Call("glEnableVertexAttribArray").u(a.index).write();
+            }
+        }
+        for (const auto& b : bindings) {
+            Call("glBindVertexBuffer").u(b.index).raw(b.buffer).i(b.offset).i(b.stride).write();
+            if (b.divisor) {
+                Call("glVertexBindingDivisor").u(b.index).u(GLuint(b.divisor)).write();
+            }
+        }
+        return;
     }
     for (std::size_t i = 0; i < attributes.size(); ++i) {
         const auto& a = attributes[i];
@@ -1047,6 +1244,49 @@ void snapshotVertexArray(GLuint name) {
     }
 }
 
+void snapshotSampler(GLuint name) {
+    const auto var = variableName(ObjectKind::SAMPLER, name);
+    capture()->setup += "\n    // {}{}\n"_format(var, label(GL_SAMPLER, name));
+    Call("glGenSamplers").raw("1").raw("&" + var).write();
+
+    struct Param {
+        GLenum name;
+        GLint defaultValue;
+    };
+    static constexpr Param ENUMS[] = {
+        { GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_LINEAR },
+        { GL_TEXTURE_MAG_FILTER, GL_LINEAR },
+        { GL_TEXTURE_WRAP_S, GL_REPEAT },
+        { GL_TEXTURE_WRAP_T, GL_REPEAT },
+        { GL_TEXTURE_WRAP_R, GL_REPEAT },
+        { GL_TEXTURE_COMPARE_MODE, GL_NONE },
+        { GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL },
+    };
+    for (const auto& param : ENUMS) {
+        GLint value = param.defaultValue;
+        glGetSamplerParameteriv(name, param.name, &value);
+        if (value != param.defaultValue) {
+            Call("glSamplerParameteri").raw(var).e(param.name).e(GLenum(value)).write();
+        }
+    }
+
+    struct FloatParam {
+        GLenum name;
+        GLfloat defaultValue;
+    };
+    static constexpr FloatParam FLOATS[] = {
+        { GL_TEXTURE_MIN_LOD, -1000.f },
+        { GL_TEXTURE_MAX_LOD, 1000.f },
+    };
+    for (const auto& param : FLOATS) {
+        GLfloat value = param.defaultValue;
+        glGetSamplerParameterfv(name, param.name, &value);
+        if (value != param.defaultValue) {
+            Call("glSamplerParameterf").raw(var).e(param.name).f(value).write();
+        }
+    }
+}
+
 void snapshot(ObjectKind kind, GLuint name) {
     switch (kind) {
         case ObjectKind::TEXTURE: snapshotTexture(name); break;
@@ -1056,10 +1296,7 @@ void snapshot(ObjectKind kind, GLuint name) {
         case ObjectKind::FRAMEBUFFER: snapshotFramebuffer(name); break;
         case ObjectKind::RENDERBUFFER: snapshotRenderbuffer(name); break;
         case ObjectKind::VERTEX_ARRAY: snapshotVertexArray(name); break;
-        case ObjectKind::SAMPLER:
-            setup("// UNSUPPORTED: sampler objects ({})"_format(variableName(kind, name)));
-            capture()->unsupported++;
-            break;
+        case ObjectKind::SAMPLER: snapshotSampler(name); break;
     }
 }
 
@@ -1159,6 +1396,11 @@ void detail::snapshotState() {
                 activated = true;
             }
             Call("glBindTexture").e(target).obj(ObjectKind::TEXTURE, texture).write();
+        }
+        if (glBindSampler) {
+            if (auto sampler = GLuint(geti(GL_SAMPLER_BINDING))) {
+                Call("glBindSampler").u(GLuint(unit)).obj(ObjectKind::SAMPLER, sampler).write();
+            }
         }
     }
     glActiveTexture(activeTexture);

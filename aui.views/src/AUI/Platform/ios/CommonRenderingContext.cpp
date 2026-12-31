@@ -15,7 +15,6 @@
 
 #include <AUI/Platform/CommonRenderingContext.h>
 #include <AUI/Util/ARandom.h>
-#include "AUI/GL/OpenGLRenderer.h"
 #include "AUI/Util/kAUI.h"
 
 

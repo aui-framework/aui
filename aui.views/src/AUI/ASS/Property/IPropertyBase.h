@@ -13,6 +13,7 @@
 
 #include <AUI/api.h>
 #include <AUI/Geometry2D/ARect.h>
+#include <glm/glm.hpp>
 
 class API_AUI_VIEWS AView;
 class API_AUI_VIEWS AAssHelper;
@@ -57,6 +58,13 @@ namespace ass::prop {
             return PropertySlot::NONE;
         }
         virtual void updateInvalidPixelRect(ARect<int>& invalidRect) const {}
+
+        /**
+         * @brief Multiplies the matrix by the transform this property applies to a view of the given size.
+         * @details
+         * Used to find where a transformed view is shown, for culling and invalidation. Must match renderFor.
+         */
+        virtual void applyTransform(glm::mat4& transform, glm::ivec2 viewSize) const {}
 
     };
     template<typename PropertyStruct>

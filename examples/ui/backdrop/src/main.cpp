@@ -21,6 +21,10 @@
 #include "AUI/Thread/AAsyncHolder.h"
 #include "AUI/View/AText.h"
 #include "AUI/View/ADrawableView.h"
+#if AUI_DEBUG && __has_include(<AUI/Remote/ARemoteDebug.h>)
+#include <AUI/Remote/ARemoteDebug.h>
+#define MY_APP_REMOTE_DEBUG 1
+#endif
 
 using namespace declarative;
 using namespace ass;
@@ -75,6 +79,9 @@ static auto headerWithContents(_<AView> content) {
 }
 
 AUI_ENTRY {
+#if MY_APP_REMOTE_DEBUG
+    auto debug = ARemoteDebug::start(ARemoteDebug::Options::fromEnvironment());
+#endif
     auto window = _new<AWindow>("Backdrop test", 600_dp, 300_dp);
 
     window->setContents(headerWithContents(

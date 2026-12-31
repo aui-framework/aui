@@ -25,7 +25,9 @@ extern "C"
 JNIEXPORT void JNICALL
 Java_com_github_aui_android_AuiView_handleRedraw(JNIEnv *env, jclass clazz) {
     AUI_NULLSAFE(AThread::current()->getCurrentEventLoop())->loop();
-    AUI_NULLSAFE(dynamic_cast<AWindow*>(ASurface::current()))->AWindow::redraw();
+    // redrawing ASurface::current() only would freeze the windows created before the current one (see
+    // AWindowManager::redrawAllWindows)
+    ASurface::getWindowManager().redrawAllWindows();
 }
 
 extern "C"

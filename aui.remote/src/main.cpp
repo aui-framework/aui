@@ -2,6 +2,7 @@
 #include <AUI/Platform/Entry.h>
 
 #include "cli/Cli.h"
+#include "play/Play.h"
 #include "ui/window/MainWindow.h"
 
 #if AUI_REMOTE_SELF_DEBUG
@@ -10,6 +11,9 @@
 
 AUI_ENTRY {
     if (auto exitCode = aui_remote::cli::tryRun(args)) {
+        return *exitCode;
+    }
+    if (auto exitCode = aui_remote::play::tryRun(args)) {
         return *exitCode;
     }
 #if AUI_REMOTE_SELF_DEBUG

@@ -9,6 +9,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
+#include "AUI/Canvas/Trace/CanvasTrace.h"
 #include "ARemoteDebug.h"
 
 #include <array>
@@ -323,7 +324,8 @@ _<ARemoteDebug> ARemoteDebug::start(Options options) {
     if (!agent) {
         agent = aui::ptr::manage_shared(new ARemoteDebug(std::move(options)));
         enableRemoteOverlay(false);
-        aui::gntrace::enable();   // render.capture
+        aui::gntrace::enable();       // render.capture
+        aui::canvastrace::enable();   // render.capture with canvas
         // stop the server while sockets, curl and windows are still there; static destruction is too late for that
         ACleanup::afterEntry([] {
             std::lock_guard lock(gMutex);

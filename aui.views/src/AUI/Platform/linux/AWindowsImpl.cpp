@@ -13,9 +13,7 @@
 #include "AUI/Platform/AWindow.h"
 #include "AUI/Platform/CommonRenderingContext.h"
 #include "AUI/Thread/AThread.h"
-#include "AUI/GL/OpenGLRenderer.h"
 #include "AUI/Platform/APlatform.h"
-#include "AUI/Platform/OpenGLRenderingContext.h"
 #include "IPlatformAbstraction.h"
 #include <AUI/Util/AViewProfiler.h>
 #include <AUI/View/ATitlebar.h>

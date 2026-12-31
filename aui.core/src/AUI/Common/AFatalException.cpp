@@ -51,6 +51,8 @@ extern "C" {
 #include <dlfcn.h>
 }
 
+#include <iterator>
+#include <cstdlib>
 #include <cxxabi.h>
 void restoreRt() {
     printf("restoreRt");
@@ -67,7 +69,44 @@ namespace aui::impl::AThread {
     void executeForcedPayload();
 }
 
-static void onSignal(int c, siginfo_t * info, void *_p __attribute__ ((__unused__))) {
+// The signals onSignal terminates the process on.
+static constexpr int fatalSignals[] = { SIGILL, SIGFPE, SIGSEGV, SIGABRT };
+
+// Dispositions that were installed before AUI took over the fatal signals. Crash reporters (Firebase Crashlytics,
+// Sentry) install their handlers before the application initializes AUI, and the signals must reach them, so
+// aui_init_signal_handler saves the replaced dispositions here, indexed as in fatalSignals. A zeroed entry (i.e.
+// SIG_DFL) means "no previous handler".
+static struct sigaction previousDispositions[std::size(fatalSignals)];
+
+// The disposition that preceded AUI's own one for the given signal; nullptr if onSignal does not terminate on it.
+// Static storage that is only written by aui_init_signal_handler - no synchronization needed.
+static struct sigaction* previousDisposition(int signal) {
+    for (std::size_t i = 0; i < std::size(fatalSignals); ++i) {
+        if (fatalSignals[i] == signal) {
+            return &previousDispositions[i];
+        }
+    }
+    return nullptr;
+}
+
+// Passes the signal to the handler that was installed before AUI's own one, if any. If the previous handler returns,
+// the caller terminates the process. Async-signal-safe: reads of static storage and a call into the previous handler
+// only.
+static void passSignalToPreviousHandler(int c, siginfo_t * info, void *context) {
+    // sa_handler and sa_sigaction share storage, so SIG_DFL and SIG_IGN are recognized through sa_handler whatever
+    // flags the disposition was installed with.
+    const struct sigaction* previous = previousDisposition(c);
+    if (previous == nullptr || previous->sa_handler == SIG_DFL || previous->sa_handler == SIG_IGN) {
+        return;
+    }
+    if (previous->sa_flags & SA_SIGINFO) {
+        previous->sa_sigaction(c, info, context);
+    } else {
+        previous->sa_handler(c);
+    }
+}
+
+static void onSignal(int c, siginfo_t * info, void *_p) {
     if (c == SIGUSR1) {
         // custom payload execution (AThread::threadStacktrace())
         aui::impl::AThread::executeForcedPayload();
@@ -89,12 +128,17 @@ static void onSignal(int c, siginfo_t * info, void *_p __attribute__ ((__unused_
         case SIGSEGV:
         case SIGABRT:
             unblockSignal(c);
-#if !AUI_COMPILER_CLANG
-            std::exit(-1);
-            //throw e;
-#else
-            std::exit(-1);
-#endif
+            // The previous handler (typically a crash reporter) is invoked after unblocking the signal so that it
+            // operates on the same conditions as if it were the only handler.
+            passSignalToPreviousHandler(c, info, _p);
+            // The process state here is already broken. Unlike _Exit, std::exit runs atexit handlers and destructors
+            // of static objects inside the signal handler, causing secondary crashes that hide the original signal
+            // (observed on iOS: abort() -> onSignal -> std::exit -> static ~Lua -> lua_close -> SIGSEGV).
+            // std::_Exit is async-signal-safe and leaves static objects alone. No explicit flushing is needed: ALogger
+            // flushes both stdout and its log file on every entry (sinks receive their entries synchronously as well).
+            // Note that ALogger and AStacktrace::capture are not strictly async-signal-safe themselves - a deliberate
+            // tradeoff in favor of logging the crash reason.
+            std::_Exit(-1);
     }
 }
 
@@ -138,10 +182,16 @@ void aui_init_signal_handler() {
 #endif
     //auto r = syscall(SYS_rt_sigaction, SIGSEGV, &act, nullptr, _NSIG / 8);
     //assert(r == 0);
-    sigaction(SIGILL, &act, nullptr);
-    sigaction(SIGFPE, &act, nullptr);
-    sigaction(SIGSEGV, &act, nullptr);
-    sigaction(SIGABRT, &act, nullptr); // for assertions
+    // Save the dispositions we are replacing: the fatal signals must reach the handlers installed before AUI
+    // (typically crash reporters). A re-initialization must not chain into AUI's own handler (a self-loop), so
+    // the disposition saved on the earlier initialization is kept in that case.
+    for (std::size_t i = 0; i < std::size(fatalSignals); ++i) { // SIGABRT is also for assertions
+        struct sigaction previous;
+        sigaction(fatalSignals[i], &act, &previous);
+        if ((previous.sa_flags & SA_SIGINFO) == 0 || previous.sa_sigaction != onSignal) {
+            previousDispositions[i] = previous;
+        }
+    }
     sigaction(SIGUSR1, &act, nullptr); // custom payloads, such as AThread::threadStacktrace
 #else
 

@@ -394,7 +394,6 @@ struct AWindowControlsInsets {
  */
 class API_AUI_VIEWS AWindow: public ASurface
 {
-    friend class OpenGLRenderingContext;
     friend class IPlatformAbstraction;
     friend class CommonRenderingContext;
     friend class SoftwareRenderingContext;

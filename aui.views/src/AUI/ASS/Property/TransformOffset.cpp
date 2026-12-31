@@ -9,23 +9,21 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-//
-// Created by alex2 on 07.01.2021.
-//
-
-
 #include "TransformOffset.h"
-#include "AUI/Render/IRenderer.h"
+#include <AUI/Render/ACanvas.hpp>
+#include <AUI/View/AView.h>
 #include <glm/gtc/matrix_transform.hpp>
 
 void ass::prop::Property<ass::TransformOffset>::renderFor(AView* view, const ARenderContext& ctx) {
-    ctx.render.setTransform(glm::translate(glm::mat4(1.f), glm::vec3{mInfo.offsetX, mInfo.offsetY, 0.0}));
+    glm::mat4 m(1.f);
+    applyTransform(m, view->getSize());
+    ctx.canvas.setTransform(m);
+}
+
+void ass::prop::Property<ass::TransformOffset>::applyTransform(glm::mat4& transform, glm::ivec2 viewSize) const {
+    transform = glm::translate(transform, glm::vec3{mInfo.offsetX, mInfo.offsetY, 0.0});
 }
 
 ass::prop::PropertySlot ass::prop::Property<ass::TransformOffset>::getPropertySlot() const {
     return ass::prop::PropertySlot::TRANSFORM_OFFSET;
-}
-
-void ass::prop::Property<ass::TransformOffset>::updateInvalidPixelRect(ARect<int>& invalidRect) const {
-    invalidRect.translate(glm::ivec2{mInfo.offsetX, mInfo.offsetY});
 }

@@ -11,8 +11,10 @@
 
 #pragma once
 
+#include <chrono>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <AUI/Common/AString.h>
 #include <unordered_map>
@@ -20,6 +22,7 @@
 #include <glm/glm.hpp>
 #include <AUI/IO/APath.h>
 #include <AUI/Common/AByteBufferView.h>
+#include <AUI/Common/AException.h>
 #include "GlTrace.h"
 #include "GlTraceRecorder.h"
 
@@ -37,7 +40,11 @@ struct Knowledge {
         AString source;
     };
     std::unordered_map<GLuint, Shader> shaders;
+    /// shaders attached to a program now
     std::unordered_map<GLuint, std::vector<GLuint>> programShaders;
+    /// copies of the shaders a program was linked with: applications delete shaders after linking, and their names are
+    /// reused for other shaders
+    std::unordered_map<GLuint, std::vector<Shader>> programSources;
     std::unordered_map<GLuint, GLenum> textureTargets;
     std::map<std::pair<GLenum, GLuint>, AString> labels;
 };
@@ -45,6 +52,24 @@ struct Knowledge {
 Knowledge& knowledge();
 
 enum class Section { SETUP, STATE, FRAME };
+
+using Clock = std::chrono::steady_clock;
+
+/**
+ * A moment of the frame on the timeline: a call of the application or a debug group.
+ */
+struct TimelineEvent {
+    /// the function, or "{ name" and "}" for a debug group
+    AString name;
+    /// time of the application from the beginning of the frame (see Capture::overhead)
+    Clock::duration at{};
+    /// number of the draw, if the call changed pixels
+    int draw = -1;
+    /// nesting of debug groups
+    int depth = 0;
+    /// time of the real call, if measured (waits on sync objects)
+    std::optional<Clock::duration> took;
+};
 
 struct Capture {
     CaptureOptions options;
@@ -69,10 +94,27 @@ struct Capture {
     };
     std::map<GLenum, Mapping> mappings;
 
+    /// onFrameBegin, after the snapshot of the state
+    Clock::time_point frameStart;
+    /// time gntrace spent on recording: it is excluded from the timeline, so the moments are of the application
+    Clock::duration overhead{};
+    /// onFrameEnd, on the timeline
+    Clock::duration frameEnd{};
+    std::vector<TimelineEvent> timeline;
+
+    /// sync objects created by the frame and their names in the trace (sync_N); a sync from before the frame is not
+    /// in the trace, the calls with it are written as comments
+    std::map<GLsync, int> syncs;
+    int syncCount = 0;
+
     int blobs = 0;
     int draws = 0;
     int unsupported = 0;
     int errors = 0;
+
+    /// the first I/O failure of the capture, if any; an incomplete trace is misleading, so endFrame reports the
+    /// failure to the resolver instead of writing it
+    AString failure;
 };
 
 /**
@@ -93,6 +135,29 @@ public:
 
 private:
     bool mPrev;
+};
+
+/**
+ * Moment `now` on the timeline of the capture: from the beginning of the frame, without the time of gntrace itself.
+ */
+Clock::duration applicationTime(Clock::time_point now = Clock::now());
+
+/**
+ * Formats a moment of the timeline for comments: "@ 1.234 ms".
+ */
+AString timelineMark(Clock::duration at);
+
+/**
+ * Counts the time of its scope as the time of gntrace (Capture::overhead), so the timeline doesn't include it.
+ */
+class OverheadScope {
+public:
+    OverheadScope() noexcept : mStart(Clock::now()) {}
+    ~OverheadScope();
+    OverheadScope(const OverheadScope&) = delete;
+
+private:
+    Clock::time_point mStart;
 };
 
 /**
@@ -118,6 +183,12 @@ AString blob(AByteBufferView data);
  * Annotates the last call of the application with the GL error it raised, if any.
  */
 void checkApplicationError();
+
+/**
+ * An I/O failure must not throw into the frame of the application (it would abort it): marks the capture as failed
+ * (endFrame reports the failure to the resolver instead of writing the trace) and logs it once.
+ */
+void failCapture(AStringView what, const AException& e);
 
 AString uniformRef(GLuint program, GLint location);
 void forgetUniforms(GLuint program);

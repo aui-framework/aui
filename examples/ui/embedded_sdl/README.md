@@ -11,21 +11,6 @@ This application creates a simple GUI window using SDL3 for window management an
 
 ## Core Components
 
-### EmbedRenderingContext
-
-<!-- aui:snippet examples/ui/embedded_sdl/src/main.cpp EmbedRenderingContext -->
-
-**Purpose:** This structure acts as a bridge between AUI's rendering system and the SDL3/OpenGL environment.
-
-**Key responsibilities:**
-
-- **m_renderer**: Holds the OpenGL renderer instance
-- **beginPaint()**: Prepares the framebuffer for drawing by binding it and clearing it with white color
-- **endPaint()**: Finalizes the drawing operations
-- **renderer()**: Provides access to the OpenGL renderer
-
----
-
 ### EmbedWindow
 
 <!-- aui:snippet examples/ui/embedded_sdl/src/main.cpp EmbedWindow -->
@@ -40,8 +25,8 @@ This application creates a simple GUI window using SDL3 for window management an
 
 Methods:
 
-- `init()`: Initializes the AUI window system with the rendering context, sets viewport size based on actual pixel
-  dimensions, and configures DPI scaling for high-resolution displays
+- `initUi()`: calls [AGLEmbedContext::init] with SDL's function loader, sets the viewport size in pixels and configures
+  DPI scaling for high-resolution displays
 - `~EmbedWindow()`: Destructor that properly cleans up SDL resources (GL context and window)
 
 ---
@@ -124,12 +109,8 @@ Methods:
 
 <!-- aui:snippet examples/ui/embedded_sdl/src/main.cpp RendererSetup -->
 
-**Purpose:** Creates the rendering pipeline by:
-1. Loads OpenGL function pointers using SDL's procedure address function.
-2. Instantiating the OpenGL renderer
-3. Creating the rendering context wrapper
-4. Linking them together
-5. Initializing the AUI window with this rendering setup
+**Purpose:** [AGLEmbedContext::init] loads the OpenGL functions of the current context and creates the UI surface, drawn
+by regfx over whatever the application renders.
 
 ---
 
@@ -168,8 +149,8 @@ This is similar to modern declarative UI frameworks like SwiftUI or React.
 
 **Purpose:** Conditionally renders the UI only when needed (dirty flag system):
 1. **requiresRedraw()**: Checks if the UI needs updating (e.g., after user interaction or animation)
-2. **ARenderContext**: Creates a rendering context with no clipping and the OpenGL renderer
-3. **window.render()**: Executes the actual drawing operations
+2. The application draws its own scene first (here it only clears the framebuffer)
+3. **window.render()**: draws the UI over it, into the bound framebuffer
 4. **SDL_GL_SwapWindow()**: Swaps the front and back buffers to display the newly rendered frame (double buffering)
 
 ---

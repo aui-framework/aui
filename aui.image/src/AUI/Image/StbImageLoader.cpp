@@ -15,8 +15,29 @@
 
 #include "StbImageLoader.h"
 
-#include <stb_image.h>
+#include <AUI/IO/IOutputStream.h>
 #include <AUI/Util/ARaiiHelper.h>
+
+#define STB_IMAGE_STATIC
+#define STB_IMAGE_IMPLEMENTATION
+#define STBI_NO_PNG
+#define STB_IMAGE_WRITE_STATIC
+#define STB_IMAGE_WRITE_IMPLEMENTATION
+#if AUI_COMPILER_CLANG || AUI_COMPILER_GCC
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-function"
+#endif
+#include <stb_image.h>
+#include <stb_image_write.h>
+#if AUI_COMPILER_CLANG || AUI_COMPILER_GCC
+#pragma GCC diagnostic pop
+#endif
+
+namespace {
+void writeToStream(void* context, void* data, int size) {
+    static_cast<IOutputStream*>(context)->write(static_cast<const char*>(data), size);
+}
+}   // namespace
 
 _<AImage> StbImageLoader::getRasterImage(AByteBufferView buffer) {
     int x, y, channels;
@@ -24,13 +45,13 @@ _<AImage> StbImageLoader::getRasterImage(AByteBufferView buffer) {
                                               &x, &y, &channels, 4)) {
         ARaiiHelper dealloc = [&] { stbi_image_free(data); };
         channels = 4;
-        unsigned format = APixelFormat::BYTE;
+        APixelFormat format = APixelFormat::R8_UNORM;
         switch (channels) {
             case 3:
-                format |= APixelFormat::RGB;
+                format = APixelFormat::R8G8B8_UNORM;
                 break;
             case 4:
-                format |= APixelFormat::RGBA;
+                format = APixelFormat::R8G8B8A8_UNORM;
                 break;
             default:
                 AUI_ASSERT(0);
@@ -40,4 +61,16 @@ _<AImage> StbImageLoader::getRasterImage(AByteBufferView buffer) {
         return img;
     }
     return nullptr;
+}
+
+void StbImageLoader::writeBmp(IOutputStream& output, AImageView image) {
+    stbi_write_bmp_to_func(writeToStream, &output, image.width(), image.height(), image.bytesPerPixel(), image.data());
+}
+
+void StbImageLoader::writeJpg(IOutputStream& output, AImageView image, int quality) {
+    image.convert<APixelFormat::R8G8B8_UNORM>([&](AFormattedImageView<APixelFormat::R8G8B8_UNORM> converted) {
+        stbi_write_jpg_to_func(
+            writeToStream, &output, converted.width(), converted.height(), converted.bytesPerPixel(),
+            converted.data(), quality);
+    });
 }

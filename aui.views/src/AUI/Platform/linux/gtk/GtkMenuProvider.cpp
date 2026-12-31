@@ -101,7 +101,7 @@ AGlibPtr<GIcon> toIcon(const _<IDrawable>& drawable, int scale) {
     if (rasterized.buffer().empty()) {
         return {};
     }
-    auto rgba = rasterized.convert(APixelFormat::RGBA | APixelFormat::BYTE);
+    auto rgba = rasterized.convert(APixelFormat::R8G8B8A8_UNORM);
     auto bytes = g_bytes_new(rgba.buffer().data(), rgba.buffer().size());
     auto texture = gdk_memory_texture_new(rgba.width(), rgba.height(), GDK_MEMORY_R8G8B8A8, bytes, size_t(rgba.width()) * 4);
     g_bytes_unref(bytes);

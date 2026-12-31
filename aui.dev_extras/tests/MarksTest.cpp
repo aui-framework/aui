@@ -19,7 +19,7 @@ namespace {
 const AColor BACKGROUND = 0x808080_rgb;
 
 AImage blank(glm::uvec2 size) {
-    AImage image(size, APixelFormat::RGBA_BYTE);
+    AImage image(size, APixelFormat::R8G8B8A8_UNORM);
     image.fill(BACKGROUND);
     return image;
 }

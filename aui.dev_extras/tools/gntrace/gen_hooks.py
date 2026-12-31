@@ -44,15 +44,17 @@ CUSTOM = {
     "glInvalidateFramebuffer",
     "glPushDebugGroup", "glPopDebugGroup", "glObjectLabel",
     "glBindTexture",
+    "glFenceSync", "glClientWaitSync", "glWaitSync", "glDeleteSync",
 }
 
 # hooks installed for the whole life of the context: the trace needs what they see before the captured frame (shader
 # sources are deleted right after linking, labels are set at creation). They are called rarely.
 PERMANENT = {
-    "glCreateShader", "glShaderSource", "glAttachShader", "glObjectLabel",
+    "glCreateShader", "glShaderSource", "glAttachShader", "glDetachShader", "glLinkProgram", "glObjectLabel",
 }
 
-# not written to the trace: no effect on what is drawn
+# not written to the trace: no effect on what is drawn (the sync functions are in CUSTOM anyway: their waits are on the
+# timeline)
 SKIP = re.compile(
     r"^gl(Get|Is|CheckFramebufferStatus|ReadPixels|ReadnPixels|FenceSync|ClientWaitSync|WaitSync|DeleteSync|"
     r"DebugMessage|QueryCounter|BeginQuery|EndQuery|ObjectPtrLabel|FlushMappedBufferRange|ValidateProgram|"
@@ -229,12 +231,20 @@ def main():
         c.append("}\n")
     c.append("} // namespace aui::gntrace::detail\n")
 
+    # for GL code with its own loader (regfx): calls AUI's glad pointer, which the hooks replace
+    c.append("namespace {\n")
+    for function, (ret, args, raw) in hooked.items():
+        names = ", ".join(n for _, n in args)
+        c.append(f"{ret} APIENTRY forward_{function}({params(raw)}) {{ return glad_{function}({names}); }}")
+    c.append("\n} // namespace\n")
+
     c.append("namespace aui::gntrace::detail {\n")
     c.append("const HookEntry HOOKS[] = {")
     for function in hooked:
         permanent = "true" if function in PERMANENT else "false"
         c.append(f"    {{ \"{function}\", reinterpret_cast<void**>(&glad_{function}), "
-                 f"reinterpret_cast<void**>(&real::{function}), reinterpret_cast<void*>(&hook_{function}), {permanent} }},")
+                 f"reinterpret_cast<void**>(&real::{function}), reinterpret_cast<void*>(&hook_{function}), "
+                 f"reinterpret_cast<void*>(&forward_{function}), {permanent} }},")
     c.append("};")
     c.append("const std::size_t HOOKS_COUNT = std::size(HOOKS);\n")
 

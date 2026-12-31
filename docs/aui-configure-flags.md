@@ -71,6 +71,19 @@ When AUI_BUILD_FOR is set, `BUILD_SHARED_LIBS` is overwritten to `false`
 ### AUI_IOS_CODE_SIGNING_REQUIRED
 Disables code signing step on iOS.
 
+## aui.views
+
+### AUI_REGFX
+Builds the [regfx renderer](regfx.md) (Direct3D 12, Vulkan, Metal, OpenGL, OpenGL ES). Enabled by default on Linux, Windows
+and macOS.
+
+### AUI_REGFX_URL
+Where AUI.Boot gets regfx from. Default is <https://github.com/aui-framework/regfx>; can be a local path.
+
+### AUI_REGFX_VERSION_OVERRIDE
+Overrides the revision (tag, branch or commit) of regfx pinned by AUI in `aui.views/cmake/regfx.cmake`. The pin itself is
+not a configure flag: it must reach existing build directories, which would otherwise keep a stale cached value forever.
+
 ## aui.boot-specific
 
 See [AUIB_VARIABLES].

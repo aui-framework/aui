@@ -11,6 +11,7 @@
 
 #include <AUI/Platform/AWindowManager.h>
 #include <AUI/Platform/AWindow.h>
+#include <AUI/GL/gl.h>
 #import "AUIView.h"
 #include <cmath>
 #include <string>
@@ -105,7 +106,9 @@ static GLuint defaultFb, colorBuffer = 0;
     
     if (!AWindow::getWindowManager().getWindows().empty()) {
         AThread::processMessages();
-        AWindow::getWindowManager().getWindows().front()->redraw();
+        // redrawing the front window only would leave every window shown after it (i.e. a popup) unrendered (see
+        // AWindowManager::redrawAllWindows)
+        AWindow::getWindowManager().redrawAllWindows();
         glBindRenderbuffer(GL_RENDERBUFFER, colorBuffer);
         [context presentRenderbuffer:GL_RENDERBUFFER];
     }

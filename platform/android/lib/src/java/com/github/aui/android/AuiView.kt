@@ -89,7 +89,7 @@ class AuiView(context: Context) : GLSurfaceView(context) {
             }
         })
 
-        setEGLContextClientVersion(2)
+        setEGLContextClientVersion(3)   // OpenGL ES 3.0: the minimum of the renderer
         setEGLConfigChooser(8, 8, 8, 8, 16, 8)
         val internalStoragePath = context.filesDir.path
         setRenderer(object : Renderer {
