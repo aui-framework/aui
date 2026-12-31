@@ -7,7 +7,7 @@
 
 namespace aui {
 template <class T>
-class AnimatedState;
+class Animatable;
 class RippleState;
 }
 
@@ -19,7 +19,7 @@ class RippleState;
  */
 class API_AUI_VIEWS AAnimationClock final : public AObject {
     template <class T>
-    friend class aui::AnimatedState;
+    friend class aui::Animatable;
     friend class aui::RippleState;
 
 public:
@@ -42,6 +42,8 @@ public:
 private:
     using Clock = std::chrono::steady_clock;
     Clock::time_point mOrigin = Clock::now();
+    // Carry unused frame time into the next tween when a sequence resumes inline.
+    AOptional<Time> mContinuationTime;
     Time mElapsed {};
     AProperty<bool> mPaused = false;
     AProperty<float> mScale = 1.f;

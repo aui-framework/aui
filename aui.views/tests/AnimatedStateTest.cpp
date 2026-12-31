@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 #include <AUI/Animator/AnimatedState.h>
 #include <AUI/Common/AColor.h>
+#include <AUI/Thread/AAsyncHolder.h>
+#include <thread>
 #include <gtest/gtest.h>
 
 using namespace std::chrono_literals;
@@ -239,4 +241,147 @@ TEST_F(AnimatedStateTest, IndefiniteRepeatRunsUntilLastOwnerDropsIt) {
         EXPECT_FLOAT_EQ(*progress, 0.5f);
     }
     EXPECT_FALSE(clock->hasAnimations());
+}
+
+TEST_F(AnimatedStateTest, ImperativeAnimationsReportInterruptionAndCompletion) {
+    Animatable<float> alpha(0.f, clock);
+    auto first = alpha.animateTo(1.f, linear);
+    clock->step(100ms);
+    EXPECT_FLOAT_EQ(*alpha, 0.5f);
+    auto second = alpha.animateTo(0.f, linear);
+    ASSERT_TRUE(first.hasResult());
+    EXPECT_FALSE(*first);
+    clock->step(100ms);
+    EXPECT_FLOAT_EQ(*alpha, 0.25f);
+    alpha.stop();
+    ASSERT_TRUE(second.hasResult());
+    EXPECT_FALSE(*second);
+    EXPECT_FALSE(clock->hasAnimations());
+    EXPECT_FLOAT_EQ(*alpha, 0.25f);
+
+    auto third = alpha.animateTo(1.f, linear);
+    alpha.snapTo(0.f);
+    ASSERT_TRUE(third.hasResult());
+    EXPECT_FALSE(*third);
+    EXPECT_FLOAT_EQ(*alpha, 0.f);
+    auto last = alpha.animateTo(1.f, linear);
+    clock->step(200ms);
+    ASSERT_TRUE(last.hasResult());
+    EXPECT_TRUE(*last);
+    EXPECT_FLOAT_EQ(*alpha, 1.f);
+    EXPECT_FALSE(clock->hasAnimations());
+}
+
+TEST_F(AnimatedStateTest, SharedStartTimeSamplesPastAndFuturePhases) {
+    Animatable<float> alpha(0.f, clock);
+    auto start = clock->now();
+    clock->step(100ms);
+    auto first = alpha.animateToAt(start, 1.f, linear);
+    EXPECT_FLOAT_EQ(*alpha, 0.5f);
+    clock->step(100ms);
+    ASSERT_TRUE(first.hasValue());
+    EXPECT_TRUE(*first);
+
+    auto delayed = alpha.animateToAt(start + 300ms, 0.f, linear);
+    clock->step(50ms);
+    EXPECT_FLOAT_EQ(*alpha, 1.f);
+    clock->step(250ms);
+    ASSERT_TRUE(delayed.hasValue());
+    EXPECT_TRUE(*delayed);
+    EXPECT_FLOAT_EQ(*alpha, 0.f);
+
+    auto elapsed = alpha.animateToAt(start, 1.f, linear);
+    ASSERT_TRUE(elapsed.hasValue());
+    EXPECT_TRUE(*elapsed);
+    EXPECT_FLOAT_EQ(*alpha, 1.f);
+    EXPECT_FALSE(clock->hasAnimations());
+}
+
+TEST_F(AnimatedStateTest, DestroyingAnAnimatableResolvesItsWaiter) {
+    auto alpha = _new<Animatable<float>>(0.f, clock);
+    auto result = alpha->animateTo(1.f, linear);
+    alpha = nullptr;
+    ASSERT_TRUE(result.hasResult());
+    EXPECT_FALSE(*result);
+    EXPECT_FALSE(clock->hasAnimations());
+}
+
+namespace {
+AFuture<bool> pulse(_<Animatable<float>> alpha, Tween spec) {
+    if (!co_await alpha->animateTo(1.f, spec)) {
+        co_return false;
+    }
+    co_return co_await alpha->animateTo(0.f, spec);
+}
+}   // namespace
+
+TEST_F(AnimatedStateTest, AwaitResumesOnTheUiThreadAndRespectsInterruption) {
+    auto alpha = _new<Animatable<float>>(0.f, clock);
+    auto first = pulse(alpha, linear).start(Resume::IMMEDIATE);
+    clock->step(200ms);
+    EXPECT_FLOAT_EQ(**alpha, 1.f);
+    EXPECT_EQ(alpha->targetValue(), 0.f);
+    clock->step(200ms);
+    ASSERT_TRUE(first.hasResult());
+    EXPECT_TRUE(*first);
+    EXPECT_FLOAT_EQ(**alpha, 0.f);
+
+    auto second = pulse(alpha, linear).start(Resume::IMMEDIATE);
+    alpha->snapTo(0.5f);
+    ASSERT_TRUE(second.hasResult());
+    EXPECT_FALSE(*second);
+    EXPECT_FLOAT_EQ(**alpha, 0.5f);
+    EXPECT_FALSE(clock->hasAnimations());
+}
+
+TEST_F(AnimatedStateTest, HolderStartsSequenceAndCarriesUnusedFrameTimeIntoNextTween) {
+    auto alpha = _new<Animatable<float>>(0.f, clock);
+    AAsyncHolder animations(Resume::IMMEDIATE);
+    animations << pulse(alpha, linear);
+    EXPECT_TRUE(alpha->isRunning());
+    clock->step(300ms);
+    EXPECT_FLOAT_EQ(**alpha, 0.5f);
+    EXPECT_FALSE(animations.empty());
+    clock->step(100ms);
+    EXPECT_FLOAT_EQ(**alpha, 0.f);
+    EXPECT_TRUE(animations.empty());
+}
+
+TEST_F(AnimatedStateTest, SameFrameCompletionSupportsAllAndThen) {
+    auto first = _new<Animatable<float>>(0.f, clock);
+    auto second = _new<Animatable<float>>(0.f, clock);
+    auto both = AFuture<>::all(pulse(first, linear).start(Resume::IMMEDIATE), pulse(second, linear).start(Resume::IMMEDIATE))
+        .then([](const auto& values) { return std::get<0>(values) && std::get<1>(values); });
+    clock->step(200ms);
+    EXPECT_FALSE(both.hasResult());
+    clock->step(200ms);
+    ASSERT_TRUE(both.hasValue());
+    EXPECT_TRUE(*both);
+}
+
+TEST_F(AnimatedStateTest, DroppingTaskPreventsNextPhase) {
+    auto alpha = _new<Animatable<float>>(0.f, clock);
+    {
+        auto task = pulse(alpha, linear).start(Resume::IMMEDIATE);
+        EXPECT_FALSE(task.hasResult());
+    }
+    clock->step(200ms);
+    EXPECT_FLOAT_EQ(**alpha, 1.f);
+    EXPECT_FALSE(clock->hasAnimations());
+}
+
+static AFuture<std::thread::id> resumeThread(AFuture<> pending) {
+    co_await std::move(pending);
+    co_return std::this_thread::get_id();
+}
+
+TEST_F(AnimatedStateTest, ImmediateResumeReturnsToItsThreadAfterWorkerCompletion) {
+    auto [pending, resolver] = impl::future::Access::pending<void>();
+    auto task = resumeThread(std::move(pending)).start(Resume::IMMEDIATE);
+    std::thread worker([resolver] { resolver.supplyValue(); });
+    worker.join();
+    EXPECT_FALSE(task.hasResult());
+    AThread::processMessages();
+    ASSERT_TRUE(task.hasValue());
+    EXPECT_EQ(*task, std::this_thread::get_id());
 }
