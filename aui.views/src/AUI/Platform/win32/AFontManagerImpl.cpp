@@ -58,14 +58,14 @@ AVector<AFontManager::FallbackCandidate> AFontManager::fallbackCandidates() {
             CoTaskMemFree(path);
             return result;
         }
-        ALogger::warn("Font") << "SHGetKnownFolderPath() failed, falling back to GetWindowsDirectoryW()";
+        aui::logger().warn("Font") << "SHGetKnownFolderPath() failed, falling back to GetWindowsDirectoryW()";
 
         wchar_t buf[MAX_PATH];
         UINT len = GetWindowsDirectoryW(buf, MAX_PATH);
         if (len > 0 && len < MAX_PATH) {
             return AString(reinterpret_cast<const char16_t*>(buf), len) + "\\Fonts\\";
         }
-        ALogger::warn("Font") << "GetWindowsDirectoryW() failed, falling back to C:\\Windows\\Fonts\\";
+        aui::logger().warn("Font") << "GetWindowsDirectoryW() failed, falling back to C:\\Windows\\Fonts\\";
 
         return AString("C:\\Windows\\Fonts\\");
     }();

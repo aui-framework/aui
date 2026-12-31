@@ -18,7 +18,7 @@ static constexpr auto INFLATE_THRESHOLD_PX = RENDER_TO_TEXTURE_TILE_SIZE / 2;
 static constexpr auto INFLATE_STEP_PX = RENDER_TO_TEXTURE_TILE_SIZE * 2;
 static constexpr auto POTENTIAL_PERFORMANCE_ISSUE_VIEWS_COUNT_THRESHOLD = 100;
 static constexpr auto INITIAL_MEASUREMENT_VIEWS_COUNT_LIMIT = 64;
-static constexpr auto LOG_TAG = "AForEachUIBase";
+using aui::for_each_ui::detail::LOG_TAG;
 
 void AForEachUIBase::setModelImpl(AForEachUIBase::List model) {
     if (auto w = getWindow()) {
@@ -233,7 +233,7 @@ void AForEachUIBase::inflate(aui::for_each_ui::detail::InflateOpts opts) {
     const auto prevViewsCount = getViews().size();
     AUI_DEFER {
         if (glm::abs(int(prevViewsCount) - int(getViews().size())) > POTENTIAL_PERFORMANCE_ISSUE_VIEWS_COUNT_THRESHOLD) {
-            ALogger::warn(LOG_TAG)
+            aui::logger().warn(LOG_TAG)
                 << "It appears like a large update to inflated AForEachUIBase views caused (view count "
                 << prevViewsCount << " -> " << getViews().size()
                 << "), which signals about a potential performance issue. If you really intend to work with >"
@@ -353,7 +353,7 @@ glm::ivec2 AForEachUIBase::calculateOffsetWithinViewportSlidingSurface() {
         }
         accumulator += p->getPosition();
     }
-    ALogger::err(LOG_TAG) << "Divergent mViewport! this = " << this;
+    aui::logger().err(LOG_TAG) << "Divergent mViewport! this = " << this;
     //    AUI_ASSERT_NO_CONDITION("divergent mViewport");
     return {};
 }

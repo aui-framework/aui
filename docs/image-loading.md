@@ -27,7 +27,7 @@ All three return `_<AImage>`. On failure (file not found, unknown or corrupted f
 
 ```cpp
 if (auto image = AImage::fromFile(path)) {
-    ALogger::info("Image") << "Loaded " << image->width() << "x" << image->height();
+    aui::logger().info("Image") << "Loaded " << image->width() << "x" << image->height();
 } else {
     // show an error to the user
 }
@@ -46,7 +46,7 @@ The list of registered formats is available at runtime:
 
 ```cpp
 for (const auto& format : AImageLoaderRegistry::inst().supportedFormats()) {
-    ALogger::info("Image") << format;
+    aui::logger().info("Image") << format;
 }
 ```
 

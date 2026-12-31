@@ -17,7 +17,7 @@ namespace aui::remote {
 
 namespace {
 
-constexpr auto LOG_TAG = "ARemoteDebug";
+static const ALogCategory LOG_TAG { "ARemoteDebug" };
 constexpr std::size_t JOURNAL_CAPACITY = 100;
 
 using namespace AMessageBox;
@@ -108,7 +108,7 @@ ResultButton MessageBoxJournal::answer(const Request& request) {
             mBoxes.pop_front();
         }
     }
-    ALogger::warn(LOG_TAG) << "Message box answered with " << answerName(result) << " instead of the user: \""
+    aui::logger().warn(LOG_TAG) << "Message box answered with " << answerName(result) << " instead of the user: \""
                            << request.title << "\": " << request.message;
     return result;
 }
@@ -180,7 +180,7 @@ void registerMessageBoxMethods(JsonRpcDispatcher& dispatcher, MessageBoxJournal&
             journal.enqueue(*answer);
         }
         if (!journal.intercepting()) {
-            ALogger::warn(LOG_TAG) << "messageBox.answer: message boxes are native (AUI_REMOTE_MESSAGE_BOXES or "
+            aui::logger().warn(LOG_TAG) << "messageBox.answer: message boxes are native (AUI_REMOTE_MESSAGE_BOXES or "
                                       "ARemoteDebug::Options::messageBoxes), the answer waits unused";
         }
         return journal.query(UINT64_MAX);

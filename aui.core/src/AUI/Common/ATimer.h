@@ -31,7 +31,7 @@
  *     }
  *
  *     void tick() {
- *         ALogger::info("Clock") << "tick";
+ *         aui::logger().info("Clock") << "tick";
  *     }
  *
  * private:

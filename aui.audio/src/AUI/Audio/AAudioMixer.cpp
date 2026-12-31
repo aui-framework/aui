@@ -7,6 +7,8 @@
 #include "Util.h"
 #include "AUI/Util/kAUI.h"
 
+static const ALogCategory LOG_TAG { "AAudioMixer" };
+
 void AAudioMixer::addSoundSource(aui::non_null<_<IAudioPlayer>> s) {
 #if AUI_DEBUG
     std::unique_lock lock(mConcurrentAccessCheck, std::try_to_lock);
@@ -14,7 +16,7 @@ void AAudioMixer::addSoundSource(aui::non_null<_<IAudioPlayer>> s) {
 #endif
     if (mPlayers.size() >= MAX_PLAYER_COUNT) {
         AUI_DO_ONCE {
-            ALogger::warn("AAudioMixer") << "Maximum number of concurrent audio players reached. Subsequent "
+            aui::logger().warn(LOG_TAG) << "Maximum number of concurrent audio players reached. Subsequent "
             "players will be ignored. This message will only appear once.";
         }
         s->onFinished();
@@ -54,7 +56,8 @@ size_t AAudioMixer::readSoundData(std::span<std::byte> destination) {
                             // no player stream = no player.
                             // apparently, the player should have been removed already.
                             // but just in case (i.e., weird race condition), we'll remove it anyway.
-                            ALogger::warn("AAudioMixer") << url() << " : internal error: player stream is null, removing player";
+                            aui::logger().warn(LOG_TAG)
+                                << url() << " : internal error: player stream is null, removing player";
                             itemsToRemove << std::move(player);
                             return true;
                         }
@@ -77,11 +80,14 @@ size_t AAudioMixer::readSoundData(std::span<std::byte> destination) {
                         result = std::max(r, result);
                         return false;
                     } catch (const AException& e) {
-                        ALogger::err("AAudioMixer") << "An error occurred during audio playback of (" << url() << "), the broken player will be removed: " << e;
+                        aui::logger().err(LOG_TAG) << "An error occurred during audio playback of (" << url()
+                                                   << "), the broken player will be removed: " << e;
                     } catch (const std::exception& e) {
-                        ALogger::err("AAudioMixer") << "An error occurred during audio playback of (" << url() << "), the broken player will be removed: " << e.what();
+                        aui::logger().err(LOG_TAG) << "An error occurred during audio playback of (" << url()
+                                                   << "), the broken player will be removed: " << e.what();
                     } catch (...) {
-                        ALogger::err("AAudioMixer") << "An error occurred during audio playback of ( " << url() << "), the broken player will be removed";
+                        aui::logger().err(LOG_TAG) << "An error occurred during audio playback of (" << url()
+                                                   << "), the broken player will be removed";
                     }
 
                     // if an error occured during playback, remove player from player list

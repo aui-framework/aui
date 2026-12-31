@@ -14,7 +14,7 @@
 #include <zlib.h>
 
 AUI_ENTRY {
-    ALogger::info("Hello world!");
+    aui::logger().info("Hello world!");
     z_stream strm;
     strm.zalloc = Z_NULL;
     strm.zfree = Z_NULL;

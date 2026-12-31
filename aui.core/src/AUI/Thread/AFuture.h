@@ -134,11 +134,11 @@ void invokeCallback(F& callback, const char* name, Args&&... args) noexcept {
     try {
         std::invoke(callback, std::forward<Args>(args)...);
     } catch (const AException& e) {
-        ALogger::err("AFuture") << name << " callback has thrown an exception: " << e;
+        aui::logger().err("AFuture") << name << " callback has thrown an exception: " << e;
     } catch (const std::exception& e) {
-        ALogger::err("AFuture") << name << " callback has thrown an exception: " << e.what();
+        aui::logger().err("AFuture") << name << " callback has thrown an exception: " << e.what();
     } catch (...) {
-        ALogger::err("AFuture") << name << " callback has thrown an exception";
+        aui::logger().err("AFuture") << name << " callback has thrown an exception";
     }
 }
 
@@ -904,7 +904,7 @@ public:
      * subscribed with `onValue`/`onException` are still called.
      *
      * ```cpp
-     * sendAnalytics(event).onException([](const AException& e) { ALogger::warn("Analytics") << e; }).keepAlive();
+     * sendAnalytics(event).onException([](const AException& e) { aui::logger().warn("Analytics") << e; }).keepAlive();
      * ```
      */
     void keepAlive() const noexcept { inner_().keepAlive(); }

@@ -19,7 +19,7 @@
 #include "AUI/Font/FreeType.h"
 #include "AUI/Util/ARaiiHelper.h"
 
-static constexpr auto LOG_TAG = "FontManager";
+static const ALogCategory LOG_TAG { "FontManager" };
 
 AFontManager::AFontManager() :
         mFreeType(_new<FreeType>())
@@ -56,7 +56,7 @@ AFontManager::AFontManager() :
                     // done!
                     auto url = AUrl::file(getPathToFont(fontName));
                     result = loadFont(std::move(url));
-                    ALogger::info(LOG_TAG) << "Using gtk theme font: " << fontName << " (" << url.full() << ")";
+                    aui::logger().info(LOG_TAG) << "Using gtk theme font: " << fontName << " (" << url.full() << ")";
                     break;
                 } else {
                     // skip line 
@@ -71,7 +71,7 @@ AFontManager::AFontManager() :
             for (auto& d : {"Ubuntu", "Serif", "FreeSans", "Monospace"}) {
                 try {
                     auto url = AUrl::file(getPathToFont(d));
-                    ALogger::info(LOG_TAG) << "Using system default font: " << d << "(" << url.full() << ")";
+                    aui::logger().info(LOG_TAG) << "Using system default font: " << d << "(" << url.full() << ")";
                     result = loadFont(std::move(url));
                     break;
                 } catch (...) {}
@@ -84,7 +84,7 @@ AFontManager::AFontManager() :
     if (mDefaultFont == nullptr) {
         // fallback to internal
         mDefaultFont = loadFont(":uni/font/Roboto.ttf");
-        ALogger::info(LOG_TAG) << "Using fallback internal font";
+        aui::logger().info(LOG_TAG) << "Using fallback internal font";
     }
 
     // Pre-warm fallback face to avoid UI-thread stall on first missing-glyph render.
@@ -95,7 +95,7 @@ AVector<AFontManager::FallbackCandidate> AFontManager::fallbackCandidates() {
     // Use fontconfig to find a CJK-capable sans-serif font.
     // Ensure fontconfig is initialized before using default config (nullptr).
     if (!FcInit()) {
-        ALogger::warn(LOG_TAG) << "FcInit() failed; CJK fallback unavailable";
+        aui::logger().warn(LOG_TAG) << "FcInit() failed; CJK fallback unavailable";
         return {};
     }
     // Use a charset-based query with representative codepoints from each CJK
@@ -110,7 +110,7 @@ AVector<AFontManager::FallbackCandidate> AFontManager::fallbackCandidates() {
         // best-effort; log and leave the fallback pool empty.
         if (pattern) FcPatternDestroy(pattern);
         if (charset) FcCharSetDestroy(charset);
-        ALogger::warn(LOG_TAG) << "fontconfig allocation failed; CJK fallback unavailable";
+        aui::logger().warn(LOG_TAG) << "fontconfig allocation failed; CJK fallback unavailable";
         return {};
     }
     for (auto probe : kProbeCodepoints) {
@@ -164,7 +164,7 @@ AVector<AFontManager::FallbackCandidate> AFontManager::fallbackCandidates() {
     }
     FcPatternDestroy(pattern);
     if (candidates.empty()) {
-        ALogger::warn(LOG_TAG) << "No CJK fallback font found via fontconfig";
+        aui::logger().warn(LOG_TAG) << "No CJK fallback font found via fontconfig";
     }
     return candidates;
 }

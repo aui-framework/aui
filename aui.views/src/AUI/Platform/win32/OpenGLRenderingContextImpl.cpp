@@ -29,7 +29,7 @@
 
 HGLRC OpenGLRenderingContext::ourHrc = nullptr;
 
-static constexpr auto LOG_TAG = "OpenGL";
+static const ALogCategory LOG_TAG { "OpenGL" };
 
 // Pointer is borrowed in OpenGLRenderingContext::OpenGLRenderingContext till OpenGLRenderingContext::~OpenGLRenderingContext. AWindow owns a rendering context exclusively; On event of destruction of AWindow, the underlying OpenGLRenderingContext will be destroyed, thus, eliminating possibility of a dangling pointer.
 static std::vector<AWindow*> gVsyncTargets;
@@ -56,7 +56,7 @@ void OpenGLRenderingContext::init(const Init& init) {
     static PIXELFORMATDESCRIPTOR pfd;
     static int pxf;
     if (ourHrc == nullptr) {
-        ALogger::info(LOG_TAG) << ("Creating context...");
+        aui::logger().info(LOG_TAG) << ("Creating context...");
         auto u16windowClass = aui::win32::toWchar(mWindowClass);
         auto u16windowName = aui::win32::toWchar(init.name);
         struct FakeWindow {
@@ -93,7 +93,7 @@ void OpenGLRenderingContext::init(const Init& init) {
         gVsyncSupported = gladLoadWGL(fakeWindow.mDC) != 0 && GLAD_WGL_EXT_swap_control &&
                           wglSwapIntervalEXT && wglGetSwapIntervalEXT;
 
-        ALogger::info(LOG_TAG) << ("Initialized temporary context");
+        aui::logger().info(LOG_TAG) << ("Initialized temporary context");
 
         if (!gladLoadGL()) {
             AMessageBox::show(nullptr, "OpenGL", "Could not initialize context");
@@ -113,10 +113,10 @@ void OpenGLRenderingContext::init(const Init& init) {
         auto version  = handle(glGetString(GL_VERSION));
         auto glsl     = handle(glGetString(GL_SHADING_LANGUAGE_VERSION));
 
-        ALogger::info(LOG_TAG) << "VENDOR: " << vendor;
-        ALogger::info(LOG_TAG) << "RENDERER: " << renderer;
-        ALogger::info(LOG_TAG) << "GL_VERSION: " << version;
-        ALogger::info(LOG_TAG) << "GLSL_VERSION: " << glsl;
+        aui::logger().info(LOG_TAG) << "VENDOR: " << vendor;
+        aui::logger().info(LOG_TAG) << "RENDERER: " << renderer;
+        aui::logger().info(LOG_TAG) << "GL_VERSION: " << version;
+        aui::logger().info(LOG_TAG) << "GLSL_VERSION: " << glsl;
 
         static constexpr auto BLACK_LIST = std::array {
             std::make_tuple("VMware"sv, "Gallium"sv),
@@ -131,22 +131,22 @@ void OpenGLRenderingContext::init(const Init& init) {
 
         GLint maxAttribs = 0;
         glGetIntegerv(GL_MAX_VERTEX_ATTRIBS, &maxAttribs);
-        ALogger::info(LOG_TAG) << "GL_MAX_VERTEX_ATTRIBS: " << maxAttribs;
+        aui::logger().info(LOG_TAG) << "GL_MAX_VERTEX_ATTRIBS: " << maxAttribs;
 
         GLint maxTexSize = 0;
         glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTexSize);
-        ALogger::info(LOG_TAG) << "GL_MAX_TEXTURE_SIZE: " << maxTexSize;
+        aui::logger().info(LOG_TAG) << "GL_MAX_TEXTURE_SIZE: " << maxTexSize;
 
         GLint maxSamples = 0;
         glGetIntegerv(GL_MAX_SAMPLES, &maxSamples);
-        ALogger::info(LOG_TAG) << "GL_MAX_SAMPLES: " << maxSamples;
+        aui::logger().info(LOG_TAG) << "GL_MAX_SAMPLES: " << maxSamples;
 
         // Check what extensions are actually exposed
         const GLubyte* exts = glGetString(GL_EXTENSIONS);
         if (exts)
-            ALogger::info(LOG_TAG) << "GL_EXTENSIONS: " << exts;
+            aui::logger().info(LOG_TAG) << "GL_EXTENSIONS: " << exts;
         else
-            ALogger::info(LOG_TAG) << "GL_EXTENSIONS is NULL – context/profile may be invalid";
+            aui::logger().info(LOG_TAG) << "GL_EXTENSIONS is NULL – context/profile may be invalid";
 
 
         bool k;
@@ -178,16 +178,17 @@ void OpenGLRenderingContext::init(const Init& init) {
         };
         makeContext(16);
         if (!k) {
-            ALogger::info(LOG_TAG) << ("Could not set pixel format with MSAA; trying to do the same but without MSAA");
+            aui::logger().info(LOG_TAG)
+                << ("Could not set pixel format with MSAA; trying to do the same but without MSAA");
             makeContext(0);
             if (!k) {
-                ALogger::info(LOG_TAG) << ("Could not set pixel format even without MSAA. Giving up.");
+                aui::logger().info(LOG_TAG) << ("Could not set pixel format even without MSAA. Giving up.");
                 throw AException("Could set pixel format");
             } else {
-                ALogger::info(LOG_TAG) << ("Successfully set pixel format without MSAA");
+                aui::logger().info(LOG_TAG) << ("Successfully set pixel format without MSAA");
             }
         } else {
-            ALogger::info(LOG_TAG) << ("Successfully set pixel format with MSAA");
+            aui::logger().info(LOG_TAG) << ("Successfully set pixel format with MSAA");
         }
         GLint attribs[] =
                 {
@@ -207,7 +208,7 @@ void OpenGLRenderingContext::init(const Init& init) {
             } else
                 throw AException("Failed to create OpenGL {}.{} {} context"_format(mConfig.majorVersion, mConfig.minorVersion, mConfig.profile));
         }
-        ALogger::info(LOG_TAG) << ("Context is ready");
+        aui::logger().info(LOG_TAG) << ("Context is ready");
 
 
         //makeCurrent(mDC);
@@ -278,7 +279,7 @@ void OpenGLRenderingContext::applyVsyncState() {
     mUpdateVsync = false;
     if (not wglSwapIntervalEXT(gRequestedSwapInterval)) {
         const auto error = GetLastError();
-        ALogger::warn(LOG_TAG) << "Couldn't change VSync: " << error;
+        aui::logger().warn(LOG_TAG) << "Couldn't change VSync: " << error;
     }
     mSwapInterval = wglGetSwapIntervalEXT();
 }

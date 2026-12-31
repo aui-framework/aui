@@ -33,7 +33,7 @@ WebpImageFactory::WebpImageFactory(AByteBufferView buffer) {
     //creating decoder
     mDecoder = WebPAnimDecoderNew(&mFileData, nullptr);
     if (!mDecoder) {
-        ALogger::warn("image") << " Failed to decode webp image";
+        aui::logger().warn("image") << " Failed to decode webp image";
         throw AException("webp decoding error");
     }
 

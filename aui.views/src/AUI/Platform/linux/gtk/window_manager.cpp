@@ -245,7 +245,7 @@ GtkWidget* PlatformAbstractionGtk::windowManagerInitGtkBox(const IRenderingConte
             gtk_widget_set_overflow(box, GTK_OVERFLOW_HIDDEN);
             return box;
         } catch (const AException& e) {
-            ALogger::warn("AWindowManager") << "Unable to initialize graphics API:" << e;
+            aui::logger().warn("AWindowManager") << "Unable to initialize graphics API:" << e;
         }
     }
     return box;

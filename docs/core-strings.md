@@ -118,7 +118,7 @@ bool isGreeting(AStringView text) {
 [AString] can be streamed to `std::ostream` and to the [logger](alogger.md), and is accepted by `fmt` as is.
 
 ```cpp
-ALogger::info("MyApp") << "Hello, " << name;
+aui::logger().info("MyApp") << "Hello, " << name;
 ```
 
 See also [core-binary-data] for raw bytes and Base64, and [i18n](ai18n.md) for translating user-visible strings.

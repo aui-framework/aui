@@ -147,9 +147,9 @@ public:
             auto& pollFd = mParent.mPollFd;
             auto& callbacks = mParent.mCallbacks;
             /*
-            ALogger::info("UnixIoThread") << "poll:";
+            aui::logger().info("UnixIoThread") << "poll:";
             for (const auto& i : pollFd) {
-                ALogger::info("UnixIoThread") << i.fd;
+                aui::logger().info("UnixIoThread") << i.fd;
             }*/
             auto r = poll(pollFd.data(), pollFd.size(), -1);
             AUI_ASSERT(r > 0);

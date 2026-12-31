@@ -62,7 +62,7 @@ AString PlatformAbstractionX11::getClipboardText() {
 
                 if (type == PlatformAbstractionX11::ourAtoms.incr)
                 {
-                    ALogger::warn("Clipboard data is too large and INCR mechanism not implemented");
+                    aui::logger().warn("Clipboard data is too large and INCR mechanism not implemented");
                     return {};
                 }
 
@@ -95,7 +95,7 @@ void PlatformAbstractionX11::xHandleClipboard(const XEvent& ev) {
 
     char* targetName = XGetAtomName(ourDisplay, ev.xselectionrequest.target);
     char* propertyName = XGetAtomName(ourDisplay, ev.xselectionrequest.property);
-    ALogger::info("{}: {}"_format(targetName, propertyName));
+    aui::logger().info("{}: {}"_format(targetName, propertyName));
     XFree(targetName);
     XFree(propertyName);
     if (ev.xselectionrequest.target == ourAtoms.utf8String ||

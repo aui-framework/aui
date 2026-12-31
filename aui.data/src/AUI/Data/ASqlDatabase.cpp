@@ -49,7 +49,7 @@ _<ASqlDatabase> ASqlDatabase::connect(const AString& driverName, const AString& 
 				aui::importPlugin(driverName);
 			} catch (const AException& e)
 			{
-			    ALogger::err(e.getMessage());
+			    aui::logger().err(e.getMessage());
 				break;
 			}
 		}

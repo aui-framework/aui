@@ -221,6 +221,11 @@ full flag reference.
 
 ## Documentation
 
+Document breaking changes in the same PR under `docs/migration/7-to-8/`. Update the relevant topic
+(`ui-dsl.md`, `window-init.md`, `logging.md`, `strings.md` or `async.md`). Keep each guide self-contained
+with AUI 7 and AUI 8 examples. Highlight behavior changes that still compile and link to reference docs
+for API details. Add new topics to the migration checklist in `index.md` and to `mkdocs.yml`.
+
 AUI documentation is built by MkDocs (`mkdocs build --strict --use-directory-urls`) with custom Python generators in
 `docs/python/` (see "Documentation" in `docs/contributing.md`). Doxygen itself is **not** used: C++ comments are parsed
 by our own Doxygen-like parser (`docs/python/generators/doxygen.py`), so Doxygen-only commands are not supported.

@@ -372,7 +372,7 @@ public:
         UnixIoThread::inst().thread()->enqueue(
             [this, msg = std::move(msg), formatError = std::move(formatError)]() mutable {
                 if (!dbus_connection_send(mConnection, msg.get(), nullptr)) {
-                    ALogger::err("ADBus::call") << formatError("dbus_connection_send failed");
+                    aui::logger().err("ADBus::call") << formatError("dbus_connection_send failed");
                 }
             });
     }

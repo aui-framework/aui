@@ -29,7 +29,7 @@ AVector<APlatformAbstractionOptions::InitializationVariant> APlatformAbstraction
         if (auiPa == "x11"sv) {
             return { X11 {} };
         }
-        ALogger::err("APlatformAbstractionOptions") << "Unknown AUI_PA \"" << auiPa << "\", ignoring";
+        aui::logger().err("APlatformAbstractionOptions") << "Unknown AUI_PA \"" << auiPa << "\", ignoring";
     }
     // TODO at the moment, lets deploy gtk/libadwaita support as an experimental feature, which can be enabled with AUI_PA.
     return { X11{} };

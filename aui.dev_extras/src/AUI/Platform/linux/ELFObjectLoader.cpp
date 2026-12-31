@@ -53,7 +53,7 @@ aui_hot_code_reload_tlsdesc_return:
 
 namespace {
 
-static constexpr auto LOG_TAG = "ELFObjectLoader";
+static const ALogCategory LOG_TAG { "ELFObjectLoader" };
 
 struct Section {
     Elf64_Shdr header;
@@ -408,7 +408,7 @@ ELFObjectLoader::findUnit(AStringView file, const AVector<AString>& localNames) 
 }
 
 bool ELFObjectLoader::load(const APath& objectFile) {
-    ALogger::info(LOG_TAG) << "Reloading: " << objectFile;
+    aui::logger().info(LOG_TAG) << "Reloading: " << objectFile;
     struct MappedSection {
         Section section;
         _<void> page;
@@ -519,7 +519,7 @@ bool ELFObjectLoader::load(const APath& objectFile) {
         return findUnit(sourceFile, localNames);
     }();
     if (unit == nullptr) {
-        ALogger::warn(LOG_TAG) << "No translation unit \"" << sourceFile << "\" in the executable: " << objectFile
+        aui::logger().warn(LOG_TAG) << "No translation unit \"" << sourceFile << "\" in the executable: " << objectFile
                                << "'s static functions and variables are new";
     }
     auto oldLocal = [&](AStringView name) -> char* {
@@ -639,7 +639,7 @@ bool ELFObjectLoader::load(const APath& objectFile) {
                     return &sections.at(symtab.section.header.sh_link).section.data.at(st_name);
                 }
                 default: {
-                    ALogger::err(LOG_TAG) << "Unsupported symbol type: " << type;
+                    aui::logger().err(LOG_TAG) << "Unsupported symbol type: " << type;
                 }
             }
             return "";
@@ -653,7 +653,7 @@ bool ELFObjectLoader::load(const APath& objectFile) {
                 return;
             }
             printed = true;
-            ALogger::info(LOG_TAG) << "In section: " << mapped.section.name << " :";
+            aui::logger().info(LOG_TAG) << "In section: " << mapped.section.name << " :";
         };
 
         for (auto rela : i) {
@@ -676,7 +676,7 @@ bool ELFObjectLoader::load(const APath& objectFile) {
                 auto& targetSection = sections.at(local->sectionIdx);
                 if (targetSection.page.get() == nullptr) {
                     printSectionName();
-                    ALogger::err(LOG_TAG) << "Target section of this symbol is not mapped: \"" << symname << "\"";
+                    aui::logger().err(LOG_TAG) << "Target section of this symbol is not mapped: \"" << symname << "\"";
                     errored = true;
                     return nullptr;
                 }
@@ -716,14 +716,14 @@ bool ELFObjectLoader::load(const APath& objectFile) {
                 }
                 if (strict) {
                     printSectionName();
-                    ALogger::err(LOG_TAG) << "Unresolved reference to \"" << symname << "\"";
+                    aui::logger().err(LOG_TAG) << "Unresolved reference to \"" << symname << "\"";
                     errored = true;
                 }
                 return nullptr;
             };
 
             auto type = ELF64_R_TYPE(rela.r_info);
-            if (ALogger::global().isTrace()) {
+            if (LOG_TAG.isEnabled(ALogger::TRACE)) {
                 printSectionName();
                 ALOG_TRACE(LOG_TAG)
                     << "Patching relocation: symname=\"" << symname << "\", writeAddr=" << (void*) writeAddr
@@ -739,7 +739,7 @@ bool ELFObjectLoader::load(const APath& objectFile) {
                     }
                     if (!validateDistance(symname, writeAddr, symaddr)) {
                         printSectionName();
-                        ALogger::err(LOG_TAG)
+                        aui::logger().err(LOG_TAG)
                             << "Relocation is too far away: symname=\"" << symname << "\", symaddr=" << (void*) symaddr
                             << ", writeAddr=" << (void*) writeAddr;
                         errored = true;
@@ -759,7 +759,7 @@ bool ELFObjectLoader::load(const APath& objectFile) {
                     }
                     if (!validateDistance(symname, writeAddr, symaddr)) {
                         printSectionName();
-                        ALogger::err(LOG_TAG)
+                        aui::logger().err(LOG_TAG)
                             << "Relocation is too far away: symname=\"" << symname << "\", symaddr=" << (void*) symaddr
                             << ", writeAddr=" << (void*) writeAddr;
                         errored = true;
@@ -810,7 +810,7 @@ bool ELFObjectLoader::load(const APath& objectFile) {
                     auto offset = tlsOffset(symname, local);
                     if (!offset) {
                         printSectionName();
-                        ALogger::err(LOG_TAG) << "No thread_local \"" << symname
+                        aui::logger().err(LOG_TAG) << "No thread_local \"" << symname
                                               << "\" in the executable: a patch can't add one";
                         errored = true;
                         continue;
@@ -828,7 +828,7 @@ bool ELFObjectLoader::load(const APath& objectFile) {
                     auto offset = tlsOffset(symname, local);
                     if (!offset) {
                         printSectionName();
-                        ALogger::err(LOG_TAG) << "No thread_local \"" << symname
+                        aui::logger().err(LOG_TAG) << "No thread_local \"" << symname
                                               << "\" in the executable: a patch can't add one";
                         errored = true;
                         continue;
@@ -841,7 +841,8 @@ bool ELFObjectLoader::load(const APath& objectFile) {
                 case R_X86_64_TLSLD: {   // lea x@tlsld(%rip), %rdi; call __tls_get_addr: the TLS block, then x@dtpoff
                     if (!mTlsBlock) {
                         printSectionName();
-                        ALogger::err(LOG_TAG) << "The executable has no thread_local variables: \"" << symname << "\"";
+                        aui::logger().err(LOG_TAG)
+                            << "The executable has no thread_local variables: \"" << symname << "\"";
                         errored = true;
                         continue;
                     }
@@ -855,7 +856,7 @@ bool ELFObjectLoader::load(const APath& objectFile) {
                     auto offset = tlsOffset(symname, local);
                     if (!offset) {
                         printSectionName();
-                        ALogger::err(LOG_TAG) << "No thread_local \"" << symname
+                        aui::logger().err(LOG_TAG) << "No thread_local \"" << symname
                                               << "\" in the executable: a patch can't add one";
                         errored = true;
                         continue;
@@ -876,7 +877,7 @@ bool ELFObjectLoader::load(const APath& objectFile) {
                     auto offset = tlsOffset(symname, local);
                     if (!offset) {
                         printSectionName();
-                        ALogger::err(LOG_TAG) << "No thread_local \"" << symname
+                        aui::logger().err(LOG_TAG) << "No thread_local \"" << symname
                                               << "\" in the executable: a patch can't add one";
                         errored = true;
                         continue;
@@ -887,7 +888,8 @@ bool ELFObjectLoader::load(const APath& objectFile) {
                 }
                 default: {
                     printSectionName();
-                    ALogger::err(LOG_TAG) << "Unsupported relocation type: " << type << " in \"" << symname << "\"";
+                    aui::logger().err(LOG_TAG)
+                        << "Unsupported relocation type: " << type << " in \"" << symname << "\"";
                     errored = true;
                 }
             }
@@ -895,7 +897,7 @@ bool ELFObjectLoader::load(const APath& objectFile) {
     }
     if (errored) {
     printErrorAndExit:
-        ALogger::err(LOG_TAG) << "\"" << objectFile << "\": refusing patch due to errors. Target is not changed.";
+        aui::logger().err(LOG_TAG) << "\"" << objectFile << "\": refusing patch due to errors. Target is not changed.";
         return false;
     }
 
@@ -912,14 +914,14 @@ bool ELFObjectLoader::load(const APath& objectFile) {
             prot |= PROT_EXEC;
         }
         if (auto result = mprotect(mapped.page.get(), mapped.section.data.size(), prot); result != 0) {
-            ALogger::err(LOG_TAG) << "mprotect failed: " << (void*) mapped.page.get() << " : " << strerror(errno);
+            aui::logger().err(LOG_TAG) << "mprotect failed: " << (void*) mapped.page.get() << " : " << strerror(errno);
             goto printErrorAndExit;
         }
     }
 
     if (stubs.page != nullptr) {
         if (mprotect(stubs.page.get(), stubs.words.size_bytes(), PROT_READ | PROT_EXEC) != 0) {
-            ALogger::err(LOG_TAG) << "mprotect failed: " << stubs.page.get() << " : " << strerror(errno);
+            aui::logger().err(LOG_TAG) << "mprotect failed: " << stubs.page.get() << " : " << strerror(errno);
             goto printErrorAndExit;
         }
     }
@@ -963,7 +965,8 @@ bool ELFObjectLoader::load(const APath& objectFile) {
         }
 
         if (auto size = mSizes.find(sourceAddr); size != mSizes.end() && size->second < JMP_SIZE) {
-            ALogger::warn(LOG_TAG) << "Can't hook " << name << ": " << size->second << " bytes is too small for a jump";
+            aui::logger().warn(LOG_TAG)
+                << "Can't hook " << name << ": " << size->second << " bytes is too small for a jump";
             continue;
         }
 
@@ -981,6 +984,6 @@ bool ELFObjectLoader::load(const APath& objectFile) {
             mAllocatedPages << std::move(table->page);
         }
     }
-    ALogger::info(LOG_TAG) << "Binary reloaded: " << objectFile;
+    aui::logger().info(LOG_TAG) << "Binary reloaded: " << objectFile;
     return true;
 }

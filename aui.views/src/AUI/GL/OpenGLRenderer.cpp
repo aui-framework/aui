@@ -64,7 +64,7 @@
 #include <AUI/GL/RenderTarget/TextureRenderTarget.h>
 #include <range/v3/algorithm/min_element.hpp>
 
-static constexpr auto LOG_TAG = "OpenGLRenderer";
+static const ALogCategory LOG_TAG { "OpenGLRenderer" };
 
 class OpenGLTexture2D : public ITexture {
 private:
@@ -240,10 +240,10 @@ OpenGLRenderer::OpenGLRenderer() {
     if (const auto& observer = gl::IOpenGLObserver::current()) {
         observer->onContextCreated();
     }
-    ALogger::info(LOG_TAG) << "GL_VERSION = " << ((const char*) glGetString(GL_VERSION));
-    ALogger::info(LOG_TAG) << "GL_VENDOR = " << ((const char*) glGetString(GL_VENDOR));
-    ALogger::info(LOG_TAG) << "GL_RENDERER = " << ((const char*) glGetString(GL_RENDERER));
-    ALogger::info(LOG_TAG) << "GL_EXTENSIONS = " << [] {
+    aui::logger().info(LOG_TAG) << "GL_VERSION = " << ((const char*) glGetString(GL_VERSION));
+    aui::logger().info(LOG_TAG) << "GL_VENDOR = " << ((const char*) glGetString(GL_VENDOR));
+    aui::logger().info(LOG_TAG) << "GL_RENDERER = " << ((const char*) glGetString(GL_RENDERER));
+    aui::logger().info(LOG_TAG) << "GL_EXTENSIONS = " << [] {
       if (auto ext = ((const char*) glGetString(GL_EXTENSIONS))) {
           return ext;
       } else {
@@ -1218,7 +1218,7 @@ _unique<IRenderViewToTexture> OpenGLRenderer::newRenderViewToTexture() noexcept 
         };
         return std::make_unique<OpenGLRenderViewToTexture>(*this);
     } catch (const AException& e) {
-        ALogger::warn(LOG_TAG) << "Failed to initialize newRenderViewToTexture: " << e;
+        aui::logger().warn(LOG_TAG) << "Failed to initialize newRenderViewToTexture: " << e;
     }
 #endif
     return nullptr;

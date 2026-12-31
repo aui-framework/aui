@@ -650,7 +650,8 @@ TEST_F(AgentTest, RegisteredFunctionsAreCallable) {
 }
 
 TEST_F(AgentTest, LogIsAvailable) {
-    ALogger::info("AgentTestTag") << "hello from the test";
+    agent(); // Subscribe to log entries before emitting the first message.
+    aui::logger().info("AgentTestTag") << "hello from the test";
     auto result = ok("diag.log", AJson { { "limit", 50 } });
     bool found = false;
     for (const auto& e : result["entries"].asArray()) {

@@ -347,7 +347,7 @@ public:
     }
     // the next frame shows the size the window got, which may differ (its minimum size, the window manager)
     mAsync << mStream->request("window.resize", AJson { { "width", size.x }, { "height", size.y } })
-                  .onException([](const AException& e) { ALogger::warn("AppTab") << "window.resize: " << e; });
+                  .onException([](const AException& e) { aui::logger().warn("AppTab") << "window.resize: " << e; });
 }
 
     void addScaleOption(float factor) {
@@ -377,7 +377,7 @@ public:
         return;
     }
     mAsync << mStream->request("window.setScale", AJson { { "factor", double(factor) } })
-                  .onException([](const AException& e) { ALogger::warn("AppTab") << "window.setScale: " << e; });
+                  .onException([](const AException& e) { aui::logger().warn("AppTab") << "window.setScale: " << e; });
 }
 
 private:

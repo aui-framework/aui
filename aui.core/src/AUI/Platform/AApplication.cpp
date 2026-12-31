@@ -17,7 +17,7 @@
 #include <AUI/Thread/AThread.h>
 #include <AUI/Util/kAUI.h>
 
-static constexpr auto LOG_TAG = "AApplication";
+static const ALogCategory LOG_TAG { "AApplication" };
 
 namespace {
 /**
@@ -113,7 +113,7 @@ bool AApplication::requestSingleInstanceLock(AOptional<AString> key) {
     mSingleInstance = ASingleInstance::acquire(k, [this](AActivation activation) {
         // called from a background thread
         getThread()->enqueue([this, activation = std::move(activation)]() mutable {
-            ALogger::info(LOG_TAG) << "Activated by another instance: " << activation.args;
+            aui::logger().info(LOG_TAG) << "Activated by another instance: " << activation.args;
             emit activated(std::move(activation));
         });
     });

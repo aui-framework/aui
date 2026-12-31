@@ -333,7 +333,7 @@ using namespace declarative;
 AUI_ENTRY {
     /// [SDL_Init]
     if (!SDL_Init(SDL_INIT_VIDEO)) {
-        ALogger::err("SDL3") << SDL_GetError();
+        aui::logger().err("SDL3") << SDL_GetError();
         return 1;
     }
     /// [SDL_Init]
@@ -342,7 +342,7 @@ AUI_ENTRY {
     EmbedWindow window;
     window.sdl_window = SDL_CreateWindow("AUI + SDL3", 600, 400, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
     if (!window.sdl_window) {
-        ALogger::err("SDL3") << SDL_GetError();
+        aui::logger().err("SDL3") << SDL_GetError();
         return 1;
     }
     /// [CreateWindow]
@@ -350,7 +350,7 @@ AUI_ENTRY {
     /// [GLContext]
     window.gl_context = SDL_GL_CreateContext(window.sdl_window);
     if (!window.gl_context) {
-        ALogger::err("SDL3") << SDL_GetError();
+        aui::logger().err("SDL3") << SDL_GetError();
         return 1;
     }
     SDL_GL_MakeCurrent(window.sdl_window, window.gl_context);
@@ -362,7 +362,7 @@ AUI_ENTRY {
 
     /// [RendererSetup]
     if (!OpenGLRenderer::loadGL((OpenGLRenderer::GLLoadProc)SDL_GL_GetProcAddress)) {
-        ALogger::err("OpenGLRenderer") << "Failed to load GL";
+        aui::logger().err("OpenGLRenderer") << "Failed to load GL";
         return 1;
     }
 
@@ -382,7 +382,7 @@ AUI_ENTRY {
             Button {
                 .content = Label { "Click me" },
                 .onClick = [] {
-                    ALogger::info("Test") << "Hello world!";
+                    aui::logger().info("Test") << "Hello world!";
                 }
             }
         }

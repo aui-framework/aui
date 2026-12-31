@@ -39,7 +39,7 @@ public:
     }
 
 private:
-    void onClick() { ALogger::info("Test") << "Hello world!"; }
+    void onClick() { aui::logger().info("Test") << "Hello world!"; }
 };
 
 AUI_ENTRY {

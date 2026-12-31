@@ -202,6 +202,6 @@ private:
     AFutureSet<> mFutureSet;
     std::list<_unique<IFuture>> mCustomTypeFutures;
     std::function<void(const AException&)> mOnException = [](const AException& e) {
-        ALogger::err("AAsyncHolder") << "Unhandled exception in AFuture: " << e;
+        aui::logger().err("AAsyncHolder") << "Unhandled exception in AFuture: " << e;
     };
 };

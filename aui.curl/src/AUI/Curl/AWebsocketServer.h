@@ -40,7 +40,7 @@
  * };
  * AWebsocketServer server(std::move(config)); // loopback, random port
  * server.start();
- * ALogger::info("ws") << "listening on port " << server.port();
+ * aui::logger().info("ws") << "listening on port " << server.port();
  * ```
  *
  * ### Threading

@@ -10,19 +10,20 @@
  */
 
 #include <AUI/Platform/Entry.h>
+#include <AUI/Logging/ALogger.h>
 #include <AUI/Updater/AUpdater.h>
 #include "AUI/Util/kAUI.h"
 #include "AUI/IO/AFileInputStream.h"
 #include "AUI/Platform/AProcess.h"
 
-static constexpr auto LOG_TAG = "aui.updater.test";
+static const ALogCategory LOG_TAG { "aui.updater.test" };
 
 class MyUpdater : public AUpdater {
 public:
     void handleStartup(const AStringVector& applicationArguments) override {
         ACommandLineArgs cmdline(applicationArguments);
         if (auto testDir = cmdline.value("test")) {
-            ALogger::info(LOG_TAG) << "Test dir: " << *testDir;
+            aui::logger().info(LOG_TAG) << "Test dir: " << *testDir;
             mTestDir = std::move(*testDir);
         }
 
@@ -31,7 +32,7 @@ public:
 
 protected:
     void triggerUpdateOnStartup() override {
-        ALogger::info(LOG_TAG) << "triggerUpdateOnStartup()";
+        aui::logger().info(LOG_TAG) << "triggerUpdateOnStartup()";
         if (mTestDir.empty()) {
             return;
         }
@@ -40,7 +41,8 @@ protected:
 
     AOptional<InstallCmdline> loadInstallCmdline() const override {
         auto l = makeDefaultInstallationCmdline();
-        ALogger::info(LOG_TAG) << "loadInstallCmdline() = InstallCmdLine {.exe=\"" << l.installerExecutable << "\", .args=" << l.installerArguments << "}";
+        aui::logger().info(LOG_TAG) << "loadInstallCmdline() = InstallCmdLine {.exe=\"" << l.installerExecutable
+                                    << "\", .args=" << l.installerArguments << "}";
         return l;
     }
 
@@ -67,14 +69,14 @@ protected:
 };
 
 AUI_ENTRY {
-    ALogger::info(LOG_TAG) << "pid=" << AProcess::self()->getPid() << ", args=" << args;
+    aui::logger().info(LOG_TAG) << "pid=" << AProcess::self()->getPid() << ", args=" << args;
     MyUpdater updater;
     updater.handleStartup(args);
-    ALogger::info(LOG_TAG) << "App Normal Lifecycle, checking for dependency.txt...";
+    aui::logger().info(LOG_TAG) << "App Normal Lifecycle, checking for dependency.txt...";
     AFileInputStream fis("dependency.txt");
     AString text;
     fis >> aui::serialize_sized(text);
     AUI_ASSERT(text == "1234");
-    ALogger::info(LOG_TAG) << "dependency.txt is good.";
+    aui::logger().info(LOG_TAG) << "dependency.txt is good.";
     return 0;
 };

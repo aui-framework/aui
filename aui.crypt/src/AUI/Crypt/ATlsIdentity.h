@@ -29,7 +29,7 @@
  *
  * ```cpp
  * auto identity = ATlsIdentity::generateSelfSigned("my-service");
- * ALogger::info("tls") << "fingerprint: " << identity->fingerprintHex();
+ * aui::logger().info("tls") << "fingerprint: " << identity->fingerprintHex();
  * ```
  *
  * Instances are immutable and may be shared between sessions and threads.

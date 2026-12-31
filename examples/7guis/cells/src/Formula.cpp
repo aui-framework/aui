@@ -38,7 +38,7 @@ formula::Precompiled formula::precompile(const AString& expression) {
             }
         };
     } catch (const AException& e) {
-        ALogger::err("Formula") << "Can't parse expression " << expression << "\n" << e;
+        aui::logger().err("Formula") << "Can't parse expression " << expression << "\n" << e;
         return [msg = e.getMessage()](const Spreadsheet&) { return "#{}!"_format(msg); };
     }
 }

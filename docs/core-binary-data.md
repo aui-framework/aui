@@ -54,7 +54,7 @@ the entry's data is available through `open()`. Don't use the stream after the v
 
 ```cpp
 aui::archive::zip::read(AFileInputStream("archive.zip"), [](const aui::archive::FileEntry& entry) {
-    ALogger::info("Zip") << entry.name;
+    aui::logger().info("Zip") << entry.name;
     auto data = AByteBuffer::fromStream(entry.open());
 });
 ```
