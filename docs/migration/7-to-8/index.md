@@ -30,7 +30,7 @@ to `_dp` twice, then check the layout on a high-density device. See [Android](..
 | Window styles, dialogs or custom title bars | [Window initialization](window-init.md) |
 | `ALogger` or custom log files | [Logging](logging.md) |
 | Text offsets, substrings or character events | [Strings and character input](strings.md) |
-| Smart pointers, `async` or `ui_thread` | [Ownership and background tasks](async.md) |
+| Smart pointers, `AFuture`, coroutines, `async` or `ui_thread` | [Ownership and background tasks](async.md) |
 
 ## Verify the port
 

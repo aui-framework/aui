@@ -20,9 +20,6 @@ by AUI (`AUI_PORTABLE_ZIP`, `AUI_PORTABLE_TGZ`, `AUI_APPIMAGE`). See [packaging]
 Whether catch unhandled exceptions in the root of event loops or not. Might be useful to set `AUI_CATCH_UNHANDLED=0` for
 debugging.
 
-### AUI_COROUTINES
-Whether to use C++ 20 coroutines support.
-
 ### AUI_ENABLE_ASAN
 Whether to use AddressSanitizer.
 

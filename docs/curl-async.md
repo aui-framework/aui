@@ -8,7 +8,7 @@
 requests) and returns `AFuture<ACurl::Response>`. Network errors are delivered as an exception of the future.
 
 ```cpp
-ACurl::Builder("https://example.com/api/items").runAsync().onValue([this](const ACurl::Response& r) {
+mAsync << ACurl::Builder("https://example.com/api/items").runAsync().onValue([this](const ACurl::Response& r) {
     // not the UI thread; hop to it before touching views.
     AThread::main()->enqueue(this, [this, text = AString::fromUtf8(r.body)] {
         mLabel->setText(text);
@@ -16,7 +16,8 @@ ACurl::Builder("https://example.com/api/items").runAsync().onValue([this](const 
 });
 ```
 
-In a coroutine, `co_await` the future; to continue with another request, return it from `then`. See
+Keep the request alive in an [AAsyncHolder] such as `mAsync` above. In a coroutine, await a named request with
+`co_await std::move(request)`. To continue with another request, return it from `then`. See
 [core-async] for the ways to wait for a future inside an asynchronous function.
 
 To use a dedicated multi instead of the global one, pass it: `runAsync(curlMulti)`.
