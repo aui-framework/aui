@@ -13,80 +13,12 @@
 #include <AUI/ASS/Property/SolidFill.h>
 #include <AUI/ASS/Property/Padding.h>
 #include <AUI/ASS/Property/Margin.h>
-#include <AUI/ASS/Property/Ripple.h>
+#include "StubRenderer.h"
 #include <AUI/ASS/Property/FixedSize.h>
 #include <AUI/Util/Declarative/Layout.h>
 #include "UIBenchmarkScene.h"
 #include "AUI/UITest.h"
 #include "AUI/Util/AStubWindowManager.h"
-
-namespace {
-
-class StubRenderer : public IRenderer {
-public:
-    class StubPrerenderedString : public IPrerenderedString {
-    public:
-        void draw() override {}
-        ~StubPrerenderedString() override = default;
-        int getWidth() override { return 1; }
-        int getHeight() override { return 1; }
-    };
-
-    StubRenderer() = default;
-    ~StubRenderer() override = default;
-    _<IMultiStringCanvas> newMultiStringCanvas(const AFontStyle& style) override {
-        class Stub : public IMultiStringCanvas {
-        public:
-            ~Stub() override = default;
-            void addString(const glm::ivec2& position, AStringView text) noexcept override {}
-            void addString(const glm::ivec2& position, std::u32string_view text) noexcept override {}
-            _<IRenderer::IPrerenderedString> finalize() noexcept override { return _new<StubPrerenderedString>(); }
-        };
-        return _new<Stub>();
-    }
-    void rectangle(const ABrush& brush, glm::vec2 position, glm::vec2 size) override {}
-    void roundedRectangle(const ABrush& brush, glm::vec2 position, glm::vec2 size, float radius) override {}
-    void rectangleBorder(const ABrush& brush, glm::vec2 position, glm::vec2 size, float lineWidth) override {}
-    void roundedRectangleBorder(
-        const ABrush& brush, glm::vec2 position, glm::vec2 size, float radius, int borderWidth) override {}
-    void boxShadow(glm::vec2 position, glm::vec2 size, float blurRadius, const AColor& color) override {}
-    void boxShadowInner(
-        glm::vec2 position, glm::vec2 size, float blurRadius, float spreadRadius, float borderRadius,
-        const AColor& color, glm::vec2 offset) override {}
-    void string(glm::vec2 position, const AString& string, const AFontStyle& fs) override {}
-    _<IPrerenderedString> prerenderString(glm::vec2 position, const AString& text, const AFontStyle& fs) override {
-        return _new<StubPrerenderedString>();
-    }
-    void lines(const ABrush& brush, AArrayView<glm::vec2> points, const ABorderStyle& style, AMetric width) override {}
-    void points(const ABrush& brush, AArrayView<glm::vec2> points, AMetric size) override {}
-    void
-    lines(const ABrush& brush, AArrayView<std::pair<glm::vec2, glm::vec2>> points, const ABorderStyle& style,
-          AMetric width) override {}
-    void squareSector(
-        const ABrush& brush, const glm::vec2& position, const glm::vec2& size, AAngleRadians begin,
-        AAngleRadians end) override {}
-    void pushMaskBefore() override {}
-    void pushMaskAfter() override {}
-    void popMaskBefore() override {}
-    void popMaskAfter() override {}
-    void setBlending(Blending blending) override {}
-    [[nodiscard]] _unique<IRenderViewToTexture> newRenderViewToTexture() noexcept override { return nullptr; }
-    void setWindow(ASurface* window) override {}
-    glm::mat4 getProjectionMatrix() const override { return glm::mat4(1.0f); }
-
-protected:
-    _unique<ITexture> createNewTexture() override {
-        class Stub : public ITexture {
-        public:
-            void setImage(AImageView image) override {}
-            ~Stub() override = default;
-        };
-        return std::make_unique<Stub>();
-    }
-    void backdrops(glm::ivec2 position, glm::ivec2 size, std::span<ass::Backdrop::Preprocessed> backdrops) override {}
-};
-
-}   // namespace
 
 static void UIStyleLegacy(benchmark::State& state) {
     // https://github.com/aui-framework/aui/issues/572
@@ -133,41 +65,25 @@ BENCHMARK(UIStyleLegacy);
 namespace {
 // Drive the same color changes and draw calls with a stub renderer. Include the property notification,
 // layout setters and CPU draw dispatch, excluding the OS event loop, GPU and animation interpolation.
-enum class PaintStrategy { WHOLE_CHAIN, PAINT_ONLY, IDLE_RIPPLE, ACTIVE_RIPPLE };
+enum class PaintStrategy { WHOLE_CHAIN, PAINT_ONLY };
 
 void modifierFrame(benchmark::State& state, PaintStrategy strategy) {
     using namespace ass;
-    using namespace std::chrono_literals;
     StubRenderer renderer;
     auto color = _new<AProperty<AColor>>(AColor::RED);
-    auto clock = _new<AAnimationClock>();
-    clock->setPaused(true);
     auto view = _new<AView>();
     view->setSize({ 180, 56 });
-    _<aui::RippleState> wave;
     if (strategy == PaintStrategy::WHOLE_CHAIN) {
         aui::withModifier(view, AUI_REACT(
             Modifier {} | Padding { 12_px } | SolidFill { **color } | Margin { 4_px }));
     } else {
         auto style = Modifier {} | Padding { 12_px } | AUI_REACT(SolidFill { **color }) | Margin { 4_px };
-        if (strategy == PaintStrategy::IDLE_RIPPLE) {
-            style = std::move(style) | Ripple {};
-        } else if (strategy == PaintStrategy::ACTIVE_RIPPLE) {
-            wave = _new<aui::RippleState>(320ms, clock);
-            style = std::move(style) | Ripple { .state = wave };
-        }
         view->setModifier(std::move(style));
     }
     const ARenderContext context { .render = renderer };
     view->render(context);
     bool red = true;
     for (auto _ : state) {
-        if (wave) {
-            if (!wave->isRunning()) {
-                wave->trigger();
-            }
-            clock->step(16ms);
-        }
         red = !red;
         *color = red ? AColor::RED : AColor::BLUE;
         view->render(context);
@@ -177,8 +93,6 @@ void modifierFrame(benchmark::State& state, PaintStrategy strategy) {
 
 BENCHMARK_CAPTURE(modifierFrame, WholeChain, PaintStrategy::WHOLE_CHAIN);
 BENCHMARK_CAPTURE(modifierFrame, PaintOnly, PaintStrategy::PAINT_ONLY);
-BENCHMARK_CAPTURE(modifierFrame, IdleRipple, PaintStrategy::IDLE_RIPPLE);
-BENCHMARK_CAPTURE(modifierFrame, ActiveRipple, PaintStrategy::ACTIVE_RIPPLE);
 
 namespace {
 // Both paths move the same child by one pixel. Only the phase observing the offset differs.

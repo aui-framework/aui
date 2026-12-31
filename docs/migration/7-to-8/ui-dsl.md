@@ -177,7 +177,6 @@ to redraw the fill without rebuilding the layout.
 #include <AUI/Animator/AnimatedState.h>
 #include <AUI/ASS/Property/Clickable.h>
 #include <AUI/ASS/Property/Padding.h>
-#include <AUI/ASS/Property/Ripple.h>
 #include <AUI/ASS/Property/SolidFill.h>
 #include <AUI/Util/Declarative/AInteractionSource.h>
 #include <AUI/View/AButton.h>
@@ -195,8 +194,7 @@ _<AView> action(std::function<void()> run) {
     });
     return withModifier(surface, Modifier {} | Padding { 12_dp }
         | Clickable { .interactionSource = input, .onClick = std::move(run) }
-        | AUI_REACT(SolidFill { *color, AShapeRoundedRectangle { 8_dp } })
-        | Ripple { .radius = 8_dp });
+        | AUI_REACT(SolidFill { *color, AShapeRoundedRectangle { 8_dp } }));
 }
 ```
 

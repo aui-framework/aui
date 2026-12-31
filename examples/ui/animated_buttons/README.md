@@ -11,6 +11,9 @@ before the corners finish moving to reverse the spring.
 
 ## One source for input
 
+The buttons use `Ripple.h` and `Ripple.cpp` from `examples/ui/material_design/material/`.
+Copy both files if you want to reuse the effect.
+
 Each button creates its own `AInteractionSource`. The source exposes the current state and a stream of events.
 Use the state to choose a color and the events when the exact contact position matters.
 
@@ -22,7 +25,7 @@ auto style = aui::Modifier {}
         input->pressed() ? 0x392693_rgb :
         input->hovered() ? 0x7756ed_rgb : 0x5c3cdb_rgb,
     })
-    | ass::Ripple {};
+    | material::Ripple {};
 ```
 
 The press starts the ripple immediately. The click callback runs only after a successful activation.
@@ -36,7 +39,7 @@ The layout and click handler stay in place.
 
 ![Read and Edit at rest](imgs/rest.png)
 
-**Read** uses the default wave. **Edit** receives an explicit `RippleState` with a 500 ms duration.
+**Read** uses the default wave. **Edit** receives an explicit `material::RippleState` with a 500 ms duration.
 Use an external state when you also need to trigger or cancel the wave from code.
 
 Build the `aui.example.animated_buttons` target with examples enabled. The complete implementation

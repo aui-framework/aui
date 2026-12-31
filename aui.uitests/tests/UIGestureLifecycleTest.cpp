@@ -2,7 +2,7 @@
 #include <gmock/gmock.h>
 #include <AUI/ASS/Property/Clickable.h>
 #include <AUI/ASS/Property/FixedSize.h>
-#include <AUI/ASS/Property/Ripple.h>
+#include <AUI/Util/Declarative/AInteractionSource.h>
 #include <AUI/UITest.h>
 #include <AUI/Util/Declarative/Containers.h>
 #include <AUI/Util/Declarative/Layout.h>
@@ -14,7 +14,6 @@ protected:
     _<AViewContainer> panel;
     _<AView> child;
     _<AInteractionSource> source;
-    _<aui::RippleState> ripple;
     _<int> clicks = _new<int>(0);
     _<AVector<aui::Interaction::Type>> gestures = _new<AVector<aui::Interaction::Type>>();
     glm::vec2 point {};
@@ -23,13 +22,12 @@ protected:
         UITest::SetUp();
         window = _new<AWindow>("Gestures", 160_px, 100_px);
         source = _new<AInteractionSource>();
-        ripple = _new<aui::RippleState>();
         auto clickable = ass::Clickable {
             .interactionSource = source,
             .onClick = [clicks = clicks] { ++*clicks; },
         };
         child = aui::makeView(aui::View {
-            .modifier = aui::Modifier {} | ass::FixedSize { 64_px } | clickable | ass::Ripple { .state = ripple },
+            .modifier = aui::Modifier {} | ass::FixedSize { 64_px } | clickable,
         });
         AObject::connect(source->interaction, child, [gestures = gestures](const aui::Interaction& event) {
             using enum aui::Interaction::Type;
@@ -51,7 +49,6 @@ protected:
         panel = nullptr;
         child = nullptr;
         source = nullptr;
-        ripple = nullptr;
         UITest::TearDown();
     }
 };
@@ -60,9 +57,7 @@ protected:
 TEST_F(UIGestureLifecycleTest, DisableDuringPressAllowsNextGesture) {
     window->onPointerPressed({ point });
     ASSERT_TRUE(source->pressed());
-    ASSERT_TRUE(ripple->isRunning());
     child->setDisabled();
-    EXPECT_FALSE(ripple->isRunning());
     EXPECT_FALSE(child->isPressed());
     EXPECT_FALSE(source->pressed());
     window->onPointerReleased({ point });
@@ -124,7 +119,6 @@ TEST_F(UIGestureLifecycleTest, PressHandlerCanDetachItsOwnView) {
     window->onPointerPressed({ point });
     EXPECT_FALSE(child->isPressed());
     EXPECT_FALSE(source->pressed());
-    EXPECT_FALSE(ripple->isRunning());
     EXPECT_TRUE(panel->pointerEventsMapping().empty());
     window->onPointerReleased({ point });
     EXPECT_EQ(*clicks, 0);
@@ -218,7 +212,6 @@ TEST_F(UIGestureLifecycleTest, LosingHitVisibilityCancelsTheGestureEvenIfRestore
     child->setVisibility(Visibility::UNREACHABLE);
     EXPECT_FALSE(source->hovered());
     EXPECT_FALSE(source->pressed());
-    EXPECT_FALSE(ripple->isRunning());
     child->setVisibility(Visibility::VISIBLE);
     window->onPointerReleased({ point });
     EXPECT_EQ(*clicks, 0);
@@ -252,7 +245,6 @@ TEST_F(UIGestureLifecycleTest, OmittingAPressedPlaceableCancelsTheGesture) {
     uitest::frame();
     EXPECT_FALSE(source->hovered());
     EXPECT_FALSE(source->pressed());
-    EXPECT_FALSE(ripple->isRunning());
     *visible = true;
     uitest::frame();
     window->onPointerReleased({ point });
@@ -272,7 +264,6 @@ TEST_F(UIGestureLifecycleTest, SystemCancellationNeedsNoReleaseAndAllowsReusedFi
     window->cancelPointerInput();
     EXPECT_FALSE(child->isPressed());
     EXPECT_FALSE(source->pressed());
-    EXPECT_FALSE(ripple->isRunning());
     EXPECT_EQ(*clicks, 0);
 
     window->onPointerPressed({ point, finger });

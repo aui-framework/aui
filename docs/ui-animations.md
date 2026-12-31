@@ -12,7 +12,7 @@ move toward their new radius. Click **Read** during the transition to see the sp
 
 1. AUI delivers the pointer position in the receiving view's local pixels. The origin is its upper left corner.
 2. `Clickable` publishes a press to the supplied `AInteractionSource`. The event carries the position and pointer ID.
-3. `Ripple` reads that event to start the wave. The color expression reads `pressed()` and `hovered()` from
+3. `material::Ripple` reads that event to start the wave. The color expression reads `pressed()` and `hovered()` from
    the same source. A focus border can use `focused()`.
 4. A release or cancellation ends the press. The click handler runs on successful activation. A keyboard click
    does not need a pointer position.
@@ -45,6 +45,71 @@ Use `targetValue()` to inspect the requested destination and `isRunning()` to qu
 Connect to `finished()` to receive the actual final value. Changing the target interrupts the old motion
 without reporting completion for that superseded destination.
 
+### Draw an animated value
+
+Read the value where you draw it. For example, animate a rectangle's corner radius when the user clicks it.
+
+```cpp
+#include <AUI/Animator/Animatable.h>
+#include <AUI/ASS/Property/Clickable.h>
+#include <AUI/Render/ABrush.h>
+#include <AUI/Render/IRenderer.h>
+
+auto radius = _new<aui::Animatable<float>>(0.f);
+ass::Modifier shape = ass::Clickable {
+    .onClick = [radius] { radius->start(radius->targetValue() == 0.f ? 16.f : 0.f); },
+};
+shape.renderBehind([radius](ass::Modifier::RenderCtx ctx) {
+    ctx.render.roundedRectangle(ASolidBrush { AColor::WHITE }, {}, ctx.size, **radius);
+});
+```
+
+Attach `shape` to a view. AUI tracks properties read by `renderBehind`, `background` and `Indication::draw`.
+Changes request a repaint without reapplying layout. If a branch stops reading a value, the next frame
+drops its subscription. You can draw several animated values in one callback.
+
+### Sequence explicit animations
+
+Use `aui::Animatable<T>` for a value you control directly. Read it in `AUI_REACT` just like an animated
+property. Call `start(target, spec)` for a single motion or `animateTo(target, spec)` to get an
+`AFuture<bool>`. The future resolves to `true` when the animation finishes. Replacing the destination,
+calling `stop()` or `snapTo(value)`, or destroying the object resolves it to `false`.
+Stopping keeps the current value. Snapping publishes the supplied value immediately.
+
+For motions that share a timeline, take one timestamp from `clock->now()` and pass it to
+`animateToAt(startTime, target, spec)` on each value. When a frame arrives late, a motion that
+started in the past immediately samples its current value. This keeps consecutive phases aligned
+even when a single clock step crosses their boundary.
+
+```cpp
+#include <AUI/Animator/Animatable.h>
+
+AFuture<> pulse(_<aui::Animatable<float>> opacity) {
+    using namespace std::chrono_literals;
+    if (co_await opacity->animateTo(0.5f, aui::Tween { .duration = 100ms })) {
+        co_await opacity->animateTo(1.f, aui::Tween { .duration = 150ms });
+    }
+}
+```
+
+Start the sequence with `auto task = pulse(opacity).start(aui::Resume::IMMEDIATE);` and keep the returned
+future alive. This mode resumes the coroutine immediately when
+its awaited future completes on the same thread. A clock step can finish one phase and start the next
+before returning. If a worker completes the future, the original thread processes the continuation
+through its message queue. Dropping the task prevents the next phase. The current motion belongs to
+the `Animatable` and runs until completion, interruption or destruction.
+
+Use `AFuture<>::all` to wait for several motions and `then` to attach a continuation. Keep the returned future alive.
+
+```cpp
+AFuture<bool> reveal(aui::Animatable<float>& alpha, aui::Animatable<float>& scale) {
+    return AFuture<>::all(alpha.animateTo(1.f), scale.animateTo(1.f))
+        .then([](const auto& result) { return std::get<0>(result) && std::get<1>(result); });
+}
+```
+
+See [core-async] for cancellation and thread affinity.
+
 ### Synchronize several properties
 
 Use `updateTransition` when one change should start several animations together. Here the same press
@@ -76,6 +141,10 @@ The transition evaluates the target once and samples one start time for both ani
 `animate` returns an `AnimatedState` handle. The handles keep the transition alive when the component
 builder returns. Use an enum as the target when the component has more than two states.
 
+For different entry and exit timings, pass a function as the second argument to `animate`. It receives
+the last settled state and the new target and returns the spec for this motion. The Material text field
+uses this to delay the placeholder on focus and fade it out immediately on blur.
+
 Read `targetState()` for the latest request and `currentState()` for the last settled state. On release
 during the press animation, both properties start from their displayed values and the spring retains its
 velocity. `isRunning()` stays true until the last moving property settles or loses its last handle.
@@ -105,29 +174,76 @@ The keyframe times and progress are fractions, with implicit endpoints at (0, 0)
 
 ## Add press feedback
 
-Append `ass::Ripple {}` to a modifier chain to paint a wave where the user presses the primary mouse button
-or touches the surface. The wave expands behind the children and fades out over 320 ms. Set `.radius` to the
-same corner radius as the background to clip the wave to rounded corners.
+The [Material Design 3 example](material-design-3.md) implements press feedback with
+`aui::Indication`. To use the wave on its own, copy `examples/ui/material_design/material/Ripple.h`
+and `Ripple.cpp` into your project's `src/material/` directory and link `aui::views`.
+
+Append `material::Ripple {}` to a modifier chain to paint a wave where the user presses the primary mouse button
+or touches the surface. The wave moves toward the center as it grows. Set `.radius` to the background corner radius to clip the wave to the same shape.
+
+Set `.interactionSource` on a ripple to observe a separate touch target. The visual surface can
+remain passive. Use `material::Ripple::Origin::PARENT_CONTACT` when the parent reports the press in its
+own coordinates, or `material::Ripple::Origin::CENTER` for a centered wave such as a radio button.
 
 Each view allocates its own state on first press, even if several views share the same chain. To trigger a wave
-from another action or choose its duration, pass an explicit `aui::RippleState`.
+from another action or choose its duration, pass an explicit `material::RippleState`.
 
 ```cpp
-#include <AUI/ASS/Property/Ripple.h>
+#include "material/Ripple.h"
 #include <AUI/View/AButton.h>
 
 using namespace std::chrono_literals;
 
-auto ripple = _new<aui::RippleState>(500ms);
-auto button = aui::Button { .modifier = ass::Ripple { .state = ripple } } += {
+auto ripple = _new<material::RippleState>(500ms);
+auto button = aui::Button { .modifier = material::Ripple { .state = ripple } } += {
     aui::Label { .text = "Preview" },
 };
 ripple->trigger();   // center
 ripple->trigger(glm::vec2 { 16, 8 });   // restart at a local position in pixels
 ```
 
-A new press restarts the wave. Call `ripple->cancel()` to clear it. A ripple only requests a repaint while
-running. It shares the animation clock with the color and corner radius transitions.
+A new press starts another wave and lets the previous one finish. A programmatic `trigger()` replaces
+the existing waves. Call `ripple->cancel()` to clear all waves immediately.
+
+### How a wave runs
+
+Read `RippleAnimation::animate` from top to bottom. A wave expands for 225 ms, waits for the
+pointer to lift, then fades out over 150 ms. Holding the pointer down costs no additional frames.
+
+<!-- aui:snippet examples/ui/material_design/material/Ripple.cpp waveSequence -->
+
+`onPointerReleased()` completes the deferred signal. A quick tap can complete it before the
+expansion ends. In that case the wait returns immediately. The wave still expands to its full
+radius, and a frame at 300 ms already shows the fade halfway through.
+
+<!-- aui:snippet examples/ui/material_design/material/Ripple.cpp waveMotion -->
+
+`AFuture<>::all` runs the three motions together. Opacity reaches its peak after 75 ms.
+The radius and center continue moving for another 150 ms.
+
+### Let waves overlap
+
+Each press starts a coroutine owned by the controller's `AAsyncHolder`. The draw callback reads
+a property containing the active waves. Registering removal next to insertion keeps the list up to date
+even when the controller cancels a wave before release.
+
+<!-- aui:snippet examples/ui/material_design/material/Ripple.cpp playWave -->
+
+The coroutine owns both arguments. Its cleanup runs when the coroutine exits, including cancellation.
+The draw callback also tracks the animated values it reads from each wave.
+
+### Custom press feedback
+
+`Ripple` holds the settings. `RippleIndication` handles events and draws the waves for one view.
+The modifier connects them in a single call.
+
+<!-- aui:snippet examples/ui/material_design/material/Ripple.cpp rippleModifier -->
+
+Register your own `aui::Indication` with `modifier.indication<MyEffect>(config)`. AUI constructs
+`MyEffect(view, config)` for each view. To preserve an animation across modifier changes, implement
+`bool update(const Config& config)`. Return `true` after applying the new settings or `false` to
+request a fresh instance. AUI replaces the instance automatically when the effect type changes
+or the effect has no `update` method.
 
 ## Inspect a frame
 

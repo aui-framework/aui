@@ -11,8 +11,10 @@ to the clipboard, and **Reset** restores the original name and palette.
 
 ## Take one component
 
-Copy `Theme.h` and `Button.h` into your project. Rename `my_org` to your own namespace, then use the
-button with any child. This example needs no image assets.
+Copy `Theme.h` and `Button.h` into your project. The button uses the press feedback from
+`examples/ui/material_design/material/`. Copy `Ripple.h` and `Ripple.cpp` next to `Button.h`,
+adjust the include to `#include "Ripple.h"` and compile `Ripple.cpp` with your target.
+Rename `my_org` to your own namespace. This example needs no image assets.
 
 ```cpp
 #include "Button.h"

@@ -72,14 +72,12 @@ Wrap just the changing part in `AUI_REACT` to keep the chain and the view's layo
 ```cpp
 #include <AUI/ASS/Property/SolidFill.h>
 #include <AUI/ASS/Property/Padding.h>
-#include <AUI/ASS/Property/Ripple.h>
 #include <AUI/View/AButton.h>
 
 auto color = _new<AProperty<AColor>>(0x6746ed_rgb);
 auto button = aui::Button {
     .modifier = aui::Modifier {} | ass::Padding { 12_dp, 24_dp }
-        | AUI_REACT(ass::SolidFill { **color, ass::AShapeRoundedRectangle { 14_dp } })
-        | ass::Ripple { .radius = 14_dp },
+        | AUI_REACT(ass::SolidFill { **color, ass::AShapeRoundedRectangle { 14_dp } }),
     .onClick = [color] { *color = 0x167768_rgb; },
 } += {
     aui::Label { .text = "Apply" },

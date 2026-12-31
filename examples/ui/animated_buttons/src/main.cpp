@@ -14,7 +14,7 @@
 #include <AUI/ASS/Property/FontSize.h>
 #include <AUI/ASS/Property/MinSize.h>
 #include <AUI/ASS/Property/TextAlign.h>
-#include <AUI/ASS/Property/Ripple.h>
+#include "../../material_design/material/Ripple.h"
 #include <AUI/ASS/Property/TextColor.h>
 #include <AUI/View/AButton.h>
 
@@ -29,7 +29,7 @@ struct State {
     AProperty<AString> lastPress = "Press anywhere on a button";
 };
 
-_<AView> modeButton(_<State> state, Mode choice, AString text, _<RippleState> ripple = nullptr) {
+_<AView> modeButton(_<State> state, Mode choice, AString text, _<material::RippleState> ripple = nullptr) {
     auto input = _new<AInteractionSource>();
     auto color = animateAsState(AUI_REACT(
         input->pressed() ? 0x392693_rgb :
@@ -51,7 +51,7 @@ _<AView> modeButton(_<State> state, Mode choice, AString text, _<RippleState> ri
     return withModifier(button, Modifier {} | MinSize { 136_dp, 52_dp } | ACursor::POINTER
         | Clickable { .interactionSource = input, .onClick = [state, choice] { state->mode = choice; } }
         | AUI_REACT(SolidFill { *color, AShapeRoundedRectangle { *radius } })
-        | Ripple { .radius = AUI_REACT(*radius), .state = std::move(ripple) });
+        | material::Ripple { .radius = AUI_REACT(*radius), .state = std::move(ripple) });
 }
 /// [animatedButton]
 
@@ -61,7 +61,7 @@ AUI_ENTRY {
 #endif
     auto window = _new<AWindow>("Animated buttons", 368_dp, 152_dp);
     auto state = _new<State>();
-    auto editRipple = _new<RippleState>(500ms);
+    auto editRipple = _new<material::RippleState>(500ms);
     window->setModifier(SolidFill { 0xf6f6fe_rgb });
     window->setContents(Centered {} += {
         Vertical { .modifier = LayoutSpacing { 16_dp } } += {

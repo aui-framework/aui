@@ -8,7 +8,7 @@
 #include <AUI/ASS/Property/Cursor.h>
 #include <AUI/ASS/Property/MinSize.h>
 #include <AUI/ASS/Property/Padding.h>
-#include <AUI/ASS/Property/Ripple.h>
+#include "../material_design/material/Ripple.h"
 #include <AUI/Util/Declarative/AInteractionSource.h>
 #include <AUI/View/AButton.h>
 
@@ -36,7 +36,7 @@ struct Button {
                      | Padding { layout::CONTROL_PADDING, layout::BUTTON_INSET } | ACursor::POINTER
                      | Clickable { .interactionSource = interactions, .onClick = std::move(onClick) }
                      | AUI_REACT(gradient(start, end, *interactions))
-                     | Ripple { .radius = layout::CONTROL_RADIUS };
+                     | material::Ripple { .radius = layout::CONTROL_RADIUS };
         return aui::withModifier(std::move(button), AUI_REACT(style | *modifier));
     }
 

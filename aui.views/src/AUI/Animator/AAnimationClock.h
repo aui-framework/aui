@@ -8,7 +8,6 @@
 namespace aui {
 template <class T>
 class Animatable;
-class RippleState;
 }
 
 /**
@@ -20,7 +19,6 @@ class RippleState;
 class API_AUI_VIEWS AAnimationClock final : public AObject {
     template <class T>
     friend class aui::Animatable;
-    friend class aui::RippleState;
 
 public:
     using Time = std::chrono::nanoseconds;

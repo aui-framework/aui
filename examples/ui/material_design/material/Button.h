@@ -3,7 +3,7 @@
 
 #include "Interaction.h"
 #include <AUI/ASS/Property/Stroke.h>
-#include <AUI/ASS/Property/Ripple.h>
+#include "Ripple.h"
 #include <AUI/ASS/Property/Visibility.h>
 
 namespace material {
