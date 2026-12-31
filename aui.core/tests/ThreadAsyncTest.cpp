@@ -161,7 +161,7 @@ TEST(ThreadAsync, CancelledFlattenedFutureFailsTheResult) {
     AOptional<AFuture<int>::Resolver> resolver;
     auto future = AThread::current()->async([&] {
         inner = AFuture<int>::create([&](AFuture<int>::Resolver r) { resolver = std::move(r); });
-        return *inner;
+        return aui::impl::future::Access::pin(*inner);
     });
     AThread::processMessages();
     inner->cancel();
@@ -173,15 +173,15 @@ TEST(ThreadAsync, CancelledFlattenedFutureFailsTheResult) {
     }
 }
 
-#if AUI_COROUTINES
-
 namespace {
-AFuture<> hop(AAbstractThread* home, AAbstractThread* worker, std::vector<AAbstractThread*>& visited) {
+AFuture<std::vector<AAbstractThread*>> hop(AAbstractThread* home, AAbstractThread* worker) {
+    std::vector<AAbstractThread*> visited;
     visited.push_back(AThread::current().get());
     co_await worker->switchTo();
     visited.push_back(AThread::current().get());
     co_await home->switchTo();
     visited.push_back(AThread::current().get());
+    co_return visited;
 }
 }   // namespace
 
@@ -190,58 +190,76 @@ TEST(ThreadSwitch, ResumesOnTheThread) {
     IEventLoop::Handle h(&loop);
     LoopThread worker;
     auto home = AThread::current().get();
-    std::vector<AAbstractThread*> visited;
-    auto future = hop(home, worker.get(), visited);
+    auto future = hop(home, worker.get()).start();
     while (!future.hasResult()) {
         loop.iteration();
     }
     EXPECT_NO_THROW(*future);
-    EXPECT_EQ(visited, (std::vector<AAbstractThread*> { home, worker.get(), home }));
+    EXPECT_EQ(*future, (std::vector<AAbstractThread*> { home, worker.get(), home }));
+}
+
+static AFuture<int> stayOnThread() {
+    co_await AThread::current()->switchTo();
+    co_return 1;
 }
 
 TEST(ThreadSwitch, SameThreadDoesNotSuspend) {
-    auto future = []() -> AFuture<int> {
-        co_await AThread::current()->switchTo();
-        co_return 1;
-    }();
+    auto future = stayOnThread().start();
     ASSERT_TRUE(future.hasValue());
     EXPECT_EQ(*future, 1);
 }
 
+static AFuture<bool> awaitOnWorker(AAbstractThread* worker) {
+    co_await worker->switchTo();
+    co_await (AUI_THREADPOOL_X [=] { AThread::sleep(std::chrono::milliseconds(1)); });
+    co_return AThread::current().get() == worker;
+}
+
 TEST(ThreadSwitch, FollowingAwaitResumesOnTheSwitchedThread) {
     LoopThread worker;
-    auto future = [](AAbstractThread* worker) -> AFuture<bool> {
-        co_await worker->switchTo();
-        co_await (AUI_THREADPOOL_X [=] { AThread::sleep(std::chrono::milliseconds(1)); });
-        co_return AThread::current().get() == worker;
-    }(worker.get());
+    auto future = awaitOnWorker(worker.get()).start();
     EXPECT_TRUE(*future);
+}
+
+static AFuture<> markReached(AAbstractThread* worker, _<std::atomic_bool> reached) {
+    co_await worker->switchTo();
+    *reached = true;
+}
+
+static AFuture<> switchInChild(AAbstractThread* worker, _<std::atomic_bool> reached) {
+    co_await markReached(worker, reached);
+}
+
+TEST(ThreadSwitch, DroppingQueuedChildReleasesWholeTree) {
+    auto reached = _new<std::atomic_bool>(false);
+    auto worker = _new<AThread>([] {});
+    auto task = switchInChild(worker.get(), reached).start();
+    EXPECT_FALSE(task.hasResult());
+    worker = nullptr;
+    EXPECT_FALSE(reached->load());
+    EXPECT_EQ(reached.use_count(), 1);
+    EXPECT_TRUE(task.hasException());
 }
 
 TEST(ThreadSwitch, CancelledCoroutineStopsAfterTheSwitch) {
     LoopThread worker;
-    std::atomic_bool reached = false;
+    auto reached = _new<std::atomic_bool>(false);
     std::atomic_bool release = false;
-    // keep the worker busy until the future is dropped
+    // Keep the worker busy until the future is dropped.
     auto busy = worker->async([&] {
         while (!release) {
             std::this_thread::yield();
         }
     });
     {
-        auto future = [](AAbstractThread* worker, std::atomic_bool& reached) -> AFuture<> {
-            co_await worker->switchTo();
-            reached = true;
-        }(worker.get(), reached);
-        // the future is dropped before the worker resumes the coroutine, so it unwinds instead of continuing
+        auto future = markReached(worker.get(), reached).start();
     }
     release = true;
     auto barrier = worker->async([] {});
     barrier.wait();
-    EXPECT_FALSE(reached);
+    EXPECT_FALSE(reached->load());
+    EXPECT_EQ(reached.use_count(), 1);
 }
-
-#endif
 
 TEST(ThreadAsync, ThreadPoolAsyncReturnsTheResult) {
     auto future = AThreadPool::global().async([] { return 42; });

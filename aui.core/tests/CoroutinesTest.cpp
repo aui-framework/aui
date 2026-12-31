@@ -9,11 +9,12 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-#if AUI_COROUTINES
-
+#include <array>
 #include <coroutine>
 #include "AUI/Common/AException.h"
 #include "AUI/Thread/AAsyncHolder.h"
+#include <AUI/Thread/ACompletableDeferred.h>
+#include <thread>
 #include "AUI/Thread/AEventLoop.h"
 #include "AUI/Thread/AThread.h"
 
@@ -22,7 +23,6 @@
 #include <AUI/Util/kAUI.h>
 #include <AUI/Util/Util.h>
 
-static constexpr auto LOG_TAG = "CoroutinesTest";
 using namespace std::chrono_literals;
 
 /**
@@ -31,7 +31,7 @@ using namespace std::chrono_literals;
  */
 static AFuture<int> longTask() {
     return AUI_THREADPOOL_X [=] {
-        AThread::sleep(500ms); // long tamssk
+        AThread::sleep(500ms);
         return 228;
     };
 }
@@ -42,54 +42,198 @@ static AFuture<int> longTask() {
  */
 static AFuture<int> longTaskException() {
     return AUI_THREADPOOL_X [=]() -> int {
-        AThread::sleep(500ms); // long tamssk
+        AThread::sleep(500ms);
         throw AException("Whoops! Something bad happened");
     };
 }
 
-TEST(Coroutines, CoAwaitCancellation) {
-    auto testArgumentCapture = _new<int>(322);
+static_assert(!std::is_copy_constructible_v<AFuture<int>>);
+static_assert(!std::is_copy_assignable_v<AFuture<int>>);
+static_assert(std::is_copy_constructible_v<AFuture<int>::Resolver>);
+
+static AFuture<std::unique_ptr<int>> countStarts(_<int> starts) {
+    ++*starts;
+    co_return std::make_unique<int>(42);
+}
+
+static AFuture<int> awaitChild(_<int> starts) {
+    auto child = countStarts(starts);
+    EXPECT_EQ(*starts, 0);
+    auto value = co_await std::move(child);
+    co_return *value;
+}
+
+TEST(Coroutines, DirectAwaitStartsChildOnceAndTransfersMoveOnlyResult) {
+    auto starts = _new<int>(0);
+    auto parent = awaitChild(starts);
+    EXPECT_EQ(*starts, 0);
+    auto result = std::move(parent).start();
+    ASSERT_TRUE(result.hasValue());
+    EXPECT_EQ(*result, 42);
+    EXPECT_EQ(*starts, 1);
+}
+
+static AFuture<int> addToken(AFuture<int> source, _<int> token) {
+    auto value = co_await std::move(source);
+    co_return value + *token;
+}
+
+TEST(Coroutines, DroppingUnstartedCoroutineReleasesOwnedParameters) {
+    auto [source, resolver] = aui::impl::future::Access::pending<int>();
+    auto token = _new<int>(2);
     {
-        auto goesOutOfScope = [](_<int> testArgumentCapture) -> AFuture<> {
-            co_await longTask();
-            *testArgumentCapture = 0;
-            ADD_FAILURE() << "should be dead already";
-        }(testArgumentCapture);
+        auto operation = addToken(std::move(source), token);
+        EXPECT_EQ(token.use_count(), 2);
+        EXPECT_FALSE(resolver.isCancelled());
+    }
+    EXPECT_TRUE(resolver.isCancelled());
+    EXPECT_EQ(token.use_count(), 1);
+}
+
+TEST(Coroutines, CompletedFutureDoesNotKeepParametersAlive) {
+    auto [source, resolver] = aui::impl::future::Access::pending<int>();
+    auto token = _new<int>(2);
+    auto result = addToken(std::move(source), token).start();
+    EXPECT_EQ(token.use_count(), 2);
+    resolver.supplyValue(40);
+    AThread::processMessages();
+    ASSERT_TRUE(result.hasValue());
+    EXPECT_EQ(token.use_count(), 1);
+    EXPECT_EQ(*result, 42);
+}
+
+namespace {
+struct Argument {
+    static AFuture<int> answer() { co_return 41; }
+
+    AFuture<int> nested = nullptr;
+    Argument() = default;
+    Argument(Argument&&) : nested(answer().start()) {}
+};
+
+AFuture<int> addNested(Argument arg, AFuture<int> source) {
+    auto value = co_await std::move(source);
+    co_return value + *arg.nested;
+}
+}   // namespace
+
+TEST(Coroutines, NestedCoroutineDuringParameterMoveKeepsIndependentResult) {
+    auto [source, resolver] = aui::impl::future::Access::pending<int>();
+    auto result = addNested(Argument {}, std::move(source)).start();
+    resolver.supplyValue(1);
+    AThread::processMessages();
+    ASSERT_TRUE(result.hasValue());
+    EXPECT_EQ(*result, 42);
+}
+
+static AFuture<int> largeFrame(AFuture<int> source) {
+    std::array<int, 256> values {};
+    values[127] = 42;
+    auto index = co_await std::move(source);
+    co_return values[index];
+}
+
+TEST(Coroutines, LargeFrameCanFinishBeforeItsResultIsConsumed) {
+    auto [source, resolver] = aui::impl::future::Access::pending<int>();
+    auto result = largeFrame(std::move(source)).start();
+    resolver.supplyValue(127);
+    AThread::processMessages();
+    ASSERT_TRUE(result.hasValue());
+    EXPECT_EQ(*result, 42);
+}
+
+static AFuture<int> forwardResult(AFuture<int> source) {
+    co_return co_await std::move(source);
+}
+
+TEST(Coroutines, LastResultOwnerCanBeReleasedOnAnotherThread) {
+    auto [source, resolver] = aui::impl::future::Access::pending<int>();
+    auto result = forwardResult(std::move(source)).start();
+    resolver.supplyValue(42);
+    AThread::processMessages();
+    ASSERT_TRUE(result.hasValue());
+    std::thread worker([result = std::move(result)]() mutable {
+        EXPECT_EQ(*result, 42);
+        result = nullptr;
+    });
+    worker.join();
+}
+
+static AFuture<> waitForSource(AFuture<int> pending, _<bool> resumed) {
+    try {
+        co_await std::move(pending);
+    } catch (const AException&) {
+        ADD_FAILURE() << "cancelled coroutine received the awaited exception";
+    }
+    *resumed = true;
+}
+
+static AFuture<> waitForChild(AFuture<int> pending, _<bool> resumed) {
+    co_await waitForSource(std::move(pending), resumed);
+    *resumed = true;
+}
+
+TEST(Coroutines, DroppingParentCancelsUnresolvedSource) {
+    auto [pending, resolver] = aui::impl::future::Access::pending<int>();
+    auto resumed = _new<bool>(false);
+    auto parent = waitForChild(std::move(pending), resumed).start();
+    parent = nullptr;
+    EXPECT_TRUE(resolver.isCancelled());
+    AThread::processMessages();
+    EXPECT_FALSE(*resumed);
+    EXPECT_EQ(resumed.use_count(), 1);
+}
+
+TEST(Coroutines, DroppingParentCancelsQueuedChildResumption) {
+    auto [pending, resolver] = aui::impl::future::Access::pending<int>();
+    auto resumed = _new<bool>(false);
+    {
+        auto parent = waitForChild(std::move(pending), resumed).start();
+        resolver.supplyValue(42);
+        EXPECT_FALSE(parent.hasResult());
+    }
+    AThread::processMessages();
+    EXPECT_FALSE(*resumed);
+    EXPECT_EQ(resumed.use_count(), 1);
+}
+
+static void checkCancelledAwait(auto complete) {
+    auto [pending, resolver] = aui::impl::future::Access::pending<int>();
+    auto resumed = _new<bool>(false);
+    {
+        auto goesOutOfScope = waitForSource(std::move(pending), resumed).start();
     }
 
-    AEventLoop loop;
-    IEventLoop::Handle h(&loop);
-    loop.iteration();
+    AThread::current()->enqueue([] {});
     AThread::processMessages();
-    EXPECT_EQ(testArgumentCapture.use_count(), 1) << "testArgumentCapture was not cleaned from coro frame";
+    EXPECT_FALSE(*resumed);
+
+    complete(resolver);
+    AThread::processMessages();
+    EXPECT_FALSE(*resumed);
+    EXPECT_EQ(resumed.use_count(), 1) << "cancelled coroutine frame was not released";
+}
+
+TEST(Coroutines, CoAwaitCancellation) {
+    checkCancelledAwait([](const auto& resolver) { resolver.supplyValue(228); });
 }
 
 TEST(Coroutines, CoAwaitCancellationException) {
-    auto testArgumentCapture = _new<int>(322);
-    {
-        auto goesOutOfScope = [](_<int> testArgumentCapture) -> AFuture<> {
-            co_await longTaskException();
-            *testArgumentCapture = 0;
-            ADD_FAILURE() << "should be dead already";
-        }(testArgumentCapture);
-    }
+    checkCancelledAwait([](const auto& resolver) {
+        resolver.supplyException(std::make_exception_ptr(AException("failed")));
+    });
+}
 
-    AEventLoop loop;
-    IEventLoop::Handle h(&loop);
-    loop.iteration();
-    AThread::processMessages();
-    EXPECT_EQ(testArgumentCapture.use_count(), 1) << "testArgumentCapture was not cleaned from coro frame";
+static AFuture<> keepArgument(_<int> testArgumentCapture) {
+    co_await AThread::asyncSleep(500ms);
+    EXPECT_EQ(*testArgumentCapture, 322) << "argument capture is corrupted";
 }
 
 TEST(Coroutines, CoAwaitCorruptionTest) {
     AEventLoop loop;
     IEventLoop::Handle h(&loop);
     AAsyncHolder async;
-
-    async << [](_<int> testArgumentCapture) -> AFuture<> {
-        co_await AThread::asyncSleep(500ms);
-        EXPECT_EQ(*testArgumentCapture, 322) << "argument capture is corrupted";
-    }(_new<int>(322));
+    async << keepArgument(_new<int>(322));
 
     auto messWithHeap = [] {
         for (int i = 0; i < 1024; ++i) {
@@ -98,66 +242,76 @@ TEST(Coroutines, CoAwaitCorruptionTest) {
         }
     };
     messWithHeap();
-    loop.iteration();
-    messWithHeap();
-    AThread::processMessages();
-    messWithHeap();
-    AThread::processMessages();
+    while (!async.empty()) {
+        loop.iteration();
+        messWithHeap();
+    }
+}
+
+/// [co_await1]
+static AFuture<> checkLongTask() {
+    auto v228 = co_await longTask();
+    EXPECT_EQ(v228, 228);
 }
 
 TEST(Coroutines, CoAwait) {
-    /// [co_await1]
     AAsyncHolder async;
-    async << []() -> AFuture<> {
-        auto v228 = co_await longTask();
-        EXPECT_EQ(v228, 228);
-        co_return;
-    }();
+    async << checkLongTask();
 
     AEventLoop loop;
     IEventLoop::Handle h(&loop);
     while (!async.empty()) {
         loop.iteration();
     }
-    /// [co_await1]
+}
+/// [co_await1]
+
+template<typename T>
+static T runToCompletion(AFuture<T> operation) {
+    AEventLoop loop;
+    IEventLoop::Handle h(&loop);
+    auto future = std::move(operation).start();
+    while (!future.hasResult()) {
+        loop.iteration();
+    }
+    if constexpr (std::is_void_v<T>) {
+        future.get();
+    } else {
+        return std::move(*future);
+    }
 }
 
+static AFuture<bool> catchException() {
+    try {
+        co_await longTaskException();
+    } catch (const AException&) {
+        co_return true;
+    }
+    co_return false;
+}
 
 TEST(Coroutines, CoAwaitException) {
-    AAsyncHolder async;
-    auto future = []() -> AFuture<> {
-        try {
-            auto v228 = co_await longTaskException();
-        } catch (const AException &e) {
-            co_return;
-        }
-        ADD_FAILURE() << "exception was not reported";
-    }();
+    EXPECT_TRUE(runToCompletion<bool>(catchException()));
+}
 
-
-    AEventLoop loop;
-    IEventLoop::Handle h(&loop);
-    while (!async.empty()) {
-        loop.iteration();
-    }
+/// [co_await_thread]
+static AFuture<> preserveThread() {
+    auto original = AThread::current();
+    co_await longTask();
+    EXPECT_EQ(AThread::current(), original);
 }
 
 TEST(Coroutines, CoAwaitPreservesThread) {
-    /// [co_await_thread]
     AAsyncHolder async;
-    async << []() -> AFuture<> {
-        auto original = AThread::current();
-        co_await longTask();
-        EXPECT_EQ(AThread::current(), original);
-    }();
+    async << preserveThread();
 
     AEventLoop loop;
     IEventLoop::Handle h(&loop);
     while (!async.empty()) {
         loop.iteration();
     }
-    /// [co_await_thread]
 }
+/// [co_await_thread]
 
 static auto switch_to_new_thread(std::thread &out) {
     // https://en.cppreference.com/cpp/language/coroutines
@@ -178,26 +332,19 @@ static auto switch_to_new_thread(std::thread &out) {
     return awaitable{&out};
 }
 
-TEST(Coroutines, CoAwait3rdPartyCoro) {
-    AAsyncHolder async;
-    AEventLoop loop;
-    IEventLoop::Handle h(&loop);
-    std::thread thread;
-    auto future = [](std::thread &thread) -> AFuture<int> {
-        auto original = AThread::current();
-        co_await switch_to_new_thread(thread);
-        EXPECT_NE(AThread::current(), original);
-        co_return 123;
-    }(thread);
-    async << future;
-
-    while (!async.empty()) {
-        loop.iteration();
-    }
-    thread.join();
-    EXPECT_EQ(*future, 123) << "return value was not delivered correctly";
+static AFuture<int> changeThread(_<std::thread> thread) {
+    auto original = AThread::current();
+    co_await switch_to_new_thread(*thread);
+    EXPECT_NE(AThread::current(), original);
+    co_return 123;
 }
 
+TEST(Coroutines, CoAwait3rdPartyCoro) {
+    auto thread = _new<std::thread>();
+    auto future = changeThread(thread).start();
+    thread->join();
+    EXPECT_EQ(*future, 123) << "return value was not delivered correctly";
+}
 
 /**
  * @brief A future that is never completed on its own.
@@ -217,76 +364,38 @@ static bool isTimeout(const AException& e) {
     }
 }
 
-TEST(Coroutines, TimeoutFires) {
-    AAsyncHolder async;
-    AEventLoop loop;
-    IEventLoop::Handle h(&loop);
-    bool caught = false;
-    async << [](bool& caught) -> AFuture<> {
-        try {
-            co_await neverCompletes().withTimeout(100ms);
-            ADD_FAILURE() << "should have timed out";
-        } catch (const AException& e) {
-            caught = isTimeout(e);
-        }
-    }(caught);
-    while (!async.empty()) {
-        loop.iteration();
+static AFuture<bool> catchesTimeout(AFuture<int> source) {
+    try {
+        co_await std::move(source);
+    } catch (const AException& e) {
+        co_return isTimeout(e);
     }
-    EXPECT_TRUE(caught);
+    throw AException("Expected an exception");
+}
+
+TEST(Coroutines, TimeoutFires) {
+    EXPECT_TRUE(runToCompletion<bool>(catchesTimeout(neverCompletes().withTimeout(100ms))));
 }
 
 TEST(Coroutines, TimeoutNotFiredValue) {
-    AAsyncHolder async;
-    AEventLoop loop;
-    IEventLoop::Handle h(&loop);
-    int result = 0;
-    async << [](int& result) -> AFuture<> {
-        result = co_await longTask().withTimeout(10s); // longTask takes 500ms
-    }(result);
-    while (!async.empty()) {
-        loop.iteration();
-    }
-    EXPECT_EQ(result, 228);
+    EXPECT_EQ(runToCompletion<int>(forwardResult(longTask().withTimeout(10s))), 228);
+}
+
+static AFuture<> sleepWithTimeout() {
+    co_await AThread::asyncSleep(50ms).withTimeout(10s);
 }
 
 TEST(Coroutines, TimeoutNotFiredVoid) {
-    AAsyncHolder async;
-    AEventLoop loop;
-    IEventLoop::Handle h(&loop);
-    bool done = false;
-    async << [](bool& done) -> AFuture<> {
-        co_await AThread::asyncSleep(50ms).withTimeout(10s);
-        done = true;
-    }(done);
-    while (!async.empty()) {
-        loop.iteration();
-    }
-    EXPECT_TRUE(done);
+    EXPECT_NO_THROW(runToCompletion<void>(sleepWithTimeout()));
 }
 
 TEST(Coroutines, TimeoutPropagatesSourceException) {
-    AAsyncHolder async;
-    AEventLoop loop;
-    IEventLoop::Handle h(&loop);
-    bool caught = false;
-    async << [](bool& caught) -> AFuture<> {
-        try {
-            co_await longTaskException().withTimeout(10s);
-            ADD_FAILURE() << "exception was not propagated";
-        } catch (const AException& e) {
-            caught = !isTimeout(e);
-        }
-    }(caught);
-    while (!async.empty()) {
-        loop.iteration();
-    }
-    EXPECT_TRUE(caught) << "source's exception must not be replaced with ATimeoutException";
+    EXPECT_FALSE(runToCompletion<bool>(catchesTimeout(longTaskException().withTimeout(10s))));
 }
 
 TEST(Coroutines, TimeoutAlreadyCompleted) {
     auto source = AFuture<int>::fromValue(322);
-    auto guarded = source.withTimeout(10s);
+    auto guarded = std::move(source).withTimeout(10s);
     ASSERT_TRUE(guarded.hasValue());
     EXPECT_EQ(*guarded, 322);
 }
@@ -296,8 +405,7 @@ TEST(Coroutines, TimeoutCancelsSource) {
     std::atomic_bool cancelled = false;
     source.onCancel([&] { cancelled = true; });
 
-    auto guarded = source.withTimeout(50ms);
-    source = nullptr; // guarded must keep the source alive
+    auto guarded = std::move(source).withTimeout(50ms);
     EXPECT_FALSE(cancelled);
 
     // the source is released right after the result is supplied, on the timer thread
@@ -314,45 +422,36 @@ TEST(Coroutines, TimeoutResultDestroyedCancelsSource) {
     bool cancelled = false;
     source.onCancel([&] { cancelled = true; });
     {
-        auto guarded = source.withTimeout(10s);
+        auto guarded = std::move(source).withTimeout(10s);
     }
     EXPECT_TRUE(cancelled);
 }
 
+static AFuture<> holdTokenUntilTimeout(_<int> token) {
+    try {
+        co_await neverCompletes().withTimeout(50ms);
+    } catch (const AException&) {
+        EXPECT_EQ(*token, 322);
+    }
+}
+
 TEST(Coroutines, TimeoutCoroutineFrameCleanedUp) {
     auto testArgumentCapture = _new<int>(322);
-    AAsyncHolder async;
-    AEventLoop loop;
-    IEventLoop::Handle h(&loop);
-    async << [](_<int> testArgumentCapture) -> AFuture<> {
-        try {
-            co_await neverCompletes().withTimeout(50ms);
-        } catch (const AException&) {
-        }
-    }(testArgumentCapture);
-    while (!async.empty()) {
-        loop.iteration();
-    }
+    runToCompletion<void>(holdTokenUntilTimeout(testArgumentCapture));
     EXPECT_EQ(testArgumentCapture.use_count(), 1) << "coro frame leaked";
 }
 
+static AFuture<int> awaitMoveOnlyValue() {
+    auto source = AUI_THREADPOOL_X [=] {
+        AThread::sleep(50ms);
+        return std::make_unique<int>(322);
+    };
+    auto value = co_await std::move(source).withTimeout(10s);
+    co_return *value;
+}
+
 TEST(Coroutines, TimeoutMoveOnlyValue) {
-    AAsyncHolder async;
-    AEventLoop loop;
-    IEventLoop::Handle h(&loop);
-    int result = 0;
-    async << [](int& result) -> AFuture<> {
-        auto source = AUI_THREADPOOL_X [=] {
-            AThread::sleep(50ms);
-            return std::make_unique<int>(322);
-        };
-        auto value = co_await source.withTimeout(10s);
-        result = *value;
-    }(result);
-    while (!async.empty()) {
-        loop.iteration();
-    }
-    EXPECT_EQ(result, 322);
+    EXPECT_EQ(runToCompletion<int>(awaitMoveOnlyValue()), 322);
 }
 
 TEST(Coroutines, OnCancel) {
@@ -390,4 +489,54 @@ TEST(Coroutines, OnCancel) {
     }
 }
 
-#endif
+static AFuture<int> startOnce(_<std::atomic_int> starts) {
+    co_return ++*starts;
+}
+
+TEST(Coroutines, FirstObserversStartExactlyOnce) {
+    auto starts = _new<std::atomic_int>(0);
+    auto future = startOnce(starts);
+    std::thread observer([&] { EXPECT_EQ(future.get(), 1); });
+    EXPECT_EQ(future.get(), 1);
+    observer.join();
+    EXPECT_EQ(*starts, 1);
+}
+
+TEST(Coroutines, CancelBeforeFirstObservationSkipsBody) {
+    auto starts = _new<std::atomic_int>(0);
+    auto future = startOnce(starts);
+    future.cancel();
+    EXPECT_TRUE(future.isCancelled());
+    EXPECT_EQ(*starts, 0);
+}
+
+static AFuture<> releaseOwner(AFuture<>* owner) {
+    *owner = nullptr;
+    co_return;
+}
+
+TEST(Coroutines, FirstObservationCanReleaseLastOwner) {
+    AFuture<> owner = releaseOwner(&owner);
+    (void)owner.hasResult();
+    EXPECT_TRUE(owner == nullptr);
+}
+
+static AFuture<int> awaitSignal(_<ACompletableDeferred<int>> signal) {
+    co_return co_await *signal;
+}
+
+TEST(Coroutines, DeferredRemembersFirstCompletionBeforeOrAfterAwait) {
+    for (bool early : { false, true }) {
+        auto signal = _new<ACompletableDeferred<int>>();
+        if (early) {
+            signal->complete(42);
+        }
+        auto task = awaitSignal(signal).start(aui::Resume::IMMEDIATE);
+        EXPECT_EQ(task.hasResult(), early);
+        signal->complete(42);
+        signal->complete(43);
+        EXPECT_TRUE(signal->isCompleted());
+        EXPECT_EQ(task.get(), 42);
+        EXPECT_THROW((void)signal->await(), AException);
+    }
+}

@@ -3,6 +3,7 @@
 #include "AUI/Thread/AThread.h"
 #include "AUI/Thread/AThreadPool.h"
 #include "AUI/Util/Assert.h"
+#include "AUI/Util/AMessageQueue.h"
 #include "AUI/Util/kAUI.h"
 
 using namespace std::chrono_literals;
@@ -29,15 +30,15 @@ static void FutureSingleThread(benchmark::State& state) {
 }
 BENCHMARK(FutureSingleThread);
 
-/// A copy of a future: what passing it around costs.
-static void FutureCopy(benchmark::State& state) {
-    auto f = AFuture<int>::fromValue(VALUE);
+/// Cost of copying an explicitly shared result.
+static void FutureSharedCopy(benchmark::State& state) {
+    auto f = AFuture<int>::fromValue(VALUE).share();
     for (auto _ : state) {
         auto copy = f;
         benchmark::DoNotOptimize(copy);
     }
 }
-BENCHMARK(FutureCopy);
+BENCHMARK(FutureSharedCopy);
 
 /// A callback is subscribed before the result arrives.
 static void FutureSubscribeThenResolve(benchmark::State& state) {
@@ -95,7 +96,6 @@ static void FutureThreadPoolBatch(benchmark::State& state) {
 }
 BENCHMARK(FutureThreadPoolBatch);
 
-#if AUI_COROUTINES
 static AFuture<int> coroutineChain(int depth) {
     if (depth == 0) {
         co_return VALUE;
@@ -103,16 +103,32 @@ static AFuture<int> coroutineChain(int depth) {
     co_return co_await coroutineChain(depth - 1);
 }
 
-/// 10 nested coroutines, each awaits a future that is already resolved.
+/// Nested coroutines with no external suspension.
 static void FutureCoroutineChain(benchmark::State& state) {
     for (auto _ : state) {
-        auto value = *coroutineChain(10);
+        auto value = *coroutineChain(10).start();
         AUI_ASSERT(value == VALUE);
         benchmark::DoNotOptimize(value);
     }
 }
 BENCHMARK(FutureCoroutineChain);
-#endif
+
+static AFuture<int> awaitPending(AFuture<int> source) {
+    co_return co_await std::move(source);
+}
+
+/// Exercise registration and resumption, which the ready chain skips.
+static void FutureCoroutineSuspend(benchmark::State& state) {
+    for (auto _ : state) {
+        AOptional<AFuture<int>::Resolver> resolver;
+        auto source = AFuture<int>::create([&](auto r) { resolver = std::move(r); });
+        auto result = awaitPending(std::move(source)).start();
+        resolver->supplyValue(VALUE);
+        AThread::processMessages();
+        benchmark::DoNotOptimize(*result);
+    }
+}
+BENCHMARK(FutureCoroutineSuspend);
 
 static void MessageQueueBatch(benchmark::State& state) {
     AMessageQueue<> queue;

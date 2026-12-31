@@ -34,6 +34,7 @@
 class AAsyncHolder {
 public:
     AAsyncHolder() = default;
+    explicit AAsyncHolder(aui::Resume resume) : mResume(resume) {}
     ~AAsyncHolder() {
         std::unique_lock lock(mSync);
         mDead = true;   // cancellation calls the removal callbacks; they have nothing to do from now on
@@ -60,64 +61,35 @@ public:
 
     template<typename T>
     AAsyncHolder& operator<<(AFuture<T> future) {
+        future.observe(mResume);
         std::unique_lock lock(mSync);
         // Capture the caller thread's event loop at the time of registration. When the future completes on any
         // thread, we notify the event loop so that "while (!async.empty()) { loop.iteration(); }" patterns
         // never deadlock even if the future resolves on a non-event-loop thread.
-        _<AAbstractThread> callerThread = AThread::current();
-        auto notifyCallerEventLoop = [callerThread] {
-            callerThread->notifyCurrentEventLoop();
-        };
-        // the future is removed when it completes, fails or is cancelled by somebody else
-        if constexpr (std::is_same_v<void, T>) {
-            auto impl = future.inner();
-            mFutureSet << future;
+        auto subscribe = [&](auto erase) {
             lock.unlock();
-            auto remove = [this, impl, notifyCallerEventLoop] {
-                std::unique_lock lock(mSync);
-                if (mDead) {
-                    return;
-                }
-                mFutureSet.removeIf([&](const AFuture<>& f) {
-                    return f.inner() == impl;
+            aui::impl::future::Access::onComplete(
+                future, [this, erase, caller = AThread::current()](const auto& result) {
+                    if (result.hasException() && !mDead) {
+                        mOnException(*result.exception);
+                    }
+                    std::unique_lock lock(mSync);
+                    if (mDead) {
+                        return;
+                    }
+                    erase(*this);
+                    lock.unlock();
+                    caller->notifyCurrentEventLoop();
                 });
-                lock.unlock();
-                notifyCallerEventLoop();
-            };
-            aui::impl::future::Access::subscribe(
-                future, remove,
-                [this, remove](const AException& e) {
-                    if (!mDead) {
-                        mOnException(e);
-                    }
-                    remove();
-                },
-                remove);
+        };
+        if constexpr (std::is_void_v<T>) {
+            mFutureSet << aui::impl::future::Access::pin(future);
+            subscribe([impl = future.inner()](AAsyncHolder& holder) {
+                holder.mFutureSet.removeIf([&](const AFuture<>& f) { return f.inner() == impl; });
+            });
         } else {
-            auto uniquePtr = std::make_unique<Future<T>>(future);
-            auto it = mCustomTypeFutures.insert(mCustomTypeFutures.end(), std::move(uniquePtr));
-
-            lock.unlock();
-
-            auto remove = [this, it, notifyCallerEventLoop] {
-                std::unique_lock lock(mSync);
-                if (mDead) {
-                    return;
-                }
-                AUI_ASSERT(!mCustomTypeFutures.empty());
-                mCustomTypeFutures.erase(it);
-                lock.unlock();
-                notifyCallerEventLoop();
-            };
-            aui::impl::future::Access::subscribe(
-                future, [remove](const T&) { remove(); },
-                [this, remove](const AException& e) {
-                    if (!mDead) {
-                        mOnException(e);
-                    }
-                    remove();
-                },
-                remove);
+            auto it = mCustomTypeFutures.insert(mCustomTypeFutures.end(), std::make_unique<Future<T>>(aui::impl::future::Access::pin(future)));
+            subscribe([it](AAsyncHolder& holder) { holder.mCustomTypeFutures.erase(it); });
         }
         return *this;
     }
@@ -145,7 +117,7 @@ public:
             if (mFutureSet.empty()) {
                 mFutureSet = std::move(futureSet);
             } else {
-                mFutureSet.insertAll(futureSet);
+                for (auto& f : futureSet) mFutureSet << std::move(f);
                 goto waitAgain;
             }
         }
@@ -178,7 +150,7 @@ private:
             *mFuture;
         }
         void wait(std::unique_lock<AMutex>& lock) override {
-            auto copy = mFuture;
+            auto copy = aui::impl::future::Access::pin(mFuture);
             lock.unlock();
             copy.wait();
             lock.lock();
@@ -199,6 +171,7 @@ private:
 
 
     mutable AMutex mSync;
+    aui::Resume mResume = aui::Resume::QUEUED;
     AFutureSet<> mFutureSet;
     std::list<_unique<IFuture>> mCustomTypeFutures;
     std::function<void(const AException&)> mOnException = [](const AException& e) {

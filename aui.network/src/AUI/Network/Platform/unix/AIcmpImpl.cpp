@@ -133,7 +133,7 @@ public:
             mResolver->supplyException();
         }
 
-        return mResult;
+        return std::move(mResult);
     }
 
     bool receive() {

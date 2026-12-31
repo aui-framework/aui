@@ -20,9 +20,8 @@
 #include <chrono>
 #include <tuple>
 #include <variant>
-#if AUI_COROUTINES
 #include <coroutine>
-#endif
+#include <cstdint>
 
 #include <AUI/Common/AException.h>
 #include <AUI/Common/SharedPtrTypes.h>
@@ -34,6 +33,7 @@
 #include <AUI/Thread/AThread.h>
 #include <AUI/Thread/AThreadPool.h>
 #include <AUI/Thread/AFutureWait.h>
+#include <AUI/Thread/AFutureCallback.h>
 #include <AUI/Traits/concepts.h>
 #include <AUI/Util/ABitField.h>
 
@@ -91,6 +91,11 @@ public:
     ~ATimeoutException() noexcept override = default;
 };
 
+namespace aui {
+/** @brief A different thread always posts a continuation back to its caller. */
+enum class Resume { QUEUED, IMMEDIATE };
+}
+
 namespace aui::impl::future {
 
 /**
@@ -131,6 +136,11 @@ inline std::exception_ptr cancelledException() { return std::make_exception_ptr(
 
 template <typename F, typename... Args>
 void invokeCallback(F& callback, const char* name, Args&&... args) noexcept {
+    if constexpr (std::is_pointer_v<F> || std::is_member_pointer_v<F>) {
+        if (callback == nullptr) {
+            return;
+        }
+    }
     try {
         std::invoke(callback, std::forward<Args>(args)...);
     } catch (const AException& e) {
@@ -142,6 +152,8 @@ void invokeCallback(F& callback, const char* name, Args&&... args) noexcept {
     }
 }
 
+enum class State : std::uint8_t { PENDING, VALUE, EXCEPTION, CANCELLED };
+
 /**
  * @brief State shared by AFuture and its AFuture::Resolver.
  * @details
@@ -151,17 +163,9 @@ void invokeCallback(F& callback, const char* name, Args&&... args) noexcept {
  */
 template <typename T>
 struct Inner {
-    enum class State : std::uint8_t {
-        PENDING,
-        VALUE,
-        EXCEPTION,
-        CANCELLED,
-    };
+    using State = aui::impl::future::State;
     static constexpr bool isVoid = std::is_void_v<T>;
     using Task = std::function<T()>;
-    using OnValue = std::conditional_t<isVoid, std::function<void()>, std::function<void(const Storage<T>&)>>;
-    using OnException = std::function<void(const AException&)>;
-
     static constexpr std::uint64_t FUTURE = 1;
     static constexpr std::uint64_t BITS = 21;
     static constexpr std::uint64_t RESOLVER = std::uint64_t(1) << BITS;
@@ -171,6 +175,9 @@ struct Inner {
     std::atomic<std::uint64_t> counters;
     std::atomic<State> state = State::PENDING;
     std::atomic_bool executing = false;
+    bool keptAlive = false;
+    enum class Allocation : std::uint8_t { STANDALONE, DEFERRED, COROUTINE };
+    Allocation allocation = Allocation::STANDALONE;
 
     /**
      * Spinlock mutex is used here because AFuture makes frequent calls to mutex and never locks for a long
@@ -180,17 +187,29 @@ struct Inner {
     // created by the first blocking wait(): most futures are never waited for this way, and a condition variable costs
     // an allocation, a syscall-backed destructor and a lock on every notify
     std::unique_ptr<AConditionVariable> cv;
-    Task task;
-    _<AAbstractThread> thread;
-    bool keptAlive = false;
-    std::conditional_t<isVoid, std::monostate, AOptional<T>> value;
-    AOptional<AInvocationTargetException> exception;
-    OnValue onValue;
-    OnException onException;
-    std::function<void()> onCancel;
+    // Only pool tasks need an executable and a reference to the thread running it.
+    struct Running;
+    struct Deferred;
+    Deferred* deferred() noexcept {
+        return allocation == Allocation::DEFERRED ? static_cast<Deferred*>(this) : nullptr;
+    }
 
-    explicit Inner(std::uint64_t counters, Task task = nullptr) noexcept
-      : counters(counters), task(std::move(task)) {}
+    std::conditional_t<isVoid, std::monostate, AOptional<T>> value;
+    // Only failed operations need the exception object and its stack trace.
+    std::unique_ptr<AInvocationTargetException> exception;
+    Callback<const Inner&> completion;
+
+    void deliver() {
+        if (completion) {
+            // The first subscriber may drop the last future and resolver. Later subscribers still read the result.
+            counters.fetch_add(INTERNAL, std::memory_order_relaxed);
+            auto callback = std::move(completion);
+            invokeCallback(callback, "onComplete", *this);
+            releaseInternal();
+        }
+    }
+
+    explicit Inner(std::uint64_t counters) noexcept : counters(counters) {}
 
     // under mutex
     void notifyWaiters() noexcept {
@@ -240,7 +259,13 @@ struct Inner {
 
     void releaseInternal() noexcept {
         if (counters.fetch_sub(INTERNAL, std::memory_order_acq_rel) == INTERNAL) {
-            delete this;
+            if (allocation == Allocation::COROUTINE) {
+                delete static_cast<Running*>(this);
+            } else if (allocation == Allocation::DEFERRED) {
+                delete deferred();
+            } else {
+                delete this;
+            }
         }
     }
 
@@ -293,19 +318,11 @@ struct Inner {
             value.emplace(std::forward<Args>(args)...);
         }
         state.store(State::VALUE, std::memory_order_release);
-        auto localOnValue = std::exchange(onValue, nullptr);
-        auto localOnException = std::exchange(onException, nullptr);
-        auto localOnCancel = std::exchange(onCancel, nullptr);
         bool releaseKeepAlive = std::exchange(keptAlive, false);
         notifyWaiters();
         lock.unlock();
-        if (localOnValue) {
-            if constexpr (isVoid) {
-                invokeCallback(localOnValue, "onValue");
-            } else {
-                invokeCallback(localOnValue, "onValue", *value);
-            }
-        }
+        // Once settled, subscribers only read the result. Move captures outside the lock.
+        deliver();
         if (releaseKeepAlive) {
             releaseFuture();
         }
@@ -319,17 +336,12 @@ struct Inner {
         if (state.load(std::memory_order_relaxed) != State::PENDING) {
             return;
         }
-        exception.emplace("exception reported", std::move(causedBy));
+        exception = std::make_unique<AInvocationTargetException>("exception reported", std::move(causedBy));
         state.store(State::EXCEPTION, std::memory_order_release);
-        auto localOnValue = std::exchange(onValue, nullptr);
-        auto localOnException = std::exchange(onException, nullptr);
-        auto localOnCancel = std::exchange(onCancel, nullptr);
         bool releaseKeepAlive = std::exchange(keptAlive, false);
         notifyWaiters();
         lock.unlock();
-        if (localOnException) {
-            invokeCallback(localOnException, "onException", *exception);
-        }
+        deliver();
         if (releaseKeepAlive) {
             releaseFuture();
         }
@@ -351,21 +363,21 @@ struct Inner {
             return;
         }
         state.store(State::CANCELLED, std::memory_order_release);
-        auto localTask = std::exchange(task, nullptr);
-        auto localOnValue = std::exchange(onValue, nullptr);
-        auto localOnException = std::exchange(onException, nullptr);
-        auto localOnCancel = std::exchange(onCancel, nullptr);
+        Callback<> stop = allocation == Allocation::COROUTINE ?
+            std::move(static_cast<Running*>(this)->stop) : Callback<> {};
+        auto localTask = deferred() ? std::exchange(deferred()->task, nullptr) : Task {};
         bool releaseKeepAlive = std::exchange(keptAlive, false);
-        if (executing && thread) {
-            thread->interrupt();
+        if (executing && deferred()->thread) {
+            deferred()->thread->interrupt();
         }
         notifyWaiters();
         lock.unlock();
+        if (stop) {
+            stop();
+        }
         bool hadTask = bool(localTask);
         localTask = nullptr;
-        if (localOnCancel) {
-            invokeCallback(localOnCancel, "onCancel");
-        }
+        deliver();
         if (hadTask) {
             releaseResolver();   // the task that is not going to run was a producer
         }
@@ -383,60 +395,50 @@ struct Inner {
         acquireFuture();
     }
 
-    /**
-     * @brief Registers callbacks for the value, the exception and the cancellation; or calls the matching one now if
-     * the state is settled already. Pass NoCallback to skip one.
-     */
+    // Each operation settles once. Keep one subscription for all three possible outcomes.
+    template <typename F>
+    void onComplete(F&& callback) {
+        std::unique_lock lock(mutex);
+        if (state.load(std::memory_order_relaxed) == State::PENDING) {
+            append(completion, std::forward<F>(callback));
+            return;
+        }
+        lock.unlock();
+        invokeCallback(callback, "onComplete", *this);
+    }
+
     template <typename V, typename E, typename C>
     void subscribe(V&& v, E&& e, C&& c) {
-        std::unique_lock lock(mutex);
-        switch (state.load(std::memory_order_relaxed)) {
-            case State::PENDING:
-                if constexpr (!std::is_same_v<std::decay_t<V>, NoCallback>) {
-                    append(onValue, std::forward<V>(v));
-                }
-                if constexpr (!std::is_same_v<std::decay_t<E>, NoCallback>) {
-                    append(onException, std::forward<E>(e));
-                }
-                if constexpr (!std::is_same_v<std::decay_t<C>, NoCallback>) {
-                    append(onCancel, std::forward<C>(c));
-                }
-                return;
-            case State::VALUE:
-                lock.unlock();
+        onComplete([v = std::forward<V>(v), e = std::forward<E>(e),
+                    c = std::forward<C>(c)](const Inner& result) mutable {
+            if (result.hasValue()) {
                 if constexpr (!std::is_same_v<std::decay_t<V>, NoCallback>) {
                     if constexpr (isVoid) {
                         invokeCallback(v, "onValue");
                     } else {
-                        invokeCallback(v, "onValue", *value);
+                        invokeCallback(v, "onValue", *result.value);
                     }
                 }
-                return;
-            case State::EXCEPTION:
-                lock.unlock();
+            } else if (result.hasException()) {
                 if constexpr (!std::is_same_v<std::decay_t<E>, NoCallback>) {
-                    invokeCallback(e, "onException", *exception);
+                    invokeCallback(e, "onException", *result.exception);
                 }
-                return;
-            case State::CANCELLED:
-                lock.unlock();
-                if constexpr (!std::is_same_v<std::decay_t<C>, NoCallback>) {
-                    invokeCallback(c, "onCancel");
-                }
-                return;
-        }
+            } else if constexpr (!std::is_same_v<std::decay_t<C>, NoCallback>) {
+                invokeCallback(c, "onCancel");
+            }
+        });
     }
 
-    template <typename Function, typename Callback>
-    static void append(Function& slot, Callback&& callback) {
+    template <typename F>
+    static void append(Callback<const Inner&>& slot, F&& callback) {
         if (!slot) {
-            slot = std::forward<Callback>(callback);
+            slot.emplace(std::forward<F>(callback));
             return;
         }
-        slot = [prev = std::move(slot), callback = std::forward<Callback>(callback)](const auto&... args) mutable {
-            prev(args...);
-            callback(args...);
-        };
+        slot.emplace([prev = std::move(slot), callback = std::forward<F>(callback)](const Inner& result) mutable {
+            invokeCallback(prev, "onComplete", result);
+            invokeCallback(callback, "onComplete", result);
+        });
     }
 
     /**
@@ -445,12 +447,12 @@ struct Inner {
      */
     bool tryExecute() {
         std::unique_lock lock(mutex);
-        if (state.load(std::memory_order_relaxed) != State::PENDING || !task) {
+        if (state.load(std::memory_order_relaxed) != State::PENDING || !deferred() || !deferred()->task) {
             return false;
         }
-        auto func = std::exchange(task, nullptr);
+        auto func = std::exchange(deferred()->task, nullptr);
         executing = true;
-        thread = AThread::current();
+        deferred()->thread = AThread::current();
         lock.unlock();
 
         // this call owns the resolver reference of the task from now on
@@ -460,7 +462,7 @@ struct Inner {
                 {
                     std::unique_lock lock(self->mutex);
                     self->executing = false;
-                    self->thread = nullptr;
+                    self->deferred()->thread = nullptr;
                     if (self->state.load(std::memory_order_relaxed) == State::CANCELLED) {
                         // isSettled() of a cancelled future waits for the task to stop
                         self->notifyWaiters();
@@ -487,7 +489,8 @@ struct Inner {
     }
 
     void checkForSelfWait() {
-        if (!hasResult() && executing && AThread::current() == thread) {
+        std::unique_lock lock(mutex);
+        if (!hasResult() && executing && AThread::current() == deferred()->thread) {
             throw AException("self wait?");
         }
     }
@@ -495,10 +498,43 @@ struct Inner {
     void wait(ABitField<AFutureWait> flags);
 };
 
-#if AUI_COROUTINES
+template <typename T>
+struct Inner<T>::Deferred : Inner<T> {
+    typename Inner<T>::Task task;
+    _<AAbstractThread> thread;
+
+    explicit Deferred(typename Inner<T>::Task task)
+      : Inner<T>(Inner<T>::FUTURE + 2 * Inner<T>::RESOLVER), task(std::move(task)) {
+        this->allocation = Inner<T>::Allocation::DEFERRED;
+    }
+};
+
+// A started coroutine owns one cancellation slot for the entire chain of direct awaits.
+// Move the slot out under the result lock before invoking it. Cancellation can complete the
+// child synchronously, including on the UI thread.
+struct RunContext {
+    ASpinlockMutex& lock;
+    const std::atomic<State>& status;
+    Callback<> stop;
+    std::coroutine_handle<> root {};
+    bool immediate = false;
+
+    void checkCancellation() const {
+        if (status.load(std::memory_order_acquire) == State::CANCELLED) {
+            throw AThread::Interrupted {};
+        }
+    }
+};
+
+template <typename T>
+struct Inner<T>::Running : Inner<T>, RunContext {
+    Running() : Inner<T>(Inner<T>::FUTURE + Inner<T>::RESOLVER + Inner<T>::INTERNAL), RunContext { this->mutex, this->state, {} } {
+        this->allocation = Inner<T>::Allocation::COROUTINE;
+    }
+};
+
 template <typename T>
 struct CoPromiseType;
-#endif
 
 struct Access;
 
@@ -528,7 +564,7 @@ struct Access;
  *     return 123;
  *   });
  *   ```
- * - A coroutine, a function returning AFuture that uses `co_await` or `co_return`:
+ * - Starting a lazy coroutine with `myFunction().start()`:
  *   ```cpp
  *   AFuture<int> longOperation();
  *   AFuture<int> myFunction() {
@@ -555,10 +591,10 @@ struct Access;
  * `onValue()`, `onException()` and `onFinally()`. These callbacks are called exactly once: during resolution, on the
  * thread that supplies the result; or right away if the future is complete at subscription time.
  *
- * Exceptions are wrapped into AInvocationTargetException. Each future of a `co_await` chain adds one level, so the
- * chain of causes leads from the outermost coroutine to the original exception.
+ * Exceptions crossing an AFuture boundary are wrapped in AInvocationTargetException. Directly awaiting
+ * a lazy child propagates its original exception.
  *
- * AFuture is a reference counted handle, so it is cheap to copy. When the last AFuture of an operation is destroyed,
+ * AFuture is move-only. Use `std::move(f).share()` for shared readers. When the last owner is destroyed,
  * the operation is cancelled: a pending thread pool task is removed from the queue, a running one gets its thread
  * [interrupted](AAbstractThread::interrupt()), a coroutine stops at its next `co_await`, and callbacks are not called.
  * This is how a window that closes cancels the requests it has started. For "fire and forget", call
@@ -576,7 +612,11 @@ struct Access;
  */
 
 template <typename T>
-class AFuture final {
+class [[nodiscard("Keep the AFuture or pass it to AAsyncHolder")]]
+#if AUI_COMPILER_CLANG && __has_cpp_attribute(clang::coro_await_elidable)
+[[clang::coro_await_elidable]]
+#endif
+AFuture final {
 private:
     using Inner = aui::impl::future::Inner<T>;
     using NonVoid = aui::impl::future::Storage<T>;
@@ -584,32 +624,84 @@ private:
 
     template <typename>
     friend class AFuture;
+    template<typename> friend class AFutureSet;
     friend class AThreadPool;
+    friend class AAsyncHolder;
     friend struct aui::impl::future::Access;
 
-    Inner* mInner = nullptr;
+    using Promise = aui::impl::future::CoPromiseType<T>;
+    using Frame = std::coroutine_handle<Promise>;
+    friend Promise;
+
+    // Tag the aligned promise address until the first observer requests a standalone result.
+    // A direct await transfers control to the child without allocating that result.
+    static constexpr std::uintptr_t FRAME = 1;
+    mutable std::atomic<std::uintptr_t> mStorage = 0;
 
     struct Adopt {};
-    AFuture(Inner* inner, Adopt) noexcept : mInner(inner) {}
+    AFuture(Inner* inner, Adopt) noexcept : mStorage(reinterpret_cast<std::uintptr_t>(inner)) {
+        static_assert(alignof(Inner) > FRAME);
+    }
+    explicit AFuture(Promise& promise) noexcept : mStorage(reinterpret_cast<std::uintptr_t>(&promise) | FRAME) {
+        static_assert(alignof(Promise) > FRAME);
+    }
+
+    static Frame frame(std::uintptr_t storage) noexcept {
+        return Frame::from_promise(*reinterpret_cast<Promise*>(storage & ~FRAME));
+    }
 
     void reset() noexcept {
-        if (auto inner = std::exchange(mInner, nullptr)) {
-            inner->releaseFuture();
+        auto storage = mStorage.exchange(0, std::memory_order_relaxed);
+        if (storage & FRAME) {
+            frame(storage).destroy();
+        } else if (storage) {
+            reinterpret_cast<Inner*>(storage)->releaseFuture();
         }
     }
 
-    [[nodiscard]]
-    Inner& inner_() const noexcept {
-        AUI_ASSERTX(mInner != nullptr, "the future is null");
-        return *mInner;
+    // A coroutine can synchronously release its own last owner in the prologue. Keep its
+    // state alive until the operation that started it (e.g. subscribing a callback) returns.
+    struct Observation {
+        Observation(Inner* state, bool started = false) : state(state), started(started) {}
+        Observation(const Observation&) = delete;
+        Observation& operator=(const Observation&) = delete;
+
+        Inner* state;
+        bool started = false;
+
+        ~Observation() {
+            if (started) {
+                state->releaseInternal();
+            }
+        }
+        Inner* operator->() const noexcept { return state; }
+    };
+
+    Observation materialize(std::uintptr_t storage, aui::Resume resume, bool cancel) const;
+
+    Observation observe(aui::Resume resume = aui::Resume::QUEUED, bool cancel = false) const {
+        auto storage = mStorage.load(std::memory_order_acquire);
+        if (storage & FRAME) {
+            return materialize(storage, resume, cancel);
+        }
+        if (!storage) {
+            throw AException("Empty or already consumed AFuture");
+        }
+        return { reinterpret_cast<Inner*>(storage) };
     }
 
 public:
     using Value = T;
     using Task = std::function<T()>;
-#if AUI_COROUTINES
-    using promise_type = aui::impl::future::CoPromiseType<T>;
-#endif
+
+    /** @brief Start a coroutine now. Futures that are already running retain their existing operation. */
+    [[nodiscard]] AFuture start(aui::Resume resume = aui::Resume::QUEUED) && {
+        if (*this == nullptr) {
+            throw AException("Empty or already consumed AFuture");
+        }
+        observe(resume);
+        return std::move(*this);
+    }
 
     /**
      * @brief The producer side of an AFuture.
@@ -714,7 +806,7 @@ public:
          */
         void supplyFrom(AFuture other) const {
             using namespace aui::impl::future;
-            other.inner_().subscribe(
+            other.observe()->subscribe(
                 [resolver = *this](const auto&... value) { resolver.supplyValue(value...); },
                 [resolver = *this](const AException& e) { resolver.supplyException(causeOf(e)); }, NoCallback {});
             onCancel([other = std::move(other)] {});
@@ -755,29 +847,54 @@ public:
     [[deprecated("use AFuture::fromValue")]]
     explicit AFuture(NonVoid immediateValue)
         requires(!isVoid)
-      : mInner(new Inner(Inner::FUTURE)) {
-        mInner->supplyValue(std::move(immediateValue));
+      : AFuture(new Inner(Inner::FUTURE), Adopt {}) {
+        observe()->supplyValue(std::move(immediateValue));
     }
 
-    AFuture(const AFuture& rhs) noexcept : mInner(rhs.mInner) {
-        if (mInner) {
-            mInner->acquireFuture();
+    AFuture(const AFuture&) = delete; // std::move(f) transfers ownership, std::move(f).share() shares read access
+    AFuture& operator=(const AFuture&) = delete; // std::move(f) transfers ownership, std::move(f).share() shares read access
+    AFuture(AFuture&& rhs) noexcept : mStorage(rhs.mStorage.exchange(0, std::memory_order_relaxed)) {}
+
+    auto operator co_await() &&;
+    auto operator co_await() const& = delete; // co_await std::move(future)
+
+    /** @brief Copyable reader. References returned by get() borrow the result from the remaining owners. */
+    class Shared {
+        friend class AFuture;
+        std::shared_ptr<const AFuture> mOwner;
+        explicit Shared(AFuture&& f) : mOwner(std::make_shared<const AFuture>(std::move(f))) {}
+    public:
+        [[nodiscard]] bool hasResult() const { return mOwner->hasResult(); }
+        decltype(auto) get() const& {
+            if constexpr (isVoid) {
+                mOwner->get();
+            } else {
+                return std::as_const(mOwner->get());
+            }
         }
-    }
-    AFuture(AFuture&& rhs) noexcept : mInner(std::exchange(rhs.mInner, nullptr)) {}
+        void get() const&& = delete;
+    };
 
-    AFuture& operator=(const AFuture& rhs) noexcept {
-        if (this != &rhs) {
-            AFuture copy(rhs);
-            std::swap(mInner, copy.mInner);
-        }
-        return *this;
+    /** @brief Transfer ownership to a copyable, read-only handle. */
+    [[nodiscard]] Shared share() && {
+        if (*this == nullptr) throw AException("Empty or already consumed AFuture");
+        observe();
+        return Shared(std::move(*this));
     }
 
+private:
+    // An internal lifetime pin, never a second public consumer.
+    AFuture pin() const noexcept {
+        auto owner = observe();
+        owner->acquireFuture();
+        return AFuture(owner.state, Adopt {});
+    }
+
+public:
     AFuture& operator=(AFuture&& rhs) noexcept {
         if (this != &rhs) {
             reset();
-            mInner = std::exchange(rhs.mInner, nullptr);
+            mStorage.store(rhs.mStorage.exchange(0, std::memory_order_relaxed), std::memory_order_relaxed);
         }
         return *this;
     }
@@ -894,7 +1011,7 @@ public:
      * ```
      */
     [[nodiscard]]
-    AFuture withTimeout(std::chrono::milliseconds duration) const;
+    AFuture withTimeout(std::chrono::milliseconds duration) &&;
 
     /**
      * @brief Keeps the operation running when every AFuture of it is destroyed, until it completes.
@@ -907,38 +1024,38 @@ public:
      * sendAnalytics(event).onException([](const AException& e) { ALogger::warn("Analytics") << e; }).keepAlive();
      * ```
      */
-    void keepAlive() const noexcept { inner_().keepAlive(); }
+    void keepAlive() const { observe()->keepAlive(); }
 
     /**
      * @brief Internal state; an identity of the future.
      */
     [[nodiscard]]
-    const void* inner() const noexcept {
-        return mInner;
+    const void* inner() const {
+        return *this == nullptr ? nullptr : observe().state;
     }
 
     /**
      * @return true if call to wait() function would cause thread block.
      */
     [[nodiscard]]
-    bool isWaitNeeded() const noexcept {
-        return !inner_().isSettled();
+    bool isWaitNeeded() const {
+        return !observe()->isSettled();
     }
 
     /**
      * @return true if the value or the exception was received.
      */
     [[nodiscard]]
-    bool hasResult() const noexcept {
-        return inner_().hasResult();
+    bool hasResult() const {
+        return observe()->hasResult();
     }
 
     /**
      * @return true if the exception was received.
      */
     [[nodiscard]]
-    bool hasException() const noexcept {
-        return inner_().hasException();
+    bool hasException() const {
+        return observe()->hasException();
     }
 
     /**
@@ -946,16 +1063,16 @@ public:
      * obtained without waiting.
      */
     [[nodiscard]]
-    bool hasValue() const noexcept {
-        return inner_().hasValue();
+    bool hasValue() const {
+        return observe()->hasValue();
     }
 
     /**
      * @return true if the future was cancelled before it got a result.
      */
     [[nodiscard]]
-    bool isCancelled() const noexcept {
-        return inner_().isCancelled();
+    bool isCancelled() const {
+        return observe()->isCancelled();
     }
 
     /**
@@ -973,7 +1090,7 @@ public:
      * cancel() does not wait for a running task. To wait for it, call wait() after cancel(): for a cancelled future,
      * it returns when the task is no longer running.
      */
-    void cancel() const noexcept { inner_().cancel(); }
+    void cancel() const { observe(aui::Resume::QUEUED, true)->cancel(); }
 
     /**
      * @brief Sleeps if the result is not currently available.
@@ -989,8 +1106,9 @@ public:
      * task does not use anything after that.
      */
     void wait(AFutureWait flags = AFutureWait::DEFAULT) const {
-        inner_().wait(flags);
-        inner_().checkForSelfWait();
+        auto owner = observe();
+        owner->wait(flags);
+        owner->checkForSelfWait();
     }
 
     /**
@@ -1003,7 +1121,8 @@ public:
      */
     typename aui::impl::future::ReturnType<T>::type get(AFutureWait flags = AFutureWait::DEFAULT) const {
         AThread::interruptionPoint();
-        auto& inner = inner_();
+        auto owner = observe();
+        auto& inner = *owner.state;
         inner.wait(flags);
         switch (inner.state.load(std::memory_order_acquire)) {
             case Inner::State::VALUE:
@@ -1050,7 +1169,7 @@ public:
      */
     template <aui::impl::future::OnValueCallback<T> Callback>
     const AFuture& onValue(Callback&& callback) const& {
-        inner_().subscribe(
+        observe()->subscribe(
             std::forward<Callback>(callback), aui::impl::future::NoCallback {}, aui::impl::future::NoCallback {});
         return *this;
     }
@@ -1073,7 +1192,7 @@ public:
      */
     template <aui::invocable<const AException&> Callback>
     const AFuture& onException(Callback&& callback) const& {
-        inner_().subscribe(
+        observe()->subscribe(
             aui::impl::future::NoCallback {}, std::forward<Callback>(callback), aui::impl::future::NoCallback {});
         return *this;
     }
@@ -1093,9 +1212,11 @@ public:
      */
     template <aui::invocable Callback>
     const AFuture& onFinally(Callback&& callback) const& {
-        inner_().subscribe(
-            [callback](const auto&...) mutable { callback(); },
-            [callback](const AException&) mutable { callback(); }, aui::impl::future::NoCallback {});
+        observe()->onComplete([callback = std::forward<Callback>(callback)](const Inner& result) mutable {
+            if (result.hasResult()) {
+                aui::impl::future::invokeCallback(callback, "onFinally");
+            }
+        });
         return *this;
     }
 
@@ -1120,7 +1241,7 @@ public:
      */
     template <aui::invocable Callback>
     const AFuture& onCancel(Callback&& callback) const& {
-        inner_().subscribe(
+        observe()->subscribe(
             aui::impl::future::NoCallback {}, aui::impl::future::NoCallback {}, std::forward<Callback>(callback));
         return *this;
     }
@@ -1188,14 +1309,15 @@ public:
      */
     template <aui::impl::future::OnValueCallback<T> Callback>
     [[nodiscard]]
-    auto then(Callback&& callback) const {
+    auto then(Callback&& callback) && {
+        auto sourceOwner = std::move(*this);
         using C = typename std::conditional_t<
             isVoid, std::invoke_result<Callback>, std::invoke_result<Callback, const NonVoid&>>::type;
         using R = typename aui::impl::future::Unwrap<C>::type;
         return AFuture<R>::create(
             [&](typename AFuture<R>::Resolver resolver) {
-                resolver.onCancel([source = *this] {});
-                inner_().subscribe(
+                resolver.onCancel([source = sourceOwner.pin()] {});
+                sourceOwner.observe()->subscribe(
                     [resolver, callback = std::forward<Callback>(callback)](const auto&... value) mutable {
                         try {
                             if constexpr (!std::is_same_v<C, R>) {
@@ -1217,12 +1339,12 @@ public:
 
     [[nodiscard]]
     bool operator==(std::nullptr_t) const noexcept {
-        return mInner == nullptr;
+        return mStorage.load(std::memory_order_relaxed) == 0;
     }
 
     [[nodiscard]]
     bool operator==(const AFuture& r) const noexcept {
-        return mInner == r.mInner;
+        return mStorage.load() == r.mStorage.load();
     }
 
 private:
@@ -1231,7 +1353,7 @@ private:
      */
     static std::pair<AFuture, Resolver> deferred(Task task) {
         // a future, the task (a producer until it runs) and the resolver for the executor
-        auto inner = new Inner(Inner::FUTURE + 2 * Inner::RESOLVER, std::move(task));
+        auto inner = new typename Inner::Deferred(std::move(task));
         return { AFuture(inner, Adopt {}), Resolver(inner, Adopt {}) };
     }
 
@@ -1245,18 +1367,22 @@ namespace aui::impl::future {
  */
 struct Access {
     template <typename T>
-    static std::pair<AFuture<T>, typename AFuture<T>::Resolver> pending() {
-        auto inner = new Inner<T>(Inner<T>::FUTURE + Inner<T>::RESOLVER);
-        return { AFuture<T>(inner, typename AFuture<T>::Adopt {}),
-                 typename AFuture<T>::Resolver(inner, typename AFuture<T>::Adopt {}) };
+    static AFuture<T> pin(const AFuture<T>& f) { return f.pin(); }
+
+    template <typename T, typename F>
+    static void onComplete(const AFuture<T>& future, F&& callback) {
+        future.observe()->onComplete(std::forward<F>(callback));
     }
 
-    /**
-     * @brief Subscribes for the value, the exception and the cancellation at once. Pass NoCallback to skip one.
-     */
-    template <typename T, typename V, typename E, typename C>
-    static void subscribe(const AFuture<T>& future, V&& v, E&& e, C&& c) {
-        future.inner_().subscribe(std::forward<V>(v), std::forward<E>(e), std::forward<C>(c));
+    template <typename T>
+    static std::pair<AFuture<T>, typename AFuture<T>::Resolver> pending() {
+        return adopt(new Inner<T>(Inner<T>::FUTURE + Inner<T>::RESOLVER));
+    }
+
+    template <typename T>
+    static std::pair<AFuture<T>, typename AFuture<T>::Resolver> adopt(Inner<T>* inner) {
+        return { AFuture<T>(inner, typename AFuture<T>::Adopt {}),
+                 typename AFuture<T>::Resolver(inner, typename AFuture<T>::Adopt {}) };
     }
 };
 
@@ -1322,31 +1448,27 @@ AFuture<std::tuple<aui::impl::future::Storage<Types>...>> AFuture<T>::all(AFutur
             resolver.supplyValue(Result {});
         } else {
             auto state = _new<State>(resolver);
-            state->futures.emplace(sources);
+            std::apply([&](auto&... input) { state->futures.emplace(input.pin()...); }, sources);
             resolver.onCancel([state] { state->dropFutures(); });
             [&]<std::size_t... I>(std::index_sequence<I...>) {
-                (Access::subscribe(
-                     std::get<I>(sources),
-                     [state](const auto&... value) {
-                         if constexpr (sizeof...(value) == 0) {
-                             std::get<I>(state->values).emplace();
-                         } else {
-                             std::get<I>(state->values).emplace(value...);
-                         }
-                         if (state->remaining.fetch_sub(1, std::memory_order_acq_rel) == 1) {
-                             state->resolver.supplyValue(std::apply(
-                                 [](auto&... v) { return Result { std::move(*v)... }; }, state->values));
-                             state->dropFutures();
-                         }
-                     },
-                     [state](const AException& e) {
-                         state->resolver.supplyException(causeOf(e));
-                         state->dropFutures();
-                     },
-                     [state] {
-                         state->resolver.supplyException(cancelledException());
-                         state->dropFutures();
-                     }),
+                (Access::onComplete(std::get<I>(sources), [state](const auto& inner) {
+                    if (inner.hasValue()) {
+                        if constexpr (std::decay_t<decltype(inner)>::isVoid) {
+                            std::get<I>(state->values).emplace();
+                        } else {
+                            std::get<I>(state->values).emplace(*inner.value);
+                        }
+                        if (state->remaining.fetch_sub(1, std::memory_order_acq_rel) == 1) {
+                            state->resolver.supplyValue(std::apply(
+                                [](auto&... v) { return Result { std::move(*v)... }; }, state->values));
+                            state->dropFutures();
+                        }
+                    } else {
+                        state->resolver.supplyException(
+                            inner.hasException() ? causeOf(*inner.exception) : cancelledException());
+                        state->dropFutures();
+                    }
+                }),
                  ...);
             }(std::index_sequence_for<Types...> {});
         }
@@ -1378,38 +1500,33 @@ AFuture<std::variant<aui::impl::future::Storage<Types>...>> AFuture<T>::any(AFut
             }
         };
         auto state = _new<State>(resolver);
-        state->futures.emplace(sources);
+        std::apply([&](auto&... input) { state->futures.emplace(input.pin()...); }, sources);
         resolver.onCancel([state] { state->dropFutures(); });
         [&]<std::size_t... I>(std::index_sequence<I...>) {
-            (Access::subscribe(
-                 std::get<I>(sources),
-                 [state](const auto&... value) {
-                     if constexpr (sizeof...(value) == 0) {
-                         state->resolver.supplyValue(Result(std::in_place_index<I>));
-                     } else {
-                         state->resolver.supplyValue(Result(std::in_place_index<I>, value...));
-                     }
-                     state->dropFutures();
-                 },
-                 [state](const AException& e) {
-                     state->resolver.supplyException(causeOf(e));
-                     state->dropFutures();
-                 },
-                 [state] {
-                     state->resolver.supplyException(cancelledException());
-                     state->dropFutures();
-                 }),
-             ...);
+            (Access::onComplete(std::get<I>(sources), [state](const auto& inner) {
+                if (inner.hasValue()) {
+                    if constexpr (std::decay_t<decltype(inner)>::isVoid) {
+                        state->resolver.supplyValue(Result(std::in_place_index<I>));
+                    } else {
+                        state->resolver.supplyValue(Result(std::in_place_index<I>, *inner.value));
+                    }
+                } else {
+                    state->resolver.supplyException(
+                        inner.hasException() ? causeOf(*inner.exception) : cancelledException());
+                }
+                state->dropFutures();
+            }), ...);
         }(std::index_sequence_for<Types...> {});
     });
 }
 
 template <typename T>
-AFuture<T> AFuture<T>::withTimeout(std::chrono::milliseconds duration) const {
+AFuture<T> AFuture<T>::withTimeout(std::chrono::milliseconds duration) && {
+    auto sourceOwner = std::move(*this);
     using namespace aui::impl::future;
     return create([&](Resolver resolver) {
         auto timer = AThread::asyncSleep(duration);
-        inner_().subscribe(
+        sourceOwner.observe()->subscribe(
             [resolver](const auto&... value) {
                 if constexpr (std::is_void_v<T> || std::is_copy_constructible_v<T>) {
                     resolver.supplyValue(value...);
@@ -1420,15 +1537,15 @@ AFuture<T> AFuture<T>::withTimeout(std::chrono::milliseconds duration) const {
             },
             [resolver](const AException& e) { resolver.supplyException(causeOf(e)); },
             [resolver] { resolver.supplyException(cancelledException()); });
-        timer.inner_().subscribe(
-            [resolver, source = *this, duration] {
+        timer.observe()->subscribe(
+            [resolver, source = sourceOwner.pin(), duration] {
                 resolver.supplyException(std::make_exception_ptr(
                     ATimeoutException("timed out after " + AString::number(duration.count()) + "ms")));
                 // let the producer abort the operation
                 source.cancel();
             },
             NoCallback {}, NoCallback {});
-        resolver.onCancel([source = *this, timer = std::move(timer)] { source.cancel(); });
+        resolver.onCancel([source = sourceOwner.pin(), timer = std::move(timer)] { source.cancel(); });
     });
 }
 
@@ -1452,14 +1569,14 @@ void aui::impl::future::Inner<T>::wait(ABitField<AFutureWait> flags) {
                 }
                 checkForSelfWait();
                 auto wakeUp = [threadPoolWorker](const auto&...) { threadPoolWorker->threadPool().wakeUpAll(); };
-                subscribe(wakeUp, wakeUp, wakeUp);
+                onComplete(wakeUp);
                 threadPoolWorker->loop([&] { return !isSettled(); });
                 return;
             }
         }
         std::unique_lock lock(mutex);
         while (!isSettled()) {
-            if (executing && thread == AThread::current()) [[unlikely]] {
+            if (executing && deferred()->thread == AThread::current()) [[unlikely]] {
                 // self wait?
                 return;
             }
@@ -1476,6 +1593,4 @@ void aui::impl::future::Inner<T>::wait(ABitField<AFutureWait> flags) {
 
 #undef AUI_IMPL_FUTURE_DISCARDED
 
-#if AUI_COROUTINES
 #include "AFutureCpp20Coro.h"
-#endif

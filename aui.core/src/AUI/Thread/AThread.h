@@ -23,9 +23,7 @@
 #include <AUI/Traits/concepts.h>
 #include <AUI/Util/Assert.h>
 
-#if AUI_COROUTINES
 #include <coroutine>
-#endif
 
 class IEventLoop;
 class AString;
@@ -78,6 +76,29 @@ public:
      *        </code> function.
      */
     void enqueue(AMessageQueue<>::Message f);
+
+    // A suspended child belongs to its parent. If dispatch becomes impossible, destroy the whole tree.
+    void enqueueResume(std::coroutine_handle<> leaf, std::coroutine_handle<> root) {
+        struct Resume {
+            std::coroutine_handle<> leaf;
+            std::coroutine_handle<> root;
+
+            Resume(std::coroutine_handle<> leaf, std::coroutine_handle<> root) : leaf(leaf), root(root) {}
+            Resume(Resume&& other) noexcept : leaf(other.leaf), root(std::exchange(other.root, {})) {}
+            ~Resume() {
+                if (root) {
+                    root.destroy();
+                }
+            }
+
+            void operator()() {
+                root = {};
+                leaf.resume();
+            }
+        };
+        mMessageQueue.enqueueOwned(Resume(leaf, root));
+        notifyCurrentEventLoop();
+    }
 
     [[nodiscard]]
     const AMessageQueue<>& messageQueue() const {
@@ -208,7 +229,6 @@ public:
     template <aui::invocable Fn>
     auto async(Fn fn) -> AFuture<typename aui::impl::future::Unwrap<std::invoke_result_t<Fn&>>::type>;
 
-#if AUI_COROUTINES
     /**
      * @brief Continues the coroutine on this thread: `co_await AThread::main()->switchTo();`.
      * @details
@@ -219,11 +239,11 @@ public:
      * too.
      *
      * ```cpp
-     * AFuture<> MyView::reload() {
-     *     co_await mDatabaseThread->switchTo();
-     *     auto title = mDatabase->queryTitle();  // blocking, on mDatabaseThread
+     * static AFuture<> reload(_<MyView> view) {
+     *     co_await view->mDatabaseThread->switchTo();
+     *     auto title = view->mDatabase->queryTitle();  // blocking, on mDatabaseThread
      *     co_await AThread::main()->switchTo();
-     *     setText(title);                        // UI thread
+     *     view->setText(title);                        // UI thread
      * }
      * ```
      *
@@ -233,7 +253,6 @@ public:
      */
     [[nodiscard]]
     auto switchTo();
-#endif
 
     [[nodiscard]]
     const AString& threadName() const noexcept {
@@ -411,7 +430,6 @@ public:
     void join();
 };
 
-#if AUI_COROUTINES
 namespace aui::impl {
 struct ThreadSwitchAwaiter {
     AAbstractThread* thread;
@@ -421,19 +439,13 @@ struct ThreadSwitchAwaiter {
         return thread == AThread::current().get();
     }
 
-    void await_suspend(std::coroutine_handle<> handle) const {
-        struct Resume {
-            std::coroutine_handle<> handle;
-
-            ~Resume() {
-                // the message is dropped without a call (the thread has stopped): don't leak the coroutine
-                if (handle) {
-                    handle.destroy();
-                }
-            }
-        };
-        // std::function requires a copyable callable
-        thread->enqueue([resume = std::make_shared<Resume>(handle)] { std::exchange(resume->handle, nullptr).resume(); });
+    template<class Promise>
+    void await_suspend(std::coroutine_handle<Promise> handle) const {
+        if constexpr (requires { handle.promise().rootHandle(); }) {
+            thread->enqueueResume(handle, handle.promise().rootHandle());
+        } else {
+            thread->enqueueResume(handle, handle);
+        }
     }
 
     void await_resume() const noexcept {}
@@ -443,4 +455,3 @@ struct ThreadSwitchAwaiter {
 inline auto AAbstractThread::switchTo() {
     return aui::impl::ThreadSwitchAwaiter { this };
 }
-#endif

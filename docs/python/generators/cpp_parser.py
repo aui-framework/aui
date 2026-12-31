@@ -361,8 +361,10 @@ class _Parser:
         if self.last_token[1].startswith("API_"):
             # export macro, ignore
             self.last_token = next(self.iterator)
-        if self.last_token[0] == cpp_tokenizer.Type.GENERIC_OPEN: # [[deprecated]]
-            self._skip_special_clause()
+        # Class attributes may be stacked and guarded by compiler checks.
+        while self.last_token[0] in (cpp_tokenizer.Type.GENERIC_OPEN, cpp_tokenizer.Type.PREPROCESSOR):
+            if self.last_token[0] == cpp_tokenizer.Type.GENERIC_OPEN:
+                self._skip_special_clause()
             self.last_token = next(self.iterator)
 
         assert self.last_token[0] == cpp_tokenizer.Type.IDENTIFIER

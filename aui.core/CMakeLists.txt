@@ -2,14 +2,6 @@ cmake_minimum_required(VERSION 3.16)
 
 option(AUI_CATCH_UNHANDLED "Catch segfault" ON)
 
-set(_use_coroutines ON)
-if (AUI_COMPILER_CLANG)
-    if (CMAKE_CXX_COMPILER_VERSION VERSION_LESS 21.0.0) # compiler crashes
-        set(_use_coroutines OFF)
-    endif ()
-endif()
-
-option(AUI_COROUTINES "Use C++20 coroutines" ${_use_coroutines})
 option(AUI_ENABLE_ASAN "Enable AddressSanitizer" OFF)
 option(AUI_ENABLE_DEATH_TESTS "Enable GTest death tests" ON)
 
@@ -44,10 +36,6 @@ endif()
 
 if (AUI_CATCH_UNHANDLED)
     target_compile_definitions(aui.core PUBLIC AUI_CATCH_UNHANDLED=1)
-endif()
-
-if (AUI_COROUTINES)
-    target_compile_definitions(aui.core PUBLIC AUI_COROUTINES=1)
 endif()
 
 if (AUI_PROFILING)

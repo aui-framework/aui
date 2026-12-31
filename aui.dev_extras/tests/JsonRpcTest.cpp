@@ -134,7 +134,7 @@ TEST(JsonRpc, AsyncHandlerAnswersLater) {
     JsonRpcDispatcher d;
     AOptional<AFuture<AJson>::Resolver> resolver;
     auto pending = AFuture<AJson>::create([&](AFuture<AJson>::Resolver r) { resolver = std::move(r); });
-    d.registerMethod("later", JsonRpcDispatcher::Handler([&](const AJson&) { return pending; }));
+    d.registerMethod("later", JsonRpcDispatcher::Handler([&](const AJson&) { return std::move(pending); }));
     AString result = "<none>";
     d.handle(R"({"jsonrpc":"2.0","method":"later","id":1})", [&](AString r) { result = std::move(r); });
     EXPECT_EQ(result, "<none>");
@@ -146,7 +146,7 @@ TEST(JsonRpc, AsyncHandlerErrorKeepsCode) {
     JsonRpcDispatcher d;
     AOptional<AFuture<AJson>::Resolver> resolver;
     auto pending = AFuture<AJson>::create([&](AFuture<AJson>::Resolver r) { resolver = std::move(r); });
-    d.registerMethod("later", JsonRpcDispatcher::Handler([&](const AJson&) { return pending; }));
+    d.registerMethod("later", JsonRpcDispatcher::Handler([&](const AJson&) { return std::move(pending); }));
     AString result = "<none>";
     d.handle(R"({"jsonrpc":"2.0","method":"later","id":1})", [&](AString r) { result = std::move(r); });
     try {

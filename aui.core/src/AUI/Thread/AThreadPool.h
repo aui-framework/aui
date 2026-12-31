@@ -251,7 +251,10 @@ public:
             AFutureSet myCopy;
             std::atomic_bool canBeCalled = true;
         };
-        auto temporary = _new<Temporary>(std::forward<OnComplete>(onComplete), *this);
+        auto temporary = _new<Temporary>(std::forward<OnComplete>(onComplete), AFutureSet {});
+        for (const auto& f : *this) {
+            temporary->myCopy << f.pin();
+        }
         for (const AFuture<T>& v : *this) {
             v.onValue([temporary](const auto&... v) {
                 for (const AFuture<T>& v : temporary->myCopy) {

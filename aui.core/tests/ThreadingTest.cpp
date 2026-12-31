@@ -389,7 +389,7 @@ TEST(Threading, FutureOnSuccess) {
         auto future = localThreadPool * [] {
             return 322;
         };
-        holder << future.onValue([&, destructorCallback = std::move(destructorCallback)](int i) {
+        holder << std::move(future).onValue([&, destructorCallback = std::move(destructorCallback)](int i) {
             ARaiiHelper raii = std::move(destructorCallback);
             ASSERT_EQ(i, 322);
             called = true;

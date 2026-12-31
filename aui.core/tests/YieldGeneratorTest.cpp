@@ -9,8 +9,6 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
-#if AUI_COROUTINES
-
 #include "AUI/Util/AYieldGenerator.h"
 #include <gtest/gtest.h>
 #include <vector>
@@ -434,5 +432,3 @@ TEST(YieldGenerator, MoveOnly) {
     EXPECT_EQ(*values[3], 3);
     EXPECT_EQ(*values[4], 4);
 }
-
-#endif

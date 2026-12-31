@@ -28,7 +28,7 @@ ADirChooserView::ADirChooserView(const APath& defaultPath) {
         .modifier = ass::MinSize { 15_dp, {} },
         .onClick = [this] {
             auto result = ADesktop::browseForDir(getWindow(), *mPathField->text());
-            mAsync << result.onValue([field = mPathField](const AString& path) {
+            mAsync << std::move(result).onValue([field = mPathField](const AString& path) {
                 if (!path.empty()) {
                     field->getThread()->enqueue([path, field] { field->setText(path); });
                 }
@@ -55,7 +55,7 @@ AFileChooserView::AFileChooserView(const APath& defaultPath, AVector<ADesktop::F
         .modifier = ass::MinSize { 15_dp, {} },
         .onClick = [this, extensions = std::move(extensions)] {
             auto result = ADesktop::browseForFile(getWindow(), *mPathField->text(), extensions);
-            mAsync << result.onValue([field = mPathField](const AString& path) {
+            mAsync << std::move(result).onValue([field = mPathField](const AString& path) {
                 if (!path.empty()) {
                     field->getThread()->enqueue([path, field] { field->setText(path); });
                 }

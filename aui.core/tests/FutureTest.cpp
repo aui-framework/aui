@@ -68,6 +68,46 @@ TEST(Future, CreateSuppliesValueLater) {
     EXPECT_EQ(*future, 1);
 }
 
+TEST(Future, SubscribersRunInOrderAndReleaseTheirCaptures) {
+    AOptional<AFuture<int>::Resolver> resolver;
+    auto future = AFuture<int>::create([&](auto r) { resolver = std::move(r); });
+    auto owner = std::make_shared<int>(0);
+    std::weak_ptr<int> weak = owner;
+    future.onValue([owner](int value) { *owner = value; });
+    future.onValue([owner](int value) { EXPECT_EQ(*owner, value); });
+    future.onCancel([owner] { FAIL() << "unexpected cancellation"; });
+    owner.reset();
+    EXPECT_FALSE(weak.expired());
+    resolver->supplyValue(42);
+    EXPECT_TRUE(weak.expired());
+}
+
+TEST(Future, OverAlignedSubscriberSurvivesCancellation) {
+    struct alignas(64) Subscriber {
+        bool& called;
+        void operator()() const { called = true; }
+    };
+    AOptional<AFuture<>::Resolver> resolver;
+    auto future = AFuture<>::create([&](auto r) { resolver = std::move(r); });
+    bool called = false;
+    future.onCancel(Subscriber { called });
+    future.cancel();
+    EXPECT_TRUE(called);
+}
+
+TEST(Future, FirstSubscriberCanDropBothHandlesDuringDelivery) {
+    AOptional<AFuture<int>::Resolver> resolver;
+    auto future = AFuture<int>::create([&](auto r) { resolver = std::move(r); });
+    int received = 0;
+    future.onValue([&](int) {
+        future = nullptr;
+        resolver.reset();
+    });
+    future.onValue([&](int value) { received = value; });
+    resolver->supplyValue(42);
+    EXPECT_EQ(received, 42);
+}
+
 TEST(Future, LostResolverAbandonsTheFuture) {
     auto future = AFuture<int>::create([](AFuture<int>::Resolver) {});
     ASSERT_TRUE(future.hasException());
@@ -131,15 +171,16 @@ TEST(Future, DroppingTheLastFutureCancels) {
     resolver->supplyValue(1);   // ignored
 }
 
-TEST(Future, CopyKeepsTheOperation) {
+TEST(Future, SharedReaderKeepsTheOperation) {
     AOptional<AFuture<int>::Resolver> resolver;
     auto future = AFuture<int>::create([&](AFuture<int>::Resolver r) { resolver = std::move(r); });
-    {
-        auto copy = future;
-    }
+    auto reader = std::move(future).share();
+    auto copy = reader;
+    static_assert(std::is_same_v<decltype(copy.get()), const int&>);
     EXPECT_FALSE(resolver->isCancelled());
     resolver->supplyValue(3);
-    EXPECT_EQ(*future, 3);
+    EXPECT_EQ(copy.get(), 3);
+    EXPECT_EQ(&reader.get(), &copy.get());
 }
 
 TEST(Future, CancelledFutureDoesNotWaitForever) {
@@ -414,7 +455,7 @@ TEST(Future, AnyOfVoid) {
 
 TEST(Future, WithTimeoutPassesTheValue) {
     auto future = AUI_THREADPOOL_X [=] { return 1; };
-    EXPECT_EQ(*future.withTimeout(5s), 1);
+    EXPECT_EQ(*std::move(future).withTimeout(5s), 1);
 }
 
 TEST(Future, WithTimeoutFails) {
@@ -434,21 +475,19 @@ TEST(Future, WithTimeoutVoid) {
     EXPECT_NO_THROW(*future);
 }
 
-#if AUI_COROUTINES
-
 namespace {
 AFuture<int> awaitAll(AFuture<int> a, AFuture<int> b) {
     auto [x, y] = co_await AFuture<>::all(std::move(a), std::move(b));
     co_return x + y;
 }
 
-AFuture<int> neverResumed(AFuture<int> never) { co_return co_await never; }
+AFuture<int> neverResumed(AFuture<int> never) { co_return co_await std::move(never); }
 }   // namespace
 
 TEST(Future, CoAwaitAll) {
     AEventLoop loop;
     IEventLoop::Handle h(&loop);
-    auto sum = awaitAll(AUI_THREADPOOL_X [=] { return 1; }, AUI_THREADPOOL_X [=] { return 2; });
+    auto sum = awaitAll(AUI_THREADPOOL_X [=] { return 1; }, AUI_THREADPOOL_X [=] { return 2; }).start();
     while (!sum.hasResult()) {
         loop.iteration();
     }
@@ -459,7 +498,8 @@ TEST(Future, CoroutineWaitingForAnAbandonedFutureFails) {
     AEventLoop loop;
     IEventLoop::Handle h(&loop);
     AOptional<AFuture<int>::Resolver> resolver;
-    auto result = neverResumed(AFuture<int>::create([&](AFuture<int>::Resolver r) { resolver = std::move(r); }));
+    auto source = AFuture<int>::create([&](auto r) { resolver = std::move(r); });
+    auto result = neverResumed(std::move(source)).start();
     resolver.reset();
     while (!result.hasResult()) {
         loop.iteration();
@@ -471,5 +511,3 @@ TEST(Future, CoroutineWaitingForAnAbandonedFutureFails) {
         EXPECT_EQ(rootMessage(e), AFutureAbandonedException().getMessage());
     }
 }
-
-#endif
