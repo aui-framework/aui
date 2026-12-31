@@ -11,6 +11,7 @@
 
 #include <gmock/gmock.h>
 #include "AUI/UITest.h"
+#include <AUI/ASS/Property/SolidFill.h>
 #include "AUI/GL/OpenGLRenderer.h"
 #include "AUI/Image/AImage.h"
 #include "AUI/Platform/OpenGLRenderingContext.h"
@@ -87,6 +88,21 @@ protected:
     _<AWindow> mWindow;
     AOptional<ARenderingContextOptions> mPreviousOptions;
 };
+
+TEST_F(UIOpenGLScreenshotTest, TranslucentRoundedFillKeepsLowAlphaInsideItsShape) {
+    auto view = _new<AView>();
+    view->setModifier(Modifier {} | FixedSize { 100_px } | SolidFill { AColor::BLACK }
+                      | SolidFill { AColor(1.f, 1.f, 1.f, 0.08f), AShapeRoundedRectangle { 40_px } });
+    mWindow->setContents(Centered {} += {
+        view,
+    });
+    mWindow->redraw();
+    const auto image = mWindow->getRenderingContext()->makeScreenshot();
+    ASSERT_FALSE(image.buffer().empty());
+    const auto center = pixelAt(image, view->getCenterPointInWindow());
+    EXPECT_NEAR(int(center.r), 20, 2);
+    EXPECT_EQ(pixelAt(image, view->getPositionInWindow() + glm::ivec2(2)).r, 0);
+}
 
 TEST_F(UIOpenGLScreenshotTest, HasWindowResolutionAndContent) {
     mWindow->setContents(
