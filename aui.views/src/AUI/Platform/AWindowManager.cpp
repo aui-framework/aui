@@ -34,3 +34,16 @@ void AWindowManager::closeAllWindows() {
     }
     windows.clear();
 }
+
+void AWindowManager::redrawAllWindows() {
+    // a copy: redraw may show or close windows (i.e., an overlapping surface closed on click), which mutates
+    // mWindows while the loop is iterating over it
+    for (const auto& w : ADeque<_<AWindow>>(mWindows)) {
+        if (w->isClosed()) {
+            continue;
+        }
+        // events processed during the frame belong to this window as well (see ASurface::current)
+        w->makeCurrent();
+        w->redraw();
+    }
+}

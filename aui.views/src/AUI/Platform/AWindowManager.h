@@ -60,6 +60,17 @@ public:
     void notifyProcessMessages() override;
     void loop() override;
 
+    /**
+     * @brief Composes a frame from every window, one by one in show order.
+     * @details
+     * Android and iOS present every AWindow onto a single shared GL surface (GLSurfaceView / GLKView drawable):
+     * there are no native per-window surfaces, so a frame is drawn by rendering the windows one after another.
+     * The mobile frame drivers (see AuiView handleRedraw and AUIView drawView:) should call this instead of
+     * redrawing ASurface::current() only: the current window is merely the one created last, so the previously
+     * shown window used to stop receiving frames as soon as a second window (i.e. a popup) opened.
+     */
+    void redrawAllWindows();
+
     const ADeque<_<AWindow>>& getWindows() const {
         return mWindows;
     }

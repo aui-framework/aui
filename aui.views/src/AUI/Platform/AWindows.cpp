@@ -417,6 +417,17 @@ void AWindow::close() {
     setLayout(nullptr);
 #endif
     getWindowManager().mWindows.removeIf([this](const auto& p) { return p.get() == this; });
+#if AUI_PLATFORM_ANDROID || AUI_PLATFORM_IOS
+    // on mobile, the frame driver (see AWindowManager::redrawAllWindows) and the input dispatch
+    // (runOnGLThread in AndroidJniInterface.cpp) are pointed at ASurface::current(). If the closing window is the
+    // current one, leave the pointer at a window that is still alive: ASurface::~ASurface would otherwise reset it
+    // to nullptr when our destruction is dequeued, and no window would be drawn nor receive input until some other
+    // window becomes current. The popup pixels of the closed window are wiped by the next frame of the window
+    // below, which is redrawn whole into the shared GL surface.
+    if (ASurface::current() == this && !getWindowManager().mWindows.empty()) {
+        getWindowManager().mWindows.front()->makeCurrent();
+    }
+#endif
 
     if (self) {
         AThread::current()->enqueue([self = std::move(self)]() mutable { self = nullptr; });
