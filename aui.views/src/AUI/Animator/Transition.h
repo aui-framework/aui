@@ -27,7 +27,14 @@ public:
         auto target = react::makeExpression([group = mGroup, project = std::move(project)] {
             return std::invoke(project, *group->destination);
         });
-        return AnimatedState<Value>(std::move(target), std::move(spec), mGroup->clock, mGroup);
+        if constexpr (std::invocable<const Spec&, const T&, const T&>) {
+            auto timing = [group = mGroup, spec = std::move(spec)] {
+                return std::invoke(spec, group->current.raw, group->destination.raw);
+            };
+            return AnimatedState<Value>(std::move(target), std::move(timing), mGroup->clock, mGroup);
+        } else {
+            return AnimatedState<Value>(std::move(target), std::move(spec), mGroup->clock, mGroup);
+        }
     }
 
     /** The last state reached by all live properties. */

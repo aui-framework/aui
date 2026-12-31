@@ -16,6 +16,23 @@ protected:
 };
 }   // namespace
 
+TEST_F(TransitionTest, TimingCanDependOnTheStateChange) {
+    auto state = _new<AProperty<int>>(0);
+    auto transition = updateTransition(AUI_REACT(**state), clock);
+    auto alpha = transition.animate([](int phase) { return float(phase); }, [](int from, int to) {
+        return Tween { .duration = from < to ? 200ms : 80ms, .easing = animation_curves::Linear {} };
+    });
+    *state = 1;
+    clock->step(100ms);
+    EXPECT_FLOAT_EQ(*alpha, 0.5f);
+    clock->step(100ms);
+    *state = 0;
+    clock->step(40ms);
+    EXPECT_FLOAT_EQ(*alpha, 0.5f);
+    clock->step(40ms);
+    EXPECT_FALSE(transition.isRunning());
+}
+
 TEST_F(TransitionTest, OneDestinationDrivesSeveralDurations) {
     auto pressed = _new<AProperty<bool>>(false);
     auto reads = _new<int>(0);
