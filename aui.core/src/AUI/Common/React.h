@@ -12,6 +12,7 @@
 #pragma once
 
 #include <AUI/Common/AObjectBase.h>
+#include <functional>
 
 /**
  * @defgroup reactive Reactive expressions
@@ -60,6 +61,11 @@ struct API_AUI_CORE DependencyObserverScope {
         ACCUMULATE,
     };
     explicit DependencyObserverScope(DependencyObserver* observer, Mode mode = Mode::RESET);
+    /** Reuse an existing observer or create one on the first property read. */
+    DependencyObserverScope(DependencyObserver* observer, std::function<DependencyObserver&()> create)
+      : DependencyObserverScope(observer, Mode::REUSE) {
+        mCreate = std::move(create);
+    }
     DependencyObserverScope(const DependencyObserverScope&) = delete;
     DependencyObserverScope& operator=(const DependencyObserverScope&) = delete;
     ~DependencyObserverScope();
@@ -74,5 +80,6 @@ private:
     DependencyObserver* mObserver;
     std::size_t mUsed = 0;
     Mode mMode;
+    std::function<DependencyObserver&()> mCreate;
 };
 }   // namespace aui::react

@@ -114,6 +114,7 @@ public:
         return *this;
     }
 
+    /** Properties read while drawing automatically request a repaint when they change. */
     Modifier& renderBehind(RenderCallback callback) {
         writable().renderBehind << std::move(callback);
         return *this;
@@ -140,7 +141,6 @@ public:
         }
     friend Modifier operator|(Modifier prefix, aui::react::Expression<F> paint) {
         auto& data = prefix.writable();
-        data.hasReactivePaint = true;
         data.hasBackground |= Paint::IS_BACKGROUND;
         data.renderBehind << [evaluate = std::move(paint.expression)](RenderCtx ctx) {
             evaluate().draw(ctx);
@@ -188,7 +188,6 @@ public:
             if (suffix.mData->interactions) {
                 prefix.appendInteractions(suffix);
             }
-            target.hasReactivePaint |= suffix.mData->hasReactivePaint;
             target.hasReactiveProperties |= suffix.mData->hasReactiveProperties;
             for (const auto& element : suffix.mData->elements) {
                 target.elements << element;
@@ -222,7 +221,6 @@ private:
         detail::ModifierFields fields;
         bool hasBackground = false;
         bool clickable = false;
-        bool hasReactivePaint = false;
         bool hasReactiveProperties = false;
         AArc<aui::detail::InteractionOptions> interactions;
         ASmallVector<Element, 4> elements;

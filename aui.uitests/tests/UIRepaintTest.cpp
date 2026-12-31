@@ -10,6 +10,9 @@
  */
 
 #include <gmock/gmock.h>
+#include <AUI/Animator/Animatable.h>
+#include <AUI/Render/ABrush.h>
+#include <AUI/Render/IRenderer.h>
 #include <AUI/UITest.h>
 #include <AUI/Util/UIBuildingHelpers.h>
 #include <AUI/View/AButton.h>
@@ -265,4 +268,39 @@ TEST_F(UIRepaintTest, SurroundingRepaint2) {
         dynamic_cast<AViewContainer*>(labelRight->getParent())->addView(0, _new<ALabel>("olol"));
         AUI_REPEAT(10) { uitest::frame(); }
     }
+}
+
+TEST_F(UIRepaintTest, CustomPaintTracksOnlyTheValuesDrawnInTheLastFrame) {
+    using namespace std::chrono_literals;
+    struct RepaintProbe final : AView {
+        bool repaintRequested() const { return mRedrawRequested; }
+    };
+    auto clock = _new<AAnimationClock>();
+    clock->setPaused(true);
+    auto view = _new<RepaintProbe>();
+    auto show = _new<AProperty<bool>>(true);
+    auto radius = _new<Animatable<float>>(0.f, clock);
+    auto chain = Modifier {} | FixedSize { 80_px, 40_px };
+    chain.renderBehind([show, radius](Modifier::RenderCtx ctx) {
+        if (**show) {
+            ctx.render.roundedRectangle(ASolidBrush { AColor::WHITE }, {}, ctx.size, **radius);
+        }
+    });
+    view->setModifier(std::move(chain));
+    inflate(Centered {} += {
+        view,
+    });
+    uitest::frame();
+    ASSERT_FALSE(view->repaintRequested());
+    radius->start(12.f);
+    clock->step(30ms);
+    EXPECT_TRUE(view->repaintRequested());
+    uitest::frame();
+    *show = false;
+    EXPECT_TRUE(view->repaintRequested());
+    uitest::frame();
+    clock->step(30ms);
+    EXPECT_FALSE(view->repaintRequested());
+    *show = true;
+    EXPECT_TRUE(view->repaintRequested());
 }

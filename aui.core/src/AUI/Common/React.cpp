@@ -35,8 +35,14 @@ DependencyObserverScope::~DependencyObserverScope() {
 
 void DependencyObserverScope::addDependency(const AAbstractSignal& signal) {
     auto scope = gCurrentScope;
-    if (!scope || !scope->mObserver) {
+    if (!scope) {
         return;
+    }
+    if (!scope->mObserver) {
+        if (!scope->mCreate) {
+            return;
+        }
+        scope->mObserver = &scope->mCreate();
     }
     auto observer = scope->mObserver;
     auto& subscriptions = observer->mObserverConnections;

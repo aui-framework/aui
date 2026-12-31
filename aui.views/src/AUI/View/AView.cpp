@@ -356,36 +356,40 @@ void AView::render(ARenderContext ctx) {
         });
     }
 
-    // draw list
-    for (unsigned i = unsigned(ass::legacy::PropertySlot::SHADOW) + 1u; i < unsigned(ass::legacy::PropertySlot::COUNT);
-         ++i) {
-        if (i == int(ass::legacy::PropertySlot::BACKGROUND_EFFECT))
-            continue;
-        if (i == int(ass::legacy::PropertySlot::BACKGROUND_SOLID)) {
-            const bool background = mAppliedModifier.hasBackground();
-            if (!mAppliedModifier.data().renderBehind.empty()) {
-                ModifierState::use(*this, [&] {
-                    std::optional<aui::react::DependencyObserverScope> scope;
-                    if (mAppliedModifier.data().hasReactivePaint) {
-                        scope.emplace(mModifierState.get(), aui::react::DependencyObserverScope::Mode::REUSE);
-                    }
-                    for (const auto& draw : mAppliedModifier.data().renderBehind) {
-                        draw({ ctx, getSize(), this });
-                    }
-                });
-            }
-            if (background) {
+    auto drawLayers = [&] {
+        for (unsigned i = unsigned(ass::legacy::PropertySlot::SHADOW) + 1u; i < unsigned(ass::legacy::PropertySlot::COUNT);
+             ++i) {
+            if (i == int(ass::legacy::PropertySlot::BACKGROUND_EFFECT)) {
                 continue;
             }
+            if (i == int(ass::legacy::PropertySlot::BACKGROUND_SOLID)) {
+                for (const auto& draw : mAppliedModifier.data().renderBehind) {
+                    draw({ ctx, getSize(), this });
+                }
+                if (mAppliedModifier.hasBackground()) {
+                    continue;
+                }
+            }
+            if (auto w = mAss[i]) {
+                w->renderFor(this, ctx);
+            }
         }
-        if (auto w = mAss[i]) {
-            w->renderFor(this, ctx);
+        if (mModifierState && mModifierState->interactions) {
+            mModifierState->interactions->draw(ctx.render, getSize());
         }
-    }
+    };
 
-    if (mModifierState && mModifierState->interactions) {
-        auto binding = mModifierState->interactions;
-        binding->draw(ctx.render, getSize());
+    const auto& data = mAppliedModifier.data();
+    if (data.renderBehind.empty() && !(data.interactions && data.interactions->indication)) {
+        drawLayers();
+    } else {
+        // Both layers contribute to the same set of reads. Finish collecting before replacing the chain.
+        ModifierState::use(*this, [&] {
+            aui::react::DependencyObserverScope paint(mModifierState.get(), [this]() -> auto& {
+                return ModifierState::ensure(*this);
+            });
+            drawLayers();
+        });
     }
 
     // draw stencil before drawing children elements
@@ -980,7 +984,7 @@ void AView::replaceModifier(ass::Modifier modifier) {
             mParent->invalidateHitTest();
         }
     }
-    if (!sameChain && mAppliedModifier.data().hasReactivePaint) {
+    if (!sameChain && mModifierState) {
         // Disconnect the old paint expression before releasing its captures. Reuse the subscription storage.
         aui::react::DependencyObserverScope reset(mModifierState.get());
     }
@@ -990,11 +994,8 @@ void AView::replaceModifier(ass::Modifier modifier) {
         mParent->requestLayout();
     }
     const auto& data = mAppliedModifier.data();
-    if (data.hasReactivePaint || data.interactions) {
-        ModifierState::ensure(*this);
-    }
     if (data.interactions) {
-        auto& binding = mModifierState->interactions;
+        auto& binding = ModifierState::ensure(*this).interactions;
         if (!binding) {
             binding = _new<aui::detail::InteractionBinding>();
         }
@@ -1007,7 +1008,7 @@ void AView::replaceModifier(ass::Modifier modifier) {
     const auto wasApplyingStyles = std::exchange(mApplyingStyles, true);
     AUI_DEFER { mApplyingStyles = wasApplyingStyles; };
     ModifierState::updateFields(*this, before, after);
-    if (mModifierState && !data.hasReactivePaint && !data.interactions &&
+    if (mModifierState && data.renderBehind.empty() && !data.interactions &&
         !mModifierState->properties && !mModifierState->original && !mModifierState->pending) {
         mModifierState.reset();
     }
