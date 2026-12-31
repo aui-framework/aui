@@ -21,7 +21,7 @@
 #include <mutex>
 #include <cstring>
 
-static constexpr auto LOG_TAG = "RegfxRuntime";
+static const ALogCategory LOG_TAG { "RegfxRuntime" };
 
 namespace {
 
@@ -47,7 +47,7 @@ size_t loadResource(void*, std::string_view name, uint8_t* buffer) {
 }
 
 void onError(void*, std::string_view message) {
-    ALogger::err(LOG_TAG) << "regfx: " << AString::fromUtf8(message);
+    aui::logger().err(LOG_TAG) << "regfx: " << AString::fromUtf8(message);
 }
 
 }   // namespace

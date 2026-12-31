@@ -25,7 +25,7 @@
 #include <AUI/Render/ITexture.h>
 #include <AUI/Thread/AThread.h>
 
-static constexpr auto LOG_TAG = "canvastrace";
+static const ALogCategory LOG_TAG { "canvastrace" };
 
 namespace aui::canvastrace {
 namespace {
@@ -398,7 +398,7 @@ void write(const APath& directory, RecordingCanvas& canvas, IRendererBackend& ba
     for (size_t i = 0; i < canvas.textures.size(); ++i) {
         const auto image = backend.textureImage(canvas.textures[i]);
         if (image.width() == 0 || image.height() == 0) {
-            ALogger::warn(LOG_TAG) << "texture " << i << " has no pixels to save";
+            aui::logger().warn(LOG_TAG) << "texture " << i << " has no pixels to save";
             ++canvas.unsupported;
             textures << AJson(nullptr);
             continue;
@@ -488,7 +488,7 @@ AFuture<APath> captureFrame(AWindow& window, APath directory) {
             try {
                 captureNow(window, directory);
             } catch (const AException& e) {
-                ALogger::err(LOG_TAG) << "capture failed: " << e;
+                aui::logger().err(LOG_TAG) << "capture failed: " << e;
                 failure = std::current_exception();
             }
             // the screenshot is taken between frames; the slot goes away with its object
@@ -505,7 +505,7 @@ AFuture<APath> captureFrame(AWindow& window, APath directory) {
                         PngImageLoader::save(stream, image);
                     }
                 } catch (const AException& e) {
-                    ALogger::warn(LOG_TAG) << "no reference screenshot: " << e.getMessage();
+                    aui::logger().warn(LOG_TAG) << "no reference screenshot: " << e.getMessage();
                 }
                 resolver.supplyValue(directory);
             });

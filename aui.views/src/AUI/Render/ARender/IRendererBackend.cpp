@@ -38,6 +38,6 @@ void IRendererBackend::backdrops(const ADrawList::Backdrop& v, const glm::mat4& 
 }
 
 void IRendererBackend::customGlCallback(const ADrawList::CustomGlCallback& v, const glm::mat4& transform) {
-    ALogger::warn("IRendererBackend") << "enqueueGlCallback was used, but the active renderer backend has no "
+    aui::logger().warn("IRendererBackend") << "enqueueGlCallback was used, but the active renderer backend has no "
                                          "OpenGL context to run it with; the callback was skipped";
 }

@@ -24,7 +24,7 @@
 #include <dlfcn.h>
 #endif
 
-static constexpr auto LOG_TAG = "RegfxVulkan";
+static const ALogCategory LOG_TAG { "RegfxVulkan" };
 
 namespace {
 
@@ -208,7 +208,7 @@ _<VulkanDevice> createDevice(const RegfxVulkanSurfaceFactory& factory, regfx::VK
     init.enable_dynamic_rendering = dynamicRendering.dynamicRendering == VK_TRUE;
     init.enable_dual_source_blending = features2.features.dualSrcBlend == VK_TRUE;
     init.enable_independent_blend = features2.features.independentBlend == VK_TRUE;
-    init.error_callback = { nullptr, [](void*, std::string_view s) { ALogger::err(LOG_TAG) << AString::fromUtf8(s); } };
+    init.error_callback = { nullptr, [](void*, std::string_view s) { aui::logger().err(LOG_TAG) << AString::fromUtf8(s); } };
     regfxDevice = regfx::VKDevice::Create(std::move(init));
     if (!regfxDevice) {
         throw AException("regfx: unable to create a Vulkan device");

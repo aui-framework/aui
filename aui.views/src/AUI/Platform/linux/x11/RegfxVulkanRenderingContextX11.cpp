@@ -103,7 +103,7 @@ void RegfxVulkanRenderingContextX11::init(const Init& init) {
 
     mPresenter = RegfxVulkanPresenter::make(factory);
     mFrame = std::make_unique<RegfxFrameRenderer>(mPresenter->runtime());
-    ALogger::info("RegfxVulkan") << "regfx (Vulkan) is ready";
+    aui::logger().info("RegfxVulkan") << "regfx (Vulkan) is ready";
 }
 
 void RegfxVulkanRenderingContextX11::destroyNativeWindow(ASurface& window) {

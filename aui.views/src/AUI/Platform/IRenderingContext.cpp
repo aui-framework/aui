@@ -21,5 +21,5 @@
 
 void IRenderingContext::Init::setRenderingContext(_unique<IRenderingContext>&& context) const {
     window.mRenderingContext = std::forward<_unique<IRenderingContext>>(context);
-    ALogger::info("IRenderingContext") << "Renderer: " << window.mRenderingContext->rendererName();
+    aui::logger().info("IRenderingContext") << "Renderer: " << window.mRenderingContext->rendererName();
 }

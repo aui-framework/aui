@@ -32,7 +32,7 @@ GLuint compileShader(GLenum type, const std::string& source) {
     if (!ok) {
         char log[1024] {};
         glGetShaderInfoLog(shader, sizeof(log), nullptr, log);
-        ALogger::err("FractalView") << "shader: " << log;
+        aui::logger().err("FractalView") << "shader: " << log;
     }
     return shader;
 }

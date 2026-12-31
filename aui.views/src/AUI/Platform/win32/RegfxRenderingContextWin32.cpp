@@ -24,7 +24,7 @@
 #include <vulkan/vulkan_win32.h>
 
 namespace {
-constexpr auto LOG_TAG = "RegfxWin32";
+static const ALogCategory LOG_TAG { "RegfxWin32" };
 
 // The WGL context is shared by the windows (same as the pixel format).
 HGLRC gHglrc = nullptr;
@@ -201,7 +201,7 @@ void RegfxRenderingContextWin32::init(const Init& init) {
                             ARenderContextFlags::DEFAULT
                         ? 1
                         : 0);
-    ALogger::info(LOG_TAG) << "regfx is ready";
+    aui::logger().info(LOG_TAG) << "regfx is ready";
 }
 
 void RegfxRenderingContextWin32::destroyNativeWindow(ASurface& window) {
@@ -222,14 +222,14 @@ void RegfxRenderingContextWin32::beginResize(ASurface&) {
 }
 
 void RegfxRenderingContextWin32::recoverD3D12() {
-    ALogger::warn(LOG_TAG) << "Direct3D 12 device is lost; recreating the device and the swapchain";
+    aui::logger().warn(LOG_TAG) << "Direct3D 12 device is lost; recreating the device and the swapchain";
     // the swapchain of the window has to go before a new one is made for the same HWND
     mFrame.reset();
     mD3D12.reset();
     mD3D12 = RegfxD3D12Presenter::make(mHwnd);
     mFrame = std::make_unique<RegfxFrameRenderer>(mD3D12->runtime());
     mD3D12->setVsync(mSwapInterval > 0);
-    ALogger::info(LOG_TAG) << "regfx (Direct3D 12) is back";
+    aui::logger().info(LOG_TAG) << "regfx (Direct3D 12) is back";
 }
 
 void RegfxRenderingContextWin32::beginPaint(ASurface& window) {

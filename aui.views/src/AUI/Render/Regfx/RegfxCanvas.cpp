@@ -22,7 +22,7 @@
 #include <cmath>
 #include <cstring>
 
-static constexpr auto LOG_TAG = "RegfxCanvas";
+static const ALogCategory LOG_TAG { "RegfxCanvas" };
 
 namespace {
 
@@ -88,7 +88,7 @@ void warnOnce(const char* what) {
     static std::set<std::string> reported;
     std::lock_guard lock(mutex);
     if (reported.insert(what).second) {
-        ALogger::warn(LOG_TAG) << what;
+        aui::logger().warn(LOG_TAG) << what;
     }
 }
 

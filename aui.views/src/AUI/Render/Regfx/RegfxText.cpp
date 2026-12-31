@@ -16,7 +16,7 @@
 #include <AUI/Logging/ALogger.h>
 #include <limits>
 
-static constexpr auto LOG_TAG = "RegfxText";
+static const ALogCategory LOG_TAG { "RegfxText" };
 
 // shaped lines kept between frames; layouts measure the same words over and over
 static constexpr size_t CACHE_LIMIT = 8192;
@@ -41,7 +41,7 @@ const RegfxTextEngine::Face& RegfxTextEngine::face(const _<AFont>& font) {
             mCollection->addTypeface(typeface, result.family);
         }
     } catch (const AException& e) {
-        ALogger::err(LOG_TAG) << "Unable to load a font: " << e;
+        aui::logger().err(LOG_TAG) << "Unable to load a font: " << e;
     }
     return mFaces.emplace(font.get(), std::move(result)).first->second;
 }

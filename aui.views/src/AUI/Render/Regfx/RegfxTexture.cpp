@@ -18,7 +18,7 @@
 #include <algorithm>
 #include <cstring>
 
-static constexpr auto LOG_TAG = "RegfxTexture";
+static const ALogCategory LOG_TAG { "RegfxTexture" };
 
 namespace {
 
@@ -124,7 +124,7 @@ void RegfxTexture::upload(AImageView image) {
             });
             break;
         default:
-            ALogger::warn(LOG_TAG) << "unsupported pixel format of an uploaded image; skipped";
+            aui::logger().warn(LOG_TAG) << "unsupported pixel format of an uploaded image; skipped";
             return;
     }
     (void)bpp;
@@ -132,7 +132,7 @@ void RegfxTexture::upload(AImageView image) {
     if (mTarget) {
         // a render target is uploaded with the raw pixels (RGBA8 / R8 only)
         if (image.format() != mFormat) {
-            ALogger::warn(LOG_TAG) << "uploading an image of a different format to a render target; skipped";
+            aui::logger().warn(LOG_TAG) << "uploading an image of a different format to a render target; skipped";
             return;
         }
         mRuntime->context().uploadTexture(mTarget.get(), regfx::ByteView(pixels.data(), pixels.size()));
@@ -159,7 +159,7 @@ AImage RegfxTexture::readback() const {
     regfx::TextureReadback result;
     std::string error;
     if (!mRuntime->device().readTexture(gpu, &result, &error)) {
-        ALogger::warn(LOG_TAG) << "readback failed: " << AString::fromUtf8(error);
+        aui::logger().warn(LOG_TAG) << "readback failed: " << AString::fromUtf8(error);
         return {};
     }
 
@@ -194,7 +194,7 @@ AImage RegfxTexture::readback() const {
             return AImage(std::move(data), size, APixelFormat::R8G8B8A8_UNORM);
         }
         default:
-            ALogger::warn(LOG_TAG) << "readback: unsupported format";
+            aui::logger().warn(LOG_TAG) << "readback: unsupported format";
             return {};
     }
 }

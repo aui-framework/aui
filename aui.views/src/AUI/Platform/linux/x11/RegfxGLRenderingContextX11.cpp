@@ -155,7 +155,7 @@ void RegfxGLRenderingContextX11::init(const Init& init) {
     } else {
         setSwapInterval(1);
     }
-    ALogger::info("RegfxGL") << "regfx (" << (mEs ? "OpenGL ES" : "OpenGL") << ") is ready";
+    aui::logger().info("RegfxGL") << "regfx (" << (mEs ? "OpenGL ES" : "OpenGL") << ") is ready";
 }
 
 void RegfxGLRenderingContextX11::destroyNativeWindow(ASurface& window) {

@@ -25,7 +25,7 @@
 using Microsoft::WRL::ComPtr;
 
 namespace {
-constexpr auto LOG_TAG = "RegfxD3D12";
+static const ALogCategory LOG_TAG { "RegfxD3D12" };
 constexpr UINT BUFFER_COUNT = 2;
 constexpr DXGI_FORMAT FORMAT = DXGI_FORMAT_B8G8R8A8_UNORM;
 
@@ -125,7 +125,7 @@ _unique<RegfxD3D12Presenter> RegfxD3D12Presenter::make(void* hwnd) {
     }
     factory->MakeWindowAssociation(static_cast<HWND>(hwnd), DXGI_MWA_NO_ALT_ENTER);
     impl.size = { desc.Width, desc.Height };
-    ALogger::info(LOG_TAG) << "regfx (Direct3D 12) is ready";
+    aui::logger().info(LOG_TAG) << "regfx (Direct3D 12) is ready";
     return result;
 }
 
@@ -173,12 +173,12 @@ void RegfxD3D12Presenter::present() {
     if (FAILED(hr)) {
         if (isRemoved(hr)) {
             i.lost = true;
-            ALogger::err(LOG_TAG) << "The device was removed (Present: 0x"
+            aui::logger().err(LOG_TAG) << "The device was removed (Present: 0x"
                                   << AString::numberHex(static_cast<int>(hr)) << ", reason: 0x"
                                   << AString::numberHex(static_cast<int>(i.holder->device->GetDeviceRemovedReason()))
                                   << "); making it anew";
         } else {
-            ALogger::warn(LOG_TAG) << "Present failed: 0x" << AString::numberHex(static_cast<int>(hr));
+            aui::logger().warn(LOG_TAG) << "Present failed: 0x" << AString::numberHex(static_cast<int>(hr));
         }
     }
 }

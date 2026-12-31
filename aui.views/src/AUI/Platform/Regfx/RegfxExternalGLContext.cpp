@@ -96,7 +96,7 @@ _unique<IRenderingContext> makeRegfxPlatformContext(const IRenderingContext::Ini
     init.window.updateDpi();
 #endif
     auto result = std::make_unique<RegfxExternalGLContext>(loader, false);
-    ALogger::info("RegfxGL") << "regfx (OpenGL ES) is ready";
+    aui::logger().info("RegfxGL") << "regfx (OpenGL ES) is ready";
     return result;
 }
 #endif

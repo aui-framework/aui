@@ -218,7 +218,7 @@ void RedrawCache::drawOffscreen(ARenderContext rc) {
     try {
         mRenderContents(contextOfTheView);
     } catch (const AException& e) {
-        ALogger::err("RedrawCache") << "Unable to render the view: " << e;
+        aui::logger().err("RedrawCache") << "Unable to render the view: " << e;
     }
 
     if (highlightRedrawRequests && expandedArea) {

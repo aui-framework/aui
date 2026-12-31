@@ -19,7 +19,7 @@
 #include <AUI/Render/ARender/IRendererBackend.h>
 #include <AUI/Render/ITexture.h>
 
-static constexpr auto LOG_TAG = "canvastrace";
+static const ALogCategory LOG_TAG { "canvastrace" };
 
 namespace aui::canvastrace {
 using namespace format;
@@ -318,7 +318,7 @@ _<Trace> Trace::load(const APath& directory) {
         try {
             impl->fonts.push_back(_new<AFont>(&AFontManager::inst(), fileOf(entry)));
         } catch (const AException& e) {
-            ALogger::warn(LOG_TAG) << "the default font is used instead of an unreadable one: " << e.getMessage();
+            aui::logger().warn(LOG_TAG) << "the default font is used instead of an unreadable one: " << e.getMessage();
             impl->fonts.emplace_back(nullptr);
         }
     }
@@ -341,7 +341,7 @@ public:
         try {
             mTrace->play(context);
         } catch (const AException& e) {
-            ALogger::err(LOG_TAG) << "unable to play the frame: " << e;
+            aui::logger().err(LOG_TAG) << "unable to play the frame: " << e;
         }
     }
 

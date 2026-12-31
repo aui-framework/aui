@@ -21,6 +21,8 @@
 #include <string>
 #include "AUI/Common/AStringVector.h"
 
+static const ALogCategory LOG_TAG { "Font" };
+
 namespace {
 /**
  * @brief Programs the pixel size on the currently selected face.
@@ -136,8 +138,7 @@ aui::FreeTypeGlyph aui::FreeTypeGlyphCache::render(unsigned size, FontRendering 
 
     FT_Error e = FT_Load_Char(face, glyph.codepoint(), flags);
     if (e) {
-        ALogger::debug("Font") << "FT_Load_Char failed for U+"
-                               << std::hex << std::uint32_t(glyph.codepoint()) << " (error " << std::dec << e << ")";
+        aui::logger().debug(LOG_TAG, "FT_Load_Char failed for U+{:x} (error {})", std::uint32_t(glyph.codepoint()), e);
         return FreeTypeGlyph { .failed = true };
     }
 

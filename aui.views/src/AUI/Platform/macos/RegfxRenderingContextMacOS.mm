@@ -28,7 +28,7 @@
 
 namespace {
 
-constexpr auto LOG_TAG = "RegfxMacOS";
+static const ALogCategory LOG_TAG { "RegfxMacOS" };
 
 NSOpenGLContext* gGlContext = nil;
 
@@ -97,7 +97,7 @@ public:
             default:
                 throw AException("regfx: this graphics API is not supported on macOS");
         }
-        ALogger::info(LOG_TAG) << "regfx is ready";
+        aui::logger().info(LOG_TAG) << "regfx is ready";
     }
 
     void destroyNativeWindow(ASurface& window) override {

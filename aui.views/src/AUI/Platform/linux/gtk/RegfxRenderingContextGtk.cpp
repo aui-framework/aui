@@ -79,7 +79,7 @@ void RegfxRenderingContextGtk::gtkRealize(GtkWidget* widget) {
     // GTK creates the GL context when the window is realized, so views may have been measured before regfx took over
     // text measurement
     requestLayoutRecursively(mWindow);
-    ALogger::info("RegfxGtk") << "regfx (" << (mPresenter->isES() ? "OpenGL ES" : "OpenGL") << ") is ready";
+    aui::logger().info("RegfxGtk") << "regfx (" << (mPresenter->isES() ? "OpenGL ES" : "OpenGL") << ") is ready";
 }
 
 void RegfxRenderingContextGtk::gtkSnapshot(GtkWidget* widget, GtkSnapshot* snapshot) {

@@ -20,7 +20,7 @@
 #include <regfx/backend_gl.hpp>
 #endif
 
-static constexpr auto LOG_TAG = "RegfxFrameRenderer";
+static const ALogCategory LOG_TAG { "RegfxFrameRenderer" };
 
 namespace {
 // all windows share a backend (and thus the font atlases and mask textures)
@@ -80,7 +80,7 @@ void RegfxFrameRenderer::runGlCallback(
     auto& device = static_cast<regfx::GLDevice&>(mRuntime->device());
     const GLuint texture = device.getNativeHandle(target.renderTarget().get());
     if (!texture) {
-        ALogger::warn(LOG_TAG) << "enqueueGlCallback: the target has no OpenGL handle";
+        aui::logger().warn(LOG_TAG) << "enqueueGlCallback: the target has no OpenGL handle";
         return;
     }
     GLint prevFramebuffer = 0;
@@ -126,7 +126,7 @@ void RegfxFrameRenderer::runGlCallback(
     }
 
     if (const auto status = glCheckFramebufferStatus(GL_FRAMEBUFFER); status != GL_FRAMEBUFFER_COMPLETE) {
-        ALogger::warn(LOG_TAG) << "enqueueGlCallback: incomplete framebuffer 0x" << AString::numberHex(int(status));
+        aui::logger().warn(LOG_TAG) << "enqueueGlCallback: incomplete framebuffer 0x" << AString::numberHex(int(status));
     }
 
     // the callback starts with no vertex array bound. regfx caches the attribute enables and divisors of its VAOs
@@ -136,7 +136,7 @@ void RegfxFrameRenderer::runGlCallback(
 
     callback(transform);
     if (const auto error = glGetError(); error != GL_NO_ERROR) {
-        ALogger::warn(LOG_TAG) << "enqueueGlCallback: OpenGL error 0x" << AString::numberHex(int(error));
+        aui::logger().warn(LOG_TAG) << "enqueueGlCallback: OpenGL error 0x" << AString::numberHex(int(error));
     }
 
     // what regfx doesn't set itself for each submit
@@ -247,7 +247,7 @@ AImage RegfxFrameRenderer::glReadback() const {
     auto& device = static_cast<regfx::GLDevice&>(mRuntime->device());
     const GLuint texture = device.getNativeHandle(mWindowTarget->renderTarget().get());
     if (!texture) {
-        ALogger::warn(LOG_TAG) << "window texture has no OpenGL handle";
+        aui::logger().warn(LOG_TAG) << "window texture has no OpenGL handle";
         return {};
     }
     GLint prevFramebuffer = 0, prevPackBuffer = 0, prevAlignment = 4;
@@ -265,7 +265,7 @@ AImage RegfxFrameRenderer::glReadback() const {
     glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
     glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
     if (const auto status = glCheckFramebufferStatus(GL_READ_FRAMEBUFFER); status != GL_FRAMEBUFFER_COMPLETE) {
-        ALogger::warn(LOG_TAG) << "screenshot: incomplete framebuffer 0x" << AString::numberHex(int(status));
+        aui::logger().warn(LOG_TAG) << "screenshot: incomplete framebuffer 0x" << AString::numberHex(int(status));
         return {};
     }
     glReadBuffer(GL_COLOR_ATTACHMENT0);

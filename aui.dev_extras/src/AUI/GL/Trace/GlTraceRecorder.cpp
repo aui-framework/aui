@@ -16,7 +16,7 @@
 #include <AUI/Logging/ALogger.h>
 #include <AUI/Util/kAUI.h>
 
-static constexpr auto LOG_TAG = "gntrace";
+static const ALogCategory LOG_TAG { "gntrace" };
 
 namespace aui::gntrace::detail {
 bool gCapturing = false;
@@ -27,7 +27,7 @@ void failCapture(AStringView what, const AException& e) {
         return;   // not capturing, or the failure is reported already
     }
     c->failure = "gntrace: failed to {}: {}"_format(what, e.getMessage());
-    ALogger::err(LOG_TAG) << c->failure << "; the capture is aborted, the trace will not be written";
+    aui::logger().err(LOG_TAG) << c->failure << "; the capture is aborted, the trace will not be written";
 }
 }
 
