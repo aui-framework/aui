@@ -33,7 +33,7 @@
 #include <AUI/Util/AViewProfiler.h>
 #include <AUI/UITestState.h>
 
-static constexpr auto LOG_TAG = "ASurface";
+static const ALogCategory LOG_TAG { "ASurface" };
 
 ASurface* ASurface::current() { return currentWindowStorage(); }
 
@@ -233,7 +233,7 @@ void ASurface::onPointerPressed(const APointerPressedEvent& event) {
             // first touch of gesture
             mShowTouches.clear();
         }
-        ALogger::info("AUI_SHOW_TOUCHES")
+        aui::logger().info("AUI_SHOW_TOUCHES")
             << "onPointerPressed(pointerIndex = " << event.pointerIndex << ", pos = " << event.position << ")";
         mShowTouches[event.pointerIndex] = { .press = event.position };
 #endif
@@ -323,7 +323,7 @@ void ASurface::onPointerReleased(const APointerReleasedEvent& event) {
             c->second.release = event.position;
         }
 
-        ALogger::info("AUI_SHOW_TOUCHES")
+        aui::logger().info("AUI_SHOW_TOUCHES")
             << "onPointerReleased(pI=" << copy.pointerIndex << ",pos=" << copy.position << ",tC=" << copy.triggerClick
             << ")";
 #endif
@@ -336,7 +336,8 @@ void ASurface::onPointerReleased(const APointerReleasedEvent& event) {
                 it != mScrolls.end()) {
                 it->scroller.handlePointerReleased(event);
             } else {
-                ALogger::warn(LOG_TAG) << "ASurface::onPointerReleased is unable to find finger " << event.pointerIndex;
+                aui::logger().warn(LOG_TAG)
+                    << "ASurface::onPointerReleased is unable to find finger " << event.pointerIndex;
             }
         }
 
@@ -378,7 +379,7 @@ void ASurface::onPointerMove(glm::vec2 pos, const APointerMoveEvent& event) {
     AWindow::getWindowManager().watchdog().runOperation([&] {
 #endif
 #if AUI_SHOW_TOUCHES
-        ALogger::info("AUI_SHOW_TOUCHES") << "onPointerMove(pI=" << event.pointerIndex << ",pos=" << pos << ")";
+        aui::logger().info("AUI_SHOW_TOUCHES") << "onPointerMove(pI=" << event.pointerIndex << ",pos=" << pos << ")";
         if (auto c = mShowTouches.contains(event.pointerIndex)) {
             c->second.moves << pos;
         }
@@ -403,7 +404,8 @@ void ASurface::onPointerMove(glm::vec2 pos, const APointerMoveEvent& event) {
                     });
                 }
             } else {
-                ALogger::warn(LOG_TAG) << "ASurface::onPointerMove is unable to find finger " << event.pointerIndex;
+                aui::logger().warn(LOG_TAG)
+                    << "ASurface::onPointerMove is unable to find finger " << event.pointerIndex;
             }
         }
 
@@ -513,7 +515,7 @@ void ASurface::render(ARenderContext context) {
                     }
 
 #if AUI_SHOW_TOUCHES
-                    ALogger::info("AUI_SHOW_TOUCHES")
+                    aui::logger().info("AUI_SHOW_TOUCHES")
                         << "onScroll(pointerIndex = " << scroll.pointer << ", delta = " << *delta
                         << ", kinetic = true)";
 #endif

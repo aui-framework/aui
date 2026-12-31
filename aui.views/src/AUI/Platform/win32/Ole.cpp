@@ -30,7 +30,7 @@
 #include "FormatEtcEnumerator.h"
 
 
-constexpr auto LOG_TAG = "Ole/win32";
+static const ALogCategory LOG_TAG { "Ole/win32" };
 
 Ole::Ole() {
     OleInitialize(0);
@@ -205,7 +205,7 @@ namespace {
                 if (content.medium.tymed != TYMED_NULL) {
                     *medium = duplicateMedium(content.formatEtc.cfFormat, content.medium);
 
-                    ALogger::debug(LOG_TAG) << "GetData: " << content.toString();
+                    ALOG_DEBUG(LOG_TAG) << "GetData: " << content.toString();
                     return S_OK;
                 }
             }
@@ -219,11 +219,11 @@ namespace {
         HRESULT __stdcall QueryGetData(FORMATETC* pformatetc) override {
             for (const auto& content: mContents) {
                 if (content.formatEtc.cfFormat == pformatetc->cfFormat) {
-                    ALogger::debug(LOG_TAG) << "QueryGetData: " << content.toString();
+                    ALOG_DEBUG(LOG_TAG) << "QueryGetData: " << content.toString();
                     return S_OK;
                 }
             }
-            //ALogger::debug(LOG_TAG) << "QueryGetData: DV_E_FORMATETC(" << pformatetc->cfFormat << ")";
+            //ALOG_DEBUG(LOG_TAG) << "QueryGetData: DV_E_FORMATETC(" << pformatetc->cfFormat << ")";
             return DV_E_FORMATETC;
         }
 
@@ -242,7 +242,7 @@ namespace {
             mContents.insert(mContents.begin(), // newly inserted data should appear first
                              {*inFormatEtc, localMedium});
 
-            ALogger::debug(LOG_TAG) << "SetData: " << mContents.first().toString();
+            ALOG_DEBUG(LOG_TAG) << "SetData: " << mContents.first().toString();
 
             return S_OK;
         }

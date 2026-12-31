@@ -12,7 +12,6 @@
 #include <freetype/ftsnames.h>
 #include "AUI/Font/FreeType.h"
 #include "AUI/Platform/AFontManager.h"
-#include "AUI/Logging/ALogger.h"
 #include <cstdlib>
 #include <fstream>
 #include <limits>

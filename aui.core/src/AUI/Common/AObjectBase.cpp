@@ -25,7 +25,7 @@ void AObjectBase::clearAllIngoingConnections() noexcept {
 }
 
 void AObjectBase::handleSlotException(std::exception_ptr exception) {
-    auto l = ALogger::info("AObject");
+    auto l = aui::logger().info("AObject");
     l << "An exception has occurred during signal processing emitted by this object: ";
     try {
         std::rethrow_exception(exception);

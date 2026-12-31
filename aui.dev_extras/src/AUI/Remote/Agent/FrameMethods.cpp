@@ -29,7 +29,7 @@ namespace aui::remote {
 
 namespace {
 
-constexpr auto LOG_TAG = "FrameMethods";
+static const ALogCategory LOG_TAG { "FrameMethods" };
 constexpr std::size_t MAX_UNACKED_TREES = 64;
 
 struct Params {
@@ -167,10 +167,10 @@ public:
         auto it = mUnacked.find(seq);
         if (it == mUnacked.end()) {
             // never sent, already acknowledged or forgotten
-            ALogger::warn(LOG_TAG) << "ack of frame " << seq << " which is not awaiting one; ignored";
+            aui::logger().warn(LOG_TAG) << "ack of frame " << seq << " which is not awaiting one; ignored";
             return;
         }
-        ALogger::debug(LOG_TAG) << "frame " << seq << " acknowledged";
+        ALOG_DEBUG(LOG_TAG) << "frame " << seq << " acknowledged";
         mAcked = std::make_pair(seq, std::move(it->second));
         // the frames before the acked one can never become a base
         mUnacked.erase(mUnacked.begin(), std::next(it));
@@ -216,22 +216,22 @@ void Subscription::produce() {
     try {
         image = window->getRenderingContext()->makeScreenshot();
     } catch (const AException& e) {
-        ALogger::err(LOG_TAG) << "unable to capture the window: " << e.getMessage();
+        aui::logger().err(LOG_TAG) << "unable to capture the window: " << e.getMessage();
         return;
     }
     if (image.width() == 0 || image.height() == 0) {
-        ALogger::warn(LOG_TAG) << "the rendering context returned an empty screenshot; no frame";
+        aui::logger().warn(LOG_TAG) << "the rendering context returned an empty screenshot; no frame";
         return;
     }
 
     auto tree = buildTree(mRefs, window);
     const auto seq = ++mSeq;
     auto treeDiff = mAcked ? tree_diff::diff(mAcked->second, mAcked->first, tree) : tree_diff::diff(tree);
-    ALogger::debug(LOG_TAG) << "frame " << seq << ": " << tree.nodes.size() << " views, "
+    ALOG_DEBUG(LOG_TAG) << "frame " << seq << ": " << tree.nodes.size() << " views, "
                             << (mAcked ? "diff against frame " + AString::number(mAcked->first) : AString("full tree"));
     mUnacked[seq] = std::move(tree);
     while (mUnacked.size() > MAX_UNACKED_TREES) {
-        ALogger::warn(LOG_TAG) << "the client doesn't acknowledge frames (" << mUnacked.size()
+        aui::logger().warn(LOG_TAG) << "the client doesn't acknowledge frames (" << mUnacked.size()
                                << " awaiting); forgetting the frame " << mUnacked.begin()->first;
         mUnacked.erase(mUnacked.begin());
     }
@@ -244,7 +244,7 @@ void Subscription::produce() {
         try {
             connection->sendText(encodeFrame(std::move(image), params, seq, windowSize, scalingFactor, treeDiff));
         } catch (const AException& e) {
-            ALogger::err(LOG_TAG) << "unable to send frame " << seq << ": " << e.getMessage();
+            aui::logger().err(LOG_TAG) << "unable to send frame " << seq << ": " << e.getMessage();
         }
         connection.reset();
         AThread::main()->enqueue([weak] {
@@ -307,7 +307,7 @@ void registerFrameMethods(JsonRpcDispatcher& dispatcher, RefTable& refs) {
                     AThread::main()->enqueue([registry, weak] {
                         auto self = weak.lock();
                         if (self) {
-                            ALogger::info(LOG_TAG) << "the client has left; subscription dropped";
+                            aui::logger().info(LOG_TAG) << "the client has left; subscription dropped";
                         }
                         for (auto it = registry->subscriptions.begin(); self && it != registry->subscriptions.end();
                              ++it) {
@@ -318,7 +318,7 @@ void registerFrameMethods(JsonRpcDispatcher& dispatcher, RefTable& refs) {
                         }
                     });
                 });
-                ALogger::info(LOG_TAG) << "subscribed: scale " << parsed.scale << ", quality " << parsed.quality
+                aui::logger().info(LOG_TAG) << "subscribed: scale " << parsed.scale << ", quality " << parsed.quality
                                        << ", numbering goes on from " << seq;
                 subscription->schedule();
                 return AJson { { "subscribed", true } };
@@ -331,7 +331,7 @@ void registerFrameMethods(JsonRpcDispatcher& dispatcher, RefTable& refs) {
             requireConnection(connection);
             return AThread::main()->async([registry, connection] {
                 if (registry->find(connection)) {
-                    ALogger::info(LOG_TAG) << "unsubscribed";
+                    aui::logger().info(LOG_TAG) << "unsubscribed";
                     registry->subscriptions.erase(connection.get());
                 }
                 return emptyResult();

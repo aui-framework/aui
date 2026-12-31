@@ -38,7 +38,7 @@
  * ```cpp
  * auto list = _new<ADropdownList>(AListModel<AString>::make({ "one-way flight", "return flight" }));
  * AObject::connect(list->selectionId().changed, AObject::GENERIC_OBSERVER, [](int index) {
- *     ALogger::info("App") << "Selected " << index;
+ *     aui::logger().info("App") << "Selected " << index;
  * });
  * ```
  *

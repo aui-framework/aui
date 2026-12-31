@@ -48,13 +48,13 @@
 using namespace aui::remote;
 
 namespace {
-constexpr auto LOG_TAG = "ARemoteDebug";
+static const ALogCategory LOG_TAG { "ARemoteDebug" };
 constexpr int PROTOCOL_VERSION = 1;
 
 std::mutex gMutex;
 _<ARemoteDebug>& slot() {
     // statics die in reverse order: make the logger, which the agent uses until its very end, outlive it
-    ALogger::global();
+    aui::logger();
     static _<ARemoteDebug> agent;
     return agent;
 }
@@ -287,22 +287,22 @@ ARemoteDebug::ARemoteDebug(Options options) : mImpl(std::make_unique<Impl>()) {
             try {
                 impl.discoveryFile.chmod(0600);
             } catch (const AException& e) {
-                ALogger::warn(LOG_TAG) << "Unable to make the discovery file private: " << e;
+                aui::logger().warn(LOG_TAG) << "Unable to make the discovery file private: " << e;
             }
         } catch (const AException& e) {
-            ALogger::warn(LOG_TAG) << "Unable to write the discovery file: " << e;
+            aui::logger().warn(LOG_TAG) << "Unable to write the discovery file: " << e;
             impl.discoveryFile = {};
         }
     }
 
     // The discovery file lives on the machine of the application, which a client on another machine (adb, LAN) can't
     // read. The same content in the log can: `aui-remote cli attach --adb` takes it from logcat.
-    ALogger::info(LOG_TAG) << "discovery " << AJson::toString(info);
+    aui::logger().info(LOG_TAG) << "discovery " << AJson::toString(info);
     if (!isLoopback(impl.options.bindAddress)) {
-        ALogger::warn(LOG_TAG) << "The agent is reachable from the network (" << impl.options.bindAddress
+        aui::logger().warn(LOG_TAG) << "The agent is reachable from the network (" << impl.options.bindAddress
                                << "): traffic is encrypted and clients need pairing, but use development networks only";
     }
-    ALogger::info(LOG_TAG) << "Remote agent listens on wss://127.0.0.1:" << impl.server->port()
+    aui::logger().info(LOG_TAG) << "Remote agent listens on wss://127.0.0.1:" << impl.server->port()
                            << (impl.discoveryFile.empty() ? AString {} : " (" + AString(impl.discoveryFile) + ")");
 }
 
@@ -407,7 +407,7 @@ ARemoteDebug::Options ARemoteDebug::Options::fromEnvironment() {
         if (auto number = AString(*port).toUInt(); number && *number <= 65'535) {
             options.port = static_cast<std::uint16_t>(*number);
         } else {
-            ALogger::warn(LOG_TAG) << "AUI_REMOTE_PORT should be 0..65535, got: " << *port;
+            aui::logger().warn(LOG_TAG) << "AUI_REMOTE_PORT should be 0..65535, got: " << *port;
         }
     }
     if (const char* key = std::getenv("AUI_REMOTE_KEY")) {
@@ -422,7 +422,7 @@ ARemoteDebug::Options ARemoteDebug::Options::fromEnvironment() {
         } else if (value == "answer") {
             options.messageBoxes = MessageBoxPolicy::ANSWER;
         } else {
-            ALogger::warn(LOG_TAG) << "AUI_REMOTE_MESSAGE_BOXES should be native or answer, got: " << policy;
+            aui::logger().warn(LOG_TAG) << "AUI_REMOTE_MESSAGE_BOXES should be native or answer, got: " << policy;
         }
     }
     if (const char* policy = std::getenv("AUI_REMOTE_PAIRING")) {
@@ -432,7 +432,7 @@ ARemoteDebug::Options ARemoteDebug::Options::fromEnvironment() {
         } else if (value == "always") {
             options.pairing = PairingPolicy::ALWAYS;
         } else if (value != "remember") {
-            ALogger::warn(LOG_TAG) << "AUI_REMOTE_PAIRING should be remember, session or always, got: " << policy;
+            aui::logger().warn(LOG_TAG) << "AUI_REMOTE_PAIRING should be remember, session or always, got: " << policy;
         }
     }
     return options;

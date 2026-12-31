@@ -15,7 +15,7 @@ for (;;) {
     AByteBuffer buffer;
     AInet4Address sender;
     socket.read(buffer, sender);
-    ALogger::info("Net") << "Got " << buffer.size() << " bytes from " << sender.toString();
+    aui::logger().info("Net") << "Got " << buffer.size() << " bytes from " << sender.toString();
 }
 ```
 
@@ -43,10 +43,10 @@ exception if the host did not answer within the timeout (5 seconds by default).
 ```cpp
 try {
     auto rtt = *AIcmp::ping(AInet4Address::fromString("127.0.0.1"), std::chrono::seconds(1));
-    ALogger::info("Net") << "Round trip: " << std::chrono::duration_cast<std::chrono::milliseconds>(rtt).count()
+    aui::logger().info("Net") << "Round trip: " << std::chrono::duration_cast<std::chrono::milliseconds>(rtt).count()
                          << "ms";
 } catch (const AException& e) {
-    ALogger::warn("Net") << "No reply: " << e;
+    aui::logger().warn("Net") << "No reply: " << e;
 }
 ```
 

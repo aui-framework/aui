@@ -114,7 +114,7 @@ void WebpImageLoader::save(aui::no_escape<IOutputStream> outputStream, AImageVie
         try {
             static_cast<IOutputStream*>(picture->custom_ptr)->write(reinterpret_cast<const char*>(data), dataSize);
         } catch (const AException& e) {
-            ALogger::err("WebP") << "Failed to write: " << e;
+            aui::logger().err("WebP") << "Failed to write: " << e;
             return -1;
         }
         return dataSize;

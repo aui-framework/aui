@@ -10,6 +10,7 @@
  */
 
 #include <range/v3/all.hpp>
+#include <AUI/Logging/ALogger.h>
 
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Platform/Entry.h>
@@ -30,7 +31,7 @@
 #include <AUI/View/AForEachUI.h>
 #include <AUI/Util/AWordWrappingEngineImpl.h>
 
-static constexpr auto LOG_TAG = "Notes";
+static const ALogCategory LOG_TAG { "Notes" };
 
 using namespace declarative;
 using namespace ass;
@@ -183,7 +184,7 @@ public:
             }
             aui::from_json(AJson::fromStream(AFileInputStream("notes.json")), mNotes);
         } catch (const AException& e) {
-            ALogger::info(LOG_TAG) << "Can't load notes: " << e;
+            aui::logger().info(LOG_TAG) << "Can't load notes: " << e;
         }
     }
     /// [load]

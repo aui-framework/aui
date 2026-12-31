@@ -10,15 +10,15 @@
  */
 
 #include <AUI/Platform/Entry.h>
-#include <AUI/Logging/ALogger.h>
+#include <iostream>
 #include <AUI/Util/AMimedData.h>
 #include "AUI/Common/AByteBuffer.h"
 
 AUI_ENTRY {
-    ALogger::info("Hello world!");
+    std::cout << "Hello world!\n";
     AMimedData d;
 
     auto c = AString::fromUtf8(AByteBuffer::fromStream(":test.txt"_url.open()));
-    ALogger::info("test.txt") << c;
+    std::cout << "test.txt: " << c << '\n';
     return c == "test" ? 0 : -1;
 }

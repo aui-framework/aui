@@ -27,17 +27,30 @@
 #include <memory>
 #include <windows.h>
 #include <shellapi.h>
-#include <AUI/Logging/ALogger.h>
-
 #endif
-
 
 using namespace std::chrono_literals;
 static constexpr auto MAX_PROCESSING_ITERATIONS_PER_FRAME = 100'000;
 static constexpr auto MAX_PROCESSING_TIME_FOR_ALL_TASKS = 10ms;
 static constexpr auto MAX_PROCESSING_TIME_FOR_ONE_TASK = 1ms;
 
+static const ALogCategory LOG_TASK { "aui.ui.task" };
+static const ALogCategory LOG_QUEUE { "aui.ui.queue" };
+
 class UIThread: public AAbstractThread {
+    static void runTask(const AMessageQueue<>::Message& task) {
+        if (!LOG_TASK.isEnabled(ALogger::WARN)) {
+            task();
+            return;
+        }
+
+        const auto time = util::measureExecutionTime<std::chrono::microseconds>(task);
+        if (time >= MAX_PROCESSING_TIME_FOR_ONE_TASK) {
+            aui::logger().warn(
+                LOG_TASK, "Execution of a task took {}us to execute which may cause UI lag.", time.count());
+        }
+    }
+
 public:
     UIThread() noexcept: AAbstractThread(std::this_thread::get_id()) {}
 
@@ -55,22 +68,9 @@ protected:
             auto f = std::move(mMessageQueue.messages().front());
             mMessageQueue.messages().pop_front();
             lock.unlock();
-            auto time = util::measureExecutionTime<microseconds>(f);
-            // TODO dynamically enable/disable logging
-            /*
-            ALOG_DEBUG("Performance")
-                    << "Executing:\n"
-                    << f.stacktrace
-                    << " - ...\n";
-            */
+            runTask(f);
 
-            if (time >= MAX_PROCESSING_TIME_FOR_ONE_TASK) {
-                ALogger::warn("Performance")
-                    << "Execution of a task took " << time.count() << "us to execute which may cause UI lag.\n"
-                    << " - ...\n";
-            }
-
-            if (i % 10000 == 0) {
+            if (i % 10'000 == 0) {
                 if (system_clock::now() - beginTime >= MAX_PROCESSING_TIME_FOR_ALL_TASKS) {
                     break;
                 }
@@ -79,10 +79,11 @@ protected:
         lock.lock();
         {
             static std::size_t prevRecord = 1;
-            auto currentSize = mMessageQueue.messages().size();
-            if (auto r = currentSize / 10000; r > prevRecord) {
+            const auto currentSize = mMessageQueue.messages().size();
+            lock.unlock();
+            if (const auto r = currentSize / 10'000; r > prevRecord && LOG_QUEUE.isEnabled(ALogger::WARN)) {
                 prevRecord = r;
-                ALogger::warn("Performance") << currentSize << " tasks for UI thread?";
+                aui::logger().warn(LOG_QUEUE) << currentSize << " tasks for UI thread?";
             }
             if (currentSize > 1'000'000) {
                 // throw AException("{} tasks on UI thread - assuming application has frozen"_format(currentSize));
@@ -147,11 +148,11 @@ AUI_EXPORT int aui_main(int argc, char** argv, int(*aui_entry)(const AStringVect
         r = aui_entry(argsImpl());
         r = aui::detail::application::runMainLoopIfHeld(r);
     } catch (const AException& e) {
-        ALogger::err("AUI") << "Uncaught exception: " << e;
+        aui::logger().err("AUI") << "Uncaught exception: " << e;
     } catch (const std::exception& e) {
-        ALogger::err("AUI") << "Uncaught std exception: " << e.what();
+        aui::logger().err("AUI") << "Uncaught std exception: " << e.what();
     } catch (...) {
-        ALogger::err("AUI") << "Uncaught unknown exception";
+        aui::logger().err("AUI") << "Uncaught unknown exception";
     }
     afterEntryCleanup();
     return r;

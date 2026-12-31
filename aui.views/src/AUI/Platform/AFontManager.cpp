@@ -29,6 +29,8 @@
 #include <string>
 #endif
 
+static const ALogCategory LOG_TAG { "Font" };
+
 AFontManager::~AFontManager() {
     for (auto& fb : mFallbackFaces) {
         if (fb.face) {
@@ -67,13 +69,13 @@ bool AFontManager::loadOneFallback(FallbackCandidate candidate) {
     try {
         fontData = AByteBuffer::fromStream(std::make_unique<AFileInputStream>(candidate.path));
     } catch (const AException& e) {
-        ALogger::warn("Font") << "Could not read fallback font " << candidate.path << ": " << e.getMessage();
+        aui::logger().warn(LOG_TAG) << "Could not read fallback font " << candidate.path << ": " << e.getMessage();
         return false;
     }
 #endif
     }
     if (fontData.empty()) {
-        ALogger::warn("Font") << "Could not read fallback font " << candidate.path;
+        aui::logger().warn(LOG_TAG) << "Could not read fallback font " << candidate.path;
         return false;
     }
 
@@ -84,7 +86,7 @@ bool AFontManager::loadOneFallback(FallbackCandidate candidate) {
     }
 
     mFallbackFaces.push_back({face, std::move(fontData)});
-    ALogger::info("Font") << "Loaded CJK fallback font: " << candidate.path;
+    aui::logger().info(LOG_TAG) << "Loaded CJK fallback font: " << candidate.path;
     return true;
 }
 
@@ -101,7 +103,7 @@ void AFontManager::ensureFallbackFaceLoaded() {
 
     const AString firstCandidatePath = allCandidates.first().path;
     if (!loadOneFallback(std::move(allCandidates.first()))) {
-        ALogger::warn("Font") << "Could not load fallback font: " << firstCandidatePath;
+        aui::logger().warn(LOG_TAG) << "Could not load fallback font: " << firstCandidatePath;
     }
 
     for (size_t i = 1; i < allCandidates.size(); ++i) {

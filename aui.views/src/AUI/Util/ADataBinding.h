@@ -168,7 +168,7 @@ public:
  *         auto data = _new<ADataBinding<Model>>(Model{});
  *
  *         data->addObserver(&Model::value, [](int v) {
- *             ALogger::info("Debug") << "New value: " << v;
+ *             aui::logger().info("Debug") << "New value: " << v;
  *         });
  *
  *         setContents(Centered {

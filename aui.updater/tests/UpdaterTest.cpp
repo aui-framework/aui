@@ -10,6 +10,7 @@
  */
 
 #include <range/v3/all.hpp>
+#include <AUI/Logging/ALogger.h>
 #include <AUI/Updater/AUpdater.h>
 #include <gmock/gmock.h>
 #include "AUI/Util/kAUI.h"
@@ -275,7 +276,7 @@ TEST(UpdaterTest, Typical_Implementation) {   // HEADER_H2
 #define AUI_CMAKE_PROJECT_VERSION 0.0.1
     // AUI_DOCS_CODE_BEGIN
     // [updater_github] // HIDE
-    static constexpr auto LOG_TAG = "MyUpdater";
+    static const ALogCategory LOG_TAG { "MyUpdater" };
     class MyUpdater: public AUpdater {
     public:
         ~MyUpdater() override = default;
@@ -285,7 +286,7 @@ TEST(UpdaterTest, Typical_Implementation) {   // HEADER_H2
             return AUI_THREADPOOL_X [=] {
                 try {
                     auto githubLatestRelease = aui::updater::github::latestRelease("aui-framework", "example_app");
-                    ALogger::info(LOG_TAG) << "Found latest release: " << githubLatestRelease.tag_name;
+                    aui::logger().info(LOG_TAG) << "Found latest release: " << githubLatestRelease.tag_name;
                     auto ourVersion = aui::updater::Semver::fromString(AUI_PP_STRINGIZE(AUI_CMAKE_PROJECT_VERSION));
                     auto theirVersion = aui::updater::Semver::fromString(githubLatestRelease.tag_name);
 
@@ -300,7 +301,7 @@ TEST(UpdaterTest, Typical_Implementation) {   // HEADER_H2
                     auto it = ranges::find_if(
                         githubLatestRelease.assets, predicate, &aui::updater::github::LatestReleaseResponse::Asset::name);
                     if (it == ranges::end(githubLatestRelease.assets)) {
-                        ALogger::warn(LOG_TAG)
+                        aui::logger().warn(LOG_TAG)
                             << "Newer version was found but a package appropriate for your platform is not available. "
                                "Expected: "
                             << predicate.getQualifierDebug() << ", got: "
@@ -308,7 +309,7 @@ TEST(UpdaterTest, Typical_Implementation) {   // HEADER_H2
                                 ranges::view::transform(&aui::updater::github::LatestReleaseResponse::Asset::name));
                         return;
                     }
-                    ALogger::info(LOG_TAG) << "To download: " << (mDownloadUrl = it->browser_download_url);
+                    aui::logger().info(LOG_TAG) << "To download: " << (mDownloadUrl = it->browser_download_url);
 
                     getThread()->enqueue([this, self = shared_from_this(), version = githubLatestRelease.tag_name] {
                         if (AMessageBox::show(
@@ -321,7 +322,7 @@ TEST(UpdaterTest, Typical_Implementation) {   // HEADER_H2
                     });
 
                 } catch (const AException& e) {
-                    ALogger::err(LOG_TAG) << "Can't check for updates: " << e;
+                    aui::logger().err(LOG_TAG) << "Can't check for updates: " << e;
                     getThread()->enqueue([] {
                         AMessageBox::show(
                             nullptr, "Oops!", "There is an error occurred while checking for updates. Please try again later.",
@@ -338,7 +339,7 @@ TEST(UpdaterTest, Typical_Implementation) {   // HEADER_H2
                   downloadAndUnpack(mDownloadUrl, unpackedUpdateDir);
                   reportReadyToApplyAndRestart(makeDefaultInstallationCmdline());
               } catch (const AException& e) {
-                  ALogger::err(LOG_TAG) << "Can't check for updates: " << e;
+                  aui::logger().err(LOG_TAG) << "Can't check for updates: " << e;
                   getThread()->enqueue([] {
                     AMessageBox::show(
                         nullptr, "Oops!", "There is an error occurred while downloading update. Please try again later.",

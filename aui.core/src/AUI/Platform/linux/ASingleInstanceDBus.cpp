@@ -111,7 +111,7 @@ using namespace gio_fake;
 using namespace aui::detail::single_instance;
 using aui::detail::single_instance::dbus::Handle;
 
-static constexpr auto LOG_TAG = "ASingleInstance/GApplication";
+static const ALogCategory LOG_TAG { "ASingleInstance/GApplication" };
 
 namespace {
 
@@ -174,7 +174,7 @@ struct Primary : Handle {
             }
         } catch (const std::exception& e) {
             // exceptions must never propagate through C frames of GLib
-            ALogger::warn(LOG_TAG) << "Failed to handle activation: " << e.what();
+            aui::logger().warn(LOG_TAG) << "Failed to handle activation: " << e.what();
             return 1;
         }
         return 0;
@@ -189,7 +189,7 @@ struct Primary : Handle {
 
         GError* error = nullptr;
         if (!gio.g_application_register(app, nullptr, &error)) {
-            ALogger::info(LOG_TAG) << "can't register: " << (error ? error->message : "unknown error");
+            aui::logger().info(LOG_TAG) << "can't register: " << (error ? error->message : "unknown error");
             if (error) {
                 gio.g_error_free(error);
             }
@@ -201,7 +201,7 @@ struct Primary : Handle {
 
         if (!gio.g_application_get_dbus_connection(app)) {
             // without the session bus GApplication silently degrades to a local non-unique application.
-            ALogger::info(LOG_TAG) << "session bus is not available";
+            aui::logger().info(LOG_TAG) << "session bus is not available";
             gio.g_main_context_pop_thread_default(context);
             gio.g_object_unref(app);
             ready.set_value(Status::Unavailable);
@@ -224,7 +224,7 @@ struct Primary : Handle {
             auto exitCode = gio.g_application_run(app, int(storage.size()), argv.data());
             gio.g_object_unref(app);
             if (exitCode != 0) {
-                ALogger::warn(LOG_TAG) << "Primary instance rejected activation (" << exitCode << ")";
+                aui::logger().warn(LOG_TAG) << "Primary instance rejected activation (" << exitCode << ")";
             }
             ready.set_value(Status::Forwarded);
             return;
@@ -268,13 +268,13 @@ aui::detail::single_instance::dbus::Outcome aui::detail::single_instance::dbus::
     const auto status = future.get();
 
     if (status == Primary::Status::Primary) {
-        ALogger::info(LOG_TAG) << "Primary instance (" << key << ")";
+        aui::logger().info(LOG_TAG) << "Primary instance (" << key << ")";
         return { .available = true, .primary = std::move(primary) };
     }
     primary->thread.join();   // ~Primary releases loop and context
     if (status == Primary::Status::Unavailable) {
         return {};
     }
-    ALogger::info(LOG_TAG) << "Activation forwarded to the primary instance";
+    aui::logger().info(LOG_TAG) << "Activation forwarded to the primary instance";
     return { .available = true };
 }

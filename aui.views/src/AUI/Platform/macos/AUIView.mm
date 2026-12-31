@@ -14,10 +14,11 @@
 //
 
 #include <AUI/Platform/AWindow.h>
+#include <AUI/Logging/ALogger.h>
 #include <AUI/Common/AOptional.h>
 #include "AUIView.h"
 
-static constexpr auto LOG_TAG = "AUIView";
+static const ALogCategory LOG_TAG { "AUIView" };
 
 extern bool gKeyStates[AInput::KEYCOUNT + 1];
 

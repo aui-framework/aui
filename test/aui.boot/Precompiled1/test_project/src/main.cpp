@@ -10,9 +10,9 @@
  */
 
 #include <AUI/Platform/Entry.h>
-#include <AUI/Logging/ALogger.h>
+#include <iostream>
 
 AUI_ENTRY {
-    ALogger::info("Hello world!");
+    std::cout << "Hello world!\n";
     return 0;
 }

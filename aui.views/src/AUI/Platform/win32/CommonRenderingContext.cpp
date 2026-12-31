@@ -24,17 +24,19 @@
 #include <algorithm>
 #include <dwmapi.h>
 
+static const ALogCategory LOG_TAG { "AUI" };
+
 LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
     auto window = reinterpret_cast<AWindow*>(GetWindowLongPtr(hwnd, GWLP_USERDATA));
     try {
         if (window)
             return window->winProc(hwnd, uMsg, wParam, lParam);
     } catch (const AException& e) {
-        ALogger::err("AUI") << "Uncaught exception in window proc: " << e;
+        aui::logger().err(LOG_TAG) << "Uncaught exception in window proc: " << e;
     } catch (const std::exception& e) {
-        ALogger::err("AUI") << "Uncaught exception in window proc: " << e.what();
+        aui::logger().err(LOG_TAG) << "Uncaught exception in window proc: " << e.what();
     } catch (...) {
-        ALogger::err("AUI") << "Uncaught exception in window proc (unknown type)";
+        aui::logger().err(LOG_TAG) << "Uncaught exception in window proc (unknown type)";
     }
     return DefWindowProc(hwnd, uMsg, wParam, lParam);
 }

@@ -38,14 +38,14 @@ Suppose we want to test the `sum` function of the following program:
 #include <AUI/Logging/ALogger.h>
 #include "main.h"
  
-static constexpr auto LOG_TAG = "MyApp";
+static const ALogCategory LOG_TAG { "MyApp" };
 
 int sum(int a, int b) {
   return a + b;
 }
 
 AUI_ENTRY {
-    ALogger::info(LOG_TAG) << "2 + 2 = " << sum(2, 2);
+    aui::logger().info(LOG_TAG) << "2 + 2 = " << sum(2, 2);
     return 0;
 }
 ```

@@ -60,7 +60,7 @@
 using namespace ass;
 using namespace declarative;
 
-static constexpr auto LOG_TAG = "DevtoolsPointerInspect";
+static const ALogCategory LOG_TAG { "DevtoolsPointerInspect" };
 
 namespace {
 class FakeContainer: public AViewContainerBase {
@@ -173,7 +173,7 @@ DevtoolsPointerInspect::DevtoolsPointerInspect(ASurface* targetWindow) : mTarget
                     inspect(ptr);
                 } catch (const AException& e) {
                     ALayoutInflater::inflate(mResultView, Label { e.getMessage() });
-                    ALogger::err(LOG_TAG) << "Unable to inspect: " << e;
+                    aui::logger().err(LOG_TAG) << "Unable to inspect: " << e;
                 }
             }},
           },
@@ -183,7 +183,7 @@ DevtoolsPointerInspect::DevtoolsPointerInspect(ASurface* targetWindow) : mTarget
 }
 
 void DevtoolsPointerInspect::inspect(AView* ptr) {
-    ALogger::info(LOG_TAG) << "Inspecting: " << ptr;
+    aui::logger().info(LOG_TAG) << "Inspecting: " << ptr;
     mResultView->setLayout(std::make_unique<AVerticalLayout>());
     mResultView->addView(Horizontal { Label { "AReflect::name = " }, Label { AReflect::name(ptr) } });
     mResultView->addView(Horizontal { Label { "Ass names = " }, Label { AStringVector(ptr->getAssNames()).join(", ") } });

@@ -137,7 +137,7 @@ TEST_F(PropertyDefTest, Observing_changes) { // HEADER_H2
         class LogObserver : public AObject {
         public:
             void log(const AString& msg) {
-                ALogger::info("LogObserver") << "Received value: " << msg;
+                aui::logger().info("LogObserver") << "Received value: " << msg;
             }
         };
         // AUI_DOCS_CODE_END

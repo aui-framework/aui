@@ -29,13 +29,13 @@
  * resolved when exception is printed.
  *
  * ```cpp title="main.cpp"
- * static constexpr auto LOG_TAG = "MyApp";
+ * static const ALogCategory LOG_TAG { "MyApp" };
  *
  * int main() {
  *   try {
  *      throw AException("test");
  *   } catch (const AException& e) {
- *      ALogger::info(LOG_TAG) << "Operation failed: " << e;
+ *      aui::logger().info(LOG_TAG) << "Operation failed: " << e;
  *   }
  * }
  * ```
@@ -50,7 +50,7 @@
  * exception, it will be printed as well.
  *
  * ```cpp title="main.cpp"
- * static constexpr auto LOG_TAG = "MyApp";
+ * static const ALogCategory LOG_TAG { "MyApp" };
  *
  * int safeDiv(int a, int b) {
  *    if (b == 0) {
@@ -77,7 +77,7 @@
  *       auto data = readData("data.bin");
  *       // ...
  *    } catch (const AException& e) {
- *       ALogger::err(LOG_TAG) << "Operation failed: " << e;
+ *       aui::logger().err(LOG_TAG) << "Operation failed: " << e;
  *    }
  * }
  * ```

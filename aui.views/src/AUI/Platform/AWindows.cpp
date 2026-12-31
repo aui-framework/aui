@@ -53,6 +53,9 @@
 using namespace declarative;
 
 namespace {
+static const ALogCategory LOG_LAYOUT { "aui.ui.layout" };
+static const ALogCategory LOG_RENDER { "aui.ui.render" };
+
 /**
  * @return whether the parent of a modal window has to be blocked by AUI.
  */
@@ -281,14 +284,14 @@ void AWindow::redraw() {
 #endif
             auto after = duration_cast<milliseconds>(high_resolution_clock::now().time_since_epoch());
             unsigned millis = mFrameMillis = static_cast<unsigned>((after - before).count());
-            if (millis > 20) {
+            if (millis > 20 && LOG_LAYOUT.isEnabled(ALogger::WARN)) {
                 static auto lastNotification = 0ms;
                 if (after - lastNotification > 5min) {
                     lastNotification = after;
                     if (millis > 40) {
-                        ALogger::warn("Performance") << "Layout took {}ms! Unacceptably bad performance"_format(millis);
+                        aui::logger().warn(LOG_LAYOUT, "Layout took {}ms! Unacceptably bad performance", millis);
                     } else {
-                        ALogger::warn("Performance") << "Layout took {}ms! Bad performance"_format(millis);
+                        aui::logger().warn(LOG_LAYOUT, "Layout took {}ms! Bad performance", millis);
                     }
                 }
             }
@@ -324,15 +327,14 @@ void AWindow::redraw() {
         // measure frame time
         auto after = duration_cast<milliseconds>(high_resolution_clock::now().time_since_epoch());
         unsigned millis = mFrameMillis = static_cast<unsigned>((after - before).count());
-        if (millis > 20) {
+        if (millis > 20 && LOG_RENDER.isEnabled(ALogger::WARN)) {
             static auto lastNotification = 0ms;
             if (after - lastNotification > 5min) {
                 lastNotification = after;
                 if (millis > 40) {
-                    ALogger::warn("Performance")
-                        << "Frame render took {}ms! Unacceptably bad performance"_format(millis);
+                    aui::logger().warn(LOG_RENDER, "Frame render took {}ms! Unacceptably bad performance", millis);
                 } else {
-                    ALogger::warn("Performance") << "Frame render took {}ms! Bad performance"_format(millis);
+                    aui::logger().warn(LOG_RENDER, "Frame render took {}ms! Bad performance", millis);
                 }
             }
         }
@@ -353,7 +355,7 @@ _<AWindow> AWindow::wrapViewToWindow(const _<AView>& view, Init init) {
 
 void AWindow::show() {
     if (mClosed) {
-        ALogger::err("AWindow") << "show() called on a closed window; create another window instead:\n"
+        aui::logger().err("AWindow") << "show() called on a closed window; create another window instead:\n"
                                 << AStacktrace::capture(1);
         AUI_ASSERTX(false, "closed window can't be shown again");
         return;
@@ -523,7 +525,7 @@ AWindowManager::AWindowManager() : mHandle(this) {
     return;
     AObject::connect(mHangTimer->fired, mHangTimer, [&, thread = AThread::current()] {
         if (mWatchdog.isHang()) {
-            ALogger::err("ANR") << "UI hang detected:\n" << thread->threadStacktrace();
+            aui::logger().err("ANR") << "UI hang detected:\n" << thread->threadStacktrace();
             std::exit(-1);
         }
     });
@@ -663,7 +665,7 @@ void AWindowManager::initNativeWindow(const IRenderingContext::Init& init) {
                 graphicsApi);
             return;
         } catch (const AException& e) {
-            ALogger::warn("AWindowManager") << "Unable to initialize graphics API:" << e;
+            aui::logger().warn("AWindowManager") << "Unable to initialize graphics API:" << e;
         }
     }
     throw AException("unable to initialize graphics");

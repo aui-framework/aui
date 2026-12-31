@@ -6,7 +6,7 @@
 #include <pulse/simple.h>
 #include <pulse/pulseaudio.h>
 
-static constexpr auto LOG_TAG = "Pulseaudio";
+static const ALogCategory LOG_TAG { "Pulseaudio" };
 
 static AAudioMixer& loop() {
     static AAudioMixer l;
@@ -41,7 +41,7 @@ struct PulseAudioInstance {
                           mApi(pa_threaded_mainloop_get_api(mMainLoop)),
                           mContext(pa_context_new(mApi, aui::app_info::name.toStdString().c_str())) {
         if (pa_context_connect(mContext, nullptr, PA_CONTEXT_NOFLAGS, nullptr) < 0) {
-            ALogger::err(LOG_TAG) << "Failed to connect to pulseaudio";
+            aui::logger().err(LOG_TAG) << "Failed to connect to pulseaudio";
             return;
         }
         pa_threaded_mainloop_start(mMainLoop);
@@ -50,29 +50,29 @@ struct PulseAudioInstance {
             do {
                 state = pa_context_get_state(mContext);
                 if (!PA_CONTEXT_IS_GOOD(state)) {
-                    ALogger::err(LOG_TAG) << "Failed context";
+                    aui::logger().err(LOG_TAG) << "Failed context";
                     return;
                 }
             } while (state != PA_CONTEXT_READY);
         }
 
-        ALogger::info(LOG_TAG) << "Initialized state";
+        aui::logger().info(LOG_TAG) << "Initialized state";
 
         if (pa_channel_map_init_auto(&mChannelMap, 2, PA_CHANNEL_MAP_WAVEEX) == nullptr) {
-            ALogger::err(LOG_TAG) << "Failed pa_channel_map_init_auto";
+            aui::logger().err(LOG_TAG) << "Failed pa_channel_map_init_auto";
             return;
         }
-        ALogger::info(LOG_TAG) << "Initialized channel map";
+        aui::logger().info(LOG_TAG) << "Initialized channel map";
 
         mSampleSpec.channels = 2;
         mSampleSpec.format = PA_SAMPLE_S24LE;
         mSampleSpec.rate = 44100;
         mStream = pa_stream_new(mContext, "aui sink stream", &mSampleSpec, &mChannelMap);
         if (mStream == nullptr) {
-            ALogger::err(LOG_TAG) << "Failed pa_stream_new";
+            aui::logger().err(LOG_TAG) << "Failed pa_stream_new";
             return;
         }
-        ALogger::info(LOG_TAG) << "Initialized stream";
+        aui::logger().info(LOG_TAG) << "Initialized stream";
 
         mBufferAttr.fragsize = -1;
         mBufferAttr.prebuf = -1;
@@ -85,10 +85,10 @@ struct PulseAudioInstance {
                                        static_cast<pa_stream_flags_t>(PA_STREAM_INTERPOLATE_TIMING |
                                                                       PA_STREAM_ADJUST_LATENCY |
                                                                       PA_STREAM_AUTO_TIMING_UPDATE), nullptr, nullptr) < 0) {
-            ALogger::info(LOG_TAG) << "Failed pa_stream_connect_playback";
+            aui::logger().info(LOG_TAG) << "Failed pa_stream_connect_playback";
             return;
         }
-        ALogger::info(LOG_TAG) << "Initialized playback";
+        aui::logger().info(LOG_TAG) << "Initialized playback";
 
 
         {
@@ -96,14 +96,14 @@ struct PulseAudioInstance {
             do {
                 state = pa_stream_get_state(mStream);
                 if (!PA_STREAM_IS_GOOD(state)) {
-                    ALogger::info(LOG_TAG) << "Failed stream";
+                    aui::logger().info(LOG_TAG) << "Failed stream";
                     return;
                 }
             } while (state != PA_STREAM_READY);
         }
 
         while (gPulseThread == nullptr);
-        ALogger::info(LOG_TAG) << "Finally initialized pulseaudio";
+        aui::logger().info(LOG_TAG) << "Finally initialized pulseaudio";
 
         mAvailable = true;
     }

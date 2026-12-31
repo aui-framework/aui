@@ -14,7 +14,7 @@
 #include <AUI/Logging/ALogger.h>
 
 AUI_ENTRY {
-    ALogger::info("Hello world!");
+    aui::logger().info("Hello world!");
     if (args.contains("--real-run")) {
         _new<AWindow>()->show();
     }

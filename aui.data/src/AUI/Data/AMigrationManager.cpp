@@ -31,7 +31,7 @@ void AMigrationManager::doMigration()
 			if (migrationNumber == 0)
 			{
 				m.second();
-			ALogger::info("Successful migration "_i18n + AString::number(index) + " (" + mMigrations.at(index).first + ")");
+			aui::logger().info("Successful migration "_i18n + AString::number(index) + " (" + mMigrations.at(index).first + ")");
 			}
 			else
 			{

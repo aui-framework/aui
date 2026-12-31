@@ -52,7 +52,7 @@ get.
 ```cpp
 for (const APath& child : APath("/home/user/work").listDir()) {
     if (child.isRegularFileExists() && child.extension() == "txt") {
-        ALogger::info("Demo") << child.filename() << ": " << child.fileSize() << " bytes";
+        aui::logger().info("Demo") << child.filename() << ": " << child.fileSize() << " bytes";
     }
 }
 ```

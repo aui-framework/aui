@@ -24,6 +24,8 @@
 
 #undef min
 
+static const ALogCategory LOG_TAG { "curl" };
+
 ACurl::Builder::Builder(AString url) : mUrl(std::move(url)) {
     class Global {
     public:
@@ -294,7 +296,7 @@ size_t ACurl::readCallback(char* ptr, size_t size, size_t nmemb, void* userdata)
     } catch (const AEOFException&) {
         return 0;
     } catch (const AException& e) {
-        ALogger::err("curl") << "Read callback failed: " << e;
+        aui::logger().err(LOG_TAG) << "Read callback failed: " << e;
     }
     return CURL_READFUNC_PAUSE;
 }
@@ -322,7 +324,7 @@ size_t ACurl::writeCallback(char* ptr, size_t size, size_t nmemb, void* userdata
     } catch (const AEOFException&) {
         return 0;
     } catch (const AException& e) {
-        ALogger::err("curl") << "Write callback failed: " << e;
+        aui::logger().err(LOG_TAG) << "Write callback failed: " << e;
         return 0;
     }
     return CURL_WRITEFUNC_PAUSE;
@@ -334,7 +336,7 @@ size_t ACurl::headerCallback(char* buffer, size_t size, size_t nitems, void* use
         self->mHeaderCallback(AByteBufferView(buffer, size * nitems));
         return size * nitems;
     } catch (const AException& e) {
-        ALogger::err("curl") << "Header callback failed: " << e;
+        aui::logger().err(LOG_TAG) << "Header callback failed: " << e;
     }
     return 0;
 }

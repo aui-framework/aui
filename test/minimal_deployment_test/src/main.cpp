@@ -15,10 +15,10 @@
 #include "AUI/Common/AByteBuffer.h"
 
 AUI_ENTRY {
-    ALogger::info("Hello world!");
+    aui::logger().info("Hello world!");
     AMimedData d;
 
     auto c = AString::fromUtf8(AByteBuffer::fromStream(":test.txt"_url.open()));
-    ALogger::info("test.txt") << c;
+    aui::logger().info("test.txt") << c;
     return c == "test" ? 0 : -1;
 }

@@ -290,24 +290,31 @@ TEST(Threading, FutureCancellationAfterExecution) {
 
 
 TEST(Threading, FutureInterruptionCascade) {
+    auto progress = _new<std::atomic_size_t>(0);
     {
-        static bool interrupted = false;
-        {
-            auto t = AUI_THREADPOOL_X [&] {
-                auto items = AVector<int>::generate(10000, [](std::size_t i) { return i; });
-                auto tasks = AUI_PARALLEL_MP(items) {
-                    for (auto it = begin; it != end; ++it) {
-                        EXPECT_FALSE(interrupted) << "i: " << *it;
-                        AThread::sleep(100ms);
-                    }
-                };
-                tasks.waitForAll();
+        auto t = AUI_THREADPOOL_X [progress] {
+            auto items = AVector<int>::generate(10000, [](std::size_t i) { return i; });
+            auto tasks = AUI_PARALLEL_MP(items) {
+                for (auto it = begin; it != end; ++it) {
+                    ++*progress;
+                    AThread::sleep(100ms);
+                }
             };
-            AThread::sleep(500ms);
-            t.cancel();
-        }
-        interrupted = true;
+            tasks.waitForAll();
+        };
+        AThread::sleep(500ms);
+        t.cancel();
     }
+    // cancel() interrupts the outer task, its waitForAll() throws and the destruction of the AFutureSet cancels the
+    // parallel subtasks. A subtask notices the interruption at its next AThread::sleep, which may be a full sleep
+    // period after the cancellation, so asserting from the loop body against a flag this thread sets concurrently
+    // is racy: gtest would attribute the failure to whichever test is running by then. Instead, let the subtasks
+    // record progress and require the counter to stop growing: the samples are 1000 ms = 10 sleep periods apart,
+    // well after every subtask has stopped.
+    AThread::sleep(1000ms);
+    auto stoppedAt = progress->load();
+    AThread::sleep(1000ms);
+    EXPECT_EQ(progress->load(), stoppedAt) << "parallel tasks kept running after the cancellation";
 }
 
 

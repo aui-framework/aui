@@ -23,7 +23,7 @@
 #include "glm/gtc/quaternion.hpp"
 #include <AUI/Traits/iterators.h>
 
-static constexpr auto LOG_TAG = "AViewContainerBase";
+static const ALogCategory LOG_TAG { "AViewContainerBase" };
 
 namespace aui::view::impl {
 bool isDefinitelyInvisible(AView& view) {
@@ -107,7 +107,7 @@ void AViewContainerBase::drawView(const _<AView>& view, ARenderContext ctx) {
         view->render(shiftedContext);
         view->postRender(shiftedContext);
     } catch (const AException& e) {
-        ALogger::err(LOG_TAG) << "Unable to render view: " << e;
+        aui::logger().err(LOG_TAG) << "Unable to render view: " << e;
     }
 }
 

@@ -33,7 +33,7 @@ struct sockaddr_in;
  *
  * ```cpp
  * auto server = AInet4Address::fromString("example.com", 80);
- * ALogger::info("Net") << "Connecting to " << server.toString(); // prints ip:port
+ * aui::logger().info("Net") << "Connecting to " << server.toString(); // prints ip:port
  * ```
  *
  * The port is passed as the second argument and is stored along with the address. Addresses can be compared with

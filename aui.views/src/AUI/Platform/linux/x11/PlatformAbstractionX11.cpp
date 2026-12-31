@@ -71,7 +71,7 @@ static int xerrorhandler(Display* dsp, XErrorEvent* error) {
     if (PlatformAbstractionX11::ourDisplay == dsp) {
         char errorstring[0x100];
         XGetErrorText(dsp, error->error_code, errorstring, sizeof(errorstring));
-        ALogger::info("X11") << "Error: " << errorstring << "\n" << AStacktrace::capture(2);
+        aui::logger().info("X11") << "Error: " << errorstring << "\n" << AStacktrace::capture(2);
     }
     return 0;
 }
@@ -663,7 +663,7 @@ void PlatformAbstractionX11::windowManagerLoop() {
         try {
             xProcessEvent(ev);
         } catch (const AException& e) {
-            ALogger::err("AUI") << "Uncaught exception in window proc: " << e;
+            aui::logger().err("AUI") << "Uncaught exception in window proc: " << e;
         }
 
         AThread::processMessages();
@@ -741,7 +741,7 @@ void PlatformAbstractionX11::windowManagerInitNativeWindow(const IRenderingConte
             xApplyInit(init.window);
             return;
         } catch (const AException& e) {
-            ALogger::warn("AWindowManager") << "Unable to initialize graphics API:" << e;
+            aui::logger().warn("AWindowManager") << "Unable to initialize graphics API:" << e;
         }
     }
 }

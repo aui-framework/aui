@@ -37,7 +37,7 @@ public:
                 mResult = result;
             });
         }).onException([](const AException& e) {
-            ALogger::err("Downloader") << "Failed: " << e;
+            aui::logger().err("Downloader") << "Failed: " << e;
         });
     }
 
@@ -233,7 +233,7 @@ finish anyway (sending a log, saving a file), call [AFuture::keepAlive]:
 
 ```cpp
 sendAnalytics(event).onException([](const AException& e) {
-    ALogger::warn("Analytics") << e;
+    aui::logger().warn("Analytics") << e;
 }).keepAlive();
 ```
 

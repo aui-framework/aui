@@ -117,7 +117,8 @@ static void onSignal(int c, siginfo_t * info, void *_p) {
     if (!signalName) signalName = "unknown signal";
     AFatalException e(signalName, c);
 
-    ALogger::err("SignalHandler") << "Caught signal: " << signalName << "(" << c << ")\n" << AStacktrace::capture(3);
+    aui::logger().err("SignalHandler")
+        << "Caught signal: " << signalName << "(" << c << ")\n" << AStacktrace::capture(3);
 
     switch (c) {
         default:
@@ -162,7 +163,8 @@ static void __cdecl onSignal(int c) {
     }
     AFatalException e(signalName, c);
 
-    ALogger::err("SignalHandler") << "Caught signal: " << signalName << "(" << c << ")\n" << AStacktrace::capture(3);
+    aui::logger().err("SignalHandler")
+        << "Caught signal: " << signalName << "(" << c << ")\n" << AStacktrace::capture(3);
 
     //throw e;
 }

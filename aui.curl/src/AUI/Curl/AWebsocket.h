@@ -51,7 +51,7 @@ public:
  * auto ws = _new<AWebsocket>("wss://ws.postman-echo.com/raw");
  * AObject::connect(ws->connected, ws, [&] { ws->writeText("hello"); });
  * AObject::connect(ws->received, ws, [&](AByteBufferView data) {
- *     ALogger::info("ws") << AString::fromUtf8(data);
+ *     aui::logger().info("ws") << AString::fromUtf8(data);
  *     ws->close();
  * });
  * ws->run(); // blocks until closed
