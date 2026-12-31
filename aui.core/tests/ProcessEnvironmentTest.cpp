@@ -14,7 +14,30 @@
 #include <AUI/Util/kAUI.h>
 #include <cstdlib>
 
-#if !AUI_PLATFORM_WIN
+#if AUI_PLATFORM_WIN
+TEST(ProcessEnvironmentLookup, PreservesUnsetEmptyAndUnicodeValues) {
+    const AString name = "AUI_TEST_ENVIRONMENT_变量";
+    const auto wideName = aui::win32::toWchar(name);
+    const auto previous = AProcess::getEnvironmentVariable(name);
+    AUI_DEFER {
+        SetEnvironmentVariableW(wideName.c_str(), previous ? aui::win32::toWchar(*previous).c_str() : nullptr);
+    };
+
+    ASSERT_TRUE(SetEnvironmentVariableW(wideName.c_str(), L"Ж你好🙂"));
+    const auto value = AProcess::getEnvironmentVariable(name);
+    ASSERT_TRUE(value);
+    EXPECT_EQ(*value, "Ж你好🙂");
+
+    ASSERT_TRUE(SetEnvironmentVariableW(wideName.c_str(), L""));
+    const auto empty = AProcess::getEnvironmentVariable(name);
+    ASSERT_TRUE(empty);
+    EXPECT_TRUE(empty->empty());
+    EXPECT_EQ(*value, "Ж你好🙂");
+
+    ASSERT_TRUE(SetEnvironmentVariableW(wideName.c_str(), nullptr));
+    EXPECT_FALSE(AProcess::getEnvironmentVariable(name));
+}
+#else
 TEST(ProcessEnvironmentLookup, PreservesUnsetEmptyAndUtf8Values) {
     const AString name = "AUI_TEST_ENVIRONMENT_VALUE";
     const auto previous = AProcess::getEnvironmentVariable(name);
