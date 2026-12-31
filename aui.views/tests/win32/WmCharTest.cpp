@@ -15,6 +15,7 @@
 #include <gtest/gtest.h>
 #include <AUI/UITest.h>
 #include <AUI/Platform/AWindow.h>
+#include <AUI/View/ATextField.h>
 
 namespace {
 
@@ -57,6 +58,24 @@ TEST_F(WmCharTest, SurrogatePairIsOneCharacter) {
     mWindow->wmChar(0xDE0A);
     mWindow->wmChar(u'b');
     EXPECT_EQ(mWindow->chars, U"\U0001F60Ab");
+}
+
+TEST_F(WmCharTest, SurrogatePairCannotSpanTwoEditors) {
+    const auto first = _new<ATextField>();
+    const auto second = _new<ATextField>();
+    mWindow->setFocusedView(first);
+    mWindow->wmChar(0xD83D);
+    mWindow->setFocusedView(second);
+    mWindow->wmChar(0xDE0A);
+    EXPECT_TRUE(mWindow->chars.empty());
+}
+
+TEST_F(WmCharTest, WindowFocusLossDiscardsPendingSurrogate) {
+    mWindow->wmChar(0xD83D);
+    mWindow->onFocusLost();
+    mWindow->onFocusAcquired();
+    mWindow->wmChar(0xDE0A);
+    EXPECT_TRUE(mWindow->chars.empty());
 }
 
 TEST_F(WmCharTest, UnpairedSurrogatesAreDropped) {

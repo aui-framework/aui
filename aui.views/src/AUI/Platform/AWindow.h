@@ -989,13 +989,7 @@ protected:
     bool mFocusNextViewOnTab = false;
 
 private:
-#if AUI_PLATFORM_WIN
-    /**
-     * @brief High surrogate of a character split across two WM_CHAR messages; 0 when none is pending.
-     */
-    char16_t mPendingHighSurrogate = 0;
-#elif AUI_PLATFORM_ANDROID
-#elif AUI_PLATFORM_LINUX
+#if AUI_PLATFORM_LINUX
     bool mWasMaximized = false;
 #endif
 #ifdef AUI_PLATFORM_MACOS

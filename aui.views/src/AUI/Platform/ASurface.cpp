@@ -669,6 +669,9 @@ void ASurface::openImeConnection() {
 }
 
 void ASurface::closeImeConnection() {
+#if AUI_PLATFORM_WIN
+    mPendingHighSurrogate = 0;
+#endif
     if (auto connection = std::exchange(mImeConnection, nullptr)) {
         connection->finish();
     }

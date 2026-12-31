@@ -483,6 +483,11 @@ signals:
 protected:
     bool mIsFocused = true;
 
+#if AUI_PLATFORM_WIN
+    // A WM_CHAR surrogate pair belongs to a single focus session.
+    char16_t mPendingHighSurrogate = 0;
+#endif
+
     /**
      * @see ASurface::preventClickOnPointerRelease
      */
