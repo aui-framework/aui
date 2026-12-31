@@ -3,7 +3,6 @@
 
 #include "Interaction.h"
 #include <AUI/ASS/Property/Stroke.h>
-#include "Ripple.h"
 #include <AUI/ASS/Property/Visibility.h>
 
 namespace material {
@@ -22,32 +21,34 @@ struct Button {
     static _<AViewContainer> render(Button p) {
         using namespace ass;
         using aui::operator+=;
-        auto [modifier, text, style, onClick] = std::move(p);
-        auto interactions = _new<AInteractionSource>();
-        auto shape = AShapeRoundedRectangle { layout::BUTTON_RADIUS };
-        auto ink = style == Style::FILLED ? color::ON_PRIMARY : color::PRIMARY;
-        auto padding = style == Style::TEXT ? layout::TEXT_BUTTON_PADDING : layout::BUTTON_PADDING;
-        auto face = aui::Modifier {} | Visibility::UNREACHABLE
-                    | FixedSize { {}, layout::BUTTON_HEIGHT } | Padding { 0_dp, padding };
-        if (style == Style::FILLED) {
-            face = face | SolidFill { color::PRIMARY, shape };
-        } else if (style == Style::OUTLINED) {
-            face = face | Stroke { layout::OUTLINE, color::OUTLINE, shape };
-        }
-        auto action = aui::Modifier {} | FixedSize { {}, layout::TOUCH_TARGET }
-                      | ACursor::POINTER
-                      | Clickable { .interactionSource = interactions, .onClick = std::move(onClick) }
-                      | Ripple { .color = ink.transparentize(0.84f), .radius = layout::BUTTON_RADIUS };
-        return aui::Centered { .modifier = AUI_REACT(action | *modifier) } += {
-            aui::Centered {
-                .modifier = face | AUI_REACT(SolidFill { stateLayer(ink, *interactions), shape }),
-            } += {
+        const ControlInteraction interaction;
+        const auto ink = p.style == Style::FILLED ? color::ON_PRIMARY : color::PRIMARY;
+        const auto padding = p.style == Style::TEXT ? layout::TEXT_BUTTON_PADDING : layout::BUTTON_PADDING;
+        const auto radius = layout::BUTTON_HEIGHT * 0.5f;
+        auto face = aui::Modifier {} | Visibility::UNREACHABLE | FixedSize { {}, layout::BUTTON_HEIGHT }
+                    | Padding { 0_dp, padding } | background(p.style, radius)
+                    | interaction.indication(ink, radius, Ripple::Origin::PARENT_CONTACT);
+
+        return aui::Centered { .modifier = interaction.action(std::move(p.modifier), std::move(p.onClick)) } += {
+            aui::Centered { .modifier = std::move(face) } += {
                 aui::Label {
                     .modifier = textAppearance(typography::LABEL_LARGE, ink),
-                    .text = std::move(text),
+                    .text = std::move(p.text),
                 },
             },
         };
+    }
+
+private:
+    static aui::Modifier background(Style style, AMetric radius) {
+        const auto shape = ass::AShapeRoundedRectangle { radius };
+        if (style == Style::FILLED) {
+            return ass::SolidFill { color::PRIMARY, shape };
+        }
+        if (style == Style::OUTLINED) {
+            return ass::Stroke { layout::OUTLINE, color::OUTLINE, shape };
+        }
+        return {};
     }
 };
 }   // namespace material

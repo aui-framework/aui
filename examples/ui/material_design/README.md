@@ -1,8 +1,8 @@
 # Material Design 3
 
 <!-- aui:example ui -->
-Build a workshop signup form with a small Material 3 UI kit. All four components live in project headers,
-so you can copy and change them independently of AUI.
+Build a workshop signup form with a small Material 3 UI kit. The controls and their press feedback live in
+`material/`, so you can copy and change them independently of AUI.
 
 ![Workshop signup with filled fields, two sessions, a sketch kit option and a live price](imgs/workshop.png)
 
@@ -12,7 +12,9 @@ press Tab and enter an email address. The confirmation stays in memory. The exam
 
 ## Use the controls in your project
 
-Copy the `material/` directory next to your source file and link `aui::views`. Copy
+Copy the `material/` directory into `src/` and link `aui::views`. Keep `Ripple.cpp` alongside
+`Ripple.h` so `aui_executable` picks up the implementation. If you list sources explicitly, add
+`src/material/Ripple.cpp` to your target. Copy
 `assets/material/fonts/` into your project's assets at the same path, including `OFL.txt`,
 and call `aui_compile_assets(your_target)` in CMake. Copy `assets/material/check.svg` for the
 checkbox. The other three SVGs belong to the workshop poster.
@@ -76,20 +78,43 @@ the 16 dp body size and 10.5 pt gives the 14 dp button label. Use `textStyle` to
 or `textAppearance` when a parent such as a button already determines the height.
 `material::layout` uses density-independent pixels. The button's 40 dp face sits inside a 48 dp target.
 The checkbox and radio marks both measure 20 dp, with a 40 dp state layer inside a 48 dp target.
+
+## Press feedback
+
+A press anywhere in a selection row starts a centered ripple on the mark. On buttons the wave
+starts at the contact point and stops at the rounded edge of the face. The extra touch area
+above and below the button stays transparent. `ControlInteraction` in `material/Interaction.h` connects
+the parent action to the visible surface. Its state layer fades in over 15 ms on hover and 45 ms
+on focus, then fades out over 15 ms. Adjust the hover, focus and press opacities in
+`material::opacity` in `material/Theme.h`.
+
+To reuse just the wave, copy `material/Ripple.h` and `material/Ripple.cpp`. The effect needs no assets.
+Start with `RippleAnimation::animate()` to see the sequence, then read `RippleState::playWave()`
+to see how two waves can overlap.
+
+```cpp
+#include "material/Ripple.h"
+
+auto feedback = ass::Modifier {} | material::Ripple {
+    .color = AColor(1.f, 1.f, 1.f, 0.16f),
+    .radius = 20_dp,
+};
+```
+
+## Filled text field
+
 The [filled field](https://m3.material.io/components/text-fields/specs) uses 16 dp horizontal
 insets and 4 dp top corners. The bottom corners are square. Its underline is 1 dp at rest and
-2 dp while focused.
+2 dp while focused. The underline changes thickness over 150 ms and shares its animated color
+with the label. Hover leaves the field background unchanged.
 
 The 56 dp height includes 8 dp above the label, a 16 dp floating label line, a 24 dp input line
 and 8 dp below it. An empty, unfocused field centers its label in a 24 dp line. Focus moves the
 label from the 28 dp center to the 16 dp center and reduces its type from 12 pt to 9 pt.
-One `updateTransition` follows the editor through three states. The empty field centers its label.
-Focus raises it over 150 ms and fades in the hint during the second half. Typing hides the hint
-immediately. A custom `aui::Layout` places the label and hint independently of the editor, so the
-editor keeps its hit area throughout the transition.
-A nonempty field keeps the label raised even after focus leaves. The optional `placeholder` is separate
-from the label and disappears as soon as the user types. Only its opacity is reactive. The field
-updates all three label metrics together so its size, line height and tracking stay in sync.
+One `updateTransition` tracks whether the editor is empty, focused or showing an error. Focus raises
+the label over 150 ms. Its size, line height and tracking change together. The optional `placeholder`
+waits 67 ms, then fades in over 83 ms. Typing hides it immediately and keeps the label raised after
+focus leaves. A custom `aui::Layout` moves the label independently so the editor keeps its hit area.
 
 On Android, the keyboard's **Next** action moves from name to email. **Done** closes the keyboard.
 The caption and padding of a button share one click target, so neither takes focus from the editor.
