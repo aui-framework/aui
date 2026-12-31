@@ -113,6 +113,11 @@ struct APropertyPrecomputed final : aui::react::DependencyObserver,
     template <typename F>
     APropertyPrecomputed(aui::react::Expression<F>&& expression): APropertyPrecomputed(std::forward<F>(expression.expression)) {}
 
+    ~APropertyPrecomputed() override {
+        // A capture can change a dependency while mCurrentValue is being destroyed.
+        disconnectDependencies();
+    }
+
     APropertyPrecomputed(const APropertyPrecomputed&) = delete;
     APropertyPrecomputed(APropertyPrecomputed&&) noexcept = delete;
 
@@ -128,14 +133,14 @@ struct APropertyPrecomputed final : aui::react::DependencyObserver,
      * updates a property expression depends on.
      */
     void invalidate() override {
+        // Destroying the cached value or delivering changed can release the last external owner.
+        const auto keepAlive = this->weak_from_this().lock();
         mCurrentValue.reset();
         if (this->changed) {
             if (this->changed.isAtSignalEmissionState()) {
                 mCurrentValue.setEvaluationLoopTrap();
                 return;
             }
-            // A slot can release the last owner. Keep the signal alive until delivery finishes.
-            const auto keepAlive = this->weak_from_this().lock();
             emit this->changed(value());
         }
     }

@@ -40,6 +40,9 @@ struct DependencyObserver : AObjectBase {
 public:
     virtual void invalidate() = 0;
 
+protected:
+    void disconnectDependencies() { mObserverConnections.clear(); }
+
 private:
     struct Subscription {
         const AAbstractSignal* source;

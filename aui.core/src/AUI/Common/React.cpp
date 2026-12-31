@@ -22,7 +22,7 @@ thread_local DependencyObserverScope* gCurrentScope = nullptr;
 DependencyObserverScope::DependencyObserverScope(DependencyObserver* observer, Mode mode)
   : mPrevious(std::exchange(gCurrentScope, this)), mObserver(observer), mMode(mode) {
     if (mode == Mode::RESET && observer) {
-        observer->mObserverConnections.clear();
+        observer->disconnectDependencies();
     }
 }
 

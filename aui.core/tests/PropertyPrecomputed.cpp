@@ -271,3 +271,32 @@ TEST_F(PropertyPrecomputedTest, SharedPropertyCanLoseItsLastExternalOwnerDuringN
     *input = 3;
     EXPECT_EQ(delivered, 3);
 }
+
+TEST_F(PropertyPrecomputedTest, DisconnectsBeforeReleasingExpressionCaptures) {
+    AProperty<int> source = 1;
+    auto onRelease = [&] {
+        // Releasing a view can change a dependency, for example when it loses focus.
+        EXPECT_TRUE(connections(source.changed).empty());
+        source = 2;
+    };
+    {
+        auto owner = _new<ARaiiHelper<decltype(onRelease)>>(std::move(onRelease));
+        APropertyPrecomputed<int> result = [&, owner = std::move(owner)] { return *source; };
+        EXPECT_EQ(*result, 1);
+        ASSERT_EQ(connections(source.changed).size(), 1u);
+    }
+    EXPECT_EQ(*source, 2);
+}
+
+TEST_F(PropertyPrecomputedTest, DroppingCachedValueCanReleaseLastPropertyOwner) {
+    using Guard = ARaiiHelper<std::function<void()>>;
+    AProperty<int> source = 1;
+    _<APropertyPrecomputed<_<Guard>>> property;
+    property = _new<APropertyPrecomputed<_<Guard>>>([&] {
+        (void)*source;
+        return _new<Guard>([&] { property = nullptr; });
+    });
+    ASSERT_TRUE(**property);
+    source = 2;
+    EXPECT_FALSE(property);
+}
