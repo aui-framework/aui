@@ -13,6 +13,8 @@
 #include <AUI/Thread/AFuture.h>
 #include <AUI/Thread/AEventLoop.h>
 #include <AUI/Util/kAUI.h>
+#include <AUI/Util/ARaiiHelper.h>
+#include <AUI/Util/AMessageQueue.h>
 
 namespace {
 
@@ -282,4 +284,66 @@ TEST(ThreadAsync, EnqueueWithContextHoldsTheContextDuringTheCall) {
     worker->async([] {}).wait();
     // the test and enqueue hold it, plus the lock() above
     EXPECT_EQ(useCountDuringTheCall, 3);
+}
+
+TEST(MessageQueue, RecursiveDispatchOnlySeesNewMessages) {
+    for (int count : { 1, 2, 8, 9, 64 }) {
+        AMessageQueue<> queue;
+        std::vector<int> order;
+        queue.enqueue([&] {
+            order.push_back(1);
+            queue.enqueue([&] { order.push_back(2); });
+            queue.processMessages();
+            order.push_back(3);
+            queue.enqueue([&] { order.push_back(count + 3); });
+        });
+        for (int i = 1; i < count; ++i) {
+            queue.enqueue([&, i] { order.push_back(3 + i); });
+        }
+        queue.processMessages();
+        ASSERT_EQ(order.size(), count + 3);
+        for (int i = 0; i < count + 3; ++i) {
+            EXPECT_EQ(order[i], i + 1);
+        }
+        EXPECT_TRUE(queue.empty());
+    }
+}
+
+TEST(MessageQueue, CaptureDestructorCanEnqueue) {
+    AMessageQueue<> queue;
+    bool called = false;
+    auto onRelease = [&] { queue.enqueue([&] { called = true; }); };
+    auto capture = _new<ARaiiHelper<decltype(onRelease)>>(std::move(onRelease));
+    queue.enqueue([capture = std::move(capture)] {});
+    queue.processMessages();
+    EXPECT_TRUE(called);
+}
+
+TEST(MessageQueue, ExceptionLeavesNewMessagesPending) {
+    AMessageQueue<> queue;
+    int calls = 0;
+    queue.enqueue([&] {
+        queue.enqueue([&] { ++calls; });
+        throw AException("stop batch");
+    });
+    queue.enqueue([] { FAIL() << "the rest of the interrupted batch must be discarded"; });
+    EXPECT_THROW(queue.processMessages(), AException);
+    ASSERT_EQ(queue.size(), 1);
+    queue.processMessages();
+    EXPECT_EQ(calls, 1);
+}
+
+TEST(MessageQueue, ProducersCanEnqueueDuringDispatch) {
+    AMessageQueue<> queue;
+    int calls = 0;
+    queue.enqueue([&] {
+        std::thread producer([&] {
+            for (int i = 0; i < 128; ++i) {
+                queue.enqueue([&] { ++calls; });
+            }
+        });
+        producer.join();
+    });
+    queue.processMessages();
+    EXPECT_EQ(calls, 128);
 }

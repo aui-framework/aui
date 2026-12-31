@@ -113,3 +113,14 @@ static void FutureCoroutineChain(benchmark::State& state) {
 }
 BENCHMARK(FutureCoroutineChain);
 #endif
+
+static void MessageQueueBatch(benchmark::State& state) {
+    AMessageQueue<> queue;
+    for (auto _ : state) {
+        for (auto i = 0; i < state.range(0); ++i) {
+            queue.enqueue([] { benchmark::ClobberMemory(); });
+        }
+        queue.processMessages();
+    }
+}
+BENCHMARK(MessageQueueBatch)->Arg(1)->Arg(2)->Arg(8)->Arg(9)->Arg(64);

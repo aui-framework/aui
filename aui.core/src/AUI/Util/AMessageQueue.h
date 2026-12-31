@@ -8,7 +8,7 @@
 //
 // This library is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.	 See the GNU
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.     See the GNU
 // Lesser General Public License for more details.
 //
 // You should have received a copy of the GNU Lesser General Public
@@ -16,8 +16,11 @@
 
 #pragma once
 
-#include <AUI/Thread/AMutex.h>
 #include <AUI/Common/ADeque.h>
+#include <AUI/Common/AStaticVector.h>
+#include <AUI/Thread/AMutex.h>
+#include <AUI/Thread/AFutureCallback.h>
+#include <functional>
 
 /**
  * @brief Universal thread-safe message (callback) queue implementation.
@@ -29,40 +32,67 @@ template<typename Mutex = AMutex, typename... Args>
 class AMessageQueue {
 public:
     using Message = std::function<void(Args...)>;
+    using Entry = aui::impl::future::Callback<Args...>;
 
     /**
      * @brief Add message to the queue to process in processMessages().
      */
     void enqueue(Message message) {
-		std::unique_lock lock(mSync);
-		mMessages << std::move(message);
+        enqueueOwned(std::move(message));
+    }
+
+    // A queued coroutine has a single owner, even when the thread stops before dispatch.
+    template<class F>
+    void enqueueOwned(F&& fn) {
+        Entry entry;
+        entry.emplace(std::forward<F>(fn));
+        std::unique_lock lock(mSync);
+        mMessages << std::move(entry);
     }
 
     /**
-     * @brief Process messages submitted by enqueue method.
+     * @brief Dispatches batches until the queue is empty.
+     * @details A recursive call only sees messages enqueued since the current batch was taken.
+     * Callbacks and their captures are invoked and destroyed outside the lock.
      */
     void processMessages(Args... args) {
-        // cheap lookahead that does not require mutex lock.
-        if (mMessages.empty()) {
-            return;
-        }
-        std::unique_lock lock(mSync);
-        while (!mMessages.empty()) {
-            {
-                auto queue = std::move(mMessages);
-                lock.unlock();
-                for (auto &message: queue) {
-                    message(args...);
-                }
-            } // destroy queue before mutex lock
-
-            // cheap lookahead that does not require mutex lock.
+        for (;;) {
+            std::unique_lock lock(mSync);
             if (mMessages.empty()) {
                 return;
             }
 
-            lock.lock();
+            // Moving a deque can allocate a new empty deque. Keep its storage for small batches.
+            // Each invocation owns its batch, including when a callback runs a nested event loop.
+            AStaticVector<Entry, 8> batch;
+            if (mMessages.size() <= batch.capacity()) {
+                for (auto& message : mMessages) {
+                    batch.emplace_back(std::move(message));
+                }
+                mMessages.clear();
+                lock.unlock();
+                for (auto& message : batch) {
+                    message(args...);
+                }
+            } else {
+                auto queue = std::move(mMessages);
+                lock.unlock();
+                for (auto& message : queue) {
+                    message(args...);
+                }
+            }
         }
+    }
+
+    [[nodiscard]]
+    std::size_t size() const noexcept {
+        std::unique_lock lock(mSync);
+        return mMessages.size();
+    }
+
+    [[nodiscard]]
+    bool empty() const noexcept {
+        return size() == 0;
     }
 
     [[nodiscard]]
@@ -71,7 +101,7 @@ public:
     }
 
     [[nodiscard]]
-    ADeque<Message>& messages() noexcept {
+    ADeque<Entry>& messages() noexcept {
         return mMessages;
     }
 
@@ -81,15 +111,15 @@ public:
     }
 
     [[nodiscard]]
-    const ADeque<Message>& messages() const noexcept {
+    const ADeque<Entry>& messages() const noexcept {
         return mMessages;
     }
 
 private:
-    ADeque<Message> mMessages;
+    ADeque<Entry> mMessages;
 
     /**
      * @brief Message queue mutex.
      */
-    Mutex mSync;
+    mutable Mutex mSync;
 };

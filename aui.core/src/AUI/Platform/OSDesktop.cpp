@@ -45,15 +45,22 @@ protected:
     void processMessagesImpl() override {
         AUI_ASSERTX(mId == std::this_thread::get_id(),
                     "AAbstractThread::processMessages() should not be called from other thread");
-        std::unique_lock lock(mMessageQueue.sync(), std::defer_lock);
 
         using namespace std::chrono;
 
         auto beginTime = system_clock::now();
-        for (std::size_t i = 0; i <= MAX_PROCESSING_ITERATIONS_PER_FRAME && !mMessageQueue.messages().empty() && lock.try_lock(); ++i)
-        {
-            auto f = std::move(mMessageQueue.messages().front());
-            mMessageQueue.messages().pop_front();
+        for (std::size_t i = 0; i <= MAX_PROCESSING_ITERATIONS_PER_FRAME; ++i) {
+            std::unique_lock lock(mMessageQueue.sync(), std::try_to_lock);
+            auto& messages = mMessageQueue.messages();
+            if (!lock || messages.empty()) {
+                break;
+            }
+            auto f = std::move(messages.front());
+            if (messages.size() == 1) {
+                messages.clear();
+            } else {
+                messages.pop_front();
+            }
             lock.unlock();
             auto time = util::measureExecutionTime<microseconds>(f);
             // TODO dynamically enable/disable logging
@@ -76,10 +83,9 @@ protected:
                 }
             }
         }
-        lock.lock();
         {
             static std::size_t prevRecord = 1;
-            auto currentSize = mMessageQueue.messages().size();
+            auto currentSize = mMessageQueue.size();
             if (auto r = currentSize / 10000; r > prevRecord) {
                 prevRecord = r;
                 ALogger::warn("Performance") << currentSize << " tasks for UI thread?";
