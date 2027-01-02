@@ -64,6 +64,7 @@ private:
     gl::Vao mRectangleVao;
     gl::Vao mBorderVao;
     gl::Texture2D mGradientTexture;
+    gl::Texture2D mGlyphCoverage;
 
 
     struct CharacterData {
@@ -153,7 +154,7 @@ public:
                                 glm::vec2 position,
                                 glm::vec2 size,
                                 float radius,
-                                int borderWidth) override;
+                                float borderWidth) override;
 
     void boxShadow(glm::vec2 position,
                    glm::vec2 size,

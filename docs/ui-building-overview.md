@@ -13,12 +13,11 @@ function when an empty component appears in a list of children. Use `aui::makeVi
 explicitly, for example to request focus later.
 
 ```cpp
-#include <AUI/ASS/Property/SolidFill.h>
-#include <AUI/ASS/Property/Padding.h>
+#include <AUI/Util/Declarative/Modifiers.h>
 #include <AUI/View/AButton.h>
 
 auto panel = aui::Vertical {
-    .modifier = aui::Modifier {} | ass::Padding { 16_dp } | ass::SolidFill { 0x86cfb7_rgb },
+    .modifier = aui::Modifier {} | aui::Background { 0x86cfb7_rgb } | aui::Padding { 16_dp },
 } += {
     aui::Label { .text = "Actions" },
     aui::Button { .onClick = [] { ALogger::info("Actions") << "Save"; } } += {
@@ -32,7 +31,9 @@ Use `aui::setContent(*window, panel)` to fill the host while keeping the root an
 
 C++ evaluates the children of `+=` from left to right **before** the parent expression.
 Create shared state in a local variable before building the tree. A child cannot rely on a side effect
-in the parent initializer.
+in the parent initializer. For an inherited color or text style, use a
+[view-bound local](ui-custom-views.md#inherit-a-value-through-the-view-tree).
+A component can provide the value after its children exist.
 
 ## Migrate existing views
 
@@ -47,18 +48,18 @@ without naming either implementation class. The field reports edits to the same 
 
 ## Extend modifiers
 
-Define an overload next to your own type. Argument-dependent lookup finds it when you build a chain.
+Define `operator|` in the same namespace as your modifier type. Argument-dependent lookup finds
+the overload, so application modifiers compose with built-in operations in the same chain.
 
 ```cpp
-#include <AUI/ASS/Property/Padding.h>
-#include <AUI/ASS/Property/SolidFill.h>
+#include <AUI/Util/Declarative/Modifiers.h>
 #include <AUI/View/ALabel.h>
 
 namespace my_org {
 struct Badge {};
 
 aui::Modifier operator|(aui::Modifier modifier, Badge) {
-    return std::move(modifier) | ass::Padding { 8_dp } | ass::SolidFill { 0x86cfb7_rgb };
+    return std::move(modifier) | aui::Background { 0x86cfb7_rgb } | aui::Padding { 8_dp };
 }
 }
 
@@ -70,14 +71,13 @@ auto badge = aui::Label { .modifier = aui::Modifier {} | my_org::Badge {}, .text
 Wrap just the changing part in `AUI_REACT` to keep the chain and the view's layout in place.
 
 ```cpp
-#include <AUI/ASS/Property/SolidFill.h>
-#include <AUI/ASS/Property/Padding.h>
+#include <AUI/Util/Declarative/Modifiers.h>
 #include <AUI/View/AButton.h>
 
 auto color = _new<AProperty<AColor>>(0x6746ed_rgb);
 auto button = aui::Button {
-    .modifier = aui::Modifier {} | ass::Padding { 12_dp, 24_dp }
-        | AUI_REACT(ass::SolidFill { **color, ass::AShapeRoundedRectangle { 14_dp } }),
+    .modifier = aui::Modifier {} | aui::Padding { 12_dp, 24_dp }
+        | AUI_REACT(aui::Background { **color, aui::RoundedCornerShape { 14_dp } }),
     .onClick = [color] { *color = 0x167768_rgb; },
 } += {
     aui::Label { .text = "Apply" },
@@ -85,7 +85,7 @@ auto button = aui::Button {
 ```
 
 The expression runs during painting. A change to a property it reads requests a redraw.
-Keep the expression free of side effects. This form supports `SolidFill`, `BackgroundGradient`,
+Keep the expression free of side effects. This form supports `Background`, `SolidFill`, `BackgroundGradient`,
 `GradientFill` and `Stroke`. For changes to layout or the composition of the chain, wrap
 the complete modifier in `AUI_REACT`. See [Animating views](ui-animations.md) for a continuous transition.
 
@@ -121,7 +121,11 @@ The [Prism example](prism-design-system.md) includes both files and the finished
 
 AUI recognizes an aggregate with a `contract::In<Modifier>` field called `modifier` and a static
 `render` returning a view pointer. Accept `aui::Children content = {}` as a second parameter
-for a container. Import `aui::operator+=` for components outside namespace `aui`.
+for a container. Forward the existing children with `aui::Row {} += std::move(content)`.
+To place them between siblings, use `aui::Row {} += { icon, std::move(content), action, }`.
+A list contributes its views directly. An empty list adds no layout item or spacing.
+Declare `using aui::operator+=;` once in the namespace of your components. C++ then finds the
+operator by argument-dependent lookup at each call site.
 Capture state by value in callbacks. The aggregate may be gone by the time the callback runs.
 
 The [design system example](https://github.com/aui-framework/aui/tree/master/examples/ui/design_system)
@@ -133,9 +137,68 @@ to `assets/prism/` and [embed your assets](aui-assets.md) to use the icon.
 <!-- aui:snippet examples/ui/design_system/src/main.cpp projectButtonUse -->
 
 For a second implementation, the [Material 3 example](material-design-3.md) builds a filled field,
-two button styles and selection controls on the same AUI primitives.
+three button styles and selection controls on the same AUI primitives. In the workshop app,
+the price summary accepts an optional leading slot and a trailing block of children. The surface
+supplies their text color. The summary sets the default text style for both slots with
+`localTextStyle.provide`. Copy the Material kit to `src/material/` and save this example in
+`src/workshop/PriceSummary.h`.
+
+<!-- aui:snippet examples/ui/material_design/src/PriceSummary.h PriceSummary_component -->
 
 ## Composing modifiers
+
+Read a chain from the outside in. Each padding adds space around everything that follows it.
+Use `|` to append an operation or join two chains.
+
+```cpp
+auto tile = aui::Modifier {} | aui::Size { 40_dp } | aui::Background { 0x4267e5_rgb };
+auto outer = aui::Modifier {} | aui::Padding { 8_dp } | tile; // 56 dp overall
+auto inner = tile | aui::Padding { 8_dp };                    // 40 dp overall
+```
+
+The first fixed size on each axis constrains later sizes. A background before padding covers the
+padding. A background after padding draws inside it. The clickable area follows the same rule.
+
+```cpp
+auto action = [] { /* save */ };
+auto whole = aui::Modifier {} | aui::Clickable { .onClick = action } | aui::Padding { 12_dp };
+auto content = aui::Modifier {} | aui::Padding { 12_dp } | aui::Clickable { .onClick = action };
+```
+
+For overlapping click handlers in a chain, the innermost matching handler receives the press.
+An outer handler can still receive a press in the strip outside the inner handler.
+Use `Padding { vertical, horizontal }` to set the inset on each axis, or
+`Padding { top, right, bottom, left }` to set each edge. Use
+`Stroke { 1_dp, color, RoundedCornerShape { 12_dp } }` to draw an outline over the contents
+at that point in the chain. The outline occupies no layout space.
+
+A clickable container with an action takes focus when pressed. Enable `setFocusNextViewOnTab(true)`
+on the window to include it in Tab navigation. Space or Enter activates the focused control on release.
+
+## Arrange a row or column
+
+`Row` places children at the top by default. `Column` aligns them to the start.
+Set the arrangement along the main axis and alignment across it.
+
+```cpp
+using namespace aui;
+auto row = Row {
+    .modifier = Modifier {} | FillMaxWidth {},
+    .horizontalArrangement = Arrangement::spacedBy(12_dp),
+    .verticalAlignment = Alignment::CenterVertically,
+} += {
+    Label { .text = "Total" },
+    Spacer { .modifier = Modifier {} | Weight { 1.f } },
+    Label { .text = "$32" },
+};
+```
+
+In a `Column` the corresponding fields are `verticalArrangement` and `horizontalAlignment`.
+Use positive weights to divide the remaining space proportionally after fixed children and gaps.
+`fillMaxWidth()`, `fillMaxHeight()` and `fillMaxSize()` request expansion from the parent.
+The existing `Horizontal` and `Vertical` containers retain their cross-axis stretching behavior.
+
+## Reuse a modifier
 
 A component can take a single property, a chain of properties or an expression that returns a modifier.
 Extract a chain into a function when several components share the same appearance. This follows

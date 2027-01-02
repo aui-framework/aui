@@ -12,6 +12,7 @@
 #include "Stroke.h"
 #include <AUI/Render/IRenderer.h>
 #include <AUI/Render/ABrush.h>
+#include <cmath>
 
 namespace ass {
 
@@ -21,11 +22,15 @@ void Stroke::draw(Modifier::RenderCtx ctx) const {
         [](const AShapeRoundedRectangle& r) { return r.radius.getValuePx(); },
         [](const AShapeRectangle&) { return 0.f; },
     }, shape);
-    ctx.render.roundedRectangleBorder(ASolidBrush{color}, {0, 0}, size, radius, int(glm::round(width.getValuePx())));
+    const auto pixels = width.getValuePx();
+    if (pixels >= 0.f) {
+        const auto thickness = pixels == 0.f ? 1.f : std::ceil(pixels);
+        ctx.render.roundedRectangleBorder(ASolidBrush { color }, {}, size, radius, thickness);
+    }
 }
 
 Modifier operator|(Modifier thiz, Stroke value) {
-    thiz.renderBehind([value = std::move(value)](Modifier::RenderCtx ctx) {
+    thiz.renderAbove([value = std::move(value)](Modifier::RenderCtx ctx) {
         value.draw(ctx);
     });
     return thiz;

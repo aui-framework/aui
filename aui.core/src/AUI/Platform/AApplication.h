@@ -15,8 +15,23 @@
 #include <AUI/Common/AObject.h>
 #include <AUI/Common/ASignal.h>
 #include <AUI/Common/AOptional.h>
+#include <AUI/Common/APropertyPrecomputed.h>
 #include <AUI/IO/APath.h>
 #include <AUI/Platform/ASingleInstance.h>
+
+enum class AColorScheme {
+    LIGHT,
+    DARK,
+};
+
+/** Application preferences independent of a particular UI toolkit or palette. */
+struct AAppearance {
+    AColorScheme colorScheme = AColorScheme::LIGHT;
+    /** Contrast preference from -1 to 1. Zero requests the default contrast. */
+    float contrast = 0.f;
+
+    bool operator==(const AAppearance&) const = default;
+};
 
 class IEventLoop;
 
@@ -68,6 +83,9 @@ public:
     };
 
     static AApplication& inst();
+
+    /** Application-wide appearance. Assign a reactive expression to follow user preferences. */
+    APropertyPrecomputed<AAppearance> appearance = [] { return AAppearance {}; };
 
     /**
      * @brief Creates a new application hold.

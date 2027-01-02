@@ -15,6 +15,7 @@
 
 
 #include <AUI/Platform/AClipboard.h>
+#include <AUI/Animator/AAnimationClock.h>
 #include "AAbstractTypeable.h"
 
 
@@ -27,14 +28,18 @@
 #include <AUI/Util/kAUI.h>
 #include <AUI/i18n/AI18n.h>
 
+namespace {
+    using namespace std::chrono_literals;
+    constexpr auto BLINK_INTERVAL = 500ms;
+}
+
 _<ATimer> AAbstractTypeable::blinkTimer()
 {
-    using namespace std::chrono_literals;
     static _weak<ATimer> t;
     if (auto l = t.lock()) {
         return l;
     }
-    auto timer = _new<ATimer>(500ms);
+    auto timer = _new<ATimer>(BLINK_INTERVAL);
     timer->start();
     t = timer;
     return timer;
@@ -42,10 +47,20 @@ _<ATimer> AAbstractTypeable::blinkTimer()
 
 void AAbstractTypeable::updateCursorBlinking()
 {
+    mLastCursorInteraction = AAnimationClock::current()->now();
     mBlinkTimer->restart();
     mCursorBlinkVisible = true;
     mCursorBlinkCount = 0;
     cursorSelectableRedraw();
+}
+
+bool AAbstractTypeable::isCursorBlinkVisible() const {
+    const auto clock = AAnimationClock::current();
+    if (clock->paused()) {
+        const auto ticks = (clock->now() - mLastCursorInteraction) / BLINK_INTERVAL;
+        return ticks >= 60 || ticks % 2 == 0;
+    }
+    return mCursorBlinkVisible;
 }
 
 AAbstractTypeable::AAbstractTypeable()
@@ -62,7 +77,11 @@ void AAbstractTypeable::handleKey(AInput::Key key)
     if (AInput::isKeyDown(AInput::LBUTTON))
         return;
 
-    mTextChangedFlag = true;
+    const bool editable = acceptsEdits();
+    if (!editable && (key == AInput::BACKSPACE || key == AInput::DEL)) {
+        return;
+    }
+    mTextChangedFlag |= editable;
     switch (key)
     {
         case AInput::BACKSPACE:
@@ -152,7 +171,7 @@ void AAbstractTypeable::handleKey(AInput::Key key)
             }
     }
 
-    if (textChanging) {
+    if (editable && textChanging) {
         emitTextChanging(getText());
     }
 
@@ -181,6 +200,9 @@ void AAbstractTypeable::eraseSelection() {
 }
 
 void AAbstractTypeable::paste(AString content) {
+    if (!acceptsEdits()) {
+        return;
+    }
     // The cursor may sit past the end if the text was replaced from the outside; typeableInsert
     // would then throw out_of_range.
     mCursorIndex = std::min(mCursorIndex, static_cast<unsigned>(length()));
@@ -216,7 +238,7 @@ void AAbstractTypeable::pasteFromClipboard() {
 }
 
 void AAbstractTypeable::cutToClipboard() {
-    if (!mIsCopyable)
+    if (!mIsCopyable || !acceptsEdits())
         return;
 
     auto sel = selection();
@@ -287,11 +309,33 @@ void AAbstractTypeable::enterChar(AChar c)
 }
 
 AMenuModel AAbstractTypeable::composeContextMenuImpl() {
-    return { { .name = "aui.cut"_i18n, .shortcut = AInput::CMD_CTRL + AInput::X, .onAction = [&]{cutToClipboard();}, .enabled = hasSelection(), },
-             { .name = "aui.copy"_i18n, .shortcut = AInput::CMD_CTRL + AInput::C, .onAction = [&]{copyToClipboard();}, .enabled = hasSelection() },
-             { .name = "aui.paste"_i18n, .shortcut = AInput::CMD_CTRL + AInput::V, .onAction = [&]{pasteFromClipboard();}, .enabled = !AClipboard::isEmpty() },
-             { .type = AMenu::SEPARATOR, },
-             { .name = "aui.select_all"_i18n, .shortcut = AInput::CMD_CTRL + AInput::A, .onAction = [&]{selectAll();}, .enabled = !getText().empty() } };
+    return {
+        {
+            .name = "aui.cut"_i18n,
+            .shortcut = AInput::CMD_CTRL + AInput::X,
+            .onAction = [&] { cutToClipboard(); },
+            .enabled = acceptsEdits() && hasSelection(),
+        },
+        {
+            .name = "aui.copy"_i18n,
+            .shortcut = AInput::CMD_CTRL + AInput::C,
+            .onAction = [&] { copyToClipboard(); },
+            .enabled = hasSelection(),
+        },
+        {
+            .name = "aui.paste"_i18n,
+            .shortcut = AInput::CMD_CTRL + AInput::V,
+            .onAction = [&] { pasteFromClipboard(); },
+            .enabled = acceptsEdits() && !AClipboard::isEmpty(),
+        },
+        { .type = AMenu::SEPARATOR },
+        {
+            .name = "aui.select_all"_i18n,
+            .shortcut = AInput::CMD_CTRL + AInput::A,
+            .onAction = [&] { selectAll(); },
+            .enabled = !getText().empty(),
+        },
+    };
 }
 
 void AAbstractTypeable::setText(const AString& t)

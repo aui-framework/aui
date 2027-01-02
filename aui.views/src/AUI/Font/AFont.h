@@ -189,6 +189,9 @@ public:
     using FontEntry = std::pair<FontKey, FontData&>;
 
 private:
+    friend struct AFontStyle;
+    static constexpr int HORIZONTAL_SUBPIXEL_STEPS = 4;
+
     _<FreeType> ft;
     AByteBuffer mFontDataBuffer;
     FT_FaceRec_* mFace = nullptr;
@@ -196,6 +199,8 @@ private:
 
     AMap<FontKey, FontData> mCharData;
     unsigned mFaceSize64 = 0;
+    struct PairKerning;
+    std::unique_ptr<PairKerning> mPairKerning;
 
     bool hasGlyph(char32_t codepoint) const;
 
@@ -204,7 +209,8 @@ private:
         return advance > 0.f ? advance : 0.f;
     }
 
-    Character renderGlyph(const FontEntry& fs, AChar glyph);
+    Character renderGlyph(const FontEntry& fs, AChar glyph, unsigned xPhase = 0);
+    Character& getCharacterAtPhase(const FontEntry& charset, AChar glyph, unsigned xPhase);
 
 public:
     AFont(AFontManager* fm, const AString& path);

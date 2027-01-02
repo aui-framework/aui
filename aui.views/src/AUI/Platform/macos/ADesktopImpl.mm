@@ -15,6 +15,7 @@
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Util/AImageDrawable.h>
 
+#include "Appearance.h"
 #include <AppKit/AppKit.h>
 #include <Availability.h>
 
@@ -51,6 +52,7 @@ AFuture<APath> ADesktop::browseForDir(ASurface* parent, const APath& startingLoc
 
     @autoreleasepool {
         NSOpenPanel* panel = [NSOpenPanel openPanel];
+        panel.appearance = appAppearance();
         [panel setCanChooseFiles:NO];
         [panel setCanChooseDirectories:YES];
         [panel setAllowsMultipleSelection:NO];
@@ -96,6 +98,7 @@ ADesktop::browseForFile(ASurface* parent, const APath& startingLocation, const A
 
     @autoreleasepool {
         NSOpenPanel* panel = [NSOpenPanel openPanel];
+        panel.appearance = appAppearance();
         [panel setCanChooseFiles:YES];
         [panel setCanChooseDirectories:NO];
         [panel setAllowsMultipleSelection:NO];
@@ -173,6 +176,7 @@ AFuture<APath> ADesktop::browseForSaveFile(
 
     @autoreleasepool {
         NSSavePanel* panel = [NSSavePanel savePanel];
+        panel.appearance = appAppearance();
         [panel setCanCreateDirectories:YES];
 
         if (startingLocation.exists()) {

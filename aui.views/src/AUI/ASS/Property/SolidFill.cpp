@@ -29,7 +29,7 @@ void SolidFill::draw(Modifier::RenderCtx ctx) const {
 }
 
 Modifier operator|(Modifier thiz, SolidFill value) {
-    thiz.background([value = std::move(value)](Modifier::RenderCtx ctx) {
+    thiz.renderBackground([value = std::move(value)](Modifier::RenderCtx ctx) {
         value.draw(ctx);
     });
     return thiz;

@@ -11,12 +11,14 @@
 
 #pragma once
 
+#include "ALinearLayout.h"
 #include <AUI/Util/ALayoutDirection.h>
 #include <AUI/Util/AConstraints.hpp>
 #include <AUI/Util/AMinMaxAxis.hpp>
 #include <AUI/Enum/Visibility.h>
 #include <range/v3/range.hpp>
 #include <algorithm>
+#include <cmath>
 #include <limits>
 #include <optional>
 #include <vector>
@@ -92,7 +94,8 @@ private:
   struct MainAxisSizeInfo {
     bool visible = false;
     bool frozen = false;
-    int weight = 0;
+    bool hasExplicitWeight = false;
+    double weight = 0;
     int baseSize = 0;
     int maxSize = std::numeric_limits<int>::max();
     int finalSize = 0;
@@ -102,26 +105,51 @@ private:
 
   template <ranges::range Views>
   static void distributeRemainingSpace(Views&& views, std::vector<MainAxisSizeInfo>& sizes, int remaining_space) {
+    const bool usesLayoutWeights = std::ranges::any_of(sizes, &MainAxisSizeInfo::hasExplicitWeight);
+    const auto participates = [](const MainAxisSizeInfo& info) {
+      return info.visible && info.weight > 0 && !info.frozen;
+    };
     bool changed = true;
 
     while (changed) {
       changed = false;
-      long long current_weight = 0;
+      double current_weight = 0;
 
       for (const auto& info : sizes) {
-        if (info.visible && info.weight > 0 && !info.frozen) {
+        if (participates(info)) {
           current_weight += info.weight;
         }
       }
 
       if (current_weight == 0) break;
 
+      const int available = glm::max(0, remaining_space);
+      const auto idealShare = [&](const MainAxisSizeInfo& info) { return available * info.weight / current_weight; };
+      long long remainder = available;
+      if (usesLayoutWeights) {
+        for (auto& info : sizes) {
+          if (participates(info)) {
+            info.finalSize = static_cast<int>(std::round(idealShare(info)));
+            remainder -= info.finalSize;
+          }
+        }
+      }
+
       size_t index = 0;
       for (const auto& view : views) {
         auto& info = sizes[index++];
 
-        if (info.visible && info.weight > 0 && !info.frozen) {
-          int share = static_cast<int>((static_cast<long long>(glm::max(0, remaining_space)) * info.weight) / current_weight);
+        if (participates(info)) {
+          int share = usesLayoutWeights ? info.finalSize : static_cast<int>(idealShare(info));
+          if (usesLayoutWeights) {
+            if (remainder > 0) {
+              ++share;
+              --remainder;
+            } else if (remainder < 0 && share > 0) {
+              --share;
+              ++remainder;
+            }
+          }
 
           if (share >= info.maxSize) {
             info.finalSize = info.maxSize;
@@ -335,7 +363,7 @@ public:
       int size;
       if (fixed_size > 0) {
         size = fixed_size;
-      } else if (minimum && Axis::ourAxis(view->getExpanding()) > 0) {
+      } else if (minimum && mainAxisWeight(view) > 0) {
         // measuring with no space at all on our axis yields the child's minimum.
         size = Axis::measuredOur(view->measure(Axis::fixedOurCappedPerp(0, child_perp)));
       } else {
@@ -351,6 +379,20 @@ public:
     return total + glm::max(0, visible_count - 1) * spacing;
   }
 
+  template <typename View>
+  static float explicitWeight(const View& view) {
+    if constexpr (requires { view->layoutWeight(); }) {
+      return view->layoutWeight();
+    }
+    return 0.f;
+  }
+
+  template <typename View>
+  static double mainAxisWeight(const View& view) {
+    const auto weight = explicitWeight(view);
+    return weight > 0.f ? double(weight) : double(Axis::ourAxis(view->getExpanding()));
+  }
+
   template <ranges::range Views>
   static std::vector<MainAxisSizeInfo> resolveMainAxisSizes(
       Views&& views,
@@ -363,7 +405,7 @@ public:
     int container_axis_size = Axis::ourAxis(padded_size);
     int remaining_space = container_axis_size;
     int visible_count = 0;
-    long long total_weight = 0;
+    bool has_weighted_children = false;
 
     for (const auto& view : views) {
       MainAxisSizeInfo info;
@@ -377,7 +419,7 @@ public:
       info.visible = true;
 
       const int fixed_size = Axis::ourAxis(view->getFixedSize());
-      const int expanding  = Axis::ourAxis(view->getExpanding());
+      const double weight  = mainAxisWeight(view);
       const int raw_max    = Axis::ourAxis(view->getMaxSize());
       // -1 means "unlimited", and must stay that way: asking a child how big it wants to be within zero space is
       // not the same question as asking it within unlimited space.
@@ -394,9 +436,10 @@ public:
         info.maxSize  = fixed_size;
         info.finalSize = fixed_size;
         remaining_space -= fixed_size;
-      } else if (expanding > 0) {
-        info.weight = expanding;
-        total_weight += expanding;
+      } else if (weight > 0) {
+        info.weight = weight;
+        info.hasExplicitWeight = explicitWeight(view) > 0.f;
+        has_weighted_children = true;
         info.baseSize = 0;
         info.finalSize = 0;
       } else {
@@ -414,7 +457,7 @@ public:
 
     remaining_space -= glm::max(0, visible_count - 1) * spacing;
 
-    if (total_weight > 0) {
+    if (has_weighted_children) {
       distributeRemainingSpace(views, result, remaining_space);
     }
 
@@ -429,7 +472,8 @@ public:
       glm::ivec2 padded_position,
       glm::ivec2 padded_size,
       Views&& views,
-      int spacing) {
+      int spacing,
+      AOptional<detail::LinearAlignment> alignment = {}) {
     if (views.empty()) return;
 
     const auto resolved = resolveMainAxisSizes(views, spacing, padded_size);
@@ -443,11 +487,12 @@ public:
       if (!current_info.visible) continue;
 
       const auto margins        = view->getMargin();
-      const int available_perp  = Axis::perpAxis(padded_size - margins.occupiedSize());
+      const int available_perp = Axis::perpAxis(padded_size - margins.occupiedSize());
+      const int stretch_perp = !alignment || Axis::perpAxis(view->getExpanding()) > 0 ? available_perp : 0;
       const int max_perp        = Axis::perpAxis(view->getMaxSize());
 
       const int view_pos_our  = pos_our_axis + Axis::ourAxis(margins.leftTop());
-      const int view_pos_perp = Axis::perpAxis(padded_position + margins.leftTop());
+      int view_pos_perp = Axis::perpAxis(padded_position + margins.leftTop());
       const int view_size_our = current_info.finalSize;
 
       int view_size_perp;
@@ -455,24 +500,33 @@ public:
       const int fixed_perp = Axis::perpAxis(view->getFixedSize());
 
       if (fixed_perp > 0) {
-        view_size_perp = resolvePerpendicularSize(view, fixed_perp, available_perp, max_perp);
+        view_size_perp = resolvePerpendicularSize(view, fixed_perp, alignment ? 0 : available_perp, max_perp);
       } else if (current_info.measuredSize) {
         const bool main_axis_matches =
             direction == ALayoutDirection::VERTICAL ||
             Axis::measuredOur(*current_info.measuredSize) == view_size_our;
 
         if (main_axis_matches) {
-          view_size_perp = resolvePerpendicularSize(view, Axis::measuredPerp(*current_info.measuredSize), available_perp, max_perp);
+          view_size_perp = resolvePerpendicularSize(view, Axis::measuredPerp(*current_info.measuredSize), stretch_perp, max_perp);
         } else {
-          view_size_perp = computePerpendicularSize(view, view_size_our, available_perp, max_perp);
+          view_size_perp = computePerpendicularSize(view, view_size_our, stretch_perp, max_perp);
         }
       } else {
-        view_size_perp = computePerpendicularSize(view, view_size_our, available_perp, max_perp);
+        view_size_perp = computePerpendicularSize(view, view_size_our, stretch_perp, max_perp);
       }
 
       if (Axis::perpAxis(view->getFixedSize()) == 0) {
         // same as on the main axis: we never hand out more space than we have.
         view_size_perp = glm::min(view_size_perp, glm::max(0, available_perp));
+      }
+
+      if (alignment) {
+        const int free_perp = available_perp - view_size_perp;
+        switch (*alignment) {
+          case detail::LinearAlignment::START: break;
+          case detail::LinearAlignment::CENTER: view_pos_perp += free_perp / 2 + (free_perp % 2 > 0); break;
+          case detail::LinearAlignment::END: view_pos_perp += free_perp; break;
+        }
       }
 
       view->layout(
@@ -553,6 +607,10 @@ public:
     if (our_limit == -1) {
       // no space to fit into; expanding children must not inflate us (see AView::pack).
       our_size = min_content;
+    } else if (std::ranges::any_of(views, [](const auto& view) {
+      return isLayoutParticipant(view) && explicitWeight(view) > 0.f && Axis::ourAxis(view->getFixedSize()) == 0;
+    })) {
+      our_size = our_limit;
     } else {
       // fit-content: take the space we are given, but no more than our content actually asks for. Reporting less
       // than our contents need would be a lie — being given less space than that is a separate matter, and it is

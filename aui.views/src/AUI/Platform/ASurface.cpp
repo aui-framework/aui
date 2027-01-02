@@ -83,6 +83,9 @@ _unique<AWindowManager>& ASurface::getWindowManagerImpl() {
 }
 
 void ASurface::setFocusedView(const _<AView>& view) {
+    if (view && !view->mEnabled) {
+        return;
+    }
     if (mFocusedView.lock() == view) {
         return;
     }
@@ -92,20 +95,17 @@ void ASurface::setFocusedView(const _<AView>& view) {
 
     mFocusedView = view;
 
-    if (!view) {
-        return;
-    }
-
-    if (!view->hasFocus()) {
+    if (view && !view->hasFocus()) {
         view->onFocusAcquired();
     }
+    updateTouchscreenKeyboard();
+}
 
+void ASurface::updateTouchscreenKeyboard() {
     if (mKeyboardPolicy == ATouchscreenKeyboardPolicy::SHOWN_IF_NEEDED) {
-        if (view->wantsTouchscreenKeyboard()) {
-            mKeyboardRequestedState = KeyboardRequest::SHOW;
-        } else {
-            mKeyboardRequestedState = KeyboardRequest::HIDE;
-        }
+        const auto view = mFocusedView.lock();
+        mKeyboardRequestedState = view && view->wantsTouchscreenKeyboard() ? KeyboardRequest::SHOW
+                                                                           : KeyboardRequest::HIDE;
     }
 }
 

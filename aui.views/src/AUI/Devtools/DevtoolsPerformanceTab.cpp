@@ -16,6 +16,7 @@
 #include "DevtoolsPerformanceTab.h"
 
 #include <AUI/ASS/ASS.h>
+#include <AUI/ASS/Property/SolidFill.h>
 #include <AUI/Util/UIBuildingHelpers.h>
 #include <AUI/View/AButton.h>
 #include <AUI/View/AScrollArea.h>
@@ -260,23 +261,17 @@ namespace {
         bool mVerboseMode  = false;
 
         _<AView> makeChip(const APerformanceSection::Data& i) {
-            return (Horizontal {} += {
-                Label { .text = i.name } AUI_OVERRIDE_STYLE {
-                    TextColor { i.color.readableBlackOrWhite() },
-                },
-                Label { .text = "{}μs"_format(duration_cast<microseconds>(i.duration).count()) } AUI_OVERRIDE_STYLE {
-                    TextColor { AColor::WHITE.transparentize(0.3f) },
-                    BackgroundSolid { AColor::BLACK },
-                },
-                mVerboseMode ? _new<ALabel>(i.verboseInfo) AUI_OVERRIDE_STYLE {
-                    TextColor { AColor::WHITE.transparentize(0.3f) },
-                    BackgroundSolid { AColor::BLACK },
-                } : nullptr,
-            }) AUI_OVERRIDE_STYLE {
-                BackgroundSolid { i.color },
-                BorderRadius { 6_pt },
-                Margin { 2_dp, 4_dp },
-                FixedSize { 1_dp * glm::max(0.25f * float(duration_cast<microseconds>(i.duration).count()), 1.f), {} },
+            const auto duration = duration_cast<microseconds>(i.duration).count();
+            const auto detailStyle = Modifier {} | TextColor { AColor::WHITE.transparentize(0.3f) }
+                                   | SolidFill { .color = AColor::BLACK };
+            return Horizontal {
+                .modifier = Modifier {} | SolidFill { .color = i.color, .shape = RoundedCornerShape { 6_pt } }
+                          | BorderRadius { 6_pt } | Margin { 2_dp, 4_dp }
+                          | FixedSize { 1_dp * glm::max(0.25f * float(duration), 1.f), {} },
+            } += {
+                Label { .modifier = TextColor { i.color.readableBlackOrWhite() }, .text = i.name },
+                Label { .modifier = detailStyle, .text = "{}μs"_format(duration) },
+                mVerboseMode ? makeView(Label { .modifier = detailStyle, .text = i.verboseInfo }) : nullptr,
             };
         }
 
@@ -285,17 +280,13 @@ namespace {
                 return;
             }
             for (const auto& section : sections) {
-                _<AViewContainer> v = Vertical{} AUI_OVERRIDE_STYLE {
-                    BorderLeft { 2_dp, section.color },
-                };
+                auto v = makeView(Vertical { .modifier = BorderLeft { 2_dp, section.color } });
                 container.addView(v);
                 v->addView(makeChip(section));
                 if (section.children.empty()) {
                     continue;
                 }
-                _<AViewContainer> root = Vertical{} AUI_OVERRIDE_STYLE {
-                    Padding { {}, {}, {}, 8_dp },
-                };
+                auto root = makeView(Vertical { .modifier = Padding { {}, {}, {}, 8_dp } });
                 populate(*root, section.children, remainingDepth - 1);
                 v->addView(Horizontal {} += { root });
             }
@@ -355,18 +346,11 @@ DevtoolsPerformanceTab::DevtoolsPerformanceTab(ASurface* targetWindow) : mTarget
             },
         } AUI_LET {
             connect(mState, [=](const State& state) {
-                using namespace ass;
                 if (std::holds_alternative<Running>(state)) {
-                    it->setCustomStyle({
-                        Opacity { 0.7f },
-                        Visibility::UNREACHABLE,
-                    });
+                    it->setModifier(Modifier {} | Opacity { 0.7f } | Visibility::UNREACHABLE);
                 } else {
-                    it->setCustomStyle({
-                        Opacity { 1.f },
-                        Visibility::VISIBLE,
-                        BackgroundSolid { AColor::BLACK.transparentize(0.5f) },
-                    });
+                    it->setModifier(Modifier {} | Opacity { 1.f } | Visibility::VISIBLE
+                                    | SolidFill { .color = AColor::BLACK.transparentize(0.5f) });
                 }
             });
         },

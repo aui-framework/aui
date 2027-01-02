@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include <chrono>
 
 #include <AUI/Util/ACursorSelectable.h>
 #include <AUI/Enum/ATextInputActionIcon.h>
@@ -157,9 +158,8 @@ protected:
     bool mIsMultiline = false;
 
 protected:
-    bool isCursorBlinkVisible() const {
-        return mCursorBlinkVisible;
-    }
+    bool isCursorBlinkVisible() const;
+    virtual bool acceptsEdits() const { return true; }
 
     void updateCursorBlinking();
 
@@ -207,6 +207,7 @@ private:
      */
     ATextInputActionIcon mTextInputActionIcon = ATextInputActionIcon::DEFAULT;
     unsigned mCursorBlinkCount = 0;
+    std::chrono::nanoseconds mLastCursorInteraction {};
     bool mCursorBlinkVisible = true;
     bool mTextChangedFlag = false;
     bool mIsCopyable = true;

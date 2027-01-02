@@ -54,8 +54,8 @@ ass::GradientFill background(const Palette& palette) {
 _<AView> preview(const _<State>& state) {
     const auto width = layout::ART_WIDTH + layout::CARD_PADDING * 2.f;
     return Vertical {
-        .modifier = Modifier {} | FixedSize { width, layout::COLUMN_HEIGHT } | Padding { layout::CARD_PADDING }
-                    | AUI_REACT(background(*state->palette)),
+        .modifier = Modifier {} | FixedSize { width, layout::COLUMN_HEIGHT }
+                    | AUI_REACT(background(*state->palette)) | Padding { layout::CARD_PADDING },
     } += {
         Label { .modifier = text(CAPTION, AColor::WHITE), .text = "LIVE PREVIEW" },
         SpacerExpanding {},
@@ -161,8 +161,8 @@ _<AView> header(const _<State>& state) {
         Centered {} += {
             my_org::Label {
                 .modifier = text(CAPTION, colors::BADGE_TEXT)
-                            | Padding { layout::BADGE_VERTICAL, layout::BADGE_HORIZONTAL }
-                            | SolidFill { colors::BADGE, AShapeRoundedRectangle { layout::BADGE_RADIUS } },
+                            | SolidFill { colors::BADGE, AShapeRoundedRectangle { layout::BADGE_RADIUS } }
+                            | Padding { layout::BADGE_VERTICAL, layout::BADGE_HORIZONTAL },
                 .text = "UI KIT",
             },
         },

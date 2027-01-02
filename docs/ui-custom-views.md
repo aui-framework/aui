@@ -12,7 +12,8 @@ pixels relative to the top left corner of the view.
 
 <!-- aui:snippet examples/7guis/circle_drawer/src/main.cpp custom_render -->
 
-The circle drawer sets its background, border and overflow in the constructor with `setModifier`.
+The circle drawer sets its background, border and overflow in the constructor by passing a modifier
+chain to `setModifier`. Use the same `|` syntax when constructing a chain for a component.
 Call `redraw()` when a property used by `render` changes. The constructor connects both the model and
 the hovered circle to the same method.
 
@@ -114,11 +115,78 @@ and return `aui::withModifier(view, std::move(p.modifier))`. The helper applies 
 keeps it in sync with the caller. See [Properties](property-system.md) and
 [Building a UI kit](ui-building-overview.md).
 
+## Inherit a value through the view tree
+
+Declare a shared key with static lifetime. Call `bind(view)` in a leaf to follow the nearest provider
+on that view or its ancestors. Call `provide(root, value)` in a container to supply the value to
+existing children and to children added later. Moving a view updates the binding.
+
+```cpp
+#include <AUI/ASS/Property/TextColor.h>
+#include <AUI/Util/Declarative/CompositionLocal.h>
+#include <AUI/Util/Declarative/Containers.h>
+
+namespace my_org {
+inline const aui::CompositionLocal<AColor> localInk { AColor::BLACK };
+
+struct Caption {
+    aui::contract::In<aui::Modifier> modifier;
+    aui::contract::In<AString> text;
+
+    static _<ALabel> render(Caption p) {
+        auto label = aui::makeView(aui::Label { .text = std::move(p.text) });
+        const auto ink = localInk.bind(*label);
+        const auto modifier = std::move(p.modifier);
+        return aui::withModifier(std::move(label), AUI_REACT(*modifier | ass::TextColor { **ink }));
+    }
+};
+
+struct Notice {
+    aui::contract::In<aui::Modifier> modifier;
+    AColor ink;
+
+    static _<AViewContainer> render(Notice p, aui::Children content = {}) {
+        auto root = aui::Row { .modifier = std::move(p.modifier) } += std::move(content);
+        localInk.provide(*root, p.ink);
+        return root;
+    }
+};
+
+_<AView> warning() {
+    using aui::operator+=;
+    return Notice { .ink = 0xb3261e_rgb } += {
+        Caption { .text = "Delete file?" },
+    };
+}
+}   // namespace my_org
+```
+
+The child already exists when `Notice::render` runs. Replacing the provided color updates its existing
+label. A nested notice shadows the outer color. For a live theme, provide a shared property or palette
+and read its current value inside the reactive expression. Keep the provider root in the tree with
+`aui::setContent`. The older `setContents` transfers children and discards the root.
+
+For a drawing modifier, read the local directly on each paint. The active drawing scope tracks
+the value for that view. This allows one modifier to paint different colors in two subtrees.
+
+```cpp
+aui::Modifier underline;
+underline.renderAbove([](aui::Modifier::RenderCtx ctx) {
+    const auto ink = my_org::localInk.current(*ctx.view);
+    ctx.render.rectangle(ASolidBrush { ink }, { 0, ctx.size.y - 1.f }, { ctx.size.x, 1.f });
+});
+```
+
+`current(view)` uses the scope active at the time of the read. Use `bind(view)` in `render` when
+the binding must remember a fallback from the construction scope. The returned property owns
+its subscription and disconnects when its last owner releases it.
+
 ## Share a value during construction
 
 Use `aui::CompositionLocal<T>` for a value that many descendants need, such as a theme.
 Declare one key in a shared header. `current()` returns a copy of the nearest value for that key on the
-calling thread. Outside a provider it returns the default. Two keys of the same type are independent.
+calling thread. Outside a callback provider it returns the default. This snapshot is the fallback for
+`bind(view)` while the view has no matching provider in its ancestry. Two keys of the same type are independent.
 
 ```cpp
 #include <AUI/ASS/Property/TextColor.h>

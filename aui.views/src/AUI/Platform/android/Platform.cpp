@@ -14,6 +14,7 @@
 //
 
 #include "Platform.h"
+#include <AUI/Platform/AApplication.h>
 
 #include <AUI/Platform/AMessageBox.h>
 #include <AUI/Platform/AWindow.h>
@@ -33,7 +34,8 @@ AMessageBox::ResultButton PlatformAndroid::messageBoxShow(
     AWindow* parent, const AString& title, const AString& message, AMessageBox::Icon icon,
     AMessageBox::Button b) {
     using namespace AMessageBox;
-    com::github::aui::android::Platform::showMessageBox(title, message);
+    com::github::aui::android::Platform::showMessageBox(
+        title, message, AApplication::inst().appearance->colorScheme == AColorScheme::DARK);
     return ResultButton::INVALID;
 }
 

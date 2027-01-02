@@ -11,6 +11,7 @@
 
 #include <dlfcn.h>
 #include "PlatformAbstractionAdw.h"
+#include <AUI/Platform/AApplication.h>
 #include <AUI/AppInfo.h>
 #include "adw_functions.h"
 namespace aui::adw1_fake {
@@ -42,9 +43,12 @@ void PlatformAbstractionAdw::init() {
         aui::app_info::app_id.toStdString().c_str(), G_APPLICATION_NON_UNIQUE));
     PlatformAbstractionGtk::init();
 
-    // TODO at the moment aui does not really support colors schemes, so we force light mode
-    adw_style_manager_set_color_scheme(adw_application_get_style_manager(ADW_APPLICATION(mApplication)),
-                                       ADW_COLOR_SCHEME_FORCE_LIGHT);
+    auto manager = adw_application_get_style_manager(ADW_APPLICATION(mApplication));
+    mAppearance = AObject::connect(AApplication::inst().appearance, AObject::GENERIC_OBSERVER, [manager](AAppearance a) {
+        const auto scheme =
+            a.colorScheme == AColorScheme::DARK ? ADW_COLOR_SCHEME_FORCE_DARK : ADW_COLOR_SCHEME_FORCE_LIGHT;
+        adw_style_manager_set_color_scheme(manager, scheme);
+    });
 }
 
 void PlatformAbstractionAdw::windowManagerInitNativeWindow(const IRenderingContext::Init& init) {

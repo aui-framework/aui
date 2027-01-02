@@ -12,6 +12,7 @@
 #include "MessageBox.h"
 
 #include <AUI/i18n/AI18n.h>
+#include "Appearance.h"
 #include <AppKit/AppKit.h>
 
 #undef YES
@@ -22,6 +23,7 @@ using namespace AMessageBox;
 ResultButton aui::showMessageBox(AWindow* parent, const AString& title, const AString& message, Icon icon, Button b) {
     @autoreleasepool {
         NSAlert *alert = [[NSAlert alloc] init];
+        alert.window.appearance = appAppearance();
         [alert setMessageText:[NSString stringWithUTF8String:title.c_str()]];
         [alert setInformativeText:[NSString stringWithUTF8String:message.c_str()]];
 

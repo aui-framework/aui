@@ -68,7 +68,6 @@ private:
     _<AViewContainer> mClose;
 
     void build(AWindow& window);
-    void updateMaximizeIcon();
 };
 
 /**

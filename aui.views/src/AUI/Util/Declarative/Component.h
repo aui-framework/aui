@@ -3,11 +3,40 @@
 
 #include <AUI/Util/Declarative/Contracts.h>
 #include <AUI/Util/Declarative/Modifier.h>
-#include <initializer_list>
 
 namespace aui {
-using ass::Modifier;
-using Children = ui_building::ViewGroup;
+/**
+ * @brief An ordered list of live views. A nested list contributes its children directly to the layout.
+ * @details
+ * A custom component can place its content between siblings with
+ * `Row {} += { leading, std::move(content), trailing, }`. No intermediate view is created.
+ */
+class Children : public ui_building::ViewGroup {
+    using Group = ui_building::ViewGroup;
+
+    template <class T>
+    static constexpr bool IS_GROUP = std::derived_from<std::remove_cvref_t<T>, Group>;
+
+public:
+    using Group::Group;
+    Children() = default;
+    Children(Group views) : Group(std::move(views)) {}
+
+    template <class... Items>
+        requires (sizeof...(Items) > 1) && (IS_GROUP<Items> || ...) &&
+                 ((IS_GROUP<Items> || std::convertible_to<Items, _<AView>>) && ...)
+    Children(Items&&... items) {
+        auto count = []<class T>(const T& item) -> std::size_t {
+            if constexpr (IS_GROUP<T>) {
+                return item.size();
+            } else {
+                return 1;
+            }
+        };
+        reserve((count(items) + ...));
+        (*this << ... << std::forward<Items>(items));
+    }
+};
 
 /** Attach a constant or reactive modifier to a retained view, preserving its concrete type. */
 template <std::derived_from<AView> T>
@@ -77,8 +106,8 @@ auto makeView(P p, Children children) {
 
 template <Container P>
     requires(!std::is_lvalue_reference_v<P>)
-auto operator+=(P&& p, std::initializer_list<_<AView>> children) {
-    return detail::renderComponent(std::move(p), Children(children));
+auto operator+=(P&& p, Children children) {
+    return detail::renderComponent(std::move(p), std::move(children));
 }
 
 template <class P>

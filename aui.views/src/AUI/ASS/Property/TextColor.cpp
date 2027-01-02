@@ -17,35 +17,29 @@
 #include "AUI/Font/IFontView.h"
 #include "AUI/View/AViewContainer.h"
 
-void ass::legacy::Property<ass::TextColor>::applyFor(AView* view) {
-    view->setTextColor(std::visit(
+namespace {
+void applyTextColor(AView& view, const ass::TextColor& value) {
+    view.setTextColor(std::visit(
         aui::lambda_overloaded {
           [](AColor c) { return c; },
           [&](ass::inherit_t) {
-              if (auto parent = view->getParent()) {
+              if (auto parent = view.getParent()) {
                   return parent->textColor();
               }
               return AColor();
           },
         },
-        mInfo.color));
+        value.color));
+}
+}   // namespace
+
+void ass::legacy::Property<ass::TextColor>::applyFor(AView* view) {
+    applyTextColor(*view, mInfo);
 }
 
 namespace ass {
 Modifier operator|(Modifier thiz, TextColor value) {
-    thiz.then(detail::ModifierFields::TEXT_COLOR, [value](AView& view) {
-        view.setTextColor(std::visit(
-            aui::lambda_overloaded {
-              [](AColor c) { return c; },
-              [&](ass::inherit_t) {
-                  if (auto parent = view.getParent()) {
-                      return parent->textColor();
-                  }
-                  return AColor();
-              },
-            },
-            value.color));
-    });
+    thiz.then(detail::ModifierFields::TEXT_COLOR, [value](AView& view) { applyTextColor(view, value); });
     return thiz;
 }
 }   // namespace ass

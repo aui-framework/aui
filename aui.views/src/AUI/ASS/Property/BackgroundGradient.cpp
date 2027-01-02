@@ -49,7 +49,7 @@ void BackgroundGradient::draw(Modifier::RenderCtx ctx) const {
 }
 
 Modifier operator|(Modifier thiz, BackgroundGradient value) {
-    thiz.background([value = std::move(value)](ass::Modifier::RenderCtx ctx) {
+    thiz.renderBackground([value = std::move(value)](ass::Modifier::RenderCtx ctx) {
         value.draw(ctx);
     });
     return thiz;

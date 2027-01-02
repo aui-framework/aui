@@ -17,7 +17,8 @@
 #include <AUI/View/ASpacerExpanding.h>
 #include <AUI/Layout/AVerticalLayout.h>
 #include <AUI/ASS/Property/Padding.h>
-#include <AUI/ASS/Property/BackgroundImage.h>
+#include <AUI/ASS/Property/ImageFill.h>
+#include <AUI/Layout/AStackedLayout.h>
 #include <AUI/Enum/Visibility.h>
 #include <AUI/Util/kAUI.h>
 
@@ -91,29 +92,26 @@ void AWindowControls::build(AWindow& window) {
                 window.maximize();
             }
         });
-        connect(window.minimized, this, [this] { updateMaximizeIcon(); });
-        connect(window.restored, this, [this] { updateMaximizeIcon(); });
-        connect(window.maximized, this, [this] { updateMaximizeIcon(); });
-        updateMaximizeIcon();
+        // The caption icon is content, painted above the button's hover and press feedback.
+        auto icon = _new<AView>();
+        icon->setExpanding();
+        mMaximize->setLayout(std::make_unique<AStackedLayout>());
+        mMaximize->addView(icon);
+        auto updateIcon = [&window, target = icon.get()] {
+            target->setModifier(ass::ImageFill {
+                .image = AString(window.isMaximized() ? ":uni/caption/restore.svg" : ":uni/caption/maximize.svg"),
+                .sizing = ass::Sizing::CENTER,
+            });
+        };
+        connect(window.minimized, icon, updateIcon);
+        connect(window.restored, icon, updateIcon);
+        connect(window.maximized, icon, updateIcon);
+        updateIcon();
     }
     if (buttons.close) {
         mClose = makeButton(".close");
         connect(mClose->clickedButton, this, [&window] { window.onCloseButtonClicked(); });
     }
-}
-
-void AWindowControls::updateMaximizeIcon() {
-    if (!mMaximize || !mWindow) {
-        return;
-    }
-    mMaximize->setCustomStyle({
-        ass::BackgroundImage {
-            mWindow->isMaximized() ? ":uni/caption/restore.svg" : ":uni/caption/maximize.svg",
-            {},
-            {},
-            ass::Sizing::CENTER,
-        },
-    });
 }
 
 AOptional<AWindowControls::Button> AWindowControls::buttonAt(glm::ivec2 p) const {
@@ -247,7 +245,7 @@ void ATitlebar::buildIcon(AWindow& window) {
     mIconHost->addView(mIcon);
     mIconHost->addView(_new<ASpacerExpanding>());
     mIconHost->setExpanding({ 0, 1 });
-    mIconHost->setCustomStyle({ ass::Padding { 0, 0, 0, 8_dp } });
+    mIconHost->setModifier(ass::Padding { 0, 0, 0, 8_dp });
     addView(1, mIconHost);   // between the start controls and the contents
 
     auto update = [this, &window] {

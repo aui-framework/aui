@@ -31,7 +31,7 @@
 #include <AUI/Util/AFieldSignalEmitter.h>
 #include <AUI/Render/ARenderContext.h>
 #include <AUI/Util/IBackgroundEffect.h>
-#include <AUI/Util/Declarative/Modifier.h>
+#include <AUI/Util/Declarative/ModifierBinding.h>
 #include <AUI/ASS/PropertyListRecursive.h>
 #include <AUI/Enum/AOverflow.h>
 #include <AUI/Enum/Visibility.h>
@@ -51,6 +51,8 @@
 #include <AUI/Render/IRenderViewToTexture.h>
 #include <AUI/Enum/AFloat.h>
 #include <AUI/Common/AProperty.h>
+
+namespace aui::detail { struct LocalValues; }
 
 class AWindow;
 class ASurface;
@@ -91,6 +93,7 @@ class ViewPropertiesView;
  * @ingroup useful_views
  */
 class API_AUI_VIEWS AView : public AObject, public IInspectable {
+    friend class aui::detail::ModifierBinding;
     friend class AViewContainerBase;
     friend class AViewContainer;
     friend class ASurface;
@@ -402,7 +405,8 @@ public:
      */
     virtual bool consumesClick(const glm::ivec2& pos);
 
-    [[nodiscard]] bool hasClickModifier() const noexcept { return mAppliedModifier.clickable(); }
+    [[nodiscard]] bool hasClickModifierAt(glm::ivec2 position) const;
+    [[nodiscard]] bool hasClickModifier() const noexcept { return mModifier.chain().clickable(); }
 
     /**
      * @brief Returns the [padding](AView::mPadding).
@@ -736,9 +740,10 @@ public:
         return *this;
     }
 
+    /** Null when no stylesheet rules or custom declarations apply, even after ensureAssUpdated(). */
     const _<AAssHelper>& getAssHelper() const { return mAssHelper; }
 
-    const ass::PropertyListRecursive& getCustomAss() const { return mCustomStyleRule; }
+    const ass::PropertyListRecursive& getCustomAss() const;
 
     void setCustomStyle(ass::PropertyListRecursive rule);
 
@@ -889,8 +894,10 @@ public:
      */
     void setModifier(ass::Modifier modifier);
 
+    [[nodiscard]] float layoutWeight() const noexcept { return mModifier.chain().weight(); }
+
     [[nodiscard]] std::optional<ass::AbsoluteOffset> absoluteOffset() const {
-        return mAppliedModifier.data().absoluteOffset;
+        return mModifier.chain().absoluteOffset();
     }
 
 signals:
@@ -978,15 +985,9 @@ protected:
      */
     AViewContainerBase* mParent = nullptr;
 
-    /**
-     * @brief Drawing list, or baking drawing commands so that you don't have to parse the ASS every time.
-     */
-    std::array<ass::legacy::IPropertyBase*, int(ass::legacy::PropertySlot::COUNT)> mAss;
+    [[nodiscard]] ass::legacy::IPropertyBase* styleProperty(ass::legacy::PropertySlot slot) const;
 
-    /**
-     * @brief Custom ASS Rules
-     */
-    ass::PropertyListRecursive mCustomStyleRule;
+    std::shared_ptr<const ass::PropertyListRecursive> mCustomStyleRule;
 
     /**
      * @brief Determines shape which should pointer take when it's above this AView.
@@ -1172,9 +1173,6 @@ protected:
      */
     bool transformGestureEventsToDesktop(const glm::ivec2& origin, const AGestureEvent& event);
 
-    void applyAssRule(const ass::PropertyList& propertyList);
-    void applyAssRule(const ass::PropertyListRecursive& propertyList);
-
     /**
      * @brief Produce context (right click) menu.
      * @return menu model
@@ -1269,9 +1267,9 @@ private:
      * @details
      * Stored and re-applied after style updates to ensure it always takes effect.
      */
-    ass::Modifier mAppliedModifier;
-    struct ModifierState;
-    std::unique_ptr<ModifierState> mModifierState;
+    aui::detail::ModifierBinding mModifier;
+    friend struct aui::detail::LocalValues;
+    std::unique_ptr<aui::detail::LocalValues> mLocalValues;
 
     /**
      * @brief Called when parent's enable state is changed. Overridden in AViewContainer.
@@ -1337,11 +1335,11 @@ private:
      */
     virtual void invalidateStateStylesImpl();
 
+    // A successful lookup can yield no rules, in which case there is no helper to store.
+    bool mStylesResolved = false;
     bool mApplyingStyles = false;
-    bool mUsingModifier = false;
-
-    void replaceModifier(ass::Modifier modifier);
-    void applyModifierElements();
+    void drawBackground(ARenderContext ctx);
+    void applyStyleRules();
 
     void notifyParentChildFocused(const _<AView>& view);
 };

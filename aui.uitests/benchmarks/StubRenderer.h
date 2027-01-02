@@ -42,7 +42,7 @@ public:
     void roundedRectangle(const ABrush& brush, glm::vec2 position, glm::vec2 size, float radius) override {}
     void rectangleBorder(const ABrush& brush, glm::vec2 position, glm::vec2 size, float lineWidth) override {}
     void roundedRectangleBorder(
-        const ABrush& brush, glm::vec2 position, glm::vec2 size, float radius, int borderWidth) override {}
+        const ABrush& brush, glm::vec2 position, glm::vec2 size, float radius, float borderWidth) override {}
     void boxShadow(glm::vec2 position, glm::vec2 size, float blurRadius, const AColor& color) override {}
     void boxShadowInner(
         glm::vec2 position, glm::vec2 size, float blurRadius, float spreadRadius, float borderRadius,

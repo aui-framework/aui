@@ -17,18 +17,24 @@
 #include "AUI/Font/IFontView.h"
 #include <AUI/Platform/AFontManager.h>
 
+namespace {
+void applyFontFamily(AView* view, const ass::FontFamily& value) {
+    if (auto* text = dynamic_cast<IFontView*>(view)) {
+        auto& manager = AFontManager::inst();
+        auto family = manager.getFontFamily(value.family);
+        auto font = family ? family->getEither() : nullptr;
+        text->getFontStyle().font = font ? std::move(font) : manager.getDefaultFont();
+    }
+}
+}   // namespace
+
 void ass::legacy::Property<ass::FontFamily>::applyFor(AView* view) {
-    // TODO useless
-    auto family = AFontManager::inst().getFontFamily(mInfo.family);
-    AUI_NULLSAFE(dynamic_cast<IFontView*>(view))->getFontStyle().font = AFontManager::inst().getDefaultFont();
+    applyFontFamily(view, mInfo);
 }
 
 namespace ass {
 Modifier operator|(Modifier thiz, FontFamily value) {
-    thiz.then(detail::ModifierFields::FONT, [value](AView& view) {
-        auto family = AFontManager::inst().getFontFamily(value.family);
-        AUI_NULLSAFE(dynamic_cast<IFontView*>(&view))->getFontStyle().font = AFontManager::inst().getDefaultFont();
-    });
+    thiz.then(detail::ModifierFields::FONT, [value](AView& view) { applyFontFamily(&view, value); });
     return thiz;
 }
 }   // namespace ass

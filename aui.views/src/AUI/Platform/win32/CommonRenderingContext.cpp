@@ -13,6 +13,7 @@
 // Created by Alex2772 on 12/9/2021.
 //
 
+#include <AUI/Platform/AApplication.h>
 #include <AUI/Util/ARandom.h>
 #include <AUI/Logging/ALogger.h>
 #include <AUI/Platform/win32/Theme.h>
@@ -125,7 +126,11 @@ void CommonRenderingContext::init(const Init& init) {
                              GetSystemMetrics(SM_CYSCREEN) / 2 - init.height / 2, init.width, init.height,
                              init.parent != nullptr ? init.parent->mHandle : nullptr, nullptr, GetModuleHandle(nullptr), nullptr);
 
-    aui::UpdateDarkModeForHWND(window.mHandle);
+    AObject::connect(AApplication::inst().appearance, &window, [&window](AAppearance) {
+        if (auto handle = window.nativeHandle()) {
+            aui::UpdateDarkModeForHWND(handle);
+        }
+    });
 
     mWindowDC = GetDC(window.mHandle);
 

@@ -42,7 +42,7 @@ private:
 
     template<bool italic>
     _<AFont> getEitherWeight() {
-        for (auto& e : {
+        for (auto weight : {
             W400,
             W500,
             W300,
@@ -53,7 +53,7 @@ private:
             W800,
             W900
         }) {
-            if (auto& f = get(NORMAL, italic)) {
+            if (auto& f = get(weight, italic)) {
                 return f;
             }
         }

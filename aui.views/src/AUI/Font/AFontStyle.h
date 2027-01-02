@@ -52,8 +52,9 @@ struct API_AUI_VIEWS AFontStyle {
         const float spaceWidth = float(getSpaceWidth());
         const int lineHeight = int(getLineHeight());
 
-        // Round fractional advances once per glyph. Preserve floor for scrolled legacy text at negative X.
-        const float bias = fontRendering == FontRendering::FRACTIONAL ? 0.5f : 0.f;
+        const bool fractional = fontRendering == FontRendering::FRACTIONAL;
+        // Symbol positions remain integral. Preserve floor for scrolled legacy text at negative X.
+        const float bias = fractional ? 0.5f : 0.f;
         const auto toPixel = [bias](float v) { return int(glm::floor(v + bias)); };
 
         const auto kerningFor = [&](auto i, AChar c) -> float {
@@ -87,7 +88,19 @@ struct API_AUI_VIEWS AFontStyle {
                 pos.y -= ch.horizontal.bearing.y;
                 callback.onSymbolAdded({pos});
                 if ((advance >= 0 && advance <= 99999) /* || gui3d */) {
-                    callback.onGlyph(pos, ch, fe, c);
+                    if (fractional) {
+                        constexpr auto STEPS = AFont::HORIZONTAL_SUBPIXEL_STEPS;
+                        const int subpixelX = int(glm::floor(advance * STEPS + 0.5f));
+                        auto& shifted = font->getCharacterAtPhase(fe, c, subpixelX % STEPS);
+                        if (!shifted.empty()) {
+                            callback.onGlyph(
+                                { subpixelX / STEPS + shifted.horizontal.bearing.x,
+                                  advanceY - shifted.horizontal.bearing.y },
+                                shifted, fe, c);
+                        }
+                    } else {
+                        callback.onGlyph(pos, ch, fe, c);
+                    }
                 }
 
                 advance += kerningFor(i, c) + letterSpacing;

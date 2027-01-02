@@ -21,13 +21,15 @@
 
 
 void ass::legacy::Property<ass::BackgroundCropping>::applyFor(AView* view) {
-    view->getAssHelper()->state.backgroundCropping = mInfo;
+    view->getAssHelper()->background().cropping = mInfo;
 }
 
 namespace ass {
 Modifier operator|(Modifier thiz, BackgroundCropping value) {
     thiz.then([value](AView& view) {
-        view.getAssHelper()->state.backgroundCropping = value;
+        if (auto& helper = view.getAssHelper()) {
+            helper->background().cropping = value;
+        }
     });
     return thiz;
 }

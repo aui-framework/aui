@@ -267,7 +267,7 @@ struct converter<AMap<K, V>> {
             //     continue;
             // }
             auto v = aui::dbus::iter_get<V>(&item);
-            result[k] = v;
+            result.insert_or_assign(std::move(k), std::move(v));
         }
 
         return result;

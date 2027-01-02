@@ -127,6 +127,64 @@ Replace `area->setScrollY(0)` with `scroll->vertical.scrollTo(0)`. Read the curr
 `scroll->vertical.metrics()->position`. A bidirectional range lets AUI release rows that have scrolled away.
 For a feed with stable keys, see [Lists and scrolling](../../ui-lists-and-containers.md).
 
+## Check modifier order
+
+AUI 7 stylesheet properties describe one box. In AUI 8, modifier padding surrounds later operations.
+This also affects existing AUI 8 chains that still compile. Two consecutive paddings add together.
+The first fixed size on an axis constrains subsequent sizes on that axis.
+
+```cpp
+// AUI 7
+label->setCustomStyle({ ass::Padding { 8_dp }, ass::BackgroundSolid { 0x4267e5_rgb } });
+
+// AUI 8
+auto labelWithBackground = aui::Label {
+    .modifier = aui::Modifier {} | aui::Background { 0x4267e5_rgb } | aui::Padding { 8_dp },
+    .text = "Ready",
+};
+```
+
+Place the background and click handler before padding to cover the full box. To keep an outer gap
+outside the hit area, put that padding first. Include `<AUI/Util/Declarative/Modifiers.h>` for
+the built-in operations. Padding takes `{ vertical, horizontal }` for two axes or
+`{ top, right, bottom, left }` for four edges. See
+[Composing modifiers](../../ui-building-overview.md#composing-modifiers).
+
+Use `Stroke { width, color, shape }` to paint an outline over the children. It rounds positive widths
+up to the next whole pixel and uses a one-pixel hairline at zero. At 125% scale, a 1 dp outline
+now occupies two pixels.
+If you implement `IRenderer`, change the last parameter of `roundedRectangleBorder` from `int` to
+`float`. Drawing primitives preserve fractional widths, including the 2.5 px ring of a 2 dp radio button.
+
+If you maintain an AUI 8 preview, replace member calls such as `Modifier {}.size(32_dp).padding(4_dp)`
+with `Modifier {} | Size { 32_dp } | Padding { 4_dp }`. Join two chains with `first | second`.
+A drawing extension can register callbacks with `renderBackground`, `renderBehind` or `renderAbove`.
+The last one runs after the view and its children, in reverse chain order.
+
+Views still accept stylesheets. Code that accessed the protected `AView::mAss` array directly should
+use `styleProperty(slot)`. Use `getCustomAss()` for local rules and `invalidateAssHelper()` to rebuild
+selector matches. The old helper signal `invalidateFullAss` was removed. Check `getAssHelper()`
+before accessing it. Even after `ensureAssUpdated()`, a view with no matching selectors or custom
+rules has no helper. A modifier alone does not allocate one. The helper allocates its
+image state on first use. Access it through `background().source`, `background().cropping` and
+`background().drawable`. The rendering mode is now stored in `imageRendering`.
+
+Scrollbar buttons and handles now get their default size and appearance from the scrollbar.
+Selectors targeting the internal `.scrollbar_left`, `.scrollbar_right`, `.scrollbar_up` and
+`.scrollbar_down` names no longer match. Use `AScrollbar::setAppearance` to control visibility.
+The viewport clips its contents even with an empty global stylesheet.
+
+`ImageFill` defaults to `Sizing::FIT` within the bounds available at its position in the chain.
+Put `Padding` before the image to inset it. Put `Padding` after the image to inset only the content.
+
+Clickable containers with an action now take focus when pressed. A text editor loses focus when
+you activate a button. A passive interaction source without an action stays outside the Tab order.
+Disabling a view also clears its focus. To keep text selectable while preventing edits, use
+`editor->setEditable(false)` or `.readOnly = true` in the Material field. Read-only editors no
+longer request the on-screen keyboard or report edits for rejected input.
+Keep `Horizontal` and `Vertical` if you depend on their default cross-axis stretch.
+When switching to `Row` or `Column`, request a full height or width explicitly where needed.
+
 ## Port project components
 
 Keep standard components until you need different behavior. Copy the relevant implementation from its public
@@ -141,31 +199,46 @@ it needs the view. Move inputs into the new view and capture any state needed la
 #include <AUI/Util/Declarative/Containers.h>
 
 namespace my_org {
+using aui::operator+=;
+
 struct Panel {
     aui::contract::In<aui::Modifier> modifier;
     aui::contract::In<AString> title;
 
     static _<AViewContainer> render(Panel p, aui::Children content = {}) {
-        using aui::operator+=;
         return aui::Vertical { .modifier = std::move(p.modifier) } += {
             aui::Label { .text = std::move(p.title) },
-            aui::makeView(aui::Vertical {}, std::move(content)),
+            std::move(content),
         };
     }
 };
 }   // namespace my_org
 
 _<AView> statusPanel() {
-    using aui::operator+=;
     return my_org::Panel { .title = "Status" } += {
         aui::Label { .text = "Ready" },
     };
 }
 ```
 
-Import `aui::operator+=` at call sites outside the `aui` namespace when the left operand belongs to your project.
+For early AUI 8 components, change a `render` parameter declared as `AVector<_<AView>>` to
+`aui::Children`. This is now a distinct type, so rebuild libraries exposing that signature.
+Place `std::move(content)` next to siblings to insert the children directly. Keep a nested
+`Column` when you want the entire group to occupy a single slot in the parent layout.
+
+When updating an earlier AUI 8 component, keep a named `contract::In<T>` to access its value through
+`operator->`. Reading `value()` or dereferencing a temporary input returns a snapshot by value.
+Keep the animation handle too if you subscribe to `AnimatedState::finished()` or `Animatable::changed()`.
+Both signals require a live owner.
+
+Declare `using aui::operator+=;` once in the component namespace so callers can use `+=` directly.
 For a component backed by an existing view, `aui::withModifier(view, std::move(p.modifier))` binds a constant
 or reactive modifier and preserves the concrete pointer type. See [Building a UI kit](../../ui-building-overview.md).
+
+If you copied the [Material 3 example](../../material-design-3.md) from an earlier AUI 8 revision,
+rename `material::TextField` inputs `.text`, `.onTextChanged` and `.error` to `.value`, `.onValueChange`
+and `.isError`. The built-in `aui::TextField` keeps its existing inputs. You can still pass a string
+to `.label` or use a component such as `material::Text { .text = "Email" }`.
 
 ## Replace view animators
 
@@ -175,15 +248,12 @@ to redraw the fill without rebuilding the layout.
 
 ```cpp
 #include <AUI/Animator/AnimatedState.h>
-#include <AUI/ASS/Property/Clickable.h>
-#include <AUI/ASS/Property/Padding.h>
-#include <AUI/ASS/Property/SolidFill.h>
+#include <AUI/Util/Declarative/Modifiers.h>
 #include <AUI/Util/Declarative/AInteractionSource.h>
 #include <AUI/View/AButton.h>
 
 _<AView> action(std::function<void()> run) {
     using namespace aui;
-    using namespace ass;
     using namespace std::chrono_literals;
     auto input = _new<AInteractionSource>();
     auto color = animateAsState(AUI_REACT(input->pressed() ? 0x94bbff_rgb : 0xe2edff_rgb),
@@ -192,9 +262,9 @@ _<AView> action(std::function<void()> run) {
     surface->setContents(Centered {} += {
         Label { .text = "Run" },
     });
-    return withModifier(surface, Modifier {} | Padding { 12_dp }
+    return withModifier(surface, Modifier {}
         | Clickable { .interactionSource = input, .onClick = std::move(run) }
-        | AUI_REACT(SolidFill { *color, AShapeRoundedRectangle { 8_dp } }));
+        | AUI_REACT(Background { *color, RoundedCornerShape { 8_dp } }) | Padding { 12_dp });
 }
 ```
 

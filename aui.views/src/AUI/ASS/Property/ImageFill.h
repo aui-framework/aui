@@ -13,7 +13,8 @@
 
 #include <variant>
 #include <AUI/ASS/AShape.h>
-#include <AUI/ASS/Property/BackgroundImage.h>   // for Sizing, Repeat, unset_wrap
+#include <AUI/ASS/Property/Sizing.h>
+#include <AUI/Image/IDrawable.h>
 #include <AUI/Util/Declarative/Modifier.h>
 #include <AUI/Common/AOptional.h>
 #include <AUI/Render/IRenderer.h>
@@ -58,7 +59,7 @@ struct ImageFill {
     /**
      * @brief Sizing. See ass::Sizing
      */
-    Sizing sizing = Sizing::FIT_PADDING;
+    Sizing sizing = Sizing::FIT;
 
     /**
      * @brief Scale of the image by x and y axis. Default is `{ 1.0, 1.0 }`.

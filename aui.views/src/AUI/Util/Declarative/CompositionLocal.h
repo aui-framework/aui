@@ -3,6 +3,7 @@
 
 #include <AUI/Util/Declarative/Component.h>
 #include <AUI/Util/ARaiiHelper.h>
+#include "LocalValues.h"
 #include <concepts>
 #include <functional>
 #include <type_traits>
@@ -10,10 +11,11 @@
 
 namespace aui {
 /**
- * @brief A value available while building a subtree on the calling thread.
+ * @brief A scoped value for a view tree or a synchronous builder.
  * @details
  * Declare one shared key per purpose, for example `inline const aui::CompositionLocal<int> localDensity { 1 };`.
- * Each call to `provide` shadows that key until the callback returns or throws.
+ * Use `provide(root, value)` and `bind(view)` for existing views, including children supplied through `+=`.
+ * The callback overload shadows the key until the callback returns or throws.
  * Capture `current()` by value for deferred work. See [ui-custom-views] for a reactive example.
  */
 template <std::copy_constructible T>
@@ -32,6 +34,49 @@ public:
             }
         }
         return mDefault;
+    }
+
+    /**
+     * @brief Read the current tree value during drawing or measurement.
+     * @details The active reactive scope tracks changes to the view's ancestry and providers.
+     * Outside a provider, the current synchronous scope supplies the fallback. Use `bind(view)`
+     * during construction to retain that scope beyond its callback.
+     */
+    [[nodiscard]] T current(AView& view) const {
+        auto& locals = detail::LocalValues::ensure(view);
+        react::DependencyObserverScope::addDependency(locals.changed);
+        if (auto entry = detail::LocalValues::find(view, this)) {
+            return std::any_cast<T>(*entry);
+        }
+        return current();
+    }
+
+    /** Provide a value to an existing subtree, including children attached later. Use a static key. */
+    void provide(AView& root, T value) const {
+        detail::LocalValues::set(root, { this, std::move(value) });
+    }
+
+    /** Follow the nearest provider as the view moves. The construction scope supplies the fallback. */
+    [[nodiscard]] _<AProperty<T>> bind(AView& view) const {
+        auto read = [key = this, &view, fallback = current()] {
+            if (auto entry = detail::LocalValues::find(view, key)) {
+                return std::any_cast<T>(*entry);
+            }
+            return fallback;
+        };
+        auto value = _new<AProperty<T>>(read());
+        auto& locals = detail::LocalValues::ensure(view);
+        // The binding owns its subscription. A view can outlive a modifier that used to read this key.
+        auto refresh = [key = this, read = std::move(read), weak = _weak<AProperty<T>>(value)](const void* changed) {
+            if (changed && changed != key) {
+                return;
+            }
+            if (auto binding = weak.lock()) {
+                *binding = read();
+            }
+        };
+        AObject::connect(locals.changed, value, std::move(refresh));
+        return value;
     }
 
     /** Build the content now, including a bare component returned by the callback. */

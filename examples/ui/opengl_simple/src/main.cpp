@@ -148,9 +148,8 @@ AUI_ENTRY {
         Horizontal { .modifier = Expanding {} } += {
             Vertical {} += {
                 Vertical {
-                    .modifier = Modifier {} | Padding { 16_dp } |
-                                SolidFill { AColor::WHITE.transparentize(0.5f) } |
-                                MinSize { 150_dp, {} },
+                    .modifier = Modifier {} | SolidFill { AColor::WHITE.transparentize(0.5f) } |
+                                MinSize { 150_dp, {} } | Padding { 16_dp },
                 } += {
                     Label { .text = AUI_REACT(fmt::format("FPS: {:.1f}", *state->fps)) },
                 },

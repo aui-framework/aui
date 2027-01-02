@@ -182,4 +182,5 @@ struct Icon {
     }
 };
 /// [Icon_component]
+using Image = Icon;
 }   // namespace aui

@@ -32,12 +32,13 @@ struct TextField {
         auto shape = AShapeRoundedRectangle { layout::CONTROL_RADIUS };
         auto focused = _new<AProperty<bool>>(false);
         AObject::connect(editor->focusState, AUI_SLOT(focused)::setValue);
-        auto style = aui::Modifier {} | Padding { layout::CONTROL_PADDING, layout::FIELD_INSET }
+        auto style = aui::Modifier {}
                      | LayoutSpacing { layout::FIELD_GAP } | MinSize { {}, layout::FIELD_HEIGHT }
                      | SolidFill { AColor::WHITE, shape }
-                     | AUI_REACT(Stroke { layout::OUTLINE, **focused ? colors::FOCUS : colors::OUTLINE, shape });
+                     | AUI_REACT(Stroke { layout::OUTLINE, **focused ? colors::FOCUS : colors::OUTLINE, shape })
+                     | Padding { layout::CONTROL_PADDING, layout::FIELD_INSET };
         auto frame = aui::Horizontal {
-            .modifier = AUI_REACT(style | *modifier),
+            .modifier = AUI_REACT(*modifier | style),
         } += {
             aui::Label {
                 .modifier = typography::text(typography::EMPHASIS, colors::PREFIX),

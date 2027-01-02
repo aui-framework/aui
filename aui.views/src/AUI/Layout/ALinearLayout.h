@@ -18,6 +18,8 @@
 class AView;
 
 namespace aui::detail {
+    enum class LinearAlignment { START, CENTER, END };
+
     template<aui::convertible_to<_<AView>> Storage = _<AView>>
     class LinearLayoutImpl: public ALayout {
     public:

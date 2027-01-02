@@ -266,6 +266,14 @@ public:
         throw;
     }
 
+    /** Keep the old initializer alive until the caller has detached dependencies and reset the cached value. */
+    [[nodiscard]] std::function<T()> exchangeInitializer(std::function<T()> next) {
+        if (std::holds_alternative<EvaluationLoopTrap>(value)) {
+            detail::evaluationLoop();
+        }
+        return std::exchange(initializer, std::move(next));
+    }
+
     void setEvaluationLoopTrap() { value = EvaluationLoopTrap {}; }
 
     const T& get() const { return const_cast<lazy<T>*>(this)->get(); }

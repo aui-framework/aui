@@ -235,7 +235,6 @@ public:
         addAssName(".scroll-area");
         addAssName("AScrollArea");
         mViewport->addAssName(".scroll-viewport");
-        mViewport->setExpanding();
         mViewport->setContents(std::move(content));
         detail::ScrollAreaAccess::attach(*mState, mViewport);
         setLayout(std::make_unique<AStackedLayout>());

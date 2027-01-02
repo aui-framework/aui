@@ -12,6 +12,7 @@
 #include <gtest/gtest.h>
 #include <AUI/View/ATextBase.h>
 #include <AUI/View/AText.h>
+#include <AUI/Image/AImage.h>
 
 namespace {
 
@@ -151,4 +152,29 @@ TEST(ATextBaseTest, IntegerRasterizationModesKeepWholePixelSizes) {
         const auto key = AFont::FontKey::fromPixels(17.5f, mode);
         EXPECT_EQ(key.size64(), 17 * 64);
     }
+}
+
+TEST(ATextBaseTest, FractionalGlyphPlacementUsesDistinctCoverage) {
+    AFontStyle style { .size = 17.f, .fontRendering = FontRendering::FRACTIONAL };
+    const auto entry = style.getFontEntry();
+    const float advance =
+        style.font->getCharacterMetrics(entry, U'W').advance + style.font->getKerning(U'W', U'W', entry.first).x;
+    style.letterSpacing = std::ceil(advance) + 0.25f - advance;
+
+    struct Visitor {
+        AVector<_<AImage>> images;
+        void onSymbolAdded(glm::ivec2) {}
+        void onNextLine() {}
+        void onGlyph(glm::ivec2, AFont::Character& glyph, AFont::FontEntry&, AChar) {
+            images.push_back(glyph.image);
+        }
+    } visitor;
+    int x = 0;
+    int y = 0;
+    constexpr auto TEXT = std::u32string_view(U"WW");
+    style.walkString({}, TEXT, x, y, visitor);
+
+    EXPECT_EQ(x, style.getWidth(TEXT));
+    ASSERT_EQ(visitor.images.size(), 2);
+    EXPECT_FALSE(std::ranges::equal(visitor.images[0]->buffer(), visitor.images[1]->buffer()));
 }

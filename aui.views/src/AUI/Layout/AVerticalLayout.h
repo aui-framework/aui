@@ -40,6 +40,7 @@
 class API_AUI_VIEWS AVerticalLayout : public ALinearLayout<> {
 private:
     int mSpacing = 0;
+    AOptional<aui::detail::LinearAlignment> mAlignment;
 
 public:
     // for template<> logic
@@ -50,6 +51,8 @@ public:
 
     AVerticalLayout(int spacing) : mSpacing(spacing) {
     }
+
+    explicit AVerticalLayout(aui::detail::LinearAlignment alignment) : mAlignment(alignment) {}
 
     void layout(int x, int y, int width, int height) override;
 

@@ -13,6 +13,7 @@
 
 #include <AUI/Util/Declarative/Component.h>
 #include <AUI/Util/Declarative/Concepts.h>
+#include <AUI/ASS/Property/LayoutSpacing.h>
 #include <AUI/Layout/AAdvancedGridLayout.h>
 #include <AUI/View/ALabel.h>
 #include <AUI/Layout/AVerticalLayout.h>
@@ -367,6 +368,76 @@ using WordWrap = LayoutView<AWordWrappingLayout>;
 using CustomLayout = LayoutView<std::nullopt_t>;
 using Centered = Stacked;
 /// [LayoutView_component]
+
+/** Main-axis arrangement for a Row or Column. */
+struct Arrangement {
+    AMetric spacing {};
+
+    /** Place a fixed gap between consecutive children. */
+    [[nodiscard]] static constexpr Arrangement spacedBy(AMetric spacing) noexcept { return { spacing }; }
+};
+
+/** Cross-axis alignment of a Row or Column. */
+namespace Alignment {
+inline constexpr auto Top = detail::LinearAlignment::START;
+inline constexpr auto CenterVertically = detail::LinearAlignment::CENTER;
+inline constexpr auto Bottom = detail::LinearAlignment::END;
+inline constexpr auto Start = detail::LinearAlignment::START;
+inline constexpr auto CenterHorizontally = detail::LinearAlignment::CENTER;
+inline constexpr auto End = detail::LinearAlignment::END;
+}   // namespace Alignment
+
+namespace detail {
+template <class Layout>
+auto linearContainer(contract::In<Modifier> modifier, Arrangement arrangement, LinearAlignment alignment,
+                     Children content) {
+    auto view = makeContainer<Layout>(std::move(content), alignment);
+    auto spacing = Modifier {} | ass::LayoutSpacing { arrangement.spacing };
+    std::move(modifier).bindTo(view, [target = view.get(), spacing = std::move(spacing)](Modifier modifier) {
+        target->setModifier(spacing | std::move(modifier));
+    });
+    return view;
+}
+
+class SpacerView final : public AView {
+public:
+    bool consumesClick(const glm::ivec2&) override { return false; }
+    bool capturesFocus() override { return handlesNonMouseNavigation(); }
+};
+}   // namespace detail
+
+/** Place children horizontally with a main-axis arrangement and vertical alignment. */
+struct Row {
+    contract::In<Modifier> modifier;
+    Arrangement horizontalArrangement;
+    detail::LinearAlignment verticalAlignment = Alignment::Top;
+
+    static _<AViewContainer> render(Row p, Children content = {}) {
+        return detail::linearContainer<AHorizontalLayout>(std::move(p.modifier), p.horizontalArrangement,
+                                                          p.verticalAlignment, std::move(content));
+    }
+};
+
+/** Place children vertically with a main-axis arrangement and horizontal alignment. */
+struct Column {
+    contract::In<Modifier> modifier;
+    Arrangement verticalArrangement;
+    detail::LinearAlignment horizontalAlignment = Alignment::Start;
+
+    static _<AViewContainer> render(Column p, Children content = {}) {
+        return detail::linearContainer<AVerticalLayout>(std::move(p.modifier), p.verticalArrangement,
+                                                        p.horizontalAlignment, std::move(content));
+    }
+};
+
+/** Empty space whose size or layout weight is specified by its modifier. */
+struct Spacer {
+    contract::In<Modifier> modifier;
+
+    static _<AView> render(Spacer p) {
+        return aui::withModifier(_new<detail::SpacerView>(), std::move(p.modifier));
+    }
+};
 
 /** Adapt a list to a single content slot without wrapping an explicit child. */
 inline _<AView> singleContent(Children content) {

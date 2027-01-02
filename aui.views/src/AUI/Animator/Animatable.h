@@ -89,11 +89,15 @@ public:
 
     ~Animatable() override { interrupt(); }
 
-    [[nodiscard]] const T& value() const { return *mValue; }
-    [[nodiscard]] const T& operator*() const { return value(); }
-    [[nodiscard]] const T& targetValue() const { return mTo; }
+    [[nodiscard]] const T& value() const & { return *mValue; }
+    [[nodiscard]] T value() const && { return value(); }
+    [[nodiscard]] const T& operator*() const & { return value(); }
+    [[nodiscard]] T operator*() const && { return value(); }
+    [[nodiscard]] const T& targetValue() const & { return mTo; }
+    [[nodiscard]] T targetValue() const && { return targetValue(); }
     [[nodiscard]] bool isRunning() const noexcept { return mFrame.value != nullptr; }
-    [[nodiscard]] auto& changed() { return mValue.changed; }
+    [[nodiscard]] auto& changed() & { return mValue.changed; }
+    auto& changed() && = delete; // ====================> Keep the Animatable alive.
 
     /** Start without allocating a future when no continuation is needed. */
     template <class Spec = Tween>

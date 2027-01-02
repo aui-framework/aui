@@ -9,6 +9,19 @@ using namespace std::chrono_literals;
 using namespace aui;
 
 namespace {
+template <class T>
+concept CanObserveFinish = requires(T&& state) { std::forward<T>(state).finished(); };
+
+template <class T>
+concept CanObserveChanges = requires(T&& state) { std::forward<T>(state).changed(); };
+
+static_assert(CanObserveFinish<const AnimatedState<float>&> && !CanObserveFinish<AnimatedState<float>>);
+static_assert(CanObserveChanges<Animatable<float>&> && !CanObserveChanges<Animatable<float>>);
+static_assert(std::same_as<decltype(std::declval<const AnimatedState<float>&>().value()), const float&>);
+static_assert(std::same_as<decltype(std::declval<AnimatedState<float>>().value()), float>);
+static_assert(std::same_as<decltype(*std::declval<AnimatedState<float>>()), float>);
+static_assert(std::same_as<decltype(std::declval<const AnimatedState<float>>().targetValue()), float>);
+
 class AnimatedStateTest : public testing::Test {
 protected:
     _<AAnimationClock> clock = _new<AAnimationClock>();
@@ -17,6 +30,16 @@ protected:
     void SetUp() override { clock->setPaused(true); }
 };
 }   // namespace
+
+TEST_F(AnimatedStateTest, TemporaryReturnsSnapshotWithoutMovingFromSharedAnimation) {
+    auto target = _new<AProperty<float>>(2.f);
+    auto state = animateAsState(AUI_REACT(**target), linear, clock);
+    const auto& snapshot = AnimatedState(state).value();
+    *target = 10.f;
+    clock->step(200ms);
+    EXPECT_FLOAT_EQ(snapshot, 2.f);
+    EXPECT_FLOAT_EQ(state.value(), 10.f);
+}
 
 TEST_F(AnimatedStateTest, StartsAtTargetAndCanReverseMidFlight) {
     auto target = _new<AProperty<float>>(2.f);

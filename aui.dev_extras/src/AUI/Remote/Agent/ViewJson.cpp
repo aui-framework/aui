@@ -77,9 +77,10 @@ AString interactiveRole(const _<AView>& view) {
     if (dynamic_cast<ACheckBox*>(view.get())) return "checkbox";
     if (dynamic_cast<ARadioButton*>(view.get())) return "radiobutton";
     if (dynamic_cast<AAbstractTextField*>(view.get())) return "textbox";
-    // AView::capturesFocus is true for any view, labels and spacers included, and says nothing about the input it takes
+    // Clickable modifiers also participate in keyboard navigation. Preserve their more specific role.
+    if (view->hasClickModifier()) return "clickable";
     if (view->handlesNonMouseNavigation()) return "focusable";
-    if (view->hasClickModifier() || view->clicked.hasOutgoingConnections() || view->clickedButton.hasOutgoingConnections()) {
+    if (view->clicked.hasOutgoingConnections() || view->clickedButton.hasOutgoingConnections()) {
         return "clickable";
     }
     return {};

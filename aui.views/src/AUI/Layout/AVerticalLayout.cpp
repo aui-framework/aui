@@ -21,7 +21,7 @@
 using HVLayout = aui::HVLayout<ALayoutDirection::VERTICAL>;
 
 void AVerticalLayout::layout(int x, int y, int width, int height) {
-    HVLayout::layout({ x, y }, { width, height }, mViews, mSpacing);
+    HVLayout::layout({ x, y }, { width, height }, mViews, mSpacing, mAlignment);
 }
 
 glm::ivec2 AVerticalLayout::onIntrinsicMeasure(AConstraints constraints) {

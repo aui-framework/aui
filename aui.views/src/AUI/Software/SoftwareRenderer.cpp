@@ -16,6 +16,7 @@
 #include <range/v3/view.hpp>
 #include <AUI/Traits/callables.h>
 #include "SoftwareRenderer.h"
+#include <AUI/Font/GlyphCoverage.h>
 #include "AUI/Enum/ImageRendering.h"
 #include "AUI/SL/SL.h"
 #include "SoftwareTexture.h"
@@ -117,73 +118,55 @@ private:
     }
 };
 
+namespace {
+// Evaluate the distance at pixel centers so odd diameters and fractional insets stay symmetric.
 struct RoundedRect {
-    int radius;
-    int radius2;
-    glm::ivec2 size;
-    glm::ivec2 halfSize;
-    glm::ivec2 transformedPosition;
-    glm::ivec2 center;
+    glm::vec2 halfSize;
+    float radius;
 
-    RoundedRect(int radius, const glm::ivec2& size, const glm::ivec2& transformedPosition):
-        radius(radius),
-        radius2(radius * radius),
-        size(size),
-        halfSize(size / 2),
-        transformedPosition(transformedPosition),
-        center(transformedPosition + halfSize)
-    {
-
-    }
-
-    template<bool isAntialiasing>
-    int test(const glm::ivec2& absed) const {
-        int radius25 = radius2 * 25; // for antialiasing
-        if (absed.x + radius >= halfSize.x && absed.y + radius >= halfSize.y) {
-            auto circleCoordSpace = halfSize - absed - radius;
-            // chamfer check
-            if (circleCoordSpace.x + circleCoordSpace.y + radius < 0) {
-                // circle check
-                if constexpr (isAntialiasing) {
-                    circleCoordSpace *= 5;
-                    int accumulator = 0;
-                    for (int oY = 0; oY < 5; ++oY) {
-                        for (int oX = 0; oX < 5; ++oX) {
-                            int fX = circleCoordSpace.x + oX;
-                            int fY = circleCoordSpace.y + oY;
-                            if (fX * fX + fY * fY < radius25) {
-                                accumulator += 1;
-                            }
-                        }
-                    }
-                    return accumulator;
-                }
-                else {
-                    return circleCoordSpace.x * circleCoordSpace.x + circleCoordSpace.y * circleCoordSpace.y > radius2;
-                }
-            }
+    float coverage(float x, float y) const {
+        const float dx = x - halfSize.x;
+        const float dy = y - halfSize.y;
+        float distance = std::max(dx, dy);
+        if (dx > -radius && dy > -radius) {
+            const float u = dx + radius;
+            const float v = dy + radius;
+            distance = std::sqrt(u * u + v * v) - radius;
         }
-        return 25;
-    }
-
-    glm::ivec2 abs(const glm::ivec2& pos) {
-        auto absed = pos - center;
-        if (absed.x < 0) {
-            absed.x = -absed.x;
-        }
-        else {
-            absed.x += !(size.x % 2);
-        }
-        if (absed.y < 0) {
-            absed.y = -absed.y;
-        }
-        else {
-            absed.y += !(size.y % 2);
-        }
-        return absed;
+        return std::clamp(0.5f - distance, 0.f, 1.f);
     }
 };
 
+void drawRoundedRect(SoftwareRenderer& renderer, AColor& color, const ABrush& brush,
+                     glm::vec2 origin, glm::vec2 size, float radius, float borderWidth) {
+    if (size.x <= 0 || size.y <= 0) {
+        return;
+    }
+    const auto half = size * 0.5f;
+    const auto center = origin + half;
+    const float limit = std::min(half.x, half.y);
+    const RoundedRect outer { half, std::clamp(radius, 0.f, limit) };
+    const RoundedRect inner { half - borderWidth, std::max(0.f, outer.radius - borderWidth) };
+    const bool hollow = borderWidth > 0 && borderWidth < limit;
+    glm::ivec2 start(glm::floor(origin));
+    glm::ivec2 end(glm::ceil(origin + size));
+    int x, y;
+    BrushHelper draw(&renderer, x, y, end, start);
+    const float opacity = color.a;
+    AUI_DEFER { color.a = opacity; };
+    for (y = start.y; y < end.y; ++y) {
+        const float dy = std::abs(y + 0.5f - center.y);
+        for (x = start.x; x < end.x; ++x) {
+            const float dx = std::abs(x + 0.5f - center.x);
+            const float alpha = outer.coverage(dx, dy) - (hollow ? inner.coverage(dx, dy) : 0.f);
+            if (alpha > 0.f) {
+                color.a = opacity * alpha;
+                std::visit(draw, brush);
+            }
+        }
+    }
+}
+}   // namespace
 
 glm::mat4 SoftwareRenderer::getProjectionMatrix() const {
     return glm::mat4(1.f);
@@ -210,24 +193,7 @@ void SoftwareRenderer::roundedRectangle(const ABrush& brush,
                                         glm::vec2 position,
                                         glm::vec2 size,
                                         float radius) {
-    RoundedRect r(int(radius), glm::ivec2(size), glm::ivec2(mTransform * glm::vec4(position, 1.f, 1.f)));
-    auto end = r.transformedPosition + r.size;
-
-    int x, y;
-
-    auto sw = BrushHelper(this, x, y, end, r.transformedPosition);
-
-    for (y = r.transformedPosition.y; y < end.y; ++y) {
-        for (x = r.transformedPosition.x; x < end.x; ++x) {
-            if (int accumulator = r.test<true>(r.abs({x, y})); accumulator != 0) {
-                float alphaCopy = mColor.a;
-                mColor.a *= accumulator;
-                mColor.a /= 25;
-                std::visit(sw, brush);
-                mColor.a = alphaCopy;
-            }
-        }
-    }
+    drawRoundedRect(*this, mColor, brush, mTransform * glm::vec4(position, 1.f, 1.f), size, radius, 0.f);
 }
 
 void SoftwareRenderer::rectangleBorder(const ABrush& brush,
@@ -244,36 +210,9 @@ void SoftwareRenderer::roundedRectangleBorder(const ABrush& brush,
                                               glm::vec2 position,
                                               glm::vec2 size,
                                               float radius,
-                                              int borderWidth) {
-    auto pos = glm::ivec2(mTransform * glm::vec4(position, 1.f, 1.f));
-    RoundedRect outside(int(radius), glm::ivec2(size), pos);
-    RoundedRect inside(int(radius) - borderWidth, glm::ivec2(size) - glm::ivec2(borderWidth * 2), pos + glm::ivec2(borderWidth));
-    auto end = outside.transformedPosition + outside.size;
-
-    int x, y;
-
-    auto sw = BrushHelper(this, x, y, end, outside.transformedPosition);
-
-    for (y = outside.transformedPosition.y; y < end.y; ++y) {
-        for (x = outside.transformedPosition.x; x < end.x; ++x) {
-            int accumulator = outside.test<true>(outside.abs({ x, y }));
-
-            if (x - outside.transformedPosition.x >= borderWidth &&
-                y - outside.transformedPosition.y >= borderWidth) {
-                if (x < end.x - borderWidth &&
-                    y < end.y - borderWidth) {
-                    accumulator -= inside.test<true>(inside.abs({ x, y }));
-                }
-            }
-
-            if (accumulator != 0) {
-                float alphaCopy = mColor.a;
-                mColor.a *= accumulator;
-                mColor.a /= 25;
-                std::visit(sw, brush);
-                mColor.a = alphaCopy;
-            }
-        }
+                                              float borderWidth) {
+    if (borderWidth > 0.f) {
+        drawRoundedRect(*this, mColor, brush, mTransform * glm::vec4(position, 1.f, 1.f), size, radius, borderWidth);
     }
 }
 
@@ -425,17 +364,22 @@ public:
                 }
                 break;
             case FontRendering::FRACTIONAL:
-            case FontRendering::ANTIALIASING:
+            case FontRendering::ANTIALIASING: {
+                const auto& coverage = aui::detail::glyph::table()[aui::detail::glyph::row(mFontRendering, finalColor)];
                 for (const auto& entry : mCharEntries) {
                     auto transformedPosition = glm::ivec2(mRenderer->getTransform() * glm::vec4(entry.position, 1.f, 1.f));
                     auto size = entry.image->size();
                     for (int y = 0; y < size.y; ++y) {
                         for (int x = 0; x < size.x; ++x) {
-                            mRenderer->putPixel(transformedPosition + glm::ivec2{ x, y }, { finalColor.r, finalColor.g, finalColor.b, finalColor.a * entry.image->get({x, y}).r });
+                            const auto mask = entry.image->buffer().at<std::uint8_t>(y * size.x + x);
+                            auto color = finalColor;
+                            color.a *= coverage[mask] / 255.f;
+                            mRenderer->putPixel(transformedPosition + glm::ivec2{ x, y }, color);
                         }
                     }
                 }
                 break;
+            }
             case FontRendering::NEAREST:
                 break;
         }

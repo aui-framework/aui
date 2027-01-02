@@ -23,11 +23,7 @@ namespace {
 class WatcherView : public ALabel {
 public:
     explicit WatcherView(std::function<size_t()> observe) : mObserve(std::move(observe)) {
-        setCustomStyle({
-          TextColor { AColor::BLACK },
-          Padding { 4_dp, 8_dp },
-          Margin { 0 },
-        });
+        setModifier(Modifier {} | TextColor { AColor::BLACK } | Padding { 4_dp, 8_dp } | Margin { 0 });
     }
     ~WatcherView() override = default;
 
@@ -84,18 +80,11 @@ DevtoolsThreadsTab::DevtoolsThreadsTab(AThreadPool& targetThreadPool) {
 
     auto views = aui::form({
       {
-        Label { .text = "Thread" } AUI_OVERRIDE_STYLE {
-          FontSize { 10_pt },
-          Expanding {},
-        },
-        Label { .text = "Task Count" } AUI_OVERRIDE_STYLE {
-          FontSize { 10_pt },
-          FixedSize { 100_dp, {} },
-        },
+        Label { .modifier = Modifier {} | FontSize { 10_pt } | Expanding {}, .text = "Thread" },
+        Label { .modifier = Modifier {} | FontSize { 10_pt } | FixedSize { 100_dp, {} }, .text = "Task Count" },
       },
-    }) AUI_OVERRIDE_STYLE {
-        LayoutSpacing { 1_px },
-    };
+    });
+    views->setModifier(LayoutSpacing { 1_px });
 
     auto addThread = [&](const _<AAbstractThread>& thread) {
         views->addViews({

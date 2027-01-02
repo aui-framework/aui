@@ -17,33 +17,28 @@
 #include "AUI/Font/IFontView.h"
 #include <AUI/Util/Declarative/Modifier.h>
 
-void ass::legacy::Property<FontRendering>::applyFor(AView* view){
+namespace {
+void applyFontRendering(AView* view, FontRendering value) {
     auto fontView = dynamic_cast<IFontView*>(view);
     if (!fontView) {
         return;
     }
-    fontView->getFontStyle().fontRendering = mInfo;
 #if AUI_PLATFORM_ANDROID || AUI_PLATFORM_IOS || AUI_PLATFORM_EMSCRIPTEN
-    if (fontView->getFontStyle().fontRendering == FontRendering::SUBPIXEL) {
-        fontView->getFontStyle().fontRendering = FontRendering::ANTIALIASING;
+    if (value == FontRendering::SUBPIXEL) {
+        value = FontRendering::ANTIALIASING;
     }
 #endif
+    fontView->getFontStyle().fontRendering = value;
+}
+}   // namespace
+
+void ass::legacy::Property<FontRendering>::applyFor(AView* view) {
+    applyFontRendering(view, mInfo);
 }
 
 namespace ass {
 Modifier operator|(Modifier thiz, FontRendering value) {
-    thiz.then(detail::ModifierFields::FONT_RENDERING, [value](AView& view) {
-        auto fontView = dynamic_cast<IFontView*>(&view);
-        if (!fontView) {
-            return;
-        }
-        fontView->getFontStyle().fontRendering = value;
-#if AUI_PLATFORM_ANDROID || AUI_PLATFORM_IOS || AUI_PLATFORM_EMSCRIPTEN
-        if (fontView->getFontStyle().fontRendering == FontRendering::SUBPIXEL) {
-            fontView->getFontStyle().fontRendering = FontRendering::ANTIALIASING;
-        }
-#endif
-    });
+    thiz.then(detail::ModifierFields::FONT_RENDERING, [value](AView& view) { applyFontRendering(&view, value); });
     return thiz;
 }
 }   // namespace ass

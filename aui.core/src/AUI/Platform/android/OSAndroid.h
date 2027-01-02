@@ -21,7 +21,8 @@ namespace com::github::aui::android {
             (int) keyboardType, (int) keyboardAction, (bool) isPassword, (int) top, (int) bottom))
         AUI_JNI_STATIC_METHOD(void, setMobileScreenOrientation, ((int) orientation))
         AUI_JNI_STATIC_METHOD(void, hideKeyboard, ())
-        AUI_JNI_STATIC_METHOD(void, showMessageBox, ((const AString&) title, (const AString&) message))
+        AUI_JNI_STATIC_METHOD(void, observeAppearance, ())
+        AUI_JNI_STATIC_METHOD(void, showMessageBox, ((const AString&) title, (const AString&) message, (bool) dark))
         AUI_JNI_STATIC_METHOD(void, copyToClipboard, ((const AString&) text))
     };
 }

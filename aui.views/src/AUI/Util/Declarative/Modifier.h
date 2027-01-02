@@ -10,25 +10,28 @@
 #pragma once
 
 #include "ModifierFields.h"
+#include <AUI/ASS/AShape.h>
 #include <concepts>
 #include <optional>
 #include <AUI/Util/AMetric.h>
 #include <functional>
 #include <AUI/Common/SharedPtr.h>
 #include <AUI/Common/APropertyPrecomputed.h>
-#include "AUI/Common/ASmallVector.h"
 #include "AUI/Render/ARenderContext.h"
-#include "AUI/Geometry2D/ARect.h"
 
 #include <utility>
 
 class AView;
+struct ABoxFields;
 
 namespace aui {
+using RoundedCornerShape = ass::AShapeRoundedRectangle;
+
 class Indication;
 namespace detail {
 struct InteractionOptions;
 class InteractionBinding;
+class ModifierBinding;
 }
 }
 
@@ -40,8 +43,16 @@ struct AbsoluteOffset {
     bool operator==(const AbsoluteOffset&) const = default;
 };
 
+/** Positive relative share of the available space along the main axis of a linear layout. */
+struct Weight {
+    float value;
+};
 
 struct Clickable;
+struct Padding;
+struct FixedSize;
+struct MinSize;
+struct MaxSize;
 
 /**
  * @brief An ordered chain of layout properties and drawing callbacks.
@@ -67,7 +78,9 @@ public:
         });
     }
 
-    [[nodiscard]] bool clickable() const noexcept { return mData && mData->clickable; }
+    [[nodiscard]] API_AUI_VIEWS bool clickable() const noexcept;
+    [[nodiscard]] API_AUI_VIEWS float weight() const noexcept;
+    [[nodiscard]] API_AUI_VIEWS std::optional<AbsoluteOffset> absoluteOffset() const noexcept;
 
     /**
      * @brief Render context passed to renderBehind callbacks.
@@ -112,31 +125,17 @@ public:
 
     [[nodiscard]] bool empty() const noexcept { return !mData; }
 
-    Modifier& then(Element element) {
-        writable().elements << std::move(element);
-        return *this;
-    }
-
-    Modifier& then(detail::ModifierFields fields, Element element) {
-        auto& data = writable();
-        data.fields = data.fields | fields;
-        data.elements << std::move(element);
-        return *this;
-    }
+    API_AUI_VIEWS Modifier& then(Element element);
+    API_AUI_VIEWS Modifier& then(detail::ModifierFields fields, Element element);
 
     /** Properties read while drawing automatically request a repaint when they change. */
-    Modifier& renderBehind(RenderCallback callback) {
-        writable().renderBehind << std::move(callback);
-        return *this;
-    }
+    API_AUI_VIEWS Modifier& renderBehind(RenderCallback callback);
+
+    /** Paint above the content and children, unwinding the chain from the inside out. */
+    API_AUI_VIEWS Modifier& renderAbove(RenderCallback callback);
 
     /** Paint the component's background instead of the default stylesheet fill. */
-    Modifier& background(RenderCallback callback) {
-        auto& data = writable();
-        data.hasBackground = true;
-        data.renderBehind << std::move(callback);
-        return *this;
-    }
+    API_AUI_VIEWS Modifier& renderBackground(RenderCallback callback);
 
     /**
      * @brief Evaluate a paint property at draw time. Its dependencies request a repaint only.
@@ -150,11 +149,14 @@ public:
             Paint::IS_BACKGROUND;
         }
     friend Modifier operator|(Modifier prefix, aui::react::Expression<F> paint) {
-        auto& data = prefix.writable();
-        data.hasBackground |= Paint::IS_BACKGROUND;
-        data.renderBehind << [evaluate = std::move(paint.expression)](RenderCtx ctx) {
-            evaluate().draw(ctx);
-        };
+        auto draw = [evaluate = std::move(paint.expression)](RenderCtx ctx) { evaluate().draw(ctx); };
+        if constexpr (requires { requires Paint::DRAW_ABOVE; }) {
+            prefix.renderAbove(std::move(draw));
+        } else if constexpr (Paint::IS_BACKGROUND) {
+            prefix.renderBackground(std::move(draw));
+        } else {
+            prefix.renderBehind(std::move(draw));
+        }
         return prefix;
     }
 
@@ -166,52 +168,33 @@ public:
         }
     friend Modifier operator|(Modifier prefix, aui::react::Expression<F> expression) {
         auto property = _new<APropertyPrecomputed<Property>>(std::move(expression));
-        auto& data = prefix.writable();
-        data.hasReactiveProperties = true;
-        data.elements << ReactiveElement {
-            .fields = [property] { return property->value().modifierFields(); },
-            .apply = [property = std::move(property)](AView& view) { property->value().apply(view); },
-        };
+        if constexpr (requires(const Property& p, Box& box) { resolve(p, box); }) {
+            prefix.appendReactiveLayout([property = std::move(property)](Box& box) {
+                resolve(property->value(), box);
+            });
+        } else {
+            auto fields = [property] { return property->value().modifierFields(); };
+            prefix.appendReactiveElement(
+                std::move(fields),
+                [property = std::move(property)](AView& view) { property->value().apply(view); });
+        }
         return prefix;
     }
 
-    friend Modifier operator|(Modifier modifier, AbsoluteOffset value) {
-        modifier.writable().absoluteOffset = value;
-        return modifier;
-    }
+    friend API_AUI_VIEWS Modifier operator|(Modifier modifier, AbsoluteOffset value);
 
-    [[nodiscard]] bool hasBackground() const noexcept { return mData && mData->hasBackground; }
+    [[nodiscard]] API_AUI_VIEWS bool hasBackground() const noexcept;
 
     template <class T>
         requires std::same_as<T, Modifier>
     friend Modifier operator|(Modifier prefix, T suffix) {
-        if (prefix.empty()) {
-            return suffix;
-        }
-        if (!suffix.empty()) {
-            auto& target = prefix.writable();
-            target.fields = target.fields | suffix.mData->fields;
-            target.hasBackground |= suffix.hasBackground();
-            if (suffix.mData->absoluteOffset) {
-                target.absoluteOffset = suffix.mData->absoluteOffset;
-            }
-            if (suffix.mData->interactions) {
-                prefix.appendInteractions(suffix);
-            }
-            target.hasReactiveProperties |= suffix.mData->hasReactiveProperties;
-            for (const auto& element : suffix.mData->elements) {
-                target.elements << element;
-            }
-            for (const auto& callback : suffix.mData->renderBehind) {
-                target.renderBehind << callback;
-            }
-        }
-        return prefix;
+        return merge(std::move(prefix), std::move(suffix));
     }
 
 private:
     friend class ::AView;
     friend class aui::detail::InteractionBinding;
+    friend class aui::detail::ModifierBinding;
     friend API_AUI_VIEWS Modifier operator|(Modifier modifier, Clickable clickable);
 
     friend struct aui::detail::InteractionOptions;
@@ -220,40 +203,44 @@ private:
     aui::detail::InteractionOptions& writableInteractions();
     API_AUI_VIEWS void appendInteractions(const Modifier& suffix);
 
-    struct ReactiveElement {
-        std::function<detail::ModifierFields()> fields;
-        Element apply;
-        void operator()(AView& view) const {
-            aui::react::DependencyObserverScope isolate(nullptr);
-            apply(view);
-        }
-    };
+    struct Box;
+    struct Data;
+    struct Draw;
+    struct Layout;
+    struct ReactiveElement;
 
-    struct Data {
-        std::optional<AbsoluteOffset> absoluteOffset;
-        detail::ModifierFields fields;
-        bool hasBackground = false;
-        bool clickable = false;
-        bool hasReactiveProperties = false;
-        AArc<aui::detail::InteractionOptions> interactions;
-        ASmallVector<Element, 4> elements;
-        ASmallVector<RenderCallback, 2> renderBehind;
-    };
+    // The callback can resolve a property without needing the definition of Box in this header.
+    using LayoutResolver = std::function<void(Box&)>;
+
+    static API_AUI_VIEWS Modifier merge(Modifier prefix, Modifier suffix);
+    friend API_AUI_VIEWS Modifier operator|(Modifier modifier, Weight weight);
+    static API_AUI_VIEWS void resolve(const Padding& value, Box& box);
+    static API_AUI_VIEWS void resolve(const FixedSize& value, Box& box);
+    static API_AUI_VIEWS void resolve(const MinSize& value, Box& box);
+    static API_AUI_VIEWS void resolve(const MaxSize& value, Box& box);
+    friend API_AUI_VIEWS Modifier operator|(Modifier, Padding);
+    friend API_AUI_VIEWS Modifier operator|(Modifier, FixedSize);
+    friend API_AUI_VIEWS Modifier operator|(Modifier, MinSize);
+    friend API_AUI_VIEWS Modifier operator|(Modifier, MaxSize);
+
+    void appendBox(const Padding& value);
+    void appendBox(const FixedSize& value);
+    void appendBox(const MinSize& value);
+    void appendBox(const MaxSize& value);
+    void addBox(const auto& value);
+
+    API_AUI_VIEWS void appendReactiveLayout(LayoutResolver resolve);
+    API_AUI_VIEWS void appendReactiveElement(std::function<detail::ModifierFields()> fields, Element apply);
+
+    [[nodiscard]] ABoxFields insets(std::size_t depth) const;
+    void applyLayout(AView& view) const;
 
     AArc<Data> mData;
-
-    Data& writable() {
-        if (!mData) {
-            mData = _new<Data>();
-        } else if (mData.use_count() > 1) {
-            mData = _new<Data>(*mData);
-        }
-        return *mData;
-    }
-
-    [[nodiscard]] const Data& data() const {
-        static const Data empty;
-        return mData ? *mData : empty;
-    }
+    Data& writable();
+    [[nodiscard]] const Data& data() const;
 };
 }   // namespace ass
+
+namespace aui {
+using ass::Modifier;
+}   // namespace aui

@@ -30,6 +30,7 @@ namespace ass {
  * ```
  */
 struct Stroke {
+    static constexpr bool DRAW_ABOVE = true;
     static constexpr bool IS_BACKGROUND = false;
     API_AUI_VIEWS void draw(Modifier::RenderCtx ctx) const;
 

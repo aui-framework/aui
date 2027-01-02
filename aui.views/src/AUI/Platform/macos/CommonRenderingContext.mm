@@ -17,6 +17,7 @@
 #include <AUI/Traits/callables.h>
 #include <variant>
 #include "MacosApp.h"
+#include "Appearance.h"
 #import "WindowDelegate.h"
 #import "AUIView.h"
 
@@ -73,6 +74,10 @@ void CommonRenderingContext::init(const Init& init) {
         NSWindow* nsWindow = [[NSWindow alloc] initWithContentRect:windowRect styleMask:windowStyle backing:NSBackingStoreBuffered defer:NO];
         AUI_ASSERT(nsWindow != nullptr);
         window.mHandle = nsWindow;
+        AObject::connect(AApplication::inst().appearance, &window, [&window](AAppearance) {
+            auto native = static_cast<NSWindow*>(window.nativeHandle());
+            native.appearance = appAppearance();
+        });
         window.updateDpi();
         const CGFloat backingScale = [nsWindow backingScaleFactor];
         [nsWindow setContentSize:NSMakeSize(init.width / backingScale, init.height / backingScale)];

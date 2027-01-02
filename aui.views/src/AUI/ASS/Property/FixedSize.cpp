@@ -29,7 +29,7 @@ void FixedSize::apply(AView& view) const {
 }
 
 Modifier operator|(Modifier thiz, FixedSize value) {
-    thiz.then(value.modifierFields(), [value](AView& view) { value.apply(view); });
+    thiz.appendBox(value);
     return thiz;
 }
 }   // namespace ass

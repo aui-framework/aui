@@ -37,22 +37,24 @@ public:
 
 ARulerArea::ARulerArea(const _<AView>& wrappedView) : mWrappedView(wrappedView) {
 
-    auto wrapper = _new<WrapperContainer>(mWrappedView) << ".arulerarea-content" AUI_OVERRIDE_STYLE { Expanding { 2, 2 } };
+    auto wrapper = _new<WrapperContainer>(mWrappedView) << ".arulerarea-content";
+    wrapper->setModifier(AOverflow::HIDDEN);
+    auto grid = aui::makeContainer<AAdvancedGridLayout>(
+        {
+          _new<ALabel>("dp") << ".arulerarea-unit",
+          mHorizontalRuler = _new<ARulerView>(ALayoutDirection::HORIZONTAL),
+          mVerticalRuler = _new<ARulerView>(ALayoutDirection::VERTICAL),
+          std::move(wrapper),
+        },
+        2, 2);
+    grid->setModifier(Expanding { 2, 2 });
 
     setContents(
         Horizontal {} += {
-          (Vertical {} += {
-             aui::makeContainer<AAdvancedGridLayout>(
-                 {
-                   _new<ALabel>("dp") << ".arulerarea-unit",
-                   mHorizontalRuler = _new<ARulerView>(ALayoutDirection::HORIZONTAL),
-                   mVerticalRuler = _new<ARulerView>(ALayoutDirection::VERTICAL),
-                   wrapper AUI_OVERRIDE_STYLE { AOverflow::HIDDEN },
-                 },
-                 2, 2) AUI_OVERRIDE_STYLE { Expanding { 2, 2 } },
-             _new<AScrollbar>(ALayoutDirection::HORIZONTAL),
-
-           }) AUI_OVERRIDE_STYLE { Expanding { 2, 2 } },
+          Vertical { .modifier = Expanding { 2, 2 } } += {
+            std::move(grid),
+            _new<AScrollbar>(ALayoutDirection::HORIZONTAL),
+          },
           _new<AScrollbar>(),
         });
 

@@ -15,6 +15,7 @@
 
 #include <range/v3/view.hpp>
 #include "OpenGLRenderer.h"
+#include <AUI/Font/GlyphCoverage.h>
 #include "IOpenGLObserver.h"
 #include "AUI/Common/AException.h"
 #include "AUI/Common/AOptional.h"
@@ -254,6 +255,10 @@ OpenGLRenderer::OpenGLRenderer() {
     gl::setupDebug();
 #endif
 
+    mGlyphCoverage.tex2D({ AByteBufferView::fromRaw(aui::detail::glyph::table()),
+                           { 256, aui::detail::glyph::ROWS }, APixelFormat::BYTE | APixelFormat::R });
+    mGlyphCoverage.setupLinear();
+    mGlyphCoverage.setupClampToEdge();
     mGradientTexture.bind();
     mGradientTexture.setupLinear();
     mGradientTexture.setupClampToEdge();
@@ -415,7 +420,13 @@ void OpenGLRenderer::roundedRectangleBorder(const ABrush& brush,
                                             glm::vec2 position,
                                             glm::vec2 size,
                                             float radius,
-                                            int borderWidth) {
+                                            float borderWidth) {
+    if (borderWidth <= 0.f || size.x <= 0.f || size.y <= 0.f) {
+        return;
+    }
+    if (2.f * borderWidth >= std::min(size.x, size.y)) {
+        return roundedRectangle(brush, position, size, radius);
+    }
     std::visit(aui::lambda_overloaded{
         UnsupportedBrushHelper<ALinearGradientBrush>(),
         UnsupportedBrushHelper<ATexturedBrush>(),
@@ -428,7 +439,7 @@ void OpenGLRenderer::roundedRectangleBorder(const ABrush& brush,
                            size.y - borderWidth * 2};
 
     gl::Program::currentShader()->set(aui::ShaderUniforms::OUTER_SIZE, 2.f * radius / size);
-    gl::Program::currentShader()->set(aui::ShaderUniforms::INNER_SIZE, 2.f * (radius - borderWidth) / innerSize);
+    gl::Program::currentShader()->set(aui::ShaderUniforms::INNER_SIZE, 2.f * std::max(0.f, radius - borderWidth) / innerSize);
     gl::Program::currentShader()->set(aui::ShaderUniforms::OUTER_TO_INNER, size / innerSize);
     uploadToShaderCommon();
     drawRectImpl(position, size);
@@ -611,6 +622,9 @@ public:
 
         float uvScale = 1.f / float(width);
 
+        if (mFontRendering != FontRendering::SUBPIXEL) {
+            mRenderer->mGlyphCoverage.bind(1);
+        }
         if (mEntryData->isTextureInvalid) {
             mEntryData->texture.tex2D(*img);
             mEntryData->isTextureInvalid = false;
@@ -644,6 +658,9 @@ public:
         } else {
             mRenderer->setBlending(Blending::NORMAL);
             mRenderer->mSymbolShader->use();
+            const auto row = aui::detail::glyph::row(mFontRendering, finalColor);
+            mRenderer->mSymbolShader->set(aui::ShaderUniforms::COVERAGE, 1);
+            mRenderer->mSymbolShader->set(aui::ShaderUniforms::COVERAGE_ROW, (row + 0.5f) / aui::detail::glyph::ROWS);
             mRenderer->mSymbolShader->set(aui::ShaderUniforms::UV_SCALE, uvScale);
             mRenderer->mSymbolShader->set(aui::ShaderUniforms::TRANSFORM, mRenderer->getTransform());
             mRenderer->mSymbolShader->set(aui::ShaderUniforms::COLOR, finalColor);

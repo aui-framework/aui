@@ -27,8 +27,9 @@
 #include <AUI/Render/RenderHints.h>
 #include <AUI/IO/AStringStream.h>
 #include <AUI/Util/kAUI.h>
-#include <AUI/ASS/AStylesheet.h>
+#include <AUI/ASS/AAssHelper.h>
 #include <AUI/Util/Declarative/InteractionBinding.h>
+#include <AUI/Util/Declarative/CompositionLocal.h>
 #include <AUI/Traits/memory.h>
 #include <AUI/Logging/ALogger.h>
 #include <AUI/Traits/callables.h>
@@ -54,191 +55,8 @@ ASurface* AView::getWindow() const {
     return dynamic_cast<ASurface*>(parent);
 }
 
-struct AView::ModifierState final : aui::react::DependencyObserver {
-    using Fields = ass::detail::ModifierFields;
-
-    explicit ModifierState(AView& view) : view(view) {}
-    void invalidate() override { view.redraw(); }
-    AView& view;
-    _<aui::detail::InteractionBinding> interactions;
-    std::unique_ptr<ass::Modifier> pending;
-
-    // Layout and paint have independent lifetimes. Reading a layout value must not subscribe the paint pass.
-    struct Properties final : aui::react::DependencyObserver {
-        explicit Properties(AView& view) : view(view) {}
-        AView& view;
-        Fields fields;
-
-        void invalidate() override {
-            if (!view.mModifierState->pending) {
-                view.setModifier(view.mAppliedModifier);
-            }
-        }
-    };
-    std::unique_ptr<Properties> properties;
-
-    // Most components start with the regular AView defaults. Only retain a snapshot for a non-default value.
-    struct Original {
-        glm::ivec2 fixed {}, minimum {}, maximum { -1, -1 }, expanding {};
-        ABoxFields padding {}, margin {};
-        int layoutSpacing = 0;
-        bool enabled = true;
-        Visibility visibility = Visibility::VISIBLE;
-        aui::float_within_0_1 opacity = 1;
-        float radius = 0;
-        AOverflow overflow = AOverflow::VISIBLE;
-        AOverflowMask mask = AOverflowMask::ROUNDED_RECT;
-        AFloat floating = AFloat::NONE;
-        AColor color;
-        AOptional<ACursor> cursor;
-        AFontStyle font { .font = nullptr };
-    };
-    std::unique_ptr<Original> original;
-
-    static ModifierState& ensure(AView& view) {
-        if (!view.mModifierState) {
-            view.mModifierState = std::make_unique<ModifierState>(view);
-        }
-        return *view.mModifierState;
-    }
-
-    // An element, signal or drawing callback can synchronously replace its own chain.
-    // Finish using its storage before installing the last replacement.
-    static void use(AView& view, auto&& callback) {
-        if (view.mUsingModifier) {
-            callback();
-            return;
-        }
-        view.mUsingModifier = true;
-        AUI_DEFER { view.mUsingModifier = false; };
-        callback();
-        while (view.mModifierState && view.mModifierState->pending) {
-            auto next = std::move(view.mModifierState->pending);
-            view.replaceModifier(std::move(*next));
-        }
-    }
-
-    static void applyRules(AView& view) {
-        for (const auto& rule : view.mAssHelper->mPossiblyApplicableRules) {
-            if (rule.getSelector().isStateApplicable(&view)) {
-                view.applyAssRule(rule);
-            }
-        }
-        view.applyAssRule(view.mCustomStyleRule);
-        if (view.mExplicitMinSize) {
-            view.mMinSize = *view.mExplicitMinSize;
-        }
-    }
-
-    static void updateFields(AView& view, Fields before, Fields after);
-};
-
-void AView::ModifierState::updateFields(AView& view, Fields before, Fields after) {
-    if (before == after) {
-        return;
-    }
-    const auto added = after - before;
-    const auto removed = before - after;
-    auto& state = view.mModifierState;
-    auto previous = state ? std::move(state->original) : nullptr;
-    Original defaults;
-    auto& original = previous ? *previous : defaults;
-    bool keep = bool(previous);
-
-    // Replacing a value in place must not momentarily reset it, especially for observable properties.
-    auto resolve = [&](Fields::Field id, auto& saved, const auto& current) {
-        if (added[id]) {
-            keep |= saved != current;
-            saved = current;
-        }
-        return removed[id] ? saved : current;
-    };
-    using enum Fields::Field;
-    auto dimensions = [&](auto x, auto y, auto& saved, glm::ivec2 current) {
-        return glm::ivec2 { resolve(x, saved.x, current.x), resolve(y, saved.y, current.y) };
-    };
-    const auto fixed = dimensions(FIXED_WIDTH, FIXED_HEIGHT, original.fixed, view.mFixedSize);
-    const auto minimum = dimensions(MIN_WIDTH, MIN_HEIGHT, original.minimum, view.mMinSize);
-    const auto maximum = dimensions(MAX_WIDTH, MAX_HEIGHT, original.maximum, view.mMaxSize);
-    const auto expanding = dimensions(EXPANDING_X, EXPANDING_Y, original.expanding, view.mExpanding);
-    if (fixed != view.mFixedSize) {
-        view.setFixedSize(fixed);
-    }
-    if (minimum != view.mMinSize) {
-        view.setMinSize(minimum);
-    }
-    if (maximum != view.mMaxSize) {
-        view.setMaxSize(maximum);
-    }
-    if (expanding != view.mExpanding) {
-        view.setExpanding(expanding);
-    }
-    auto edges = [&](auto& saved, ABoxFields current, auto left, auto top, auto right, auto bottom) {
-        current.left = resolve(left, saved.left, current.left);
-        current.top = resolve(top, saved.top, current.top);
-        current.right = resolve(right, saved.right, current.right);
-        current.bottom = resolve(bottom, saved.bottom, current.bottom);
-        return current;
-    };
-    const auto padding = edges(original.padding, view.mPadding, PADDING_LEFT, PADDING_TOP, PADDING_RIGHT, PADDING_BOTTOM);
-    const auto margin = edges(original.margin, view.mMargin, MARGIN_LEFT, MARGIN_TOP, MARGIN_RIGHT, MARGIN_BOTTOM);
-    if (padding != view.mPadding) {
-        view.setPadding(padding);
-    }
-    if (margin != view.mMargin) {
-        view.setMargin(margin);
-    }
-
-    auto property = [&](auto id, auto& saved, const auto& current, auto setter) {
-        const auto value = resolve(id, saved, current);
-        if (removed[id]) {
-            (view.*setter)(value);
-        }
-    };
-    property(ENABLED, original.enabled, view.mDirectlyEnabled, &AView::setEnabled);
-    property(VISIBILITY, original.visibility, view.mVisibility, &AView::setVisibility);
-    property(OPACITY, original.opacity, view.mOpacity, &AView::setOpacity);
-    property(BORDER_RADIUS, original.radius, view.mBorderRadius, &AView::setBorderRadius);
-    property(VIEW_OVERFLOW, original.overflow, view.mOverflow, &AView::setOverflow);
-    property(OVERFLOW_MASK, original.mask, view.mOverflowMask, &AView::setOverflowMask);
-    property(FLOATING, original.floating, view.mFloating, &AView::setFloating);
-    property(TEXT_COLOR, original.color, view.mTextColor, &AView::setTextColor);
-    if (added[CURSOR]) {
-        original.cursor = view.mCursor;
-        keep = true;
-    } else if (removed[CURSOR]) {
-        view.setCursor(original.cursor);
-    }
-
-    if (added[LAYOUT_SPACING] || removed[LAYOUT_SPACING]) {
-        if (auto container = dynamic_cast<AViewContainerBase*>(&view)) {
-            if (const auto& layout = container->getLayout()) {
-                const auto spacing = resolve(LAYOUT_SPACING, original.layoutSpacing, layout->getSpacing());
-                if (removed[LAYOUT_SPACING]) {
-                    layout->setSpacing(spacing);
-                }
-            }
-        }
-    }
-
-    if (auto fontView = dynamic_cast<IFontView*>(&view)) {
-        auto& current = fontView->getFontStyle();
-        auto& saved = original.font;
-        current.font = resolve(FONT, saved.font, current.font);
-        current.size = resolve(FONT_SIZE, saved.size, current.size);
-        current.fontRendering = resolve(FONT_RENDERING, saved.fontRendering, current.fontRendering);
-        current.letterSpacing = resolve(LETTER_SPACING, saved.letterSpacing, current.letterSpacing);
-        current.lineSpacing = resolve(LINE_SPACING, saved.lineSpacing, current.lineSpacing);
-        current.align = resolve(TEXT_ALIGN, saved.align, current.align);
-    }
-    if (keep && !after.empty()) {
-        ensure(view).original = previous ? std::move(previous) : std::make_unique<Original>(std::move(defaults));
-    }
-}
-
 AView::AView() {
     AUI_ASSERT_UI_THREAD_ONLY()
-    aui::zero(mAss);
     setSlotsCallsOnlyOnMyThread(true);
 }
 
@@ -252,8 +70,8 @@ void AView::redraw() {
     static constexpr auto EXTRA_OFFSET = 8;
     auto invalidRect =
         ARect<int>::fromTopLeftPositionAndSize(glm::ivec2(-EXTRA_OFFSET), getSize() + glm::ivec2(EXTRA_OFFSET * 2));
-    for (auto s : mAss) {
-        AUI_NULLSAFE(s)->updateInvalidPixelRect(invalidRect);
+    if (auto helper = mAssHelper) {
+        helper->extendDamage(invalidRect);
     }
     markPixelDataInvalid(invalidRect);
     mRedrawRequested = true;
@@ -313,7 +131,7 @@ void AView::drawStencilMask(ARenderContext ctx) {
             break;
 
         case AOverflowMask::BACKGROUND_IMAGE_ALPHA:
-            if (auto s = mAss[int(ass::legacy::PropertySlot::BACKGROUND_IMAGE)]) {
+            if (auto s = styleProperty(ass::legacy::PropertySlot::BACKGROUND_IMAGE)) {
                 s->renderFor(this, ctx);
             }
             break;
@@ -322,7 +140,7 @@ void AView::drawStencilMask(ARenderContext ctx) {
 
 void AView::postRender(ARenderContext ctx) {
     popStencilIfNeeded(ctx);
-
+    mModifier.drawAbove(*this, ctx);
     emit redrawn;
 }
 
@@ -338,141 +156,30 @@ void AView::popStencilIfNeeded(ARenderContext ctx) {
     }
 }
 
+void AView::drawBackground(ARenderContext ctx) {
+    if (auto helper = mAssHelper) {
+        helper->drawBackground(*this, ctx, mModifier.chain().hasBackground());
+    }
+}
+
 void AView::render(ARenderContext ctx) {
-    // draw list
-    for (unsigned i = 0; i <= int(ass::legacy::PropertySlot::SHADOW); ++i) {
-        if (i == int(ass::legacy::PropertySlot::BACKGROUND_EFFECT))
-            continue;
-        if (auto w = mAss[i]) {
-            w->renderFor(this, ctx);
-        }
+    if (auto helper = mAssHelper) {
+        helper->drawBeforeMask(*this, ctx);
     }
-
-    //draw before drawing this element
-    if (mOverflow == AOverflow::HIDDEN_FROM_THIS)
-    {
-        RenderHints::pushMask(ctx.render, [&] {
-            drawStencilMask(ctx);
-        });
+    if (mOverflow == AOverflow::HIDDEN_FROM_THIS) {
+        RenderHints::pushMask(ctx.render, [&] { drawStencilMask(ctx); });
     }
-
-    auto drawLayers = [&] {
-        for (unsigned i = unsigned(ass::legacy::PropertySlot::SHADOW) + 1u; i < unsigned(ass::legacy::PropertySlot::COUNT);
-             ++i) {
-            if (i == int(ass::legacy::PropertySlot::BACKGROUND_EFFECT)) {
-                continue;
-            }
-            if (i == int(ass::legacy::PropertySlot::BACKGROUND_SOLID)) {
-                for (const auto& draw : mAppliedModifier.data().renderBehind) {
-                    draw({ ctx, getSize(), this });
-                }
-                if (mAppliedModifier.hasBackground()) {
-                    continue;
-                }
-            }
-            if (auto w = mAss[i]) {
-                w->renderFor(this, ctx);
-            }
-        }
-        if (mModifierState && mModifierState->interactions) {
-            mModifierState->interactions->draw(ctx.render, getSize());
-        }
-    };
-
-    const auto& data = mAppliedModifier.data();
-    if (data.renderBehind.empty() && !(data.interactions && data.interactions->indication)) {
-        drawLayers();
-    } else {
-        // Both layers contribute to the same set of reads. Finish collecting before replacing the chain.
-        ModifierState::use(*this, [&] {
-            aui::react::DependencyObserverScope paint(mModifierState.get(), [this]() -> auto& {
-                return ModifierState::ensure(*this);
-            });
-            drawLayers();
-        });
+    if (auto helper = mAssHelper) {
+        helper->drawBackdrop(*this, ctx);
     }
-
-    // draw stencil before drawing children elements
+    mModifier.drawBehind(*this, ctx);
     if (mOverflow == AOverflow::HIDDEN) {
         RenderHints::pushMask(ctx.render, [&] { drawStencilMask(ctx); });
     }
-
-    if (auto w = mAss[int(ass::legacy::PropertySlot::BACKGROUND_EFFECT)]) {
-        w->renderFor(this, ctx);
+    if (auto helper = mAssHelper) {
+        helper->drawEffect(*this, ctx);
     }
     mRedrawRequested = false;
-}
-
-static void walkToParentStack(AView* view, aui::invocable<AView*> auto&& callback) {
-    if (view == nullptr) {
-        return;
-    }
-    walkToParentStack(view->getParent(), callback);
-    callback(view);
-}
-
-void AView::invalidateAllStyles() {
-    AUI_ASSERTX(mAssHelper != nullptr, "invalidateAllStyles requires mAssHelper to be initialized");
-
-    auto collectRules = [this](const AStylesheet& sh) {
-        for (const auto& r : sh.getRules()) {
-            if (r.getSelector().isPossiblyApplicable(this)) {
-                mAssHelper->mPossiblyApplicableRules << r;
-                r.getSelector().setupConnections(this, mAssHelper);
-            }
-        }
-    };
-
-    collectRules(AStylesheet::global());
-
-    walkToParentStack(this, [&](AView* v) {
-        if (!v->mExtraStylesheet) {
-            return;
-        }
-        collectRules(*v->mExtraStylesheet);
-    });
-
-    invalidateStateStylesImpl();
-}
-
-void AView::invalidateStateStylesImpl() {
-    if (!mAssHelper)
-        return;
-    const auto layoutRelevantStyle = [&] { return std::tuple(mMargin, mMinSize, mMaxSize); };
-    const auto before = layoutRelevantStyle();
-    mCursor.reset();
-    mOverflow = AOverflow::VISIBLE;
-    mMargin = {};
-    mMinSize = {};
-    mBorderRadius = 0.f;
-    // mForceStencilForBackground = false;
-    mMaxSize = { -1, -1 };
-    mOpacity = 1;
-    mTextColor = AColor::BLACK;
-    aui::zero(mAss);
-    mAssHelper->state.backgroundCropping.size.reset();
-    mAssHelper->state.backgroundCropping.offset.reset();
-    mAssHelper->state.backgroundImage.reset();
-    mAssHelper->state.backgroundUrl.dpiMargin.reset();
-    mAssHelper->state.backgroundUrl.overlayColor.reset();
-    mAssHelper->state.backgroundUrl.rep.reset();
-    mAssHelper->state.backgroundUrl.scale.reset();
-    mAssHelper->state.backgroundUrl.sizing.reset();
-    mAssHelper->state.backgroundUrl.image.reset();
-
-    const auto wasApplyingStyles = std::exchange(mApplyingStyles, true);
-    AUI_DEFER { mApplyingStyles = wasApplyingStyles; };
-
-    ModifierState::applyRules(*this);
-    ModifierState::use(*this, [&] { applyModifierElements(); });
-
-    commitStyle();
-
-    if (before != layoutRelevantStyle()) {
-        mLayoutContributionChanged = true;
-    }
-    requestLayout();
-    redraw();
 }
 
 bool AView::hasFocus() const { return mHasFocus; }
@@ -593,50 +300,6 @@ void AView::getTransform(glm::mat4& transform) const {
 
 void AView::pack() { layout(getPosition(), measure(AConstraints {})); }
 
-void AView::addAssName(const AString& assName) {
-    AUI_ASSERTX(!assName.empty(), "empty ass name");
-    if (mAssNames.contains(assName)) {
-        return;
-    }
-    mAssNames << assName;
-    invalidateAssHelper();
-}
-
-void AView::invalidateAssHelper() {
-    mAssHelper = nullptr;
-    aui::zero(mAss);
-    redraw();
-}
-
-void AView::removeAssName(const AString& assName) {
-    AUI_ASSERTX(!assName.empty(), "empty ass name");
-    mAssNames.removeAll(assName);
-    invalidateAssHelper();
-}
-
-namespace {
-void setupConnectionsCustomStyleRecursive(AView* view, const ass::PropertyListRecursive& propertyList) {
-    for (const auto& d : propertyList.conditionalPropertyLists()) {
-        d.selector.setupConnections(view, view->getAssHelper());
-        setupConnectionsCustomStyleRecursive(view, d.list);
-    }
-}
-}   // namespace
-
-void AView::ensureAssUpdated() {
-    if (mAssHelper == nullptr) {
-        mAssHelper = _new<AAssHelper>();
-
-        setupConnectionsCustomStyleRecursive(this, mCustomStyleRule);
-
-        connect(customCssPropertyChanged, mAssHelper, &AAssHelper::onInvalidateStateAss);
-        connect(mAssHelper->invalidateFullAss, this, [&]() { mAssHelper = nullptr; });
-        connect(mAssHelper->invalidateStateAss, me::invalidateStateStyles);
-
-        invalidateAllStyles();
-    }
-}
-
 void AView::onMouseEnter() {
     if (!mEnabled) {
         return;
@@ -648,6 +311,9 @@ void AView::onMouseEnter() {
 }
 
 void AView::onPointerMove(glm::vec2 pos, const APointerMoveEvent& event) {
+    if (auto binding = mModifier.interactions(); binding && isMouseHover()) {
+        binding->move(pos, getSize());
+    }
     if (mCursor) {
         AUI_NULLSAFE(ASurface::current())->setCursor(mCursor);
     }
@@ -661,9 +327,9 @@ void AView::onMouseLeave() {
 void AView::onPointerPressed(const APointerPressedEvent& event) {
     if (mEnabled && !mPressed.contains(event.pointerIndex)) {
         mPressed << event.pointerIndex;
-        if (event.asButton == AInput::LBUTTON && mModifierState && mModifierState->interactions) {
-            auto binding = mModifierState->interactions;
-            binding->press(event.pointerIndex, event.position);
+        if (auto binding = mModifier.interactions(); binding && event.asButton == AInput::LBUTTON) {
+            binding->press(event.pointerIndex, event.position,
+                mPlacement == PlacementState::PLACED ? AOptional<glm::ivec2>(getSize()) : std::nullopt);
             if (!isPressed(event.pointerIndex)) {
                 return;
             }
@@ -676,9 +342,11 @@ void AView::onPointerPressed(const APointerPressedEvent& event) {
 void AView::onPointerReleased(const APointerReleasedEvent& event) {
     mPressed.removeAll(event.pointerIndex);
     try {
-        if (mModifierState && mModifierState->interactions) {
-            auto binding = mModifierState->interactions;
-            binding->release(event.pointerIndex, event.position, event.triggerClick);
+        auto binding = mModifier.interactions();
+        std::function<void()> action;
+        if (binding) {
+            action = binding->release(event.pointerIndex, event.position,
+                mPlacement == PlacementState::PLACED ? AOptional<glm::ivec2>(getSize()) : std::nullopt, event.triggerClick);
         }
         emit pressedState(false, event.pointerIndex);
         emit released(event.pointerIndex);
@@ -686,7 +354,16 @@ void AView::onPointerReleased(const APointerReleasedEvent& event) {
         if (event.triggerClick) {
             emit clickedButton(event.pointerIndex);
             if (event.asButton == AInput::LBUTTON) {
-                emit clicked();
+                // A release listener can replace the binding before the click reaches the view.
+                auto current = mModifier.interactions();
+                if (current) {
+                    if (current != binding) {
+                        action = {};
+                    }
+                    current->emitPointerClick(*this, std::move(action));
+                } else {
+                    emit clicked();
+                }
             }
             switch (event.pointerIndex.rawValue()) {
                 case AInput::RBUTTON:
@@ -714,19 +391,37 @@ void AView::onPointerDoubleClicked(const APointerPressedEvent& event) { emit dou
 
 void AView::onScroll(const AScrollEvent& event) { emit scrolled(event.delta); }
 
-void AView::onKeyDown(AInput::Key key) { emit keyPressed(key); }
+void AView::onKeyDown(AInput::Key key) {
+    if (auto binding = mModifier.interactions(); binding && mEnabled && hasFocus()) {
+        binding->keyDown(key);
+    }
+    emit keyPressed(key);
+}
 
 void AView::onKeyRepeat(AInput::Key key) {}
 
-void AView::onKeyUp(AInput::Key key) { emit keyReleased(key); }
+void AView::onKeyUp(AInput::Key key) {
+    emit keyReleased(key);
+    if (auto binding = mModifier.interactions(); binding && mEnabled && hasFocus() && binding->keyUp(key)) {
+        click();
+    }
+}
 
 void AView::onFocusAcquired() { mHasFocus.set(this, true); }
 
-void AView::onFocusLost() { mHasFocus.set(this, false); }
+void AView::onFocusLost() {
+    if (auto binding = mModifier.interactions()) {
+        binding->cancelKey();
+    }
+    mHasFocus.set(this, false);
+}
 
 void AView::onCharEntered(AChar c) {}
 
-bool AView::handlesNonMouseNavigation() { return false; }
+bool AView::handlesNonMouseNavigation() {
+    auto binding = mModifier.interactions();
+    return binding && binding->hasAction();
+}
 
 void AView::setEnabled(bool enabled) {
     mDirectlyEnabled = enabled;
@@ -740,16 +435,23 @@ void AView::updateEnableState() {
 
     mEnabled = newEnabled;
     if (!mEnabled) {
+        if (hasFocus()) {
+            if (auto window = getWindow(); window && window->getFocusedView().get() == this) {
+                window->setFocusedView(nullptr);
+            }
+        }
         cancelPointerInput();
-        if (mModifierState && mModifierState->interactions) {
-            auto binding = mModifierState->interactions;
+        if (auto binding = mModifier.interactions()) {
             binding->reset();
         }
     }
+    // Notify observers on both transitions, including the first signal after a disabled interval.
+    if (newEnabled) {
+        setSignalsEnabled(true);
+    }
     emit mEnabledChanged(newEnabled);
-    emit customCssPropertyChanged;
-    setSignalsEnabled(mEnabled);
     emit customCssPropertyChanged();
+    setSignalsEnabled(mEnabled);
     redraw();
 }
 
@@ -815,6 +517,11 @@ void AView::layout(int x, int y, int w, int h) {
 
 void AView::onLayout(glm::ivec2 size) {}
 
+bool AView::hasClickModifierAt(glm::ivec2 position) const {
+    auto binding = mModifier.interactions();
+    return binding && binding->hitsClickable(position, getSize());
+}
+
 bool AView::consumesClick(const glm::ivec2& pos) {
     if (mPlacement != PlacementState::PLACED) {
         return false;
@@ -858,7 +565,10 @@ Visibility AView::getVisibilityRecursive() const {
     return visibility;
 }
 
-void AView::onDpiChanged() { mAssHelper = nullptr; }
+void AView::onDpiChanged() {
+    mStylesResolved = false;
+    mAssHelper = nullptr;
+}
 
 void AView::notifyParentEnabledStateChanged(bool enabled) {
     mParentEnabled = enabled;
@@ -888,26 +598,6 @@ bool AView::transformGestureEventsToDesktop(const glm::ivec2& origin, const AGes
         event);
 }
 
-void AView::applyAssRule(const ass::PropertyList& propertyList) {
-    for (const auto& d : propertyList.declarations()) {
-        auto slot = d->getPropertySlot();
-        if (slot != ass::legacy::PropertySlot::NONE) {
-            mAss[int(slot)] = d->isNone() ? nullptr : d.get();
-        }
-        d->applyFor(this);
-    }
-}
-
-void AView::applyAssRule(const ass::PropertyListRecursive& propertyList) {
-    applyAssRule(static_cast<const ass::PropertyList&>(propertyList));
-
-    for (const auto& d : propertyList.conditionalPropertyLists()) {
-        if (d.selector.isStateApplicable(this)) {
-            applyAssRule(d.list);
-        }
-    }
-}
-
 ALayoutDirection AView::parentLayoutDirection() const noexcept {
     if (mParent == nullptr)
         return ALayoutDirection::NONE;
@@ -916,110 +606,9 @@ ALayoutDirection AView::parentLayoutDirection() const noexcept {
     return mParent->getLayout()->getLayoutDirection();
 }
 
-void AView::setCustomStyle(ass::PropertyListRecursive rule) {
-    AUI_ASSERT_UI_THREAD_ONLY();
-    mCustomStyleRule = std::move(rule);
-    if (mAssHelper == nullptr) {
-        return;
-    }
-    AUI_ASSERTX(mAssHelper != nullptr, "invalidateAllStyles requires mAssHelper to be initialized");
-    invalidateStateStylesImpl();
-}
+void AView::setModifier(ass::Modifier modifier) { mModifier.set(*this, std::move(modifier)); }
 
-void AView::setModifier(ass::Modifier modifier) {
-    if (mAppliedModifier.empty() && modifier.empty()) {
-        return;
-    }
-    if (mUsingModifier) {
-        ModifierState::ensure(*this).pending = std::make_unique<ass::Modifier>(std::move(modifier));
-        return;
-    }
-    ModifierState::use(*this, [&] { replaceModifier(std::move(modifier)); });
-}
-
-void AView::onLayoutAttached() {
-    using Fields = ModifierState::Fields;
-    if (mAppliedModifier.data().fields[Fields::LAYOUT_SPACING]) {
-        // The new layout has its own gap. Capture it before the next style pass reapplies the chain.
-        ModifierState::updateFields(*this, {}, Fields::LAYOUT_SPACING);
-        AView::invalidateAssHelper();
-    }
-}
-
-void AView::applyModifierElements() {
-    for (const auto& apply : mAppliedModifier.data().elements) {
-        apply(*this);
-        if (mModifierState && mModifierState->pending) {
-            break;
-        }
-    }
-}
-
-void AView::replaceModifier(ass::Modifier modifier) {
-    const bool sameChain = mAppliedModifier.mData == modifier.mData;
-    const auto before = mModifierState && mModifierState->properties
-                          ? mModifierState->properties->fields : mAppliedModifier.data().fields;
-    auto after = modifier.data().fields;
-    if (modifier.data().hasReactiveProperties) {
-        auto& properties = ModifierState::ensure(*this).properties;
-        if (!properties) {
-            properties = std::make_unique<ModifierState::Properties>(*this);
-        }
-        using Scope = aui::react::DependencyObserverScope;
-        Scope reads(properties.get(), Scope::Mode::REUSE);
-        for (const auto& element : modifier.data().elements) {
-            if (const auto* reactive = element.target<ass::Modifier::ReactiveElement>()) {
-                after = after | reactive->fields();
-            }
-        }
-        properties->fields = after;
-    } else if (mModifierState) {
-        mModifierState->properties.reset();
-    }
-    if (mAppliedModifier.hasBackground() != modifier.hasBackground() ||
-        mAppliedModifier.clickable() != modifier.clickable()) {
-        if (auto container = dynamic_cast<AViewContainerBase*>(this)) {
-            container->invalidateHitTest();
-        } else if (mParent) {
-            mParent->invalidateHitTest();
-        }
-    }
-    if (!sameChain && mModifierState) {
-        // Disconnect the old paint expression before releasing its captures. Reuse the subscription storage.
-        aui::react::DependencyObserverScope reset(mModifierState.get());
-    }
-    const auto oldOffset = absoluteOffset();
-    mAppliedModifier = std::move(modifier);
-    if (mParent && oldOffset != absoluteOffset()) {
-        mParent->requestLayout();
-    }
-    const auto& data = mAppliedModifier.data();
-    if (data.interactions) {
-        auto& binding = ModifierState::ensure(*this).interactions;
-        if (!binding) {
-            binding = _new<aui::detail::InteractionBinding>();
-        }
-        if (!sameChain) {
-            binding->update(*this, mAppliedModifier);
-        }
-    } else if (mModifierState) {
-        mModifierState->interactions = nullptr;
-    }
-    const auto wasApplyingStyles = std::exchange(mApplyingStyles, true);
-    AUI_DEFER { mApplyingStyles = wasApplyingStyles; };
-    ModifierState::updateFields(*this, before, after);
-    if (mModifierState && data.renderBehind.empty() && !data.interactions &&
-        !mModifierState->properties && !mModifierState->original && !mModifierState->pending) {
-        mModifierState.reset();
-    }
-    if (mAssHelper && !wasApplyingStyles && !(before - after).empty()) {
-        ModifierState::applyRules(*this);
-    }
-    applyModifierElements();
-    // Font properties are committed together, after every modifier has updated the style.
-    commitStyle();
-    redraw();
-}
+void AView::onLayoutAttached() { mModifier.onLayoutAttached(*this); }
 
 bool AView::hasIndirectParent(const _<AView>& v) {
     for (auto p = getParent(); p != nullptr; p = p->getParent()) {
@@ -1032,11 +621,6 @@ bool AView::hasIndirectParent(const _<AView>& v) {
 
 bool AView::wantsTouchscreenKeyboard() { return false; }
 
-void AView::setExtraStylesheet(AStylesheet&& extraStylesheet) {
-    mExtraStylesheet = _new<AStylesheet>(std::move(extraStylesheet));
-    invalidateAssHelper();
-}
-
 void AView::cancelPointerInput() {
     if (isPressed()) {
         onClickPrevented();
@@ -1048,8 +632,7 @@ void AView::cancelPointerInput() {
 
 void AView::onClickPrevented() {
     auto pressed = std::move(mPressed);
-    if (mModifierState && mModifierState->interactions) {
-        auto binding = mModifierState->interactions;
+    if (auto binding = mModifier.interactions()) {
         binding->cancelPresses();
     }
     for (auto v : pressed) {
@@ -1069,6 +652,7 @@ void AView::onViewGraphSubtreeChanged() {
     mParentEnabled = !mParent || mParent->mEnabled;
     updateEnableState();
     invalidateAssHelper();
+    aui::detail::LocalValues::notifyView(*this);
     emit viewGraphSubtreeChanged;
 }
 

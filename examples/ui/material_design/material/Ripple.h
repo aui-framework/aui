@@ -28,7 +28,7 @@ struct Ripple {
         CENTER,
     };
 
-    AColor color = AColor(1.f, 1.f, 1.f, 0.30f);
+    aui::contract::In<AColor> color = AColor(1.f, 1.f, 1.f, 0.30f);
     aui::contract::In<AMetric> radius = 0_dp;
     _<RippleState> state;
     /** Observe another touch target instead of local presses. */

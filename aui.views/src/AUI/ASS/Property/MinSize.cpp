@@ -28,7 +28,7 @@ void MinSize::apply(AView& view) const {
 }
 
 Modifier operator|(Modifier thiz, MinSize value) {
-    thiz.then(value.modifierFields(), [value](AView& view) { value.apply(view); });
+    thiz.appendBox(value);
     return thiz;
 }
 }   // namespace ass

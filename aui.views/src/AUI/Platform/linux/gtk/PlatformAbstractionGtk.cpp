@@ -14,6 +14,7 @@
 #include "RenderingContextGtk.h"
 #include "gtk_functions.h"
 #include <AUI/AppInfo.h>
+#include <AUI/Platform/AApplication.h>
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Platform/ASurface.h>
 #include <AUI/Platform/AStacktrace.h>
@@ -178,6 +179,13 @@ void PlatformAbstractionGtk::init() {
             // single instance is handled by AApplication::requestSingleInstanceLock (which is GApplication itself
             // when the session bus is available); this one must not compete for the same bus name.
             G_APPLICATION_NON_UNIQUE));
+        if (auto settings = gtk_settings_get_default()) {
+            mAppearance = AObject::connect(
+                AApplication::inst().appearance, AObject::GENERIC_OBSERVER, [settings](AAppearance a) {
+                    const gboolean dark = a.colorScheme == AColorScheme::DARK;
+                    g_object_set(settings, "gtk-application-prefer-dark-theme", dark, nullptr);
+                });
+        }
     }
     g_signal_connect(
         mApplication, "activate",

@@ -1,6 +1,8 @@
 uniform {
   vec4 color
   2D albedo
+  2D coverage
+  float coverageRow
 }
 
 inter {
@@ -13,5 +15,7 @@ output {
 
 entry {
     vec4 s = uniform.albedo[inter.uv]
-    output.albedo = uniform.color * vec4(1, 1, 1, s.x)
+    vec2 uv = vec2((s.x * 255.0 + 0.5) / 256.0, uniform.coverageRow)
+    vec4 mask = uniform.coverage[uv]
+    output.albedo = uniform.color * vec4(1, 1, 1, mask.x)
 }

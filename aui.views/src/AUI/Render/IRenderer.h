@@ -326,7 +326,7 @@ public:
                                         glm::vec2 position,
                                         glm::vec2 size,
                                         float radius,
-                                        int borderWidth) = 0;
+                                        float borderWidth) = 0;
 
 
     /**

@@ -28,7 +28,8 @@ for the corresponding Android model.
 
 Create `animateAsState` once when building the component. It starts at the initial target. Read the current value
 through `*state` inside `AUI_REACT`. Copying the handle shares the animation. Dropping the last handle
-stops it and disconnects its subscriptions.
+stops it and disconnects its subscriptions. Reading `value()` or `targetValue()` from a temporary handle
+returns a snapshot. Subscribe to `finished()` on a named handle so the animation stays alive.
 
 | Spec | Behavior | Example |
 | --- | --- | --- |
@@ -117,11 +118,10 @@ changes the fill with a tween and the corner radius with a spring.
 
 ```cpp
 #include <AUI/Animator/Transition.h>
-#include <AUI/ASS/Property/Clickable.h>
-#include <AUI/ASS/Property/SolidFill.h>
+#include <AUI/Util/Declarative/Modifiers.h>
 
 using namespace std::chrono_literals;
-using namespace ass;
+using namespace aui;
 
 auto input = _new<AInteractionSource>();
 auto transition = aui::updateTransition(AUI_REACT(input->pressed()));
@@ -134,7 +134,7 @@ auto radius = transition.animate([](bool pressed) {
 
 auto surface = Modifier {}
     | Clickable { .interactionSource = input }
-    | AUI_REACT(SolidFill { *fill, AShapeRoundedRectangle { *radius } });
+    | AUI_REACT(Background { *fill, RoundedCornerShape { *radius } });
 ```
 
 The transition evaluates the target once and samples one start time for both animations. Each call to
@@ -319,16 +319,16 @@ using namespace std::chrono_literals;
 auto expanded = _new<AProperty<bool>>(false);
 auto width = aui::animateAsState(AUI_REACT(**expanded ? 192_dp : 112_dp), aui::Tween { .duration = 150ms });
 auto title = aui::Label {
-    .modifier = Modifier {} | Padding { 8_dp }
-        | AUI_REACT(FixedSize { *width, 40_dp }) | Margin { 4_dp },
+    .modifier = Modifier {} | AUI_REACT(FixedSize { *width, 40_dp })
+        | Padding { 8_dp } | Margin { 4_dp },
     .text = "Details",
 };
 *expanded = true;
 ```
 
 This form works with `FixedSize`, `MinSize`, `MaxSize`, `Padding`, `Margin`, `Opacity`, `FontSize` and
-`LetterSpacing`. AUI keeps the chain and reevaluates the expression that changed. It reapplies the
-setters in declaration order, so a later property can still override an earlier one. Keep custom
+`LetterSpacing`. AUI keeps the chain and reevaluates the expression that changed. Outer sizes constrain
+inner sizes and padding accumulates. See [Composing modifiers](ui-building-overview.md#composing-modifiers). Keep custom
 `then` callbacks repeatable. When the expression stops setting a side or an axis, each view
 regains its own previous value unless another element in the chain sets it.
 

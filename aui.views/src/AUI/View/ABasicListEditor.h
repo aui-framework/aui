@@ -19,6 +19,7 @@
 #include <AUI/Util/UIBuildingHelpers.h>
 #include <AUI/View/AListView.h>
 #include <AUI/View/AButton.h>
+#include <AUI/ASS/Property/MinSize.h>
 
 
 /**
@@ -66,7 +67,7 @@ public:
             using namespace aui;
             auto c = _new<ABasicListEditor>();
             auto list = _new<AListView>(mModel);
-            list AUI_OVERRIDE_STYLE { ass::MinSize { 200_dp, {} } };
+            list->setModifier(ass::MinSize { 200_dp, 80_dp });
 
             _<AView> modifyButton;
             if (mModifyCallback) {

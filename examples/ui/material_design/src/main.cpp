@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
+#include "Workshop.h"
+#include "PriceSummary.h"
 #include "../material/Button.h"
 #include "../material/Selection.h"
+#include "../material/Text.h"
 #include "../material/TextField.h"
-#include <AUI/ASS/Property/Expanding.h>
-#include <AUI/ASS/Property/LayoutSpacing.h>
 #include <AUI/Platform/AWindow.h>
 #include <AUI/Platform/Entry.h>
+#include <AUI/Util/Declarative/Modifiers.h>
 #include <AUI/View/ADrawableView.h>
-#include <AUI/View/ASpacerExpanding.h>
 #include <AUI/View/AScrollArea.h>
 #if AUI_DEBUG && __has_include(<AUI/Remote/ARemoteDebug.h>)
 #include <AUI/Remote/ARemoteDebug.h>
@@ -15,11 +16,10 @@
 
 namespace {
 using namespace aui;
-using namespace ass;
-using material::textAppearance;
-using material::textStyle;
-namespace color = material::color;
-namespace type = material::typography;
+using material::ColorScheme;
+using material::MaterialTheme;
+using material::Text;
+using material::Typography;
 
 constexpr auto CARD_WIDTH = 388_dp;
 constexpr auto CARD_HEIGHT = 452_dp;
@@ -28,6 +28,22 @@ constexpr auto INSET = 28_dp;
 constexpr auto GAP = 12_dp;
 constexpr int WORKSHOP_PRICE = 24;
 constexpr int KIT_PRICE = 8;
+
+ColorScheme workshopColors() {
+    const auto appearance = *AApplication::inst().appearance;
+    auto colors = material::colorScheme(appearance);
+    // The workshop uses the same custom light surface as its Compose counterpart.
+    if (appearance.colorScheme == AColorScheme::LIGHT) {
+        colors.surface = 0xfffbfe_rgb;
+        colors.surfaceVariant = 0xe6e0e9_rgb;
+    }
+    return colors;
+}
+
+Tween backgroundFade() {
+    using namespace std::chrono_literals;
+    return { .duration = AApplication::inst().appearance->contrast > 0.f ? 0ms : 150ms };
+}
 
 enum class Session {
     MORNING,
@@ -71,8 +87,6 @@ struct State {
         return "Saturday, June 12   •   {}"_format(*session == Session::MORNING ? "10:00 AM" : "2:00 PM");
     }
 
-    AColor statusColor() const { return hasErrors() ? color::ERROR_COLOR : color::ON_SURFACE; }
-
     AString packageName() const { return *kit ? "Workshop + sketch kit" : "Workshop only"; }
     AString price() const { return "${}"_format(WORKSHOP_PRICE + (*kit ? KIT_PRICE : 0)); }
     AString action() const { return confirmed() ? "Edit details" : "Reserve spot"; }
@@ -87,36 +101,40 @@ struct State {
 };
 
 _<AView> detailRow(AUrl icon, contract::In<AString> text) {
-    return Horizontal { .modifier = LayoutSpacing { GAP } } += {
-        Icon { .modifier = FixedSize { 20_dp }, .url = std::move(icon) },
-        Label { .modifier = textStyle(type::BODY_LARGE, color::ON_SURFACE_VARIANT), .text = std::move(text) },
+    return Row {
+        .horizontalArrangement = Arrangement::spacedBy(GAP),
+        .verticalAlignment = Alignment::CenterVertically,
+    } += {
+        Image { .modifier = Modifier {} | Size { 20_dp }, .url = std::move(icon) },
+        Text {
+            .text = std::move(text),
+            .style = &Typography::bodyLarge,
+            .color = &ColorScheme::onSurfaceVariant,
+        },
     };
 }
 
-_<AView> priceSummary(const _<State>& state) {
-    return material::localContentColor.provide(color::ON_PRIMARY_CONTAINER, [&] {
-        const auto price = SolidFill { color::PRIMARY_CONTAINER, AShapeRoundedRectangle { 16_dp } };
-        return Horizontal {
-            .modifier = Modifier {} | Padding { GAP, 18_dp } | Expanding { 1, 0 } | price,
-        } += {
-            Label { .modifier = textAppearance(type::BODY_MEDIUM), .text = AUI_REACT(state->packageName()) },
-            SpacerExpanding {},
-            Label { .modifier = textStyle(type::HEADLINE_SMALL), .text = AUI_REACT(state->price()) },
-        };
-    });
-}
-
 _<AView> poster(const _<State>& state) {
-    return Vertical {
-        .modifier = Modifier {} | FixedSize { POSTER_WIDTH, CARD_HEIGHT } | LayoutSpacing { 8_dp },
+    return Column {
+        .modifier = Modifier {} | Size { POSTER_WIDTH, CARD_HEIGHT },
+        .verticalArrangement = Arrangement::spacedBy(8_dp),
     } += {
-        Icon { .modifier = FixedSize { POSTER_WIDTH, 232_dp }, .url = ":material/lake.svg" },
-        Label { .modifier = textStyle(type::LABEL_LARGE, color::PRIMARY), .text = "Outdoor workshop" },
-        Label { .modifier = textStyle(type::HEADLINE_LARGE), .text = "Lakeside sketching" },
+        Image { .modifier = Modifier {} | Size { POSTER_WIDTH, 232_dp }, .url = ":material/lake.svg" },
+        Text {
+            .text = "Outdoor workshop",
+            .style = &Typography::labelLarge,
+            .color = &ColorScheme::primary,
+        },
+        Text { .text = "Lakeside sketching", .style = &Typography::headlineLarge },
         detailRow(":material/calendar.svg", AUI_REACT(state->schedule())),
         detailRow(":material/pin.svg", "Willow Lake Park"),
-        SpacerExpanding {},
-        priceSummary(state),
+        Spacer { .modifier = Modifier {} | Weight { 1.f } },
+        workshop::PriceSummary {
+            .modifier = Modifier {} | FillMaxWidth {},
+            .caption = AUI_REACT(state->packageName()),
+        } += {
+            Text { .text = AUI_REACT(state->price()) },
+        },
     };
 }
 
@@ -132,9 +150,9 @@ material::RadioButton sessionChoice(const _<State>& state, Session session, AStr
 }
 
 _<AView> sessionOptions(const _<State>& state) {
-    return Vertical {} += {
-        Label { .modifier = textStyle(type::TITLE_MEDIUM), .text = "Session" },
-        Horizontal { .modifier = LayoutSpacing { 20_dp } } += {
+    return Column {} += {
+        Text { .text = "Session", .style = &Typography::titleMedium },
+        Row { .horizontalArrangement = Arrangement::spacedBy(20_dp) } += {
             sessionChoice(state, Session::MORNING, "Morning"),
             sessionChoice(state, Session::AFTERNOON, "Afternoon"),
         },
@@ -150,85 +168,102 @@ _<AView> sessionOptions(const _<State>& state) {
 }
 
 _<AView> actions(const _<State>& state) {
-    return Horizontal { .modifier = Modifier {} | Expanding { 1, 0 } | LayoutSpacing { GAP } } += {
-        SpacerExpanding {},
-        material::Button {
-            .text = "Clear",
-            .style = material::Button::Style::OUTLINED,
-            .onClick = [state] { state->reset(); },
+    return Row {
+        .modifier = Modifier {} | FillMaxWidth {},
+        .horizontalArrangement = Arrangement::spacedBy(GAP),
+    } += {
+        Spacer { .modifier = Modifier {} | Weight { 1.f } },
+        material::OutlinedButton { .onClick = [state] { state->reset(); } } += {
+            Text { .text = "Clear" },
         },
-        material::Button {
-            .text = AUI_REACT(state->action()),
-            .onClick = [state] { state->submitted = !state->confirmed(); },
+        material::Button { .onClick = [state] { state->submitted = !state->confirmed(); } } += {
+            Text { .text = AUI_REACT(state->action()) },
         },
     };
 }
 
 _<AView> form(const _<State>& state) {
-    return Vertical {
-        .modifier = Modifier {} | FixedSize { CARD_WIDTH, CARD_HEIGHT }
-                    | Padding { INSET } | LayoutSpacing { GAP }
-                    | SolidFill { color::SURFACE, AShapeRoundedRectangle { 28_dp } },
+    const auto surface = animateAsState(AUI_REACT(AColor(workshopColors().surface)), backgroundFade);
+    return Column {
+        .modifier = Modifier {} | Size { CARD_WIDTH, CARD_HEIGHT }
+            | AUI_REACT(Background { *surface, RoundedCornerShape { 28_dp } }) | Padding { INSET },
+        .verticalArrangement = Arrangement::spacedBy(GAP),
     } += {
-        Label {
-            .modifier = AUI_REACT(textStyle(type::HEADLINE_SMALL, state->statusColor())),
+        Text {
             .text = AUI_REACT(state->status()),
+            .style = &Typography::headlineSmall,
+            .color = AUI_REACT(state->hasErrors() ? &ColorScheme::error : &ColorScheme::onSurface),
         },
-        SpacerExpanding {},
+        Spacer { .modifier = Modifier {} | Weight { 1.f } },
         material::TextField {
-            .label = "Full name",
-            .text = AUI_REACT(*state->name),
-            .onTextChanged = [state](AString name) {
+            .modifier = Modifier {} | FillMaxWidth {},
+            .label = Text { .text = "Full name" },
+            .value = AUI_REACT(*state->name),
+            .onValueChange = [state](AString name) {
                 state->submitted = false;
                 state->name = std::move(name);
             },
             .inputAction = ATextInputActionIcon::NEXT,
-            .error = AUI_REACT(state->nameError()),
+            .isError = AUI_REACT(state->nameError()),
         },
         material::TextField {
-            .label = "Email address",
-            .text = AUI_REACT(*state->email),
-            .onTextChanged = [state](AString email) {
+            .modifier = Modifier {} | FillMaxWidth {},
+            .label = Text { .text = "Email address" },
+            .value = AUI_REACT(*state->email),
+            .onValueChange = [state](AString email) {
                 state->submitted = false;
                 state->email = std::move(email);
             },
             .inputType = ATextInputType::EMAIL,
             .inputAction = ATextInputActionIcon::DONE,
-            .error = AUI_REACT(state->emailError()),
-            .placeholder = "name@example.com",
+            .isError = AUI_REACT(state->emailError()),
+            .placeholder = Text { .text = "name@example.com" },
         },
-        SpacerExpanding {},
+        Spacer { .modifier = Modifier {} | Weight { 1.f } },
         sessionOptions(state),
-        SpacerExpanding {},
+        Spacer { .modifier = Modifier {} | Weight { 1.f } },
         actions(state),
     };
 }
 
-_<AView> content() {
+}   // namespace
+
+_<AView> workshop::signup(const _<AppearanceSettings>& settings) {
     auto state = _new<State>();
-    return ScrollArea {} += {
-        Centered {} += {
-            Horizontal {
-                .modifier = Modifier {} | Padding { INSET } | LayoutSpacing { INSET },
-            } += {
-                poster(state),
-                form(state),
+    return MaterialTheme { .colorScheme = AUI_REACT(workshopColors()) } += {
+        ScrollArea {} += {
+            Centered {} += {
+                Column {
+                    .modifier = Modifier {} | Padding { INSET },
+                    .verticalArrangement = Arrangement::spacedBy(GAP),
+                } += {
+                    settings ? appearanceControls(settings) : nullptr,
+                    Row { .horizontalArrangement = Arrangement::spacedBy(INSET) } += {
+                        poster(state),
+                        form(state),
+                    },
+                },
             },
         },
     };
 }
-}   // namespace
 
 AUI_ENTRY {
 #if AUI_DEBUG && __has_include(<AUI/Remote/ARemoteDebug.h>)
     auto debug = ARemoteDebug::start(ARemoteDebug::Options::fromEnvironment());
 #endif
+    auto settings = _new<workshop::AppearanceSettings>();
+    AApplication::inst().appearance = AUI_REACT(settings->appearance());
+
     const auto width = POSTER_WIDTH + CARD_WIDTH + INSET * 3.f;
-    const auto height = CARD_HEIGHT + INSET * 2.f;
+    const auto height = CARD_HEIGHT + INSET * 2.f + GAP + material::layout::TOUCH_TARGET;
     auto window = _new<AWindow>("Material 3 • Workshop signup", width, height);
     window->setFocusNextViewOnTab(true);
-    window->setModifier(aui::Modifier {} | ass::Padding { 0_dp } | ass::SolidFill { color::SURFACE_CONTAINER });
-    aui::setContent(*window, content());
+
+    const auto colors = MaterialTheme::colors();
+    const auto background = aui::animateAsState(AUI_REACT(colors->surfaceContainer), backgroundFade);
+    window->setModifier(aui::Modifier {} | aui::Padding { 0_dp } | AUI_REACT(aui::Background { *background }));
+    aui::setContent(*window, workshop::signup(settings));
     window->show();
     return 0;
 }

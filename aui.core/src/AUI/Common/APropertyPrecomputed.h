@@ -41,14 +41,9 @@ Expression<F> makeExpression(F&& f) {
  * @ingroup reactive
  * @details
  * <!-- aui:experimental -->
- * `APropertyPrecomputed<T>` is a readonly property similar to `AProperty<T>`. It holds an instance of `T` as well.
- * Its value is determined by the C++ function specified in its constructor, typically a C++ lambda expression.
- *
- * See [property system](property-system.md) for usage info.
- *
- * `APropertyPrecomputed<T>` is a readonly property similar to `AProperty<T>`. It holds an instance of `T` as well.
- * Its value is determined by a [reactive](aui::react) expression specified in `APropertyPrecomputed<T>`'s
- * constructor, typically a C++ lambda.
+ * A computed property caches the result of a [reactive](aui::react) expression.
+ * Assign a new lambda or `AUI_REACT` expression to change the calculation while keeping subscribers.
+ * The computed value itself is read-only.
  *
  * It's convenient to access values from another properties inside the expression. The properties accessed during
  * invocation of the expression are tracked behind the scenes so they become dependencies of `APropertyPrecomputed`
@@ -60,8 +55,10 @@ Expression<F> makeExpression(F&& f) {
  * `APropertyPrecomputed` value whenever its dependencies change. `APropertyPrecomputed<T>` is somewhat similar to
  * [Qt Bindable Properties](https://doc.qt.io/qt-6/bindableproperties.html).
  *
- * `APropertyPrecomputed` is a readonly property, hence you can't update its value with assignment. You can get its
- * value with `value()` method or implicit conversion `operator T()` as with other properties.
+ * ```cpp
+ * APropertyPrecomputed<int> total = [&] { return *price; };
+ * total = [&] { return *price * *quantity; };
+ * ```
  *
  * ## Global state example
  *
@@ -102,13 +99,8 @@ struct APropertyPrecomputed final : aui::react::DependencyObserver,
     using Underlying = T;
     using Factory = std::function<T()>;
 
-    template <aui::factory<T> Factory>
-    APropertyPrecomputed(Factory&& expression)
-      : mCurrentValue([this, expression = std::forward<Factory>(expression)] {   // NOLINT(*-explicit-constructor)
-          using Scope = aui::react::DependencyObserverScope;
-          Scope scope(this, Scope::Mode::REUSE);
-          return expression();
-      }) {}
+    template <aui::factory<T> F>
+    APropertyPrecomputed(F&& expression) : mCurrentValue(track(std::forward<F>(expression))) {}
 
     template <typename F>
     APropertyPrecomputed(aui::react::Expression<F>&& expression): APropertyPrecomputed(std::forward<F>(expression.expression)) {}
@@ -120,6 +112,24 @@ struct APropertyPrecomputed final : aui::react::DependencyObserver,
 
     APropertyPrecomputed(const APropertyPrecomputed&) = delete;
     APropertyPrecomputed(APropertyPrecomputed&&) noexcept = delete;
+
+    /** Replace the expression outside evaluation and change delivery. An unobserved property stays lazy. */
+    template <aui::factory<T> F>
+    APropertyPrecomputed& operator=(F&& expression) {
+        if (changed.isAtSignalEmissionState()) {
+            throw AEvaluationLoopException();
+        }
+        const auto keepAlive = this->weak_from_this().lock();
+        auto previous = mCurrentValue.exchangeInitializer(track(std::forward<F>(expression)));
+        disconnectDependencies();
+        invalidate();
+        return *this;
+    }
+
+    template <typename F>
+    APropertyPrecomputed& operator=(aui::react::Expression<F>&& expression) {
+        return *this = std::move(expression.expression);
+    }
 
     template <ASignalInvokable SignalInvokable>
     void operator^(SignalInvokable&& t) {
@@ -169,6 +179,15 @@ signals:
     emits<T> changed;
 
 private:
+    template <class F>
+    auto track(F&& expression) {
+        return [this, expression = std::forward<F>(expression)] {
+            using Scope = aui::react::DependencyObserverScope;
+            Scope scope(this, Scope::Mode::REUSE);
+            return expression();
+        };
+    }
+
     aui::lazy<T> mCurrentValue;
 };
 

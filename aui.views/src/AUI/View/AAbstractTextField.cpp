@@ -32,6 +32,20 @@ bool AAbstractTextField::handlesNonMouseNavigation() {
     return true;
 }
 
+void AAbstractTextField::setEditable(bool editable) {
+    if (mIsEditable == editable) {
+        return;
+    }
+    mIsEditable = editable;
+    if (hasFocus() && getWindow()) {
+        if (editable) {
+            updateCursorBlinking();
+        }
+        getWindow()->updateTouchscreenKeyboard();
+    }
+    redraw();
+}
+
 
 AMinMaxAxis AAbstractTextField::onComputeIntrinsicMinMaxAxis(int height) {
     return {
@@ -63,7 +77,18 @@ void AAbstractTextField::render(ARenderContext ctx) {
     drawSelectionBeforeAndAfter(ctx.render, selectionRects, [&] {
         doDrawString(ctx.render);
     });
-    if (!mIsEditable) {
+    if (!mIsEditable || !hasFocus()) {
+        return;
+    }
+    if (mCursorStyle) {
+        if (isCursorBlinkVisible() && !hasSelection() && getContentWidth() > 0 && getContentHeight() > 0) {
+            const auto width = std::clamp(int(mCursorStyle->width), 1, getContentWidth());
+            const auto height = std::min(int(mCursorStyle->lineHeight), getContentHeight());
+            const auto x = std::clamp(getPosByIndex(mCursorIndex).x, 0, getContentWidth() - width);
+            const auto y = (getContentHeight() - height) / 2;
+            ctx.render.rectangle(ASolidBrush { mCursorStyle->color }, { mPadding.left + x, mPadding.top + y },
+                                 { width, height });
+        }
         return;
     }
     drawCursor(ctx.render, { mAbsoluteCursorPos + mPadding.left, lineTop }, lineHeight);
@@ -190,6 +215,9 @@ void AAbstractTextField::invalidateFont() {
 }
 
 void AAbstractTextField::onCharEntered(AChar c) {
+    if (!acceptsEdits()) {
+        return;
+    }
     mCursorIndex = std::min(mCursorIndex, static_cast<unsigned int> (mContents.size()));
     if (c == '\n' || c == '\r')
         return;

@@ -14,7 +14,6 @@
 //
 
 #include "AUI/Enum/AOverflow.h"
-#include "AUI/View/AScrollAreaViewport.h"
 #if AUI_PLATFORM_WIN
 #include <dwmapi.h>
 #endif
@@ -56,13 +55,11 @@ AStylesheet::AStylesheet() {
 
     addRules({
         // COMMON VIEWS ======================================
-        // AView
+        // Plain views have no stylesheet defaults. Only text needs a DPI-dependent font.
         {
-            t<AView>(),
-            TextColor { 0x0_rgb },
-            FontSize {10_pt},
+            t<IFontView>(),
+            FontSize { 10_pt },
             FontRendering::SUBPIXEL,
-            ImageRendering::SMOOTH,
         },
 
         // AWindow
@@ -385,8 +382,11 @@ AStylesheet::AStylesheet() {
             Border { 1_dp, 0x828790_rgb },
             Padding { 2_dp },
             Expanding { 0, 1 },
-            MinSize { 120_dp, 80_dp },
             AOverflow::HIDDEN,
+        },
+        {
+            t<ATreeView>(),
+            MinSize { 120_dp, 80_dp },
         },
         {
             t<ATreeView>() > t<AViewContainer>() > c(".list-item") > t<AAbstractLabel>(),
@@ -521,80 +521,6 @@ AStylesheet::AStylesheet() {
             t<ATabButtonView>::hover(),
             BackgroundSolid {0xffffff_rgb },
         },
-        // scrollbar
-        {
-            t<AScrollAreaViewport>(),
-            AOverflow::HIDDEN,
-            Expanding(),
-        },
-        {
-            t<AScrollbar>(),
-            Margin { 0, 0, 0, 2_px },
-        },
-        {
-            t<AScrollbarHandle>(),
-#if AUI_PLATFORM_IOS || AUI_PLATFORM_ANDROID
-            FixedSize { 6_dp, {} },
-            BorderRadius { 3_dp },
-#else
-            FixedSize {{},{} },
-#endif
-
-            MinSize { 15_dp, 15_dp },
-            BackgroundSolid { 0xcccccc_rgb },
-            Margin {1_px, 1_px },
-        },
-        {
-            t<AScrollbar>::disabled() > t<AScrollbarHandle>(),
-            Visibility::GONE,
-        },
-        {
-            t<AScrollbarButton>(),
-#if AUI_PLATFORM_IOS || AUI_PLATFORM_ANDROID
-            Visibility::GONE,
-#endif
-            FixedSize { 15_dp, 15_dp },
-            BackgroundImage { {}, 0x404040_rgb },
-            Margin {0 },
-        },
-        {
-            t<AScrollbarButton>::disabled(),
-            BackgroundSolid { 0 },
-            BackgroundImage { {}, 0x707070_rgb },
-        },
-        {
-            {t<AScrollbarHandle>::hover(), t<AScrollbarButton>::hover() },
-            BackgroundSolid { 0xc0c0c0_rgb },
-        },
-        {
-            c(".scrollbar_right"),
-            ass::BackgroundImage {
-                    ":uni/svg/sb-right.svg"
-            },
-            ass::FixedSize { 17_dp, 15_dp },
-        },
-        {
-            c(".scrollbar_left"),
-            ass::BackgroundImage {
-                    ":uni/svg/sb-left.svg"
-            },
-            ass::FixedSize { 17_dp, 15_dp },
-        },
-        {
-            c(".scrollbar_up"),
-            ass::BackgroundImage {
-                    ":uni/svg/sb-up.svg"
-            },
-            ass::FixedSize { 15_dp, 17_dp },
-        },
-        {
-            c(".scrollbar_down"),
-            ass::BackgroundImage {
-                    ":uni/svg/sb-down.svg"
-            },
-            ass::FixedSize { 15_dp, 17_dp },
-        },
-
         // menu
         {
             c(".menu-background"),

@@ -14,6 +14,7 @@
 //
 
 #include <AUI/Platform/CommonRenderingContext.h>
+#include <AUI/Platform/AApplication.h>
 #include <AUI/Util/ARandom.h>
 #include "AUI/GL/OpenGLRenderer.h"
 #include "AUI/Util/kAUI.h"
@@ -31,6 +32,10 @@ void CommonRenderingContext::init(const Init& init) {
     emscripten_get_element_css_size("#canvas", &s.x, &s.y);
     aui::emscripten::applySize(&init.window, s);
     init.window.updateDpi();
+    AObject::connect(AApplication::inst().appearance, &init.window, [](AAppearance a) {
+        EM_ASM({ document.documentElement.style.colorScheme = $0 ? "dark" : "light"; },
+               a.colorScheme == AColorScheme::DARK);
+    });
 }
 
 void CommonRenderingContext::destroyNativeWindow(ASurface& window) {

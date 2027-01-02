@@ -15,6 +15,7 @@
 #include "AUI/Platform/AWindow.h"
 #include "AUI/Render/RenderHints.h"
 #include "AUI/View/AView.h"
+#include <AUI/ASS/Property/Overflow.h>
 
 static constexpr auto RENDER_TO_TEXTURE_THRESHOLD_AREA = 128 * 128;
 
@@ -25,6 +26,8 @@ public:
 
 AScrollAreaViewport::AScrollAreaViewport() {
     addAssName("AScrollAreaViewport");
+    setExpanding();
+    setModifier(AOverflow::HIDDEN);
     addView(mInner = _new<Inner>());
 }
 

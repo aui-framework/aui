@@ -20,6 +20,7 @@
 #include "AUI/Logging/ALogger.h"
 #include "glm/gtc/quaternion.hpp"
 #include <AUI/Traits/iterators.h>
+#include <AUI/Util/Declarative/LocalValues.h>
 
 static constexpr auto LOG_TAG = "AViewContainerBase";
 
@@ -131,10 +132,17 @@ AViewContainerBase::AViewContainerBase() {}
 
 AViewContainerBase::~AViewContainerBase() {
     mLayout = nullptr;
+    auto views = std::move(mViews);
     // Teardown must not dispatch input callbacks into a partially destroyed hierarchy.
-    for (const auto& view : mViews) {
+    for (const auto& view : views) {
         if (view->mParent == this) {
             view->mParent = nullptr;
+        }
+    }
+    for (const auto& view : views) {
+        // An unreferenced subtree will detach its own surviving children during destruction.
+        if (view.use_count() > 1 && !view->getParent()) {
+            aui::detail::LocalValues::notify(*view);
         }
     }
     std::unique_lock lock(mViewsSafeIteration, std::try_to_lock);
@@ -224,6 +232,7 @@ void AViewContainerBase::setLayoutImpl(_unique<ALayout> layout, std::unique_lock
 #endif
     for (const auto& v : mViews) {
         releaseView(*v);
+        v->onViewGraphSubtreeChanged();
     }
     mViews.clear();
     mLayout = std::move(layout);
@@ -358,7 +367,8 @@ void AViewContainerBase::onPointerPressed(const APointerPressedEvent& event) {
     if (p && p->enabled()) {
         mPointerEventsMapping.push_back(
             { event.pointerIndex, p, isBlockClicksWhenPressed() && p->isBlockClicksWhenPressed() });
-        if (p->capturesFocus()) {
+        const auto focusPosition = glm::ivec2(event.position - glm::vec2(p->getPosition()));
+        if ((!p->hasClickModifier() || p->hasClickModifierAt(focusPosition)) && p->capturesFocus()) {
             p->focus(false);
             if (p->getParent() != this || !p->enabled()) {
                 return;
@@ -445,7 +455,7 @@ void AViewContainerBase::onScroll(const AScrollEvent& event) {
 
 bool AViewContainerBase::consumesClick(const glm::ivec2& pos) {
     if (hasClickModifier()) {
-        return true;
+        return hasClickModifierAt(pos);
     }
     if (mConsumesClickCache) {
         if (mConsumesClickCache->position == pos) {
@@ -461,8 +471,8 @@ bool AViewContainerBase::consumesClick(const glm::ivec2& pos) {
         };
     };
 
-    if (mAppliedModifier.hasBackground() || mAss[int(ass::legacy::PropertySlot::BACKGROUND_SOLID)] ||
-        mAss[int(ass::legacy::PropertySlot::BACKGROUND_IMAGE)]) {
+    if (mModifier.chain().hasBackground() || styleProperty(ass::legacy::PropertySlot::BACKGROUND_SOLID) ||
+        styleProperty(ass::legacy::PropertySlot::BACKGROUND_IMAGE)) {
         return result = true;
     }
     if (auto p = getViewAt(pos, AViewLookupFlags::ONLY_THAT_CONSUMES_CLICK)) {
@@ -502,7 +512,7 @@ _<AView> AViewContainerBase::getViewAt(glm::ivec2 pos, ABitField<AViewLookupFlag
                 if (!possibleOutput && !flags.test(AViewLookupFlags::ONLY_THAT_CONSUMES_CLICK)) {
                     possibleOutput = view;
                 }
-                if (view->hasClickModifier() || view->consumesClick(targetPos)) {
+                if (view->hasClickModifier() ? view->hasClickModifierAt(targetPos) : view->consumesClick(targetPos)) {
                     return view;
                 }
             }
@@ -574,10 +584,15 @@ void AViewContainerBase::setContents(const _<AViewContainer>& container) {
     setLayoutImpl(std::move(container->mLayout), lock);
     mViews = std::move(container->mViews);
     for (auto& v : mViews) {
-        v->mParent = this;
+        // setLayoutImpl has already attached the children managed by the layout.
+        if (v->mParent != this) {
+            v->mParent = this;
+            v->onViewGraphSubtreeChanged();
+        }
     }
     mCustomStyleRule = std::move(container->mCustomStyleRule);
     mAssNames.insertAll(container->mAssNames);
+    mStylesResolved = false;
     mAssHelper = nullptr;
     invalidateCaches();
 }
@@ -600,7 +615,7 @@ void AViewContainerBase::notifyParentEnabledStateChanged(bool enabled) {
 }
 
 bool AViewContainerBase::capturesFocus() {
-    return false;   // we don't want every single container to catch focus.
+    return hasClickModifier() && handlesNonMouseNavigation();
 }
 
 bool AViewContainerBase::onGesture(const glm::ivec2& origin, const AGestureEvent& event) {
@@ -707,8 +722,10 @@ void AViewContainerBase::setViews(AVector<_<AView>> views) {
         adoptView(view, lock);
         view->mParent = this;
         view->mPlacement = PlacementState::PENDING;
-        if (mLayout)
+        if (mLayout) {
             mLayout->addView(view);
+        }
+        view->onViewGraphSubtreeChanged();
     }
 }
 

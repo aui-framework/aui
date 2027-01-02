@@ -11,6 +11,7 @@
 
 #include <AUI/Platform/AWindowManager.h>
 #include <AUI/Platform/AWindow.h>
+#include <AUI/Platform/AApplication.h>
 #import "AUIView.h"
 #include <cmath>
 #include <string>
@@ -159,6 +160,13 @@ static GLuint defaultFb, colorBuffer = 0;
 {
     if (!animating)
     {
+        if (!AWindow::getWindowManager().getWindows().empty()) {
+            AObject::connect(AApplication::inst().appearance, auiWindow().get(), [](AAppearance a) {
+                view.window.overrideUserInterfaceStyle =
+                    a.colorScheme == AColorScheme::DARK ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight;
+            });
+        }
+
         displayLink = [CADisplayLink displayLinkWithTarget:self selector:@selector(drawView:)];
 
         [displayLink setFrameInterval:1];

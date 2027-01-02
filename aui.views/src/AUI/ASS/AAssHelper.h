@@ -18,16 +18,20 @@
 #include <AUI/Common/AObject.h>
 #include <AUI/Common/ASignal.h>
 #include <AUI/Common/AVector.h>
-#include <optional>
+#include <array>
+#include <memory>
 
 #include "Property/BackgroundCropping.h"
 #include "Property/BackgroundImage.h"
 #include "Rule.h"
 
 class IDrawable;
+namespace ass {
+struct PropertyListRecursive;
+}
 
 /**
- * @brief Remember, ASS is not a butt. ASS is Aui Style Sheets
+ * @brief Cached stylesheet rules and drawing state for a styled view.
  */
 class AAssHelper: public AObject {
     friend class AView;
@@ -36,9 +40,6 @@ private:
     AVector<ass::Rule> mPossiblyApplicableRules;
 
 public:
-    void onInvalidateFullAss() {
-        emit invalidateFullAss();
-    }
     void onInvalidateStateAss() {
         emit invalidateStateAss();
     }
@@ -48,16 +49,45 @@ public:
         return mPossiblyApplicableRules;
     }
 
-    struct State {
-        ass::BackgroundImage backgroundUrl;
-        ass::BackgroundCropping backgroundCropping;
-        AOptional<_<IDrawable>> backgroundImage;
-        ImageRendering imageRendering = ImageRendering::PIXELATED;
-    } state;
+    struct Background {
+        ass::BackgroundImage source;
+        ass::BackgroundCropping cropping;
+        AOptional<_<IDrawable>> drawable;
+    };
+
+    Background& background() {
+        if (!mBackground) {
+            mBackground = std::make_unique<Background>();
+        }
+        return *mBackground;
+    }
+
+    ImageRendering imageRendering = ImageRendering::SMOOTH;
+
+private:
+    // Keep declarations alive if a callback replaces its own style while drawing or applying it.
+    std::shared_ptr<const ass::PropertyListRecursive> mCustom;
+    static _<AAssHelper> resolve(AView& view, const std::shared_ptr<const ass::PropertyListRecursive>& custom);
+    void extendDamage(ARect<int>& rect) const;
+    void drawBeforeMask(AView& view, const ARenderContext& ctx) const;
+    void drawBackdrop(AView& view, const ARenderContext& ctx);
+    void drawBackground(AView& view, const ARenderContext& ctx, bool hasFill) const;
+    void drawEffect(AView& view, const ARenderContext& ctx) const;
+
+    using Slot = ass::legacy::PropertySlot;
+    void draw(AView& view, const ARenderContext& ctx, Slot first, Slot last) const;
+    void applyRules(AView& view);
+    void apply(AView& view, const ass::PropertyList& list);
+    void apply(AView& view, const ass::PropertyListRecursive& list);
+
+    void resetDrawing() {
+        mDrawing.fill(nullptr);
+        mBackground.reset();
+    }
+
+    std::array<ass::legacy::IPropertyBase*, int(ass::legacy::PropertySlot::COUNT)> mDrawing {};
+    std::unique_ptr<Background> mBackground;
+
 signals:
-    emits<> invalidateFullAss;
     emits<> invalidateStateAss;
 };
-
-
-

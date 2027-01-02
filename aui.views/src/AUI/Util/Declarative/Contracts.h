@@ -117,7 +117,7 @@ public:
             mImpl);
     }
 
-    const T& value() const {
+    const T& value() const & {
         return std::visit(
             aui::lambda_overloaded {
               [&](const Devastated&) -> const T& { throw AException("an attempt to dereference a property twice"); },
@@ -126,10 +126,13 @@ public:
             }, mImpl
         );
     }
+    T value() const && { return value(); }
 
-    const T& operator*() const { return value(); }
+    const T& operator*() const & { return value(); }
+    T operator*() const && { return value(); }
 
-    const T* operator->() const { return &value(); }
+    const T* operator->() const & { return &value(); }
+    const T* operator->() const && = delete; // ====================> Save the input or use value().
 
 private:
     std::variant<Devastated, Constant, ReactiveExpression> mImpl;

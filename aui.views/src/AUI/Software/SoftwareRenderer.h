@@ -123,7 +123,7 @@ public:
                                 glm::vec2 position,
                                 glm::vec2 size,
                                 float radius,
-                                int borderWidth) override;
+                                float borderWidth) override;
 
     void boxShadow(glm::vec2 position,
                    glm::vec2 size,

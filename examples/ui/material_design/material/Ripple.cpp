@@ -212,7 +212,7 @@ void RippleIndication::draw(IRenderer& render, glm::vec2 size) const {
         }
     });
     for (const auto& wave : mState->mWaves->value()) {
-        wave->draw(render, size, mRipple.color);
+        wave->draw(render, size, *mRipple.color);
     }
 }
 

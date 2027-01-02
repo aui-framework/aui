@@ -2,6 +2,7 @@
 #pragma once
 
 #include "Interaction.h"
+#include "Text.h"
 #include <AUI/ASS/Property/Margin.h>
 #include <AUI/ASS/Property/Visibility.h>
 #include <AUI/Animator/Transition.h>
@@ -13,30 +14,49 @@
 namespace material {
 namespace detail {
 inline _<AViewContainer> selectionRow(
-    aui::contract::In<aui::Modifier> modifier, AString label, std::function<void()> onClick,
-    aui::Modifier::RenderCallback drawMark) {
+    aui::contract::In<aui::Modifier> modifier, TextSlot label, aui::Children content, std::function<void()> onClick,
+    aui::contract::In<bool> enabled, _<AInteractionSource> source, auto drawMark) {
     using namespace ass;
-    using aui::operator+=;
-    const ControlInteraction interaction;
+    const ControlInteraction interaction { enabled, std::move(source) };
+    auto indicator = aui::makeView(aui::View {});
+    const auto colors = MaterialTheme::colors(*indicator);
     auto mark = aui::Modifier {} | Visibility::UNREACHABLE | FixedSize { layout::STATE_LAYER }
                 | Margin { (layout::TOUCH_TARGET - layout::STATE_LAYER) * 0.5f }
-                | interaction.indication(color::PRIMARY, layout::STATE_LAYER * 0.5f, Ripple::Origin::CENTER);
-    mark.background(std::move(drawMark));
-    return aui::Horizontal { .modifier = interaction.action(std::move(modifier), std::move(onClick)) } += {
-        aui::View { .modifier = std::move(mark) },
-        aui::Label {
-            .modifier = textAppearance(typography::BODY_LARGE) | Visibility::UNREACHABLE,
-            .text = std::move(label),
-        },
-    };
+                | interaction.indication(
+                      AUI_REACT(colors->primary), layout::STATE_LAYER * 0.5f, Ripple::Origin::CENTER);
+    mark.renderBackground([colors, enabled, draw = std::move(drawMark)](auto ctx) { draw(ctx, *colors, *enabled); });
+    auto row = aui::makeView(aui::Horizontal {
+        .modifier = interaction.action(std::move(modifier), std::move(onClick)),
+    });
+    row->addView(aui::withModifier(std::move(indicator), std::move(mark)));
+    if (content.empty()) {
+        if (auto caption = slotView(std::move(label))) {
+            content << std::move(caption);
+        }
+    }
+    if (!content.empty()) {
+        auto caption = aui::makeView(aui::Horizontal { .modifier = Visibility::UNREACHABLE });
+        localTextStyle.provide(*caption, &Typography::bodyLarge);
+        const auto inherited = MaterialTheme::colors(*row);
+        localContentColor.provide(*caption, _new<APropertyPrecomputed<AColor>>(AUI_REACT(
+            *enabled ? inherited.content() : withAlpha(inherited->onSurface, DISABLED_CONTENT_OPACITY))));
+        caption->setViews(std::move(content));
+        row->addView(std::move(caption));
+    }
+    return row;
 }
 
 struct Mark {
     aui::Modifier::RenderCtx ctx;
+    const ColorScheme& colors;
     float progress;
-    const glm::vec2 size = glm::vec2(layout::MARK_SIZE.getValuePx());
-    const glm::vec2 origin = (glm::vec2(ctx.size) - size) * 0.5f;
-    const ASolidBrush ink { glm::mix(glm::vec4(color::ON_SURFACE_VARIANT), glm::vec4(color::PRIMARY), progress) };
+    bool enabled;
+    const glm::vec2 size = glm::vec2(std::round(layout::MARK_SIZE.getValuePx()));
+    const glm::vec2 origin = glm::round((glm::vec2(ctx.size) - size) * 0.5f);
+    const ASolidBrush ink {
+        enabled ? AColor(glm::mix(glm::vec4(colors.onSurfaceVariant), glm::vec4(colors.primary), progress))
+                : withAlpha(colors.onSurface, DISABLED_CONTENT_OPACITY),
+    };
 
     void radio() const {
         ctx.render.roundedRectangleBorder(ink, origin, size, size.x * 0.5f, layout::ACTIVE_OUTLINE);
@@ -59,7 +79,7 @@ struct Mark {
         if (!check || fraction <= 0.f) {
             return;
         }
-        ctx.render.setColor(color::ON_PRIMARY.transparentize(1.f - progress));
+        ctx.render.setColor(withAlpha(enabled ? colors.onPrimary : colors.surface, progress));
         auto draw = [&] { check->draw(ctx.render, { .offset = origin, .size = size }); };
         if (fraction >= 1.f) {
             return draw();
@@ -76,11 +96,13 @@ struct Mark {
 
 struct Checkbox {
     aui::contract::In<aui::Modifier> modifier;
-    AString label;
+    detail::TextSlot label;
     aui::contract::In<bool> checked;
     std::function<void(bool)> onCheckedChange;
+    aui::contract::In<bool> enabled = true;
+    _<AInteractionSource> interactionSource;
 
-    static _<AViewContainer> render(Checkbox p) {
+    static _<AViewContainer> render(Checkbox p, aui::Children content = {}) {
         using namespace std::chrono_literals;
         const auto checked = std::move(p.checked);
         const auto transition = aui::updateTransition(AUI_REACT(*checked));
@@ -97,26 +119,33 @@ struct Checkbox {
             }
         };
         return detail::selectionRow(
-            std::move(p.modifier), std::move(p.label), std::move(toggle),
-            [fill, stroke, check = IDrawable::fromUrl(":material/check.svg")](auto ctx) {
-                detail::Mark { ctx, *fill }.checkbox(check, *stroke);
+            std::move(p.modifier), std::move(p.label), std::move(content), std::move(toggle),
+            std::move(p.enabled), std::move(p.interactionSource),
+            [fill, stroke, check = IDrawable::fromUrl(":material/check.svg")](
+                auto ctx, const ColorScheme& colors, bool enabled) {
+                detail::Mark { ctx, colors, *fill, enabled }.checkbox(check, *stroke);
             });
     }
 };
 
 struct RadioButton {
     aui::contract::In<aui::Modifier> modifier;
-    AString label;
+    detail::TextSlot label;
     aui::contract::In<bool> selected;
     std::function<void()> onClick;
+    aui::contract::In<bool> enabled = true;
+    _<AInteractionSource> interactionSource;
 
-    static _<AViewContainer> render(RadioButton p) {
+    static _<AViewContainer> render(RadioButton p, aui::Children content = {}) {
         using namespace std::chrono_literals;
         const auto selected = std::move(p.selected);
         const auto dot = aui::animateAsState(AUI_REACT(*selected ? 1.f : 0.f), aui::Tween { .duration = 100ms });
         return detail::selectionRow(
-            std::move(p.modifier), std::move(p.label), std::move(p.onClick),
-            [dot](auto ctx) { detail::Mark { ctx, *dot }.radio(); });
+            std::move(p.modifier), std::move(p.label), std::move(content), std::move(p.onClick),
+            std::move(p.enabled), std::move(p.interactionSource),
+            [dot](auto ctx, const ColorScheme& colors, bool enabled) {
+                detail::Mark { ctx, colors, *dot, enabled }.radio();
+            });
     }
 };
 }   // namespace material

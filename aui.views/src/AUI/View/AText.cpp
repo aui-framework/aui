@@ -199,26 +199,25 @@ void AText::setMarkdown(const AString& md, const Flags& flags) {
         auto label = _new<ALabel>(std::exchange(lastWord, {}));
         label->getFontStyle().italic = italic;
         label->getFontStyle().bold = bold;
-        label->setCustomStyle({
-            ass::FontSize { [&] {
-                // TODO: hardcoded: need to provide a way to adjust these
-                switch (headerLevel) {
-                    default:
-                    case 0:
-                        return 10_pt;
-                    case 1:
-                        return 24_pt;
-                    case 2:
-                        return 18_pt;
-                    case 3:
-                        return 16_pt;
-                    case 4:
-                        return 14_pt;
-                    case 5:
-                        return 12_pt;
-                }
-            }() },
-        });
+        const auto fontSize = [&] {
+            // TODO: hardcoded: need to provide a way to adjust these
+            switch (headerLevel) {
+                default:
+                case 0:
+                    return 10_pt;
+                case 1:
+                    return 24_pt;
+                case 2:
+                    return 18_pt;
+                case 3:
+                    return 16_pt;
+                case 4:
+                    return 14_pt;
+                case 5:
+                    return 12_pt;
+            }
+        }();
+        label->setModifier(ass::FontSize { fontSize });
         mViewsContainer->addView(label);
         entries << _new<AViewEntry>(std::move(label));
     };
@@ -244,9 +243,6 @@ void AText::setMarkdown(const AString& md, const Flags& flags) {
                     }
                     doAfterWord = [&] {
                         entries << aui::ptr::fake_shared(&mWhitespaceEntry);
-                        // auto dot = _new<ALabel>("\u00b7") AUI_OVERRIDE_STYLE { ass::Opacity { 0.8f} };
-                        // mViewsContainer->addView(dot);
-                        // entries << _new<AViewEntry>(std::move(dot));
                     };
                     break;
                 case '\n':

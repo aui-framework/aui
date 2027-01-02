@@ -508,7 +508,7 @@ _<AOverlappingSurface> AWindow::createOverlappingSurfaceImpl(const glm::ivec2& p
     class AOverlappingWindow : public AWindow {
     public:
         AOverlappingWindow(AWindow& parent) : AWindow(PopupTag {}, parent) {
-            setCustomStyle({ ass::Padding { 0 } });
+            setModifier(ass::Padding { 0_px });
         }
     };
     auto window = _new<AOverlappingWindow>(*this);

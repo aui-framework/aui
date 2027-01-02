@@ -15,6 +15,7 @@
 
 // Credit: SDL3
 
+#include <AUI/Platform/AApplication.h>
 #include "Theme.h"
 
 #include <dwmapi.h>
@@ -48,7 +49,6 @@ typedef struct {
     WCHAR szCSDVersion[128];
 } NT_OSVERSIONINFOW;
 
-typedef bool (WINAPI *ShouldAppsUseDarkMode_t)(void);
 typedef void (WINAPI *AllowDarkModeForWindow_t)(HWND, bool);
 typedef void (WINAPI *AllowDarkModeForApp_t)(bool);
 typedef void (WINAPI *RefreshImmersiveColorPolicyState_t)(void);
@@ -85,34 +85,32 @@ bool IsWindowsBuildVersionAtLeast(DWORD dwBuildNumber) {
 void UpdateDarkModeForHWND(HWND hwnd) {
     if (!IsWindowsBuildVersionAtLeast(17763)) return;
 
+    HIGHCONTRASTW contrast { sizeof(HIGHCONTRASTW) };
+    const bool highContrast = SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(contrast), &contrast, 0) &&
+                              (contrast.dwFlags & HCF_HIGHCONTRASTON);
+    BOOL value = !highContrast && AApplication::inst().appearance->colorScheme == AColorScheme::DARK;
     HMODULE uxtheme = LoadLibrary(TEXT("uxtheme.dll"));
     if (!uxtheme) return;
 
     RefreshImmersiveColorPolicyState_t RefreshImmersiveColorPolicyStateFunc = (RefreshImmersiveColorPolicyState_t)GetProcAddress(uxtheme, MAKEINTRESOURCEA(104));
-    ShouldAppsUseDarkMode_t ShouldAppsUseDarkModeFunc = (ShouldAppsUseDarkMode_t)GetProcAddress(uxtheme, MAKEINTRESOURCEA(132));
     AllowDarkModeForWindow_t AllowDarkModeForWindowFunc = (AllowDarkModeForWindow_t)GetProcAddress(uxtheme, MAKEINTRESOURCEA(133));
     if (!IsWindowsBuildVersionAtLeast(18362)) {
         AllowDarkModeForApp_t AllowDarkModeForAppFunc = (AllowDarkModeForApp_t)GetProcAddress(uxtheme, MAKEINTRESOURCEA(135));
         if (AllowDarkModeForAppFunc) {
-            AllowDarkModeForAppFunc(true);
+            AllowDarkModeForAppFunc(value);
         }
     } else {
         SetPreferredAppMode_t SetPreferredAppModeFunc = (SetPreferredAppMode_t)GetProcAddress(uxtheme, MAKEINTRESOURCEA(135));
         if (SetPreferredAppModeFunc) {
-            SetPreferredAppModeFunc(UXTHEME_APPMODE_ALLOW_DARK);
+            const auto mode = value ? UXTHEME_APPMODE_FORCE_DARK : UXTHEME_APPMODE_FORCE_LIGHT;
+            SetPreferredAppModeFunc(highContrast ? UXTHEME_APPMODE_DEFAULT : mode);
         }
     }
     if (RefreshImmersiveColorPolicyStateFunc) {
         RefreshImmersiveColorPolicyStateFunc();
     }
     if (AllowDarkModeForWindowFunc) {
-        AllowDarkModeForWindowFunc(hwnd, true);
-    }
-    BOOL value;
-    if (ShouldAppsUseDarkModeFunc) {
-        value = ShouldAppsUseDarkModeFunc() ? TRUE : FALSE;
-    } else {
-        value = TRUE;
+        AllowDarkModeForWindowFunc(hwnd, value);
     }
     FreeLibrary(uxtheme);
     if (!IsWindowsBuildVersionAtLeast(18362)) {

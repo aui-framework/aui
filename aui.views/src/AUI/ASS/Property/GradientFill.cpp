@@ -31,7 +31,7 @@ void GradientFill::draw(Modifier::RenderCtx ctx) const {
 }
 
 Modifier operator|(Modifier thiz, GradientFill value) {
-    thiz.background([value = std::move(value)](Modifier::RenderCtx ctx) {
+    thiz.renderBackground([value = std::move(value)](Modifier::RenderCtx ctx) {
         value.draw(ctx);
     });
     return thiz;

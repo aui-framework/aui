@@ -12,6 +12,7 @@
 #include "InspectorRenderers.h"
 
 #include <AUI/ASS/ASS.h>
+#include <AUI/ASS/Property/SolidFill.h>
 #include <AUI/Common/AColor.h>
 #include <AUI/Util/UIBuildingHelpers.h>
 #include <AUI/View/ALabel.h>
@@ -41,15 +42,14 @@ AString AInspectableValue<AColor>::renderAsString() const {
 }
 
 AArc<AView> AInspectableValue<AColor>::renderAsView() const {
-    return (Horizontal {} += {
-                Stacked {} AUI_OVERRIDE_STYLE {
-                        FixedSize { 12_dp, 12_dp },
-                        BackgroundSolid { value },
-                        Border { 1_px, 0x505050_rgb },
-                        BorderRadius { 2_dp },
-                    },
-                _new<ALabel>(value.toString()),
-            }) AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } };
+    return Horizontal { .modifier = LayoutSpacing { 4_dp } } += {
+        Stacked {
+            .modifier = Modifier {} | FixedSize { 12_dp, 12_dp }
+                      | SolidFill { .color = value, .shape = RoundedCornerShape { 2_dp } }
+                      | BorderRadius { 2_dp } | Border { 1_px, 0x505050_rgb },
+        },
+        _new<ALabel>(value.toString()),
+    };
 }
 
 // ─── aui::inspector free functions ───────────────────────────────────────────
@@ -59,13 +59,13 @@ _<AView> aui::inspector::render(const AInspectable& value) {
 }
 
 _<AView> aui::inspector::render(const IInspectable::DebugInspectorInfo& info) {
-    auto rows = Vertical {} AUI_OVERRIDE_STYLE { LayoutSpacing { 2_dp } };
+    auto rows = makeView(Vertical { .modifier = LayoutSpacing { 2_dp } });
     for (const auto& [name, value] : info) {
         rows->addView(
-            (Horizontal {} += {
-                 _new<ALabel>(name + ":") AUI_OVERRIDE_STYLE { Opacity { 0.7f } },
-                 aui::inspector::render(value),
-             }) AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } });
+            Horizontal { .modifier = LayoutSpacing { 4_dp } } += {
+                Label { .modifier = Opacity { 0.7f }, .text = name + ":" },
+                aui::inspector::render(value),
+            });
     }
     return rows;
 }

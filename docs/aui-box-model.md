@@ -29,21 +29,26 @@ elements to create a visual container, defining the outer appearance of each AVi
   margin has no effect) and [AAbsoluteLayout] (positioning and sizing is defined manually). As an AUI user, you
   wouldn't need to bother about that unless you are implementing custom layout manager.
 
+In an ordered modifier chain, padding surrounds the following operations. For example,
+`Modifier {} | Padding { 8_dp } | Size { 40_dp }` yields a 56 dp box, while
+`Modifier {} | Size { 40_dp } | Padding { 8_dp }` leaves 24 dp for content.
+See [Composing modifiers](ui-building-overview.md#composing-modifiers).
+
 ## Set the label's box
 
 Use padding to separate the text from the border. The margin adds space around the whole label.
 
 ```cpp
 #include <AUI/ASS/ASS.h>
-#include <AUI/ASS/Property/SolidFill.h>
+#include <AUI/Util/Declarative/Modifiers.h>
 #include <AUI/View/ALabel.h>
 
 _<AView> statusBadge() {
     using namespace aui;
     using namespace ass;
     return Label {
-        .modifier = Modifier {} | Padding { 8_dp } | Border { 1_dp, 0x426553_rgb } |
-                    SolidFill { 0xc3ebd7_rgb } | Margin { 4_dp },
+        .modifier = Modifier {} | Background { 0xc3ebd7_rgb } | Stroke { 1_dp, 0x426553_rgb }
+            | Padding { 8_dp } | Margin { 4_dp },
         .text = "Ready",
     };
 }

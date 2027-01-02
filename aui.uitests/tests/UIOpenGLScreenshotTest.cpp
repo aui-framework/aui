@@ -12,10 +12,15 @@
 #include <gmock/gmock.h>
 #include "AUI/UITest.h"
 #include <AUI/ASS/Property/SolidFill.h>
+#include <AUI/ASS/Property/FontRendering.h>
+#include <AUI/ASS/Property/FontSize.h>
+#include <AUI/ASS/Property/TextColor.h>
+#include <AUI/View/ALabel.h>
 #include "AUI/GL/OpenGLRenderer.h"
 #include "AUI/Image/AImage.h"
 #include "AUI/Platform/OpenGLRenderingContext.h"
 #include "AUI/Util/UIBuildingHelpers.h"
+#include <AUI/Util/Declarative/Modifiers.h>
 
 using namespace ass;
 using namespace aui;
@@ -88,6 +93,30 @@ protected:
     _<AWindow> mWindow;
     AOptional<ARenderingContextOptions> mPreviousOptions;
 };
+
+TEST_F(UIOpenGLScreenshotTest, FractionalTextAdjustsEdgeCoverageWhenTheInkChanges) {
+    auto label = makeView(Label { .text = "Compose" });
+    mWindow->setContents(Centered {} += { label, });
+    const auto sample = [&](AColor foreground, AColor background) {
+        label->setModifier(Modifier {} | aui::Background { background } | FontSize { 22_px } | FontRendering::FRACTIONAL
+                           | TextColor { foreground });
+        mWindow->redraw();
+        const auto image = mWindow->getRenderingContext()->makeScreenshot();
+        const auto origin = label->getPositionInWindow();
+        unsigned sum = 0;
+        for (int y = 0; y < label->getHeight(); ++y) {
+            for (int x = 0; x < label->getWidth(); ++x) {
+                const auto red = pixelAt(image, origin + glm::ivec2(x, y)).r;
+                sum += foreground == AColor::WHITE ? red : 255 - red;
+            }
+        }
+        return sum;
+    };
+    const auto dark = sample(AColor::BLACK, AColor::WHITE);
+    const auto light = sample(AColor::WHITE, AColor::BLACK);
+    EXPECT_GT(dark, 0u);
+    EXPECT_GT(light, dark);
+}
 
 TEST_F(UIOpenGLScreenshotTest, TranslucentRoundedFillKeepsLowAlphaInsideItsShape) {
     auto view = _new<AView>();

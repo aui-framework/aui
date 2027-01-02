@@ -19,6 +19,8 @@ namespace aui::ShaderUniforms {
     gl::Program::Uniform TRANSFORM("SL_uniform_transform");
     gl::Program::Uniform SL_UNIFORM_TRANSFORM("SL_uniform_transform");
     gl::Program::Uniform UV_SCALE("SL_uniform_uvScale");
+    gl::Program::Uniform COVERAGE("SL_uniform_coverage");
+    gl::Program::Uniform COVERAGE_ROW("SL_uniform_coverageRow");
     gl::Program::Uniform SL_UNIFORM_SIGMA("SL_uniform_sigma");
     gl::Program::Uniform SL_UNIFORM_LOWER("SL_uniform_lower");
     gl::Program::Uniform SL_UNIFORM_UPPER("SL_uniform_upper");

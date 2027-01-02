@@ -30,7 +30,7 @@ void Padding::apply(AView& view) const {
 }
 
 Modifier operator|(Modifier thiz, Padding value) {
-    thiz.then(value.modifierFields(), [value](AView& view) { value.apply(view); });
+    thiz.appendBox(value);
     return thiz;
 }
 }   // namespace ass

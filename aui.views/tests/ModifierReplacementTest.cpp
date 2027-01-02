@@ -14,6 +14,7 @@
 #include <AUI/ASS/Property/Visibility.h>
 #include <AUI/View/AView.h>
 #include <gtest/gtest.h>
+#include <AUI/Util/Declarative/Modifiers.h>
 
 namespace {
 using namespace ass;
@@ -75,18 +76,50 @@ TEST(ModifierReplacementTest, ReactiveMiddlePreservesOrderAndReleasesUnspecified
     view->setFixedSize({ 21, 22 });
     auto size = Modifier {} | AUI_REACT(**wide ? FixedSize { 80_px, {} } : FixedSize { {}, 50_px });
     view->setModifier(Modifier {} | Padding { 1_px } | size | Margin { 2_px });
-    EXPECT_EQ(view->getFixedSize(), glm::ivec2(80, 22));
+    EXPECT_EQ(view->getFixedSize(), glm::ivec2(82, 22));
     *wide = false;
-    EXPECT_EQ(view->getFixedSize(), glm::ivec2(21, 50));
+    EXPECT_EQ(view->getFixedSize(), glm::ivec2(21, 52));
     EXPECT_EQ(view->getPadding().left, 1);
     EXPECT_EQ(view->getMargin().left, 2);
 
     view->setModifier(size | FixedSize { 40_px, {} });
     *wide = true;
-    EXPECT_EQ(view->getFixedSize(), glm::ivec2(40, 22));
+    EXPECT_EQ(view->getFixedSize(), glm::ivec2(80, 22));
     view->setModifier({});
     *wide = false;
     EXPECT_EQ(view->getFixedSize(), glm::ivec2(21, 22));
+}
+
+TEST(ModifierReplacementTest, PaddingAndSizeRunFromOutsideIn) {
+    auto view = _new<AView>();
+    const auto size = Modifier {} | aui::Size { 40_px, 60_px };
+    const auto frame = Modifier {} | aui::Padding { 6_px, 4_px };
+    view->setModifier(frame | size | aui::Padding { 2_px });
+    EXPECT_EQ(view->getFixedSize(), glm::ivec2(48, 72));
+    EXPECT_EQ(view->getPadding().leftTop(), glm::ivec2(6, 8));
+    view->setModifier(size | frame | aui::Size { 10_px });
+    EXPECT_EQ(view->getFixedSize(), glm::ivec2(40, 60));
+    EXPECT_EQ(view->getPadding().leftTop(), glm::ivec2(4, 6));
+    view->setModifier(Modifier {} | aui::Height { 10_px } | aui::Padding { 2_px } | aui::Width { 20_px });
+    EXPECT_EQ(view->getFixedSize(), glm::ivec2(24, 10));
+    view->setModifier(Modifier {} | aui::Padding { 2_px, 3_px, 4_px, 1_px } | aui::Size { 10_px });
+    EXPECT_EQ(view->getFixedSize(), glm::ivec2(14, 16));
+    EXPECT_EQ(view->getPadding().leftTop(), glm::ivec2(1, 2));
+    view->setModifier({});
+    EXPECT_EQ(view->getFixedSize(), glm::ivec2(0));
+    EXPECT_EQ(view->getPadding(), ABoxFields {});
+}
+
+TEST(ModifierReplacementTest, OuterConstraintsLimitInnerSizePerAxis) {
+    auto view = _new<AView>();
+    const auto range = Modifier {} | MinSize { 30_px, {} } | MaxSize { {}, 60_px };
+    view->setModifier(range | aui::Padding { 4_px } | aui::Size { 10_px, 100_px });
+    EXPECT_EQ(view->getFixedSize(), glm::ivec2(30, 60));
+    view->setModifier(Modifier {} | aui::Padding { 4_px } | range | aui::Size { 10_px, 100_px });
+    EXPECT_EQ(view->getFixedSize(), glm::ivec2(38, 68));
+    view->setModifier(Modifier {} | aui::Size { 10_px, 100_px } | range);
+    view->layout({}, { 200, 200 });
+    EXPECT_EQ(view->getSize(), glm::ivec2(10, 100));
 }
 
 TEST(ModifierReplacementTest, SharedExpressionsKeepEachViewsOwnDefaults) {
@@ -158,7 +191,7 @@ TEST(ModifierReplacementTest, ExtendingATemporaryDoesNotCopyPreviousElements) {
     view->setModifier(chain);
     EXPECT_EQ(view->getPadding().left, 1);
     view->setModifier(sibling);
-    EXPECT_EQ(view->getPadding().left, 3);
+    EXPECT_EQ(view->getPadding().left, 4);
 }
 
 TEST(ModifierReplacementTest, SpacingRestoresIntrinsicSizeAndChildGeometry) {

@@ -116,8 +116,11 @@ DevtoolsLayoutTab::DevtoolsLayoutTab(ASurface* targetWindow) : mTargetWindow(tar
     using namespace aui;
     using namespace ass;
 
+    mViewHierarchyTree = _new<ATreeView>();
+    mViewHierarchyTree->setModifier(Modifier {} | MinSize { 300_dp } | Expanding {});
+
     setContents(
-        (Vertical {} += {
+        Vertical {} += {
            Horizontal {} += {
              Button { .onClick = [this] { forceLayoutUpdate(); } } += {
                Label { .text = "Force layout update" },
@@ -127,14 +130,15 @@ DevtoolsLayoutTab::DevtoolsLayoutTab(ASurface* targetWindow) : mTargetWindow(tar
            },
            ASplitter::Horizontal()
                    .withItems({
-                     mViewHierarchyTree = _new<ATreeView>() AUI_OVERRIDE_STYLE { MinSize { 300_dp }, Expanding {} },
+                     mViewHierarchyTree,
                      Centered {} += {
                        mViewPropertiesView = _new<ViewPropertiesView>(nullptr),
                      },
                    })
                    .withExpanding()
-                   .build() AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } },
-         }) AUI_OVERRIDE_STYLE { LayoutSpacing { 4_dp } });
+                   .build() AUI_LET { it->setModifier(LayoutSpacing { 4_dp }); },
+         });
+    setModifier(LayoutSpacing { 4_dp });
 
     auto model = _new<ViewHierarchyTreeModel>(aui::ptr::fake_shared(targetWindow));
     mViewHierarchyTree->setModel(model);

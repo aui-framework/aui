@@ -19,6 +19,8 @@ if (OPENGL_FOUND OR ANDROID OR IOS)
                     VERSION VER-2-14-1
                     CONFIG_ONLY
                     CMAKE_ARGS
+                      # Roboto and other OpenType fonts store pair adjustments in GPOS instead of kern.
+                      -DCMAKE_C_FLAGS_INIT=-DTT_CONFIG_OPTION_GPOS_KERNING
                       -DFT_DISABLE_BZIP2=ON
                       -DFT_DISABLE_PNG=ON
                       -DFT_DISABLE_HARFBUZZ=ON
@@ -143,8 +145,14 @@ if (OPENGL_FOUND OR ANDROID OR IOS)
             find_package(Fontconfig REQUIRED)
             find_package(PkgConfig REQUIRED)
             pkg_check_modules(epoxy REQUIRED IMPORTED_TARGET epoxy)
+            pkg_check_modules(HARFBUZZ QUIET IMPORTED_TARGET harfbuzz)
             auib_use_system_libs_end()
             aui_link(aui.views PRIVATE PkgConfig::epoxy)
+            # Keep the selected FreeType headers ahead of the system ones pulled in by harfbuzz.pc.
+            if (TARGET PkgConfig::HARFBUZZ)
+                aui_link(aui.views PRIVATE PkgConfig::HARFBUZZ)
+                target_compile_definitions(aui.views PRIVATE AUI_HAS_HARFBUZZ=1)
+            endif ()
         endif ()
 
         if (WIN32)

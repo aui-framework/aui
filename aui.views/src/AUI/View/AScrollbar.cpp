@@ -17,6 +17,8 @@
 #include <AUI/View/AScrollArea.h>
 #include <AUI/Util/UIBuildingHelpers.h>
 #include <AUI/ASS/ASS.h>
+#include <AUI/ASS/Property/ImagePaint.h>
+#include <AUI/ASS/Property/SolidFill.h>
 #include <AUI/View/AButton.h>
 #include <AUI/View/ALabel.h>
 #include <AUI/View/AAbstractTextField.h>
@@ -32,6 +34,47 @@ const _<ATimer>& AScrollbar::buttonTimer() {
     return timer;
 }
 
+namespace {
+using namespace ass;
+
+Modifier scrollButton(AView& button, AString icon, FixedSize size) {
+#if AUI_PLATFORM_IOS || AUI_PLATFORM_ANDROID
+    return Visibility::GONE;
+#else
+    AObject::connect(button.hoveredState, &button, &AView::redraw);
+    auto modifier = Modifier {} | size;
+    modifier.renderBehind([drawable = IDrawable::fromUrl(icon)](Modifier::RenderCtx ctx) {
+        const bool enabled = *ctx.view->enabled();
+        if (enabled && ctx.view->isMouseHover()) {
+            SolidFill { 0xc0c0c0_rgb }.draw(ctx);
+        }
+        if (drawable) {
+            ass::detail::drawImage(ctx.render, *drawable, {
+                .bounds = ctx.size,
+                .overlayColor = enabled ? 0x404040_rgb : 0x707070_rgb,
+            });
+        }
+    });
+    return modifier;
+#endif
+}
+
+Modifier scrollHandle(AView& handle) {
+    AObject::connect(handle.hoveredState, &handle, &AView::redraw);
+    auto style = Modifier {} | Margin { 1_px } | MinSize { 15_dp };
+#if AUI_PLATFORM_IOS || AUI_PLATFORM_ANDROID
+    style = std::move(style) | FixedSize { 6_dp, {} };
+    const auto shape = AShapeRoundedRectangle { 3_dp };
+#else
+    constexpr auto shape = AShapeRectangle {};
+#endif
+    style.renderBackground([shape](Modifier::RenderCtx ctx) {
+        SolidFill { ctx.view->isMouseHover() ? 0xc0c0c0_rgb : 0xcccccc_rgb, shape }.draw(ctx);
+    });
+    return style;
+}
+}   // namespace
+
 AScrollbar::AScrollbar(ALayoutDirection direction) : mDirection(direction) {
     mForwardButton = _new<AScrollbarButton>(*this);
     mBackwardButton = _new<AScrollbarButton>(*this);
@@ -43,19 +86,24 @@ AScrollbar::AScrollbar(ALayoutDirection direction) : mDirection(direction) {
         case ALayoutDirection::HORIZONTAL:
             setLayout(std::make_unique<AHorizontalLayout>());
 
-            mForwardButton << ".scrollbar_right";
-            mBackwardButton << ".scrollbar_left";
+            mForwardButton->setModifier(scrollButton(*mForwardButton, ":uni/svg/sb-right.svg", { 17_dp, 15_dp }));
+            mBackwardButton->setModifier(scrollButton(*mBackwardButton, ":uni/svg/sb-left.svg", { 17_dp, 15_dp }));
             break;
         case ALayoutDirection::VERTICAL:
             setLayout(std::make_unique<AVerticalLayout>());
-            mForwardButton << ".scrollbar_down";
-            mBackwardButton << ".scrollbar_up";
+            mForwardButton->setModifier(scrollButton(*mForwardButton, ":uni/svg/sb-down.svg", { 15_dp, 17_dp }));
+            mBackwardButton->setModifier(scrollButton(*mBackwardButton, ":uni/svg/sb-up.svg", { 15_dp, 17_dp }));
             break;
         case ALayoutDirection::NONE:
             break;
     }
     mHandle = aui::ptr::manage_shared(new AScrollbarHandle(*this));
 
+    mHandle->setModifier(scrollHandle(*mHandle));
+    connect(enabled().changed, this, [this](bool enabled) {
+        mHandle->setVisibility(enabled && getMaxScroll() > 0 ? Visibility::VISIBLE : Visibility::GONE);
+    });
+    setModifier(ass::Margin { 0_px, 0_px, 0_px, 2_px });
     addView(mBackwardButton);
     addView(mOffsetSpacer = _new<AScrollbarOffsetSpacer>());
     addView(mHandle);
@@ -146,9 +194,8 @@ void AScrollbar::updateScrollHandleSize() {
     auto handleSize = mFullSize > 0 ? int(scrollbarSpace * mViewportSize / mFullSize) : 0;
 
     setVisibility(Visibility::VISIBLE);
-    mHandle->setVisibility(Visibility::VISIBLE);
+    mHandle->setVisibility(*enabled() ? Visibility::VISIBLE : Visibility::GONE);
     mHandle->setOverridenSize(handleSize);
-    setEnabled();
     updateScrollHandleOffset(getMaxScroll());
 }
 

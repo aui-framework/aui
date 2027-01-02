@@ -300,3 +300,44 @@ TEST_F(PropertyPrecomputedTest, DroppingCachedValueCanReleaseLastPropertyOwner) 
     source = 2;
     EXPECT_FALSE(property);
 }
+
+TEST_F(PropertyPrecomputedTest, ReplacingExpressionKeepsSubscribersAndSwitchesDependencies) {
+    auto first = _new<AProperty<int>>(1);
+    auto second = _new<AProperty<int>>(2);
+    APropertyPrecomputed<int> result = [first] { return **first; };
+    AVector<int> values;
+    AObject observer;
+    AObject::connect(result.changed, &observer, [&](int value) { values << value; });
+    EXPECT_EQ(*result, 1);
+    result = AUI_REACT(**second * 10);
+    *first = 3;
+    *second = 4;
+    result = [] { return 5; };
+    *second = 6;
+    EXPECT_THAT(values, testing::ElementsAre(20, 40, 5));
+}
+
+TEST_F(PropertyPrecomputedTest, ReplacingUnobservedExpressionStaysLazyAndReleasesCaptures) {
+    auto first = _new<AProperty<int>>(1);
+    _weak<AProperty<int>> weak = first;
+    APropertyPrecomputed<int> result = [first] { return **first; };
+    first = nullptr;
+    EXPECT_EQ(*result, 1);
+    int reads = 0;
+    result = [&] { return ++reads; };
+    EXPECT_TRUE(weak.expired());
+    EXPECT_EQ(reads, 0);
+    EXPECT_EQ(*result, 1);
+    EXPECT_EQ(*result, 1);
+}
+
+TEST_F(PropertyPrecomputedTest, RejectsReplacementDuringEvaluation) {
+    APropertyPrecomputed<int> result = [] { return 1; };
+    result = [&] {
+        result = [] { return 2; };
+        return 3;
+    };
+    EXPECT_THROW(result.value(), AEvaluationLoopException);
+    result = [] { return 4; };
+    EXPECT_EQ(*result, 4);
+}

@@ -267,3 +267,34 @@ socket. The backend can be forced off with `AUI_SINGLE_INSTANCE_BACKEND=flock`.
   of calling `exit()`, so cleanup and destructors run normally.
 
 The low-level primitive is available as `ASingleInstance` if you need a lock outside of `AApplication`.
+
+## Application appearance
+
+`AApplication::inst().appearance` is a computed preference shared by the application. It defaults
+to a light color scheme and normal contrast. A UI kit can map these preferences to its own palette.
+The [Material Design example](material-design-3.md) shows how to override the palette in one subtree.
+
+```cpp
+auto dark = _new<AProperty<bool>>(false);
+AApplication::inst().appearance = [dark] {
+    return AAppearance {
+        .colorScheme = **dark ? AColorScheme::DARK : AColorScheme::LIGHT,
+    };
+};
+*dark = true;
+```
+
+Assigning another expression to an `APropertyPrecomputed` preserves its subscribers and disconnects
+the previous dependencies. Replace the expression outside its evaluation and change callbacks.
+
+To follow the desktop or device, assign the function itself before creating a window.
+
+```cpp
+#include <AUI/Platform/SystemAppearance.h>
+
+AApplication::inst().appearance = aui::platform::systemAppearance;
+```
+
+The first read starts observation. Read `aui::platform::systemAppearance()` inside your own expression
+to override just one preference. A missing preference falls back to light or normal contrast.
+System-owned dialogs such as the desktop portal file chooser can keep the desktop theme.

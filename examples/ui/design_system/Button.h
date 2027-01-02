@@ -33,11 +33,12 @@ struct Button {
         auto interactions = _new<AInteractionSource>();
         auto [modifier, start, end, onClick] = std::move(p);
         auto style = Modifier {} | MinSize { {}, layout::BUTTON_HEIGHT }
-                     | Padding { layout::CONTROL_PADDING, layout::BUTTON_INSET } | ACursor::POINTER
+                     | ACursor::POINTER
                      | Clickable { .interactionSource = interactions, .onClick = std::move(onClick) }
                      | AUI_REACT(gradient(start, end, *interactions))
-                     | material::Ripple { .radius = layout::CONTROL_RADIUS };
-        return aui::withModifier(std::move(button), AUI_REACT(style | *modifier));
+                     | material::Ripple { .radius = layout::CONTROL_RADIUS }
+                     | Padding { layout::CONTROL_PADDING, layout::BUTTON_INSET };
+        return aui::withModifier(std::move(button), AUI_REACT(*modifier | style));
     }
 
 private:

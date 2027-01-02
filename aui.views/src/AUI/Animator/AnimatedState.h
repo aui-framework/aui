@@ -18,11 +18,15 @@ public:
     AnimatedState(react::Expression<F> target, Spec spec, _<AAnimationClock> clock)
       : AnimatedState(std::move(target), std::move(spec), std::move(clock), nullptr) {}
 
-    [[nodiscard]] const T& value() const { return mAnimation->value(); }
-    [[nodiscard]] const T& operator*() const { return value(); }
+    [[nodiscard]] const T& value() const & { return mAnimation->value(); }
+    [[nodiscard]] T value() const && { return value(); }
+    [[nodiscard]] const T& operator*() const & { return value(); }
+    [[nodiscard]] T operator*() const && { return value(); }
     [[nodiscard]] bool isRunning() const { return mAnimation->isRunning(); }
-    [[nodiscard]] const T& targetValue() const { return mAnimation->targetValue(); }
-    [[nodiscard]] auto& finished() const { return mAnimation->mFinished; }
+    [[nodiscard]] const T& targetValue() const & { return mAnimation->targetValue(); }
+    [[nodiscard]] T targetValue() const && { return targetValue(); }
+    [[nodiscard]] auto& finished() const & { return mAnimation->mFinished; }
+    auto& finished() const && = delete; // ====================> Keep the AnimatedState alive.
 
 private:
     template <class>

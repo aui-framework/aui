@@ -41,6 +41,7 @@
 class API_AUI_VIEWS AHorizontalLayout : public ALinearLayout<> {
 private:
     int mSpacing = 0;
+    AOptional<aui::detail::LinearAlignment> mAlignment;
 
 public:
     // for template<> logic
@@ -51,6 +52,8 @@ public:
 
     AHorizontalLayout(int spacing) : mSpacing(spacing) {
     }
+
+    explicit AHorizontalLayout(aui::detail::LinearAlignment alignment) : mAlignment(alignment) {}
 
     void layout(int x, int y, int width, int height) override;
 

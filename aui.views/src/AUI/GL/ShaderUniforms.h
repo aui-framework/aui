@@ -19,6 +19,8 @@ namespace aui::ShaderUniforms {
     extern gl::Program::Uniform TRANSFORM;
     extern gl::Program::Uniform SL_UNIFORM_TRANSFORM;
     extern gl::Program::Uniform UV_SCALE;
+    extern gl::Program::Uniform COVERAGE;
+    extern gl::Program::Uniform COVERAGE_ROW;
     extern gl::Program::Uniform SL_UNIFORM_SIGMA;
     extern gl::Program::Uniform SL_UNIFORM_LOWER;
     extern gl::Program::Uniform SL_UNIFORM_UPPER;

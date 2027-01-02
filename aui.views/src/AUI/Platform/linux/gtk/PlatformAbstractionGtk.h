@@ -114,6 +114,7 @@ protected:
     static constexpr auto TITLE_SPACER_START_KEY = "aui-title-spacer-start";
     static constexpr auto TITLE_SPACER_END_KEY = "aui-title-spacer-end";
     AGlibPtr<GApplication> mApplication;
+    AAbstractSignal::AutoDestroyedConnection mAppearance;
     aui::gtk4_fake::GtkWidget* windowManagerInitGtkBox(const IRenderingContext::Init &init) const;
 
     /**

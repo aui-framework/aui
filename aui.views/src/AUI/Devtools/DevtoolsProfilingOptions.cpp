@@ -10,6 +10,7 @@
  */
 
 #include <AUI/Animator/AAnimationClock.h>
+#include <AUI/ASS/Property/SolidFill.h>
 #include <AUI/View/AButton.h>
 #include <AUI/View/AScrollArea.h>
 #include <AUI/View/ASlider.h>
@@ -25,18 +26,20 @@ using namespace aui;
 
 namespace {
 _<AView> coloredRect(AColor c) {
+    auto swatch = _new<AView>();
+    swatch->setModifier(Modifier {} | SolidFill { .color = c } | FixedSize { 10_pt });
     return Centered {} += {
-        _new<AView>() AUI_OVERRIDE_STYLE {
-          BackgroundSolid { c },
-          FixedSize { 10_pt },
-        }
+        std::move(swatch),
     };
 }
 
 _<AView> makeLink(AString text, AUrl destination) {
-    _<AView> l = Label { .text = std::move(text) };
+    auto l = aui::makeView(Label {
+        .modifier = Modifier {} | ACursor::POINTER | Margin { 0 } | Padding { 0 }
+                  | BorderBottom { 1_px, AColor::BLACK },
+        .text = std::move(text),
+    });
     AObject::connect(l->clicked, l, [destination = std::move(destination)] { APlatform::openUrl(destination); });
-    l->setCustomStyle({ ACursor::POINTER, Margin { 0 }, Padding { 0 }, BorderBottom { 1_px, AColor::BLACK } });
     return l;
 }
 

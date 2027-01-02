@@ -18,6 +18,7 @@
 #include "ViewPropertiesView.h"
 #include "InspectorRenderers.h"
 #include <AUI/ASS/ASS.h>
+#include <AUI/ASS/Property/SolidFill.h>
 #include <AUI/Common/IStringable.h>
 #include <AUI/Logging/ALogger.h>
 #include <AUI/Platform/AClipboard.h>
@@ -56,15 +57,6 @@ void logDurationIfNonZero(const char* phase, high_resolution_clock::time_point s
 }
 
 ViewPropertiesView::ViewPropertiesView(const _<AView>& targetView) {
-    setCustomStyle({
-      Border {
-        1_px,
-        0x505050_rgb,
-      },
-      Padding { 1_px },
-      MinSize { 200_dp },
-      Expanding(),
-    });
     mScrollContents = aui::makeView(aui::Stacked { .modifier = Expanding {} });
     aui::setContent(*this, aui::ScrollArea {
         .scrollbarAppearance = { ScrollbarAppearance::ALWAYS, ScrollbarAppearance::ON_DEMAND },
@@ -167,22 +159,24 @@ void ViewPropertiesView::setTargetView(const _<AView>& targetView) {
 
   displayApplicableRule(dst, applicableDeclarations, &targetView->getCustomAss());
 
-    for (const auto& r : aui::reverse_iterator_wrap(targetView->getAssHelper()->getPossiblyApplicableRules())) {
-        if (r.getSelector().isStateApplicable(targetView.get())) {
-            AStringVector sl;
-            for (auto& ss : r.getSelector().getSubSelectors()) {
-                if (auto classOf = _cast<class_of>(ss)) {
-                    sl << "ass::class_of(\"{}\")"_format(classOf->getClasses().join(", "));
-                } else {
-                    sl << IStringable::toString(ss);
+    if (const auto& helper = targetView->getAssHelper()) {
+        for (const auto& r : aui::reverse_iterator_wrap(helper->getPossiblyApplicableRules())) {
+            if (r.getSelector().isStateApplicable(targetView.get())) {
+                AStringVector sl;
+                for (auto& ss : r.getSelector().getSubSelectors()) {
+                    if (auto classOf = _cast<class_of>(ss)) {
+                        sl << "ass::class_of(\"{}\")"_format(classOf->getClasses().join(", "));
+                    } else {
+                        sl << IStringable::toString(ss);
+                    }
                 }
+                if (sl.size() == 1) {
+                    dst->addView(_new<ALabel>(sl.join(',') + ","));
+                } else {
+                    dst->addView(_new<ALabel>("{" + sl.join(',') + "},"));
+                }
+                displayApplicableRule(dst, applicableDeclarations, &r);
             }
-            if (sl.size() == 1) {
-                dst->addView(_new<ALabel>(sl.join(',') + ","));
-            } else {
-                dst->addView(_new<ALabel>("{" + sl.join(',') + "},"));
-            }
-            displayApplicableRule(dst, applicableDeclarations, &r);
         }
     }
     dst->addView(_new<ALabel>("}") << ".declaration_br");
@@ -197,14 +191,15 @@ void ViewPropertiesView::displayApplicableRule(
     const auto start = high_resolution_clock::now();
     for (const auto& decl : rule->declarations()) {
         applicableDeclarations.push_front(decl.get());
-        dst->addView(_new<ALabel>(IStringable::toString(decl)) AUI_OVERRIDE_STYLE { Opacity { 0.7f } });
+        dst->addView(Label { .modifier = Opacity { 0.7f }, .text = IStringable::toString(decl) });
     }
     dst->addView(Horizontal {} += {
       _new<ALabel>("},") << ".declaration_br",
     });
-    dst->addView(
-        _new<AHDividerView>()
-            AUI_OVERRIDE_STYLE { BackgroundSolid { 0x505050_rgb }, Margin { 5_dp, 0 }, MinSize { {}, 10_dp } });
+    auto divider = _new<AHDividerView>();
+    divider->setModifier(Modifier {} | SolidFill { .color = 0x505050_rgb } | Margin { 5_dp, 0 }
+                         | MinSize { {}, 10_dp });
+    dst->addView(std::move(divider));
     logDurationIfNonZero("displayApplicableRule", start);
 }
 

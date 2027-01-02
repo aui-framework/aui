@@ -122,9 +122,6 @@ AListView::~AListView() {}
 AListView::AListView(_<IListModel<AString>> model) {
     setExpanding();
     setLayout(std::make_unique<AStackedLayout>());
-    setCustomStyle({
-        ass::MinSize { AMetric(0, AMetric::T_PX), AMetric(0, AMetric::T_PX) },
-    });
     mObserver = _new<AListModelObserver<AString>>(this);
     setModel(std::move(model));
 }

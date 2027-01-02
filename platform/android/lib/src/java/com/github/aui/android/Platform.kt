@@ -12,7 +12,11 @@
 package com.github.aui.android
 
 import android.app.Activity
+import android.app.UiModeManager
+import android.content.ComponentCallbacks
 import android.content.Intent
+import android.content.res.Configuration
+import android.os.Build
 import android.net.Uri
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
@@ -23,9 +27,33 @@ object Platform {
     var ourContext: Activity? = null
 
     @JvmStatic
-    fun showMessageBox(title: String, message: String) {
+    private external fun appearanceChanged(dark: Boolean, contrast: Float)
+
+    @JvmStatic
+    fun observeAppearance() {
+        val app = ourContext?.applicationContext ?: return
+        val manager = app.getSystemService(UiModeManager::class.java)
+        fun publish(config: Configuration) {
+            val dark = (config.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+            val contrast = if (Build.VERSION.SDK_INT >= 34) manager?.contrast ?: 0f else 0f
+            appearanceChanged(dark, contrast)
+        }
+        app.registerComponentCallbacks(object : ComponentCallbacks {
+            override fun onConfigurationChanged(config: Configuration) = publish(config)
+            override fun onLowMemory() {}
+        })
+        if (Build.VERSION.SDK_INT >= 34) {
+            manager?.addContrastChangeListener(app.mainExecutor) { publish(app.resources.configuration) }
+        }
+        publish(app.resources.configuration)
+    }
+
+    @JvmStatic
+    fun showMessageBox(title: String, message: String, dark: Boolean) {
         ourContext?.runOnUiThread {
-            AlertDialog.Builder(ourContext!!).setMessage(message).setTitle(title)
+            val theme = if (dark) androidx.appcompat.R.style.Theme_AppCompat_Dialog_Alert
+                        else androidx.appcompat.R.style.Theme_AppCompat_Light_Dialog_Alert
+            AlertDialog.Builder(ourContext!!, theme).setMessage(message).setTitle(title)
                 .setPositiveButton("Ok") { dialog, which -> }.show()
         }
     }

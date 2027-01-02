@@ -25,12 +25,18 @@ ADrawableView::ADrawableView(_<IDrawable> drawable) : mDrawable(std::move(drawab
 
 void ADrawableView::render(ARenderContext context) {
     AView::render(context);
-    AUI_ASSERTX(!getAssHelper()->state.backgroundUrl.image, "BackgroundImage url of ADrawableView should be empty");
     if (!mDrawable) {
         return;
     }
 
-    ass::legacy::Property<ass::BackgroundImage>::draw(context, this, mDrawable, getAssHelper()->state.backgroundUrl);
+    using Image = ass::legacy::Property<ass::BackgroundImage>;
+    if (const auto& helper = getAssHelper()) {
+        const auto& source = helper->background().source;
+        AUI_ASSERTX(!source.image, "BackgroundImage url of ADrawableView should be empty");
+        Image::draw(context, this, mDrawable, source);
+    } else {
+        Image::draw(context, this, mDrawable, {});
+    }
 }
 
 ADrawableView::ADrawableView(const AUrl& url): ADrawableView(IDrawable::fromUrl(url)) {
@@ -40,15 +46,3 @@ ADrawableView::ADrawableView(const AUrl& url): ADrawableView(IDrawable::fromUrl(
 ADrawableView::ADrawableView() {
 
 }
-
-/*
-void
-ADrawableView::userProcessStyleSheet(const std::function<void(css, const std::function<void(property)>&)>& processor) {
-    processor(css::T_AUI_BACKGROUND_OVERLAY, [&](property p)
-    {
-        if (p->getArgs().size() == 1) {
-            mColorOverlay = AColor(p->getArgs()[0]);
-        }
-    });
-}
-*/

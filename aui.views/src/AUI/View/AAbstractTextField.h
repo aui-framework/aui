@@ -56,8 +56,21 @@ public:
         redraw();
     }
 
-    void setEditable(bool isEditable) {
-        mIsEditable = isEditable;
+    void setEditable(bool editable);
+
+    bool wantsTouchscreenKeyboard() override { return acceptsEdits(); }
+
+    struct CursorStyle {
+        AColor color;
+        AMetric lineHeight;
+        AMetric width = 1_dp;
+        bool operator==(const CursorStyle&) const = default;
+    };
+
+    /** Draw a solid caret centered on the input line. By default the editor inverts the pixels under the caret. */
+    void setCursorStyle(CursorStyle style) {
+        mCursorStyle = style;
+        redraw();
     }
 
     void setPasswordMode(bool isPasswordField) {
@@ -86,6 +99,8 @@ public:
     glm::ivec2 getCursorPosition() override;
 
 protected:
+    bool acceptsEdits() const override { return mIsEditable && *enabled(); }
+
     _<IRenderer::IPrerenderedString> mPrerenderedString;
     std::u32string mContents;
     AString mSuffix;
@@ -123,6 +138,7 @@ private:
     VerticalAlign mVerticalAlign = VerticalAlign::DEFAULT;
     bool mIsPasswordTextField = false;
     bool mIsEditable = true;
+    AOptional<CursorStyle> mCursorStyle;
     int mTextAlignOffset = 0;
     int mHorizontalScroll = 0; // positive only
     unsigned mAbsoluteCursorPos = 0;

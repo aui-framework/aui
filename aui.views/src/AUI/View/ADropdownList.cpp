@@ -118,8 +118,9 @@ void ADropdownList::onPointerReleased(const APointerReleasedEvent& event) {
         auto parentWindow = getWindow();
         if (!parentWindow) return;
 
-        auto list = _new<AListView>(mModel) AUI_OVERRIDE_STYLE { ass::Margin { 0 }, ass::Expanding{}, ass::MinSize {  AMetric(getWidth(), AMetric::T_PX), 0, } };
-        list << ".combobox_list";
+        auto list = _new<AListView>(mModel) << ".combobox_list";
+        list->setModifier(aui::Modifier {} | ass::Margin { 0 } | ass::Expanding {}
+                          | ass::MinSize { AMetric(getWidth(), AMetric::T_PX), 0 });
         const int listWidth = (glm::max)(getWidth(), list->computeMinMaxAxis().max);
         const auto listSize = list->measure(AConstraints::fixedInline(listWidth));
         int listHeight = listSize.y + 2; // bias

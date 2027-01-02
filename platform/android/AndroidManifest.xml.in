@@ -12,6 +12,7 @@
             android:supportsRtl="true"
             android:theme="@style/Theme.Aui">
         <activity
+            android:configChanges="uiMode"
                 android:name="@APP_ANDROID_PACKAGE@.MainActivity"
                 android:exported="true"
                 android:screenOrientation="portrait"

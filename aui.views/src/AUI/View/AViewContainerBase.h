@@ -67,6 +67,7 @@ AUI_ENUM_FLAG(AViewLookupFlags) {
 class API_AUI_VIEWS AViewContainerBase : public AView {
 public:
     friend class AView;
+    friend class aui::detail::ModifierBinding;
 
     struct PointerEventsMapping {
         APointerIndex pointerIndex;
@@ -192,7 +193,7 @@ public:
                 continue;
             }
 
-            if (view->hasClickModifier() || view->consumesClick(targetPos)) {
+            if (view->hasClickModifier() ? view->hasClickModifierAt(targetPos) : view->consumesClick(targetPos)) {
                 if (flags.test(AViewLookupFlags::IGNORE_VISIBILITY) ||
                     !!(view->getVisibility() & Visibility::FLAG_CONSUME_CLICKS)) {
                     if (process(view)) {

@@ -57,6 +57,26 @@ TEST(AScrollbar, HorizontalChildrenStayWithinCrossAxisBounds) {
     }
 }
 
+TEST(AScrollbar, HandleVisibilityFollowsOverflowAndEnabledStateWithoutStylesheetRules) {
+    AScrollbar bar(ALayoutDirection::VERTICAL);
+    bar.setAppearance(ass::ScrollbarAppearance::ALWAYS);
+    bar.setScrollDimensions(50, 100);
+    bar.layout({ 0, 0 }, { 17, 100 });
+    const auto& handle = bar.getViews()[2];
+    EXPECT_FALSE(bar.getAssHelper());
+    EXPECT_FALSE(handle->getAssHelper());
+    EXPECT_EQ(handle->getVisibility(), Visibility::VISIBLE);
+    bar.disable();
+    bar.layout({ 0, 0 }, { 17, 120 });
+    EXPECT_FALSE(*bar.enabled());
+    EXPECT_EQ(handle->getVisibility(), Visibility::GONE);
+    bar.enable();
+    EXPECT_EQ(handle->getVisibility(), Visibility::VISIBLE);
+    bar.setScrollDimensions(100, 100);
+    EXPECT_EQ(bar.getVisibility(), Visibility::VISIBLE);
+    EXPECT_EQ(handle->getVisibility(), Visibility::GONE);
+}
+
 TEST(AScrollbar, DraggingIsStable) {
     AScrollbar vertical(ALayoutDirection::VERTICAL);
     vertical.setScrollDimensions(100, 1000);   // max scroll 900

@@ -208,6 +208,9 @@ public:
     _<AView> getFocusedView() const { return mFocusedView.lock(); }
 
     void setFocusedView(const _<AView>& view);
+
+    /** Re-evaluate the automatic keyboard policy when the focused editor changes its read-only state. */
+    void updateTouchscreenKeyboard();
     void updateFocusChain();
     void onPointerPressed(const APointerPressedEvent& event) override;
 

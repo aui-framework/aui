@@ -24,6 +24,8 @@
 
 @end
 
+extern void auiSceneAppearanceChanged(UIWindowScene* scene);
+
 @implementation SceneDelegate
 
 
@@ -31,6 +33,7 @@
     CGRect rect = [[UIScreen mainScreen] bounds];
     self.window = [[UIWindow alloc] initWithFrame:rect];
     self.window.windowScene = (UIWindowScene *)scene;
+    auiSceneAppearanceChanged(self.window.windowScene);
     
     AUIViewController* vc = [[AUIViewController alloc] initWithNibName:nil bundle:nil];
     vc.view = [[AUIView alloc] initWithFrame:[[UIScreen mainScreen] bounds]];
@@ -43,6 +46,11 @@
     [(AUIView*)vc.view startAnimation];
 }
 
+
+- (void)windowScene:(UIWindowScene*)scene didUpdateCoordinateSpace:(id<UICoordinateSpace>)previousSpace
+        interfaceOrientation:(UIInterfaceOrientation)previousOrientation traitCollection:(UITraitCollection*)previousTraits {
+    auiSceneAppearanceChanged(scene);
+}
 
 - (void)sceneDidDisconnect:(UIScene *)scene {
     // Called as the scene is being released by the system.
